@@ -43,6 +43,7 @@
 | 開始畫面、教學、選單、成就、結算 | `menu` |
 | 存檔、任何改到 `planet.st` 的事 | `save` |
 | 開檔方式、音檔載入 | `files` |
+| 主迴圈、自動解析度、傷痕貼圖上傳、切到背景、顯示卡中斷復原 | `core` |
 | 每幀成本 | `perf`（要單獨跑） |
 
 例：`node tests/verify.mjs weapons touch`。雲端環境只有軟體渲染，FPS 沒有參考價值，實際流暢度要請使用者跑遊戲內的效能測試。
@@ -51,6 +52,9 @@
 - 渲染原點會移動：有焦點星球時原點是星球中心、單位是星球半徑；否則原點是鏡頭。位置用雙精度存在 `univ.gal`（光年）與 `rig.pos`。
 - 主迴圈是 `frame()` → `advance(dt)`。測試設 `WORLDKILN.hold=true` 後自行呼叫 `advance`，結果可重現。
 - 用 `WebGLRenderer` 加自寫 GLSL 與後製，沒有 EffectComposer。不要換成 `WebGPURenderer`，它不支援 `ShaderMaterial`。
+- 傷痕與熱度的像素在 `scars.scar.d`、`scars.heat.d`（第 0 列是北極，著色器用 `fy()` 取樣）。改了像素要擴大髒矩形 `d0 d1 x0 x1` 再 `flush()`，或整張設 `t.needsUpdate`；直接改陣列，畫面不會變。
+- 顯示卡資源隨時可能被收走（`84-gpu.js`）：新增用 GPU 烤出來、之後不再重畫的貼圖時，要在 `univ.regen()` 補上重畫。
+- 調整畫布尺寸會清空畫面，只能在開畫前做；`perf` 用 `due` 延到下一幀。
 - 每顆星球的損傷存在 `planet.st`，由 `42-store.js` 存檔。在 `st` 加新欄位時，要同時改 `store.apply`、`store.put` 與 `rebuild`，並維持舊存檔讀得回來（格式版本 `v:1`）。貫穿孔與冰霜由 `surf` 管理（最多 8 個與 6 片），在 `planetMat` 裡畫。
 
 - 外觀配方 `LOOKS`（每型星球的大氣、亮度、對比、細節）與畫質分級 `QUALITY` 都在 `00-core.js`；改美術先調這兩張表，再動著色器。
