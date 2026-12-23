@@ -17,12 +17,14 @@ const ui={on:false,title:false,tab:'arms',z:1,lift:0,
   let sure=0;$('#bWipe').onclick=async e=>{const b=e.target;if(!sure){sure=1;b.textContent='確定清除？再按一次';setTimeout(()=>{sure=0;b.textContent='清除所有進度'},4000);return}await store.wipe();location.reload()};
   {const b=$('#bFoes');b.onclick=()=>{foes.set(!store.s.foes);this.foes()};this.foes()}
   for(const b of document.querySelectorAll('#gfx button')){b.setAttribute('aria-pressed',b.dataset.q===gfxPref);b.onclick=()=>{if(b.dataset.q===gfxPref)return;try{localStorage.setItem('worldkiln.gfx',b.dataset.q)}catch{}store.save();sessionSet('go');if(Q.has('q')){const u=new URL(location.href);u.searchParams.delete('q');location.replace(u)}else location.reload()}}
+  for(const b of document.querySelectorAll('#pace button'))b.onclick=()=>{pace.set(b.dataset.f);this.pace()};this.pace();
   $('#vols').innerHTML=['vol','shake','flash','expo'].map(id=>{const k=KNOBS.find(k=>k[1]===id);return`<label for="s-${id}"><span>${k[2]}</span><input id="s-${id}" type="range" min="${k[4]}" max="${k[5]}" step=".05"><output for="s-${id}"></output></label>`}).join('');
   $('#vols').addEventListener('input',e=>{TUNE[e.target.id.slice(2)]=+e.target.value;this.pct(e.target);tuner.save()});
   for(const m of[SMALL,FAN])m.addEventListener('change',()=>hud.bar());addEventListener('resize',()=>{if(this.on)this.port()});
   document.addEventListener('click',e=>{if(e.target.closest('button'))chime.play(rnd(.94,1.06))},true);$('#go').onclick=()=>{pwa.enter();this.start()};$('#gNew').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='會清除進度，再按一次';setTimeout(()=>{delete b.dataset.sure;b.textContent='新的開始'},4000);return}await store.wipe();sessionSet('go');location.reload()};
   $('#gCodex').onclick=()=>this.open('codex');$('#gSet').onclick=()=>this.open('set')},
  open(tab){if(this.on||map.on||rig.mode==='warp'&&tab==='arms'&&!univ.focus)return this.on&&this.show(tab);this.on=true;this.t0=game.time;input.down=false;input.keys={};if(!this.title)hud.time(0);$('#tune').hidden=true;this.show(tab);document.body.classList.add('menu');this.el.showModal();this.port();$(`#tabs [data-tab=${tab}]`).focus()},
+ pace(){for(const b of document.querySelectorAll('#pace button'))b.setAttribute('aria-pressed',b.dataset.f===pace.pref);$('#pace small').textContent=`最順，目前 ${pace.hz}`},
  close(){if(!this.on)return;this.on=false;document.body.classList.remove('menu');this.el.close();if(!this.title&&this.t0)hud.time(this.t0)},
  show(tab){this.tab=document.body.dataset.tab=tab;document.querySelectorAll('#tabs [data-tab]').forEach(b=>{const s=b.dataset.tab===tab;b.setAttribute('aria-selected',s);b.tabIndex=s?0:-1;$('#t-'+b.dataset.tab+'-p').hidden=!s});this[tab]();$('#sbody').scrollTop=0},
  // 舷窗：窗的位置與大小、艙壁材質，以及窗框上的完整度刻度（橘色＝低於一半）

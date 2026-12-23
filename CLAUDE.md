@@ -19,6 +19,7 @@
 - `tools/bundle-three.mjs`：重新嵌入 Three.js。用到新的 `THREE.xxx` 或升級版本後必跑，用法在檔案開頭。
 - `tools/gallery.mjs`：自動圖鑑，替每種武器、特殊恆星、星球、機體與敵人拍照拼成 `.shots/gallery.png`。改了外觀就跑，例：`node tools/gallery.mjs rod hole`。
 - `node tools/build.mjs --pwa`：另外產生可安裝、可離線的網站版 `pwa/`（不進版本庫），整個資料夾放上 https 網站即可。安裝資訊與離線快取在 `src/pwa/`，圖示用 `node tools/icons.mjs` 重畫。單檔版不含這些。
+- `tools/cost.mjs`：比較兩個版本的繪圖成本與畫面差異，改著色器前後都要跑（用法在檔案開頭，要單獨跑）。
 - `tests/verify.mjs`：驗收測試；`tests/harness.mjs`：測試工具。
 - `tools/bundle-fonts.py`：重新嵌入字型子集。介面用到新的字時 `build.mjs` 會警告，直接重跑就好（原始字型會自動下載）。
 - `tools/shots.mjs`：桌機、直向、橫向三種尺寸一次拍齊，拼成 `.shots/sizes.png`。改介面後先自己看過。
@@ -48,7 +49,7 @@
 | 開始畫面、教學、選單、成就、結算 | `menu` |
 | 存檔、任何改到 `planet.st` 的事 | `save` |
 | 開檔方式、音檔載入 | `files` |
-| 主迴圈、自動解析度、傷痕貼圖上傳、切到背景、顯示卡中斷復原 | `core` |
+| 主迴圈、幀率、自動解析度、傷痕貼圖上傳、切到背景、顯示卡中斷復原 | `core` |
 | 著色器、放大、曝光、大氣、影子、畫質分級 | `render` |
 | 每幀成本 | `perf`（要單獨跑） |
 
@@ -59,6 +60,8 @@
 - 主迴圈是 `frame()` → `advance(dt)`。測試設 `WORLDKILN.hold=true` 後自行呼叫 `advance`，結果可重現。
 - 用 `WebGLRenderer` 加自寫 GLSL 與後製，沒有 EffectComposer。不要換成 `WebGPURenderer`，它不支援 `ShaderMaterial`。
 - 傷痕與熱度的像素在 `scars.scar.d`、`scars.heat.d`（第 0 列是北極，著色器用 `fy()` 取樣）。改了像素要擴大髒矩形 `d0 d1 x0 x1` 再 `flush()`，或整張設 `t.needsUpdate`；直接改陣列，畫面不會變。
+- 寫坑洞有兩個入口：`scars.stamp` 當場寫完並回傳損傷；大爆炸用 `scars.blast(n,o,done)`，會分幾幀寫完再呼叫 `done`。離開星球或存檔前要先 `scars.drain()`。
+- 每秒畫幾張由 `pace`（`80-loop.js`）決定，`frame()` 可能跳過這次更新；計時一律用傳進來的 `rd`，不要假設每次更新都會畫。
 - 顯示卡資源隨時可能被收走（`84-gpu.js`）：新增用 GPU 烤出來、之後不再重畫的貼圖時，要在 `univ.regen()` 補上重畫。
 - 畫布固定在螢幕解析度，自動降解析度只改 3D 的內部尺寸（`post.rt`）；要內部尺寸就讀 `viewU.uRes`，不要讀畫布。
 - 機體、敵機、座艙外的手臂共用 `lib-metal.glsl` 的光照；環境數值每幀由 `ship.light()` 填，自陰影由 `ship.shade()` 畫。大氣查表是 `air`，近地細節貼圖是 `detail`（著色器用 `tri()` 取樣，模糊層級自己算，不要改回 `textureGrad` 加非等向過濾，會慢六成）。
