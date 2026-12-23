@@ -4,7 +4,7 @@
 const gpu={lost:false,t:0,
  // 武器與特效的著色器先在背景編譯好，第一次開火、第一次切視角時才不會頓一下
  async warm(now){if(!now&&!renderer.extensions.has('KHR_parallel_shader_compile'))return; // 不支援背景編譯的裝置先編反而會卡住開始畫面
-  for(const p of[asteroids,gates,bombs,shells,holes,rods,hoops])if(!p.idle.length)p.put(p.get());const g=new THREE.Group(),q=quad.geometry;for(const k in EXO)g.add(new THREE.Mesh(q,EXO[k].m));
+  for(const p of[asteroids,gates,bombs,shells,holes,rods,hoops,piles,ropes])if(!p.idle.length)p.put(p.get());const g=new THREE.Group(),q=quad.geometry;for(const k in EXO)g.add(new THREE.Mesh(q,EXO[k].m));
   const rt=renderer.getRenderTarget();renderer.setRenderTarget(post.rt);const w=[renderer.compileAsync(scene,camera),renderer.compileAsync(g,camera,scene)];cockpit.build(ship.mech?1:0);w.push(renderer.compileAsync(cockpit.scene,cockpit.cam));renderer.setRenderTarget(rt);await Promise.all(w)},
  // 分段計時（效能測試時才開）。多數手機瀏覽器不開放這個功能，報告會寫明量不到
  tm:null,mark(n){const T=this.tm;if(!T)return;const gl=renderer.getContext();if(T.cur)gl.endQuery(T.x.TIME_ELAPSED_EXT);T.cur=null;if(n&&T.q.length<60){T.cur=gl.createQuery();gl.beginQuery(T.x.TIME_ELAPSED_EXT,T.cur);T.q.push([n,T.cur])}},
