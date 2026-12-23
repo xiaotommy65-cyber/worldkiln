@@ -472,7 +472,11 @@ const cockpit = new (class {
       m[10] = c[10];
       m[14] = c[14];
     }
-    this.bu.uKeep.value[19] = mecha.edge > 0.02 ? 1 : 0;
+    const K = this.bu.uKeep.value,
+      mech = ship.m > 0.5;
+    K[19] = mecha.edge > 0.02 ? 1 : 0;
+    // 握在手上的零件才畫（光環、背翼平時在背後，看不到）
+    for (const i of [1, 6, 7]) K[i] = mech && 'WLRFLFR'.includes(rack.R.p[i][0]) ? 1 : 0;
     const B = this.body.matrix,
       G = ship.g,
       p = this.at();

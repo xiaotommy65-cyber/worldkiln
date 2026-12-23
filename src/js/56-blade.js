@@ -26,6 +26,90 @@ crescent.frustumCulled = false;
 crescent.renderOrder = 6;
 crescent.visible = false;
 scene.add(crescent);
+/* 刀光：刀身這一瞬間掃過的面。位置記成「相對鏡頭」，飛行時才不會被甩在後面；兩幀之間用刀的方向補五格，快刀也是圓弧而不是折線 */
+const swoosh = new (class {
+  constructor(n = 72) {
+    const g = new THREE.BufferGeometry(),
+      I = [],
+      S = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      S[i * 2 + 1] = 1;
+      if (i) I.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1);
+    }
+    this.n = n;
+    this.P = new Float32Array(n * 6);
+    this.A = new Float32Array(n * 2);
+    g.setAttribute('position', new THREE.BufferAttribute(this.P, 3));
+    g.setAttribute('aA', new THREE.BufferAttribute(this.A, 1));
+    g.setAttribute('aS', new THREE.BufferAttribute(S, 1));
+    g.setIndex(I);
+    this.L = [];
+    this.m = new THREE.Mesh(
+      g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uK: { value: 1 } },
+        vertexShader: `attribute float aA,aS;varying float a,s;void main(){a=aA;s=aS;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
+        fragmentShader: `varying float a,s;uniform float uK;void main(){float k=max(a,0.),e=smoothstep(.86,1.,s)*(1.-smoothstep(.985,1.,s)*.4);gl_FragColor=vec4((vec3(.10,.95,.82)*s*s*.55*k+vec3(1.3,2.3,2.1)*e*k)*k*uK,1.);}`,
+      }),
+    );
+    this.m.frustumCulled = false;
+    this.m.renderOrder = 6.5;
+    this.m.visible = false;
+    this.b = new V3();
+    this.d = new V3();
+    scene.add(this.m);
+  }
+  update(rd) {
+    const L = this.L,
+      c = moves.cur,
+      T = 0.15;
+    for (const o of L) o.t += rd;
+    while (L.length && L[0].t > T) L.shift();
+    if (
+      rd > 0 &&
+      c?.id === 'cut' &&
+      moves.t > c.i * 0.9 &&
+      moves.t < c.i + c.w + 0.1 &&
+      ship.m >= 1 &&
+      cockpit.k < 0.5
+    ) {
+      const b = ship.on(19, 0, -0.035, 0).sub(camera.position),
+        d = ship.on(19, 0, -0.258, 0).sub(camera.position).sub(b),
+        q = L[L.length - 1];
+      if (q && moves.t > rd)
+        for (let i = 1; i < 6; i++) {
+          const u = i / 6;
+          L.push({
+            b: q.b.clone().lerp(b, u),
+            d: q.d
+              .clone()
+              .lerp(d, u)
+              .setLength(lerp(q.d.length(), d.length(), u)),
+            t: rd * (1 - u),
+          });
+        }
+      L.push({ b, d, t: 0 });
+      while (L.length > this.n) L.shift();
+    }
+    this.m.visible = L.length > 2;
+    if (!this.m.visible) return;
+    L.forEach((o, i) => {
+      o.b.toArray(this.P, i * 6);
+      this.d
+        .copy(o.b)
+        .add(o.d)
+        .toArray(this.P, i * 6 + 3);
+      this.A[i * 2] = this.A[i * 2 + 1] = (1 - o.t / T) * Math.min(1, i / 4);
+    });
+    const g = this.m.geometry;
+    g.attributes.position.needsUpdate = g.attributes.aA.needsUpdate = true;
+    g.setDrawRange(0, (L.length - 1) * 6);
+  }
+})();
 HIT.slash = {
   fx: { sparks: 120, fire: 22, smoke: 14, debris: 34, land: 10, v: 1.6, s: 1.1, glow: 0.28, col: [1.2, 2.5, 2.2] },
   waves: [{ d: 1.3, max: 0.95, w: 0.028, c: [0.6, 2.2, 1.9] }],
@@ -46,6 +130,7 @@ const blade = {
     { a: PI + 0.62, h: 0.62, base: 2.1, r: 0.026 },
     { a: -0.05, h: 0.98, base: 2.8, r: 0.034 },
   ],
+  STOP: [0.045, 0.055, 0.11], // 命中時停頓多久：第三刀最重
   ready() {
     return (
       ship.mech &&
@@ -164,7 +249,7 @@ const blade = {
       foes.cutT = 0;
       sfx.play('blade', { gain: 1, rate: [1, 1.12, 0.84][A.c], prio: true });
       buzz(A.c === 2 ? [10, 20, 45] : 18);
-      fx.punch(0.45, 0.06, 0.03, [0.6, 1, 0.95]);
+      fx.punch([0.36, 0.42, 0.7][A.c], this.STOP[A.c], 0.03, [0.6, 1, 0.95]);
       foes.boom(this.T, 0.3 * a, A.c === 2 ? 300 : 180, 0, true);
       foes.sparks(this.T, 40, [1.6, 3.4, 3.1]);
     }
@@ -240,7 +325,7 @@ const blade = {
       h.waves.forEach(o => fx.wave(n, o));
       fx.light(n, h.light);
       burst(toWorld(n), { ...h.fx, axis: toWorld(A.E1) });
-      fx.punch(...h.punch);
+      fx.punch([0.6, 0.7, 1.05][A.c], this.STOP[A.c], ...h.punch.slice(2));
       sfx.play('asteroid', { gain: 0.55, rate: 1.35 });
       const ice = surf.iced(n) ? 1.7 : 1;
       damage(A.R, S.base * ice);

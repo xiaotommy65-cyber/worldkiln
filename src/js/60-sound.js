@@ -246,21 +246,21 @@ const synth = {
   morph() {
     return this.render(1.9, (c, o) => {
       const x = this.drive(c, o, 1.8);
-      this.tone(c, o, { type: 'sawtooth', f0: 70, f1: 310, d: 0.95, g: 0.12, a: 0.12 });
-      this.tone(c, o, { type: 'triangle', f0: 140, f1: 620, d: 0.95, g: 0.12, a: 0.2 });
-      this.hiss(c, o, { type: 'bandpass', f0: 500, f1: 2600, q: 2, d: 0.9, g: 0.16, a: 0.2 });
-      [0.12, 0.27, 0.38, 0.52, 0.63, 0.74, 0.86].forEach((t, i) => {
+      this.tone(c, o, { type: 'sawtooth', f0: 70, f1: 310, d: 0.76, g: 0.12, a: 0.1 });
+      this.tone(c, o, { type: 'triangle', f0: 140, f1: 620, d: 0.76, g: 0.12, a: 0.16 });
+      this.hiss(c, o, { type: 'bandpass', f0: 500, f1: 2600, q: 2, d: 0.72, g: 0.16, a: 0.16 });
+      [0.1, 0.2, 0.3, 0.4, 0.5, 0.59, 0.68].forEach((t, i) => {
         this.hiss(c, x, { type: 'bandpass', f0: 1900 + i * 260, q: 3, t, d: 0.05, g: 0.55 });
         this.tone(c, x, { f0: 310 + i * 46, f1: 140, t, d: 0.09, g: 0.3 });
         this.tone(c, o, { f0: 1480 + i * 170, t, d: 0.12, g: 0.05 });
       });
-      this.tone(c, x, { f0: 130, f1: 34, t: 1, d: 0.6, g: 1 });
-      this.hiss(c, x, { f0: 4200, f1: 160, t: 1, d: 0.25, g: 0.7 });
+      this.tone(c, x, { f0: 130, f1: 34, t: 0.8, d: 0.6, g: 1 });
+      this.hiss(c, x, { f0: 4200, f1: 160, t: 0.8, d: 0.25, g: 0.7 });
       [
         [233, 0.3, 0.8],
         [349, 0.24, 0.65],
         [622, 0.14, 0.5],
-      ].forEach(([f, g, d]) => this.tone(c, o, { f0: f, t: 1, d, g }));
+      ].forEach(([f, g, d]) => this.tone(c, o, { f0: f, t: 0.8, d, g }));
     });
   },
   // 低空風聲：兩層濾過的噪音，取第二個週期 → 無縫循環

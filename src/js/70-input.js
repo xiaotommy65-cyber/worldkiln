@@ -342,6 +342,40 @@ const reticle = new THREE.Mesh(
 reticle.renderOrder = 8;
 scene.add(reticle);
 
+/* 機甲推進格數：畫在準心下方，只有用掉時才看得到 */
+const thrust = {
+  e: $('#thr'),
+  k: 0,
+  init() {
+    const at = (a, r = 47) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
+    this.e.innerHTML = [2, 1, 0]
+      .map(i => {
+        const c = PI / 2 + (i - 1) * 0.31,
+          d = `M${at(c - 0.12)}A47 47 0 0 1 ${at(c + 0.12)}`;
+        return `<path class="t" d="${d}"/><path class="v" pathLength="1" d="${d}"/>`;
+      })
+      .join('');
+    this.v = [...this.e.querySelectorAll('.v')];
+  },
+  tick(rd) {
+    const q = flight.qn,
+      on = ship.mech && ship.m >= 1 && q < 2.999 && !ui.on && !ui.title && ['orbit', 'flight'].includes(rig.mode);
+    this.k = on ? 1 : Math.max(0, this.k - rd * 3.5);
+    const vis = this.k > 0 && (input.touch || input.over);
+    if (vis !== this.vis) this.e.style.display = (this.vis = vis) ? '' : 'none';
+    if (!vis) return;
+    const [x, y] = aimAt();
+    this.e.style.transform = `translate(${(x - 60).toFixed(1)}px,${(y - 60).toFixed(1)}px)`;
+    this.e.style.opacity = (this.k * 0.85).toFixed(2);
+    this.v.forEach((p, i) => {
+      const f = clamp(q - i, 0, 1);
+      p.style.strokeDasharray = `${f.toFixed(3)} 2`;
+      p.style.opacity = f < 1 ? 0.5 : 1;
+    });
+  },
+};
+thrust.init();
+
 /* 飛行準心：畫在螢幕上，不貼在地面，低空掃射時才看得清楚。觸控時固定在畫面中央，滑鼠時跟著游標 */
 const aim = {
   e: $('#sight'),

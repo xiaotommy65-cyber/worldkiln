@@ -634,7 +634,7 @@ const rack = {
       k = g < out ? g / out : g > T - out ? (T - g) / out : 1;
     M.decompose(this._p, this._q, this._s);
     this._p.addScaledVector(tgt, k * k * 1.6);
-    this._s.multiplyScalar(k >= 1 ? 0 : 1 - k * 0.75);
+    this._s.multiplyScalar(k >= 1 ? 1e-3 : 1 - k * 0.75); // 不能縮到 0：矩陣拆不回角度
     M.compose(this._p, this._q, this._s);
   },
 };

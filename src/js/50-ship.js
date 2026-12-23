@@ -1,6 +1,9 @@
 /* ───────────── 星際艦「執窯者」─────────────
    原創造型：音叉狀雙艏（光束在兩叉之間聚焦）＋艦身中段的環形窯爐＋兩側彈艙。
    艦艇位置由鏡頭推算（鏡頭座標系內的固定偏移＋慣性延遲），所以切換渲染原點時不會抖動。 */
+// 靠近邊界時越來越推不動，但不會突然停住
+const soft = (v, lo, hi, m = 0.06) =>
+  v > hi - m ? hi - m * Math.exp((hi - m - v) / m) : v < lo + m ? lo + m * Math.exp((v - lo - m) / m) : v;
 const ship = new (class {
   constructor() {
     let bn = 0;
@@ -309,6 +312,14 @@ const ship = new (class {
     sfx.play('morph', { gain: 0.9, prio: true });
     buzz([14, 60, 18, 90, 30]);
   }
+  // 變形最後一塊卡進去：全身撐開、噴一口氣、震一下
+  lock() {
+    moves.play('wake');
+    rack.clack(1);
+    fx.punch(0.28, 0, 0);
+    buzz([8, 20, 30]);
+    flight.jet(0, 1, 0);
+  }
   kick(k) {
     this.ch = Math.max(this.ch, k);
     if (this.m > 0.5) mecha.jolt(k);
@@ -337,7 +348,9 @@ const ship = new (class {
       nf: fl ? R.nf || 0 : 0,
       ns: fl ? R.ns || 0 : R.os || 0,
     });
+    const m0 = this.m;
     this.m = clamp(this.m + ((this.mech ? 1 : -1) * rd) / (CALM ? 0.2 : 0.8), 0, 1);
+    if (m0 < 1 && this.m >= 1 && !CALM) this.lock();
     const e = sstep(0.1, 0.95, this.m),
       spin = CALM ? 0 : Math.sin(this.m * PI),
       t = (this.u.uTime.value += rd),
@@ -372,8 +385,19 @@ const ship = new (class {
           spin * 0.045,
         -1.05 - this.th * 0.05 - u * 0.055 * I - W.dash * 0.05 + W.coil * 0.12 - X.jump[2].x * 1.6,
       )
-      .add(this._h.set(X.jump[0].x * nw, X.jump[1].x, 0))
-      .multiplyScalar(this.rs);
+      .add(this._h.set(X.jump[0].x * nw, X.jump[1].x, 0));
+    // 不管往哪裡噴，整台機體都留在畫面裡
+    if (e > 0) {
+      const o = this.off,
+        z = -o.z * 2 * Math.tan((FOV * PI) / 360),
+        a = z * camera.aspect,
+        lift = 0.5 - ui.lift / innerHeight,
+        h = ((s * 0.357) / z) * 0.54,
+        w = Math.min(0.42, (h * 1.05) / camera.aspect);
+      o.x = lerp(o.x, (soft(0.5 + o.x / a, w, 1 - w) - 0.5) * a, e);
+      o.y = lerp(o.y, (lift - soft(lift - o.y / z, h, 1 - h)) * z, e);
+    }
+    this.off.multiplyScalar(this.rs);
     this.g.position.copy(camera.position).add(this.off.applyQuaternion(q));
     // 姿態：傾身（lean）比實際轉向（yaw）早到；側閃的桶滾與失控的翻滾疊在最外層。機頭一律朝前，切換第一人稱時方向才會一致
     const sh = X.shake.x,
@@ -405,7 +429,8 @@ const ship = new (class {
           ),
         ),
       );
-    let S = s * lerp(1, lerp(1.04, 0.84, this.fly), e);
+    // 機甲身高約占畫面的四成（電腦、環繞星球時）
+    let S = s * lerp(1, lerp(0.965, 0.84, this.fly), e);
     this.rd = rd;
     cockpit.update(rd);
     // 第一人稱：把機體往鏡頭拉，直到眼睛的位置和鏡頭重合；靠近時藏起外殼，改由座艙那一層畫
@@ -418,6 +443,7 @@ const ship = new (class {
       this.hull.visible = this.flame.visible = cockpit.k < 0.62;
     }
     this.g.scale.setScalar(S);
+    if (this.pose) this.pose(this.g); // 展示間的動作台用：換角度、拉近看
     blade.dt = rd;
     blade.place(this, s);
     this.g.updateMatrixWorld(true);
@@ -451,6 +477,8 @@ const ship = new (class {
       kick: Math.max(this.ch, laser.pow * 0.3),
       cut: blade.cut,
     });
+    this.g.updateMatrixWorld(true);
+    swoosh.update(rd);
     this.u.uEdge.value = mecha.edge;
     this.u.uCh.value = Math.max(this.ch, laser.pow);
     this.u.uTh.value = this.th * (1 + W.dash * 0.5);

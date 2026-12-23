@@ -44,7 +44,7 @@ async function one(id) {
 }
 const self = fileURLToPath(import.meta.url), args = process.argv.slice(2);
 if (args[0] === '--one') { console.log('@@' + JSON.stringify(await one(args[1]))); process.exit(0); }
-const g = await start(), all = [...await g.page.evaluate(() => WORLDKILN.WEAPONS.map(w => w.id)), ...STARS.map(s => s[0]), ...PLANETS.map(s => s[0]), ...CRAFT.map(s => s[0])]; await g.stop();
+const g = await start(), all = [...await g.page.evaluate(() => WORLDKILN.WEAPONS.map(w => w.id)), ...STARS.map(s => s[0]), ...PLANETS.map(s => s[0]), ...CRAFT.filter(s => s[2] !== null).map(s => s[0])]; await g.stop();
 const ids = args.length ? args : all, res = {}; for (const i of ids) if (!all.includes(i)) { console.error(`沒有「${i}」，可用：${all.join(' ')}`); process.exit(1); }
 const q = [...ids]; await Promise.all(Array.from({ length: +process.env.JOBS || 4 }, async () => { while (q.length) { const id = q.shift(); res[id] = await new Promise(r => execFile(process.execPath, [self, '--one', id], { timeout: 240000 }, (e, so, se) => { const m = /@@(.*)/.exec(so); r(m ? JSON.parse(m[1]) : { id, name: id, ok: false, errors: [String(se || e).slice(0, 400)] }); })); const o = res[id]; console.log(`${o.ok ? 'PASS' : 'FAIL'}  ${o.name}${o.integrity != null ? `  完整度 ${o.integrity.toFixed(1)}%，最慢一幀 ${o.worst.toFixed(0)} ms` : ''}${o.errors.length ? '  ' + o.errors[0].slice(0, 400) : ''}`); } }));
 const s = await start({ width: 1900, height: 600 }), img = f => fs.existsSync(f) ? `data:image/png;base64,${fs.readFileSync(f).toString('base64')}` : '';

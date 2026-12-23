@@ -228,6 +228,7 @@ function advance(rd) {
             ? hitAt(input.x, input.y)
             : null;
   aim.tick(rd, fly, h || foes.lock);
+  thrust.tick(rd);
   reticle.visible = !!h && !(fly && flight.low > 0.6);
   if (h) {
     reticle.position.copy(h).multiplyScalar(1.02);

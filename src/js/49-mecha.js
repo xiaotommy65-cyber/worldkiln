@@ -1240,7 +1240,8 @@ const mecha = new (class {
         continue;
       }
       const w = i > 0 && i < 8 ? rack.now[i] : this.B[i].matrixWorld,
-        k = sstep(this.D[i], this.D[i] + 0.5, m);
+        u = 1 - clamp((m - this.D[i] * 1.36) / 0.3, 0, 1),
+        k = 1 - u * u * u; // 一塊一塊飛到定位，到位時是卡住而不是慢慢滑進去
       if (k <= 0) {
         if (i < 8) {
           M.identity();
