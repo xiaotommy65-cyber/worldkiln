@@ -475,8 +475,8 @@ const foes = new (class {
         },
         side: THREE.DoubleSide,
         transparent: true,
-        vertexShader: `attribute float aM,aJ;attribute vec4 aP;attribute vec3 aQ;varying float vM,vH;varying vec3 vO,vW,vQ;vec3 rx(vec3 p,vec3 c,float a){p-=c;float s=sin(a),k=cos(a);return vec3(p.x,p.y*k-p.z*s,p.y*s+p.z*k)+c;}
-    void main(){vM=aM;vO=position;vH=aP.w;vQ=aQ;vec3 p=position;if(aJ>.5&&aJ<1.5)p=rx(p,vec3(-.066,.050,0.),aP.x);else if(aJ>1.5&&aJ<2.5)p=rx(p,vec3(.066,.050,0.),aP.y);else if(aJ>2.5)p=rx(p,vec3(aJ<3.5?-.024:.024,-.012,0.),aP.z*(aJ<3.5?1.:.72));
+        vertexShader: `attribute float aM,aJ;attribute vec4 aP,aE;attribute vec3 aQ,aN,aG;varying float vM,vH;varying vec3 vO,vW,vQ,vN,vG;varying vec4 vE;vec3 rx(vec3 p,vec3 c,float a){p-=c;float s=sin(a),k=cos(a);return vec3(p.x,p.y*k-p.z*s,p.y*s+p.z*k)+c;}
+    void main(){vM=aM;vO=position;vH=aP.w;vQ=aQ;vE=aE;vec3 p=position,c=vec3(0.);float a=0.;if(aJ>.5&&aJ<1.5){c=vec3(-.066,.050,0.);a=aP.x;}else if(aJ>1.5&&aJ<2.5){c=vec3(.066,.050,0.);a=aP.y;}else if(aJ>2.5){c=vec3(aJ<3.5?-.024:.024,-.012,0.);a=aP.z*(aJ<3.5?1.:.72);}p=rx(p,c,a);mat3 r=mat3(modelMatrix)*mat3(instanceMatrix);vN=r*rx(aN,vec3(0.),a);vG=r*rx(aG,vec3(0.),a);
     vec4 w=modelMatrix*instanceMatrix*vec4(p,1.);vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
         fragmentShader: `/*@glsl foe.frag*/`,
       });
@@ -827,22 +827,27 @@ const foes = new (class {
     const P = [],
       M = [],
       J = [],
+      FC = { N: [], G: [], E: [] },
       m4 = new THREE.Matrix4(),
       e = new THREE.Euler(),
       q = new THREE.Quaternion(),
       v = new V3(),
       one = new V3(1, 1, 1);
-    let j = 0;
+    let j = 0,
+      pn = 0;
     const add = (g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
       if (g.index) g = g.toNonIndexed();
+      const p0 = P.length,
+        tn = facet.tone(++pn);
       m4.compose(new V3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), one);
       const a = g.attributes.position;
       for (let i = 0; i < a.count; i++) {
         v.fromBufferAttribute(a, i).applyMatrix4(m4);
         P.push(v.x, v.y, v.z);
-        M.push(m);
+        M.push(m + tn);
         J.push(j);
       }
+      facet.add(P.slice(p0), FC);
     };
     build(
       add,
@@ -853,6 +858,7 @@ const foes = new (class {
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
     g.setAttribute('aJ', new THREE.Float32BufferAttribute(J, 1));
+    facet.set(g, FC);
     for (const [k, s] of [
       ['aP', 4],
       ['aQ', 3],

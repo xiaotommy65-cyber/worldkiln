@@ -10,6 +10,7 @@ const ship = new (class {
     const P = [],
       M = [],
       BN = [],
+      FC = { N: [], G: [], E: [] },
       m4 = new THREE.Matrix4(),
       e = new THREE.Euler(),
       q = new THREE.Quaternion(),
@@ -18,16 +19,20 @@ const ship = new (class {
         s => () =>
           (s = (s * 16807) % 2147483647) / 2147483647
       )(4242);
+    let pn = 0;
     const add = (g, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
       if (g.index) g = g.toNonIndexed();
+      const p0 = P.length,
+        tn = facet.tone(++pn);
       m4.compose(new V3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), new V3(sx, sy, sz));
       const a = g.attributes.position;
       for (let i = 0; i < a.count; i++) {
         v.fromBufferAttribute(a, i).applyMatrix4(m4);
         P.push(v.x, v.y, v.z);
-        M.push(mat);
+        M.push(mat + tn);
         BN.push(bn);
       }
+      facet.add(P.slice(p0), FC);
     };
     const box = new THREE.BoxGeometry(1, 1, 1),
       cyl = (a, b, h, n = 12, o = false) => new THREE.CylinderGeometry(a, b, h, n, 1, o),
@@ -40,7 +45,7 @@ const ship = new (class {
     add(new THREE.TorusGeometry(0.0525, 0.0034, 6, 40), 2, 0, 0, 0.045); // 環形窯爐
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * TAU;
-      add(box, i % 4 ? 0 : 1, Math.cos(a) * 0.0755, Math.sin(a) * 0.0755, 0.045, 0, 0, a, 0.007, 0.01, 0.026);
+      add(box, i % 4 ? 9 : 1, Math.cos(a) * 0.0755, Math.sin(a) * 0.0755, 0.045, 0, 0, a, 0.007, 0.01, 0.026);
     }
     for (let i = 0; i < 4; i++) {
       const a = i * H + H / 2;
@@ -51,10 +56,10 @@ const ship = new (class {
       const k = s > 0 ? 1 : 0;
       bn = 2 + k;
       add(box, 0, s * 0.021, 0, -0.012, 0, s * 0.1, 0, 0.03, 0.014, 0.05);
-      add(box, 0, s * 0.0285, 0, -0.098, 0, -s * 0.03, 0, 0.0095, 0.018, 0.15);
+      add(box, 9, s * 0.0285, 0, -0.098, 0, -s * 0.03, 0, 0.0095, 0.018, 0.15); // 9 號是拋光金屬
       add(box, 1, s * 0.0285, 0.0105, -0.1, 0, -s * 0.03, 0, 0.0065, 0.004, 0.13);
       add(box, 2, s * 0.0225, 0, -0.11, 0, -s * 0.03, 0, 0.0022, 0.006, 0.11);
-      add(new THREE.ConeGeometry(0.0085, 0.04, 6), 0, s * 0.0262, 0, -0.192, -H);
+      add(new THREE.ConeGeometry(0.0085, 0.04, 6), 9, s * 0.0262, 0, -0.192, -H);
       add(new THREE.OctahedronGeometry(0.0052), 2, s * 0.0225, 0, -0.176);
       bn = 4 + k;
       add(box, 0, s * 0.093, -0.002, 0.055, 0, 0, 0, 0.024, 0.022, 0.082);
@@ -123,6 +128,7 @@ const ship = new (class {
     g.setAttribute('aB', new THREE.Float32BufferAttribute(BN, 1));
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
+    facet.set(g, FC);
     this.u = {
       uSunW: { value: SUN },
       uSunC: { value: new V3(1, 1, 1) },
@@ -152,7 +158,7 @@ const ship = new (class {
       new THREE.ShaderMaterial({
         uniforms: this.u,
         side: THREE.DoubleSide,
-        vertexShader: `attribute float aM,aB;uniform mat4 uB[32];uniform float uEdge;uniform mat4 uShM;varying float vM,vB;varying vec3 vO,vW,vS;void main(){vM=aM;vB=aB;vO=position;vec3 p=position;if(aM>7.5)p.y=-.019+(p.y+.019)*uEdge;vec4 l=uB[int(aB+.5)]*vec4(p,1.);vS=(uShM*l).xyz;vec4 w=modelMatrix*l;vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
+        vertexShader: `attribute float aM,aB;attribute vec3 aN,aG;attribute vec4 aE;uniform mat4 uB[32];uniform float uEdge;uniform mat4 uShM;varying float vM,vB;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;void main(){vM=aM;vB=aB;vO=position;vE=aE;mat3 r=mat3(modelMatrix)*mat3(uB[int(aB+.5)]);vN=r*aN;vG=r*aG;vec3 p=position;if(aM>7.5&&aM<8.5)p.y=-.019+(p.y+.019)*uEdge;vec4 l=uB[int(aB+.5)]*vec4(p,1.);vS=(uShM*l).xyz;vec4 w=modelMatrix*l;vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
         fragmentShader: `/*@glsl ship.frag*/`,
       }),
     );
@@ -244,7 +250,7 @@ const ship = new (class {
           new THREE.ShaderMaterial({
             uniforms: this.u,
             side: THREE.DoubleSide,
-            vertexShader: `attribute float aM,aB;uniform mat4 uB[32],uShM;uniform float uEdge;void main(){vec3 p=position;if(aM>7.5)p=vec3(9.);gl_Position=uShM*uB[int(aB+.5)]*vec4(p,1.);}`,
+            vertexShader: `attribute float aM,aB;uniform mat4 uB[32],uShM;uniform float uEdge;void main(){vec3 p=position;if(aM>7.5&&aM<8.5)p=vec3(9.);gl_Position=uShM*uB[int(aB+.5)]*vec4(p,1.);}`,
             fragmentShader: `void main(){gl_FragColor=vec4(1.-gl_FragCoord.z);}`,
           }),
         );
