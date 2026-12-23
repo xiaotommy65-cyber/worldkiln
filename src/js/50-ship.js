@@ -58,9 +58,9 @@ const ship=new class{
   const y=X.yaw.x,p=X.pit.x,u=clamp(X.surge.x,-1.5,1.5),v=clamp(X.side.x,-1.5,1.5),wx=R.wx||0,wy=R.wy||0,nw=Math.min(1,camera.aspect/1.2);
   this.off.set(lerp(sx,mx,e)+(y*.075+v*.09+wx*.24)*nw+Math.sin(t*.7)*.0025,lerp(-.168-c*.012,lerp(-.135,-.215,this.fly),e)-p*.045+wy*.17-W.coil*.045+W.turn*.05+Math.sin(t*1.1)*lerp(.002,.004,e)+spin*.045,-1.05-this.th*.05-u*.055*I-W.dash*.05+W.coil*.12).multiplyScalar(this.rs);
   this.g.position.copy(camera.position).add(this.off.applyQuaternion(q));
-  // 姿態：傾身（lean）比實際轉向（yaw）早到；側閃的桶滾、躍遷掉頭與失控的翻滾疊在最外層
+  // 姿態：傾身（lean）比實際轉向（yaw）早到；側閃的桶滾與失控的翻滾疊在最外層。機頭一律朝前，切換第一人稱時方向才會一致
   const sh=X.shake.x,st=W.stun,rol=(y*.24+X.lean.x*.46-v*.30)*lerp(1,.62,e)-sx*.5*(1-e)+(this.mech?1:-1)*spin*.35+X.roll*(1-e)*(1-cockpit.k)+(R.wr||0)+sh*.25+st*Math.sin(t*3.1)*.7;
-  this.g.quaternion.copy(q).multiply(this.dq.setFromEuler(this.eu.set(lerp(.05+c*.1+ny*.13*c,.03+ny*.05,e)-p*.20+wy*.22-u*.10*(1-e)+st*Math.sin(t*2.3)*.5,lerp(sx*1.9-nx*.2,.34*c+mx*.9-nx*.08,e)-y*.24-wx*.30+X.flip*PI*(1-e)*(1-cockpit.k)+st*Math.sin(t*1.7+1)*.6,rol,'YXZ')));
+  this.g.quaternion.copy(q).multiply(this.dq.setFromEuler(this.eu.set(lerp(.05+c*.1+ny*.13*c,.03+ny*.05,e)-p*.20+wy*.22-u*.10*(1-e)+st*Math.sin(t*2.3)*.5,lerp(sx*1.9-nx*.2,.34*c+mx*.9-nx*.08,e)-y*.24-wx*.30+st*Math.sin(t*1.7+1)*.6,rol,'YXZ')));
   let S=s*lerp(1,lerp(1.04,.84,this.fly),e);this.rd=rd;cockpit.update(rd);
   // 第一人稱：把機體往鏡頭拉，直到眼睛的位置和鏡頭重合；靠近時藏起外殼，改由座艙那一層畫
   if(cockpit.k>0){const f=sstep(0,.7,cockpit.k);S=lerp(S,this.rs,f);this.g.quaternion.slerp(q,f*.72);const E=this._h.copy(cockpit.at()).multiplyScalar(S).applyQuaternion(this.g.quaternion);this.g.position.lerp(E.negate().add(camera.position),f);this.hull.visible=this.flame.visible=cockpit.k<.62}

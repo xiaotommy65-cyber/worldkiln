@@ -1,5 +1,5 @@
 /* ───────────── 輸入 ───────────── */
-const input={x:0,y:0,nx:0,ny:0,sx:0,sy:0,lx:0,ly:0,down:false,look:false,over:false,touch:false,cd:0,fingers:new Set(),multi:false,pend:0,keys:{}};
+const input={x:0,y:0,nx:0,ny:0,sx:0,sy:0,lx:0,ly:0,down:false,look:false,still:false,over:false,touch:false,cd:0,fingers:new Set(),multi:false,pend:0,keys:{}};
 // 連按、輕點、甩動都用 e.timeStamp 計時：畫面卡一下時，事件會晚點才輪到處理，用當下時間會把按鍵間隔算長
 const TAP=280,_tap={k:'',t:0};
 const _ray={o:new V3(),d:new V3()};
@@ -10,8 +10,8 @@ function pick(x,y){if(!univ.focus)return null;const{o,d}=ray(x,y),b=o.dot(d),c=o
 function ground(o,d){const r=o.length(),u=o.clone().divideScalar(r),s=d.dot(u),t=d.clone().addScaledVector(u,-s),l=t.length(),lim=input.touch?.46:.2;if(r<=1||r>1.9||l<.05)return null;const H=Math.acos(1/r),e=Math.asin(clamp(s,-1,1))+H;if(e>lim)return null;const a=H*lerp(.9,.55,clamp(e/lim,0,1));return u.multiplyScalar(Math.cos(a)).addScaledVector(t.divideScalar(l),Math.sin(a)).normalize()}
 function hitAt(x,y){const h=pick(x,y);if(h||rig.mode!=='flight'||!univ.focus)return h;const{o,d}=ray(x,y);return ground(o,d)}
 function setPos(e){input.x=e.clientX;input.y=e.clientY;input.nx=e.clientX/innerWidth*2-1;input.ny=1-e.clientY/innerHeight*2}
-// 自由飛行的轉向：右鍵拖曳、雙指拖曳；附近沒有星球時單指拖曳也可以
-function steer(e,k=1){if(rig.mode!=='flight')return;input.sx=clamp(input.sx-(e.clientX-input.lx)*.02*k,-3,3);input.sy=clamp(input.sy-(e.clientY-input.ly)*.02*k,-3,3)}
+// 自由飛行的轉向：右鍵拖曳、雙指拖曳、單指拖曳。和環繞星球時一樣，景物跟著手走：往右拖，景物往右、機頭往左
+function steer(e,k=1){if(rig.mode!=='flight')return;input.sx=clamp(input.sx+(e.clientX-input.lx)*.02*k,-3,3);input.sy=clamp(input.sy+(e.clientY-input.ly)*.02*k,-3,3)}
 // 準心在哪裡：觸控時是星球中央（直向手機的星球比螢幕中央高 ui.lift），滑鼠時是游標
 const mid=()=>[innerWidth/2,innerHeight/2-ui.lift],aimAt=()=>input.touch&&(!input.down||input.aim)?mid():[input.x,input.y];
 // 手機震動：動態效果關掉時不震
@@ -24,11 +24,11 @@ canvas.addEventListener('pointerdown',e=>{sfx.unlock();setPos(e);input.lx=e.clie
  else if(e.button===0){input.touch=false;press()}else if(e.button===2)input.look=true});
 canvas.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&!input.multi&&rig.mode==='flight'){if(!input.fingers.has(e.pointerId))return;input.drag+=Math.abs(e.clientX-input.lx)+Math.abs(e.clientY-input.ly);if(input.drag>10)steer(e);input.lx=e.clientX;input.ly=e.clientY;return}
  if(e.pointerType==='touch'&&input.multi){if(e.pointerId===input.lead){if(input.re)input.re=false;else steer(e);input.lx=e.clientX;input.ly=e.clientY}return}
- if(input.look||(e.pointerType==='touch'&&!univ.focus))steer(e);input.lx=e.clientX;input.ly=e.clientY;const c=e.getCoalescedEvents?.();setPos(c?.length?c[c.length-1]:e);input.over=e.pointerType!=='touch'});
+ if(!input.look)input.still=false;if(input.look||(e.pointerType==='touch'&&!univ.focus))steer(e);input.lx=e.clientX;input.ly=e.clientY;const c=e.getCoalescedEvents?.();setPos(c?.length?c[c.length-1]:e);input.over=e.pointerType!=='touch'});
 const release=e=>{if(e.pointerType==='touch'){if(!input.fingers.has(e.pointerId))return;input.fingers.delete(e.pointerId);if(input.multi&&input.fingers.size===1&&input.lead===e.pointerId){input.lead=[...input.fingers][0];input.re=true} // 雙指放開一指：剩下那指接手轉向
   if(input.pend){clearTimeout(input.pend);input.pend=0;if(e.type==='pointerup'&&!input.multi){press();fire();input.down=false}}
   else if(rig.mode==='flight'&&!input.multi&&e.type==='pointerup'&&input.drag<=10&&e.timeStamp-input.at<350&&!input.aim){press();fire();setTimeout(()=>{if(!input.aim)input.down=false},game.weapon?0:280);return}
-  if(!input.fingers.size)input.multi=false;if(!input.aim)input.down=false}else{if(e.type!=='pointerup'||e.button===0)input.down=false;if(e.type!=='pointerup'||e.button===2)input.look=false}};
+  if(!input.fingers.size)input.multi=false;if(!input.aim)input.down=false}else{if(e.type!=='pointerup'||e.button===0)input.down=false;if(e.type!=='pointerup'||e.button===2){if(input.look)input.still=true;input.look=false}}}; // still：拖完放開後，滑鼠再動之前不要跟著游標轉，否則機頭會被拉回去
 addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',()=>{input.down=input.look=input.wb=false;input.keys={}});
 canvas.addEventListener('pointerleave',()=>input.over=false);canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{if(rig.mode==='flight'){e.preventDefault();rig.hold=clamp(Math.round(rig.hold*10-Math.sign(e.deltaY))/10,0,1);flight.rest=!rig.hold;hud.nav(true)}},{passive:false});

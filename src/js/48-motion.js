@@ -8,8 +8,8 @@ function sprung(s,to,dt,k=1){if(dt<=0)return s.x;const w=TAU*s.f*k/Math.sqrt(TUN
 
 const motion={kit:{spring,sprung}, // 測試用
  yaw:spring(1.7,.5),pit:spring(1.9,.55),lean:spring(2.1,.62),trail:spring(1.2,.4),surge:spring(1.5,.34),side:spring(1.7,.42),ring:spring(.9,.55),fork:spring(3,.5),flare:spring(2.2,.42),sweep:spring(2.4,.6),shake:spring(5,.18),
- door:[spring(3.4,.62),spring(3.4,.62)],hold:[0,0],spin:0,ang:0,pf:0,ps:0,act:null,roll:0,flip:0,
- // 各種姿勢目前佔多少（0–1）。dash 衝刺 brake 急煞 dodge 側閃 hit 受擊 stun 失控 coil 躍遷蓄力 warp 躍遷中 turn 掉頭減速
+ door:[spring(3.4,.62),spring(3.4,.62)],hold:[0,0],spin:0,ang:0,pf:0,ps:0,act:null,roll:0,
+ // 各種姿勢目前佔多少（0–1）。dash 衝刺 brake 急煞 dodge 側閃 hit 受擊 stun 失控 coil 躍遷蓄力 warp 躍遷中 turn 躍遷後半段減速
  w:{dash:0,brake:0,dodge:0,hit:0,stun:0,coil:0,warp:0,turn:0},sd:1,
  LEN:{dash:.75,brake:.8,dodge:.62,hit:.4},
  play(id,side=1){this.act={id,t:0,T:this.LEN[id]};this.sd=side;if(id==='hit'){this.shake.v+=side*9;mecha.jolt(.7*side)}},
@@ -28,7 +28,7 @@ const motion={kit:{spring,sprung}, // 測試用
   const want=(ship.th>.2?ship.th*1.6:0)+ship.ch*5+W.dash*7+W.coil*9+W.warp*3;this.spin+=(want-this.spin)*go(want>this.spin?4:1.1);
   if(this.spin>.25){this.ang=(this.ang+this.spin*rd)%(PI/2);this.ring.x=this.ang;this.ring.v=this.spin}else{this.spin=want>.25?this.spin:0;if(this.ang||this.ring.x){const g=this.ang>.35?PI/2:0;sprung(this.ring,g,rd);if(Math.abs(this.ring.x-g)<2e-3&&Math.abs(this.ring.v)<.02)this.ring.x=this.ring.v=this.ang=0}}
   // 桶滾：星艦側閃時繞著自己轉一圈，機甲只側身
-  this.roll=this.act?.id==='dodge'?-this.sd*TAU*sstep(0,1,Math.min(1,a.t/(a.T*.86))):0;this.flip=W.turn},
+  this.roll=this.act?.id==='dodge'?-this.sd*TAU*sstep(0,1,Math.min(1,a.t/(a.T*.86))):0;},
  // 艦上零件的局部動作：i 是骨頭編號，回傳是否需要轉動
  part(i,E,C){const s=i%2?1:-1,W=this.w;switch(i){
   case 1:C.set(0,0,.045);E.set(0,0,this.ring.x);return this.ring.x!==0;

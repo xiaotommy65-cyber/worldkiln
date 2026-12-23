@@ -9,7 +9,7 @@ const flight={bank:0,burn:0,held:0,goal:null,mark:null,gx:false,PUSH:2.6,dcd:0,s
  CRUISE:.6,
  begin(){const R=rig;R.vel.set(0,0,0);R.yaw=R.pit=R.roll=R.nf=R.ns=this.k=0;R.cy=0;R.hold=this.CRUISE;this.rest=false;this.burn=this.held=0;this.goal=null;this.gx=true},
  // 滑鼠離畫面中央越遠轉越快；中間留一塊不動的區域，方便瞄準
- mouse(){if(input.touch||!input.over||input.look)return[0,0];const d=(v,z)=>Math.abs(v)<z?0:(Math.abs(v)-z)/(1-z)*Math.sign(v);return[-d(input.nx,.16)*this.k,d(input.ny,.18)*this.k*.8]},
+ mouse(){if(input.look||input.still)this.k=0;if(input.touch||!input.over||input.look||input.still)return[0,0];const d=(v,z)=>Math.abs(v)<z?0:(Math.abs(v)-z)/(1-z)*Math.sign(v);return[-d(input.nx,.16)*this.k,d(input.ny,.18)*this.k*.8]},
  boost(){return!!input.keys.shift||input.boost||!!input.wb},
  // 推進要去哪：準心（滑鼠時是游標）附近最近的一顆；附近沒有就去標示中的目的地。貼地時一定要自己指向天空，才不會掃射到一半被帶走
  seek(f,h){const n=univ.near,skip=n&&n.d<4*n.p.R?n.p:null,cur=!input.touch&&input.over?ray(input.x,input.y).d.clone():f,T=univ.target,ok=t=>t&&t!==skip&&t!==univ.focus&&t.id!==univ.star.id;if(h<.35&&cur.dot(this.up)<.12)return null;let best=null,b=.30;for(const t of new Set([...univ.planets,...univ.nearStars.slice(0,5).map(x=>x.s),...belt.spot?[belt.spot]:[],...T?[T]:[]])){if(!ok(t))continue;const v=this.way(t),a=Math.min(v.angleTo(cur),v.angleTo(f)+.06)-(t===T?.08:0);if(a<b){b=a;best=t}}return best||(h>.35&&ok(T)?T:null)},
