@@ -74,6 +74,11 @@ kbd{font:17px/1 var(--num);opacity:.62}
 /* 飛行準心：細線加深色描邊，亮地面和黑太空都看得到；對到地面時變亮 */
 #sight{left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;stroke:var(--bone);stroke-width:1.6;opacity:.55;will-change:transform;transition:opacity .15s}#sight circle{fill:var(--bone);stroke:none}#sight.hot{opacity:1}body.over #sight,body.warp #sight{visibility:hidden}
 
+/* 對戰標示：鎖定框、方向箭頭、護盾弧。細線加深色描邊，不發光；橘色只在對方要開火時出現 */
+#foe{inset:0;z-index:3}#foe svg{position:absolute;left:0;top:0;fill:none;stroke:var(--bone);stroke-width:2;overflow:visible;will-change:transform;filter:drop-shadow(0 0 1.500px #000)}#foe svg path,#foe svg circle{vector-effect:non-scaling-stroke}#foe .far{width:28px;height:28px;fill:var(--bone);stroke:#0b0f11;stroke-width:1}
+#flk .w{display:none;stroke-dasharray:1 2}#flk .h{stroke-width:4;stroke-linecap:butt}#foe .hot{stroke:#ff8a5c}#foe .far.hot{fill:#ff8a5c;stroke:#0b0f11}#flk.hot .w{display:block;animation:aimed .8s linear}@keyframes aimed{from{transform:scale(1.700);opacity:.2}to{transform:none;opacity:1}}
+#shd{width:120px;height:120px;stroke-linecap:butt}#shd .t{stroke-width:6;stroke:rgba(11,15,17,.55)}#shd .v{stroke-width:3.500}#cmb{position:absolute;left:0;top:0;font:26px/28px var(--num);color:var(--bone);text-shadow:var(--sh);will-change:transform}
+
 /* 變形：平時一顆鍵，機甲形態才多出斬擊 */
 #bMech,#nb #bView{border:0 solid;border-image:var(--kg) 26 fill/13px}body.mech #bMech{color:#ff8a5c}#nb #bSlash{display:none;border:0 solid;border-image:var(--kg) 26 fill/13px}body.mech:not(.void) #nb #bSlash{display:flex}#nb #bMech span,#nb #bSlash span{display:inline}
 

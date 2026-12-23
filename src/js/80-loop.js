@@ -19,14 +19,15 @@ function advance(rd){
 U.uTime.value=game.t;clock+=rd;ruin.update(dt,rd);if(game.time)shutter.update(rd);univ.update(dt,rd);
  if(univ.focus)world.rotation.set(0,univ.focus.rot,univ.focus.tilt,'ZYX');U.uCloudRot.value-=dt*.0016;world.updateMatrixWorld(true);
  world.getWorldQuaternion(_q).invert();U.uSun.value.copy(SUN).applyQuaternion(_q);U.uCam.value.copy(camera.position).applyQuaternion(_q);
- if(input.down&&game.weapon&&game.time){input.cd-=dt;if(input.cd<=0){fire();input.cd=WEAPONS[game.weapon].hold/TUNE.rate}}
+ foes.update(dt,rd);if(input.down&&game.weapon&&game.time){input.cd-=dt;if(input.cd<=0){fire();input.cd=WEAPONS[game.weapon].hold/TUNE.rate}}
  laser.update(dt,rd);for(let i=entities.length-1;i>=0;i--)if(entities[i](dt,rd)===false)entities.splice(i,1);
  missiles.update(dt);pinch.update(rd);rocks.update(dt);parts.update(dt);scars.cool(dt*TUNE.cool);surf.sync(dt);fx.update(dt,rd);
  const target=sstep(82,6,game.integrity);U.uFrac.value+=(target-U.uFrac.value)*(1-Math.exp(-rd*3));
- const fly=rig.mode==='flight',sight=input.touch&&(stick.sight>0&&rig.mode==='orbit'||fly),h=game.mode!=='play'?null:sight?hitAt(...mid()):input.over&&!input.touch?hitAt(input.x,input.y):null;aim.tick(rd,fly,h);reticle.visible=!!h;if(h){reticle.position.copy(h).multiplyScalar(1.02);reticle.lookAt(h.clone().multiplyScalar(3));reticle.scale.setScalar(WEAPONS[game.weapon].ret*(input.down?.85:1)*(fly?clamp(camera.position.distanceTo(h)*.5,.2,1):1));reticle.material.uniforms.uA.value=laser.on?.25:1}
+ const fly=rig.mode==='flight',sight=input.touch&&(stick.sight>0&&rig.mode==='orbit'||fly),h=game.mode!=='play'||foes.lock?null:sight?hitAt(...mid()):input.over&&!input.touch?hitAt(input.x,input.y):null;aim.tick(rd,fly,h||foes.lock);reticle.visible=!!h&&!(fly&&flight.low>.6);if(h){reticle.position.copy(h).multiplyScalar(1.02);reticle.lookAt(h.clone().multiplyScalar(3));reticle.scale.setScalar(WEAPONS[game.weapon].ret*(input.down?.85:1)*(fly?clamp(camera.position.distanceTo(h)*.5,.2,1):1));reticle.material.uniforms.uA.value=laser.on?.25:1}
 }
 function frame(now){requestAnimationFrame(frame);const c0=performance.now(),raw=(now-last)/1000,rd=clamp(raw,0,.05);last=now;if(gpu.lost)return;if(perf.due){perf.due=false;resize()}if(!WORLDKILN.hold)advance(rd);
- shakeCam.copy(camera);ui.view(shakeCam,rd);bay.update(shakeCam,rd);const a=fx.shake*fx.shake*(CALM?.008:.034)*TUNE.shake,t=clock*38;if(a>1e-5){shakeCam.translateX(a*(Math.sin(t*1.1)+Math.sin(t*2.3+1)*.6));shakeCam.translateY(a*(Math.sin(t*1.3+2)+Math.sin(t*2.9)*.6));shakeCam.rotateZ(a*.35*Math.sin(t*.9+4))}shakeCam.updateMatrixWorld();
+ shakeCam.copy(camera);ui.view(shakeCam,rd);bay.update(shakeCam,rd);const a=fx.shake*fx.shake*(CALM?.008:.034)*TUNE.shake,t=clock*38;if(a>1e-5){const k=Math.min(1,ship.rs),sx=a*(Math.sin(t*1.1)+Math.sin(t*2.3+1)*.6),sy=a*(Math.sin(t*1.3+2)+Math.sin(t*2.9)*.6);shakeCam.translateX(sx*k);shakeCam.translateY(sy*k);shakeCam.rotateX(sy*.22*(1-k));shakeCam.rotateY(-sx*.22*(1-k)); // 平移隨艦體大小縮小，低空才不會把艦體震出畫面；少掉的份量改用轉動
+  shakeCam.rotateZ(a*.35*Math.sin(t*.9+4))}shakeCam.updateMatrixWorld();
  const C=post.comp.uniforms;C.uFlash.value.copy(fx.flash);C.uCA.value=fx.ca;C.uTime.value=clock%10;C.uBloom.value=.55*TUNE.bloom;C.uExpo.value=TUNE.expo;C.uSharp.value=lerp(.55,.16,sstep(.5,1,scale));{const L=univ.focus?LOOKS[univ.focus.type]:NOLOOK,g=C.uGrade.value,k=.06;g.x+=(L.con-g.x)*k;g.y+=(L.sat-g.y)*k}
  hud.tick(rd);shutter.draw();if(map.on)return; // 星圖是蓋滿畫面的不透明 2D 畫布，底下的 3D 不必畫
  post.render(scene,shakeCam);perf.tick(raw,performance.now()-c0);bench.tick(raw*1000,performance.now()-c0)}

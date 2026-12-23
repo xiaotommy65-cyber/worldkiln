@@ -30,7 +30,7 @@ const release=e=>{if(e.pointerType==='touch'){if(!input.fingers.has(e.pointerId)
 addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',()=>{input.down=input.look=false;input.keys={}});
 canvas.addEventListener('pointerleave',()=>input.over=false);canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{if(rig.mode==='flight'){e.preventDefault();rig.hold=clamp(Math.round(rig.hold*10-Math.sign(e.deltaY))/10,0,1);flight.rest=!rig.hold;hud.nav(true)}},{passive:false});
-function fire(){if(blade.act||rig.mode==='warp'||ship.stun>0)return;if(game.mode==='void'&&game.weapon&&rig.mode==='flight'){hud.tip('附近沒有星球，這裡只有光束打得到東西');return}if(game.mode!=='play'||!game.weapon)return;const h=hitAt(input.x,input.y);if(h){store.shot(WEAPONS[game.weapon].id);WEAPONS[game.weapon].fire(toLocal(h))}}
+function fire(){if(blade.act||rig.mode==='warp'||ship.stun>0)return;if(game.mode==='void'&&game.weapon&&rig.mode==='flight'){hud.tip('附近沒有星球，這裡只有光束打得到東西');return}if(game.mode!=='play'||!game.weapon)return;const f=foes.find(input.x,input.y),h=f?f.w:hitAt(input.x,input.y);if(h){const n=toLocal(h);if(f)n.foe=f;store.shot(WEAPONS[game.weapon].id);WEAPONS[game.weapon].fire(n)}}
 addEventListener('keyup',e=>{delete input.keys[e.key.toLowerCase()]});
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(ui.on){if(k==='b'&&!e.repeat)ui.close();return}if(ui.title)return;if(map.on){if(k==='escape'||k==='g')map.open(false);else if(k==='j')hud.jump();return}
  input.keys[k]=true;if(k.startsWith('arrow'))e.preventDefault();if(e.repeat)return;sfx.unlock();

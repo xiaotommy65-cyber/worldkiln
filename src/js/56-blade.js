@@ -10,11 +10,19 @@ HIT.slash={fx:{sparks:120,fire:22,smoke:14,debris:34,land:10,v:1.6,s:1.1,glow:.2
 const blade={act:null,k:0,rush:0,cut:0,n:new V3(0,0,1),_w:new V3(),_m:new THREE.Matrix4(),_q:new THREE.Quaternion(),
  STEP:[{a:-.62,h:.62,base:2.1,r:.026},{a:PI+.62,h:.62,base:2.1,r:.026},{a:-.05,h:.98,base:2.8,r:.034}],
  ready(){return ship.mech&&ship.m>=1&&game.mode==='play'&&(rig.mode==='orbit'||rig.mode==='flight'&&univ.focus&&camera.position.length()<2.2)&&!ship.stun&&game.time>0},
- go(){if(this.act){if(this.act.c<2)this.act.more=true;return true}if(!this.ready())return false;const[x,y]=aimAt(),h=hitAt(x,y)||camera.position.clone().normalize();input.down=false;
+ go(){if(this.act){if(this.act.c<2)this.act.more=true;return true}const f=foes.find(...aimAt(),1.6);if(f&&ship.mech&&ship.m>=1&&game.mode==='play'&&!ship.stun&&game.time>0&&(rig.mode==='orbit'||rig.mode==='flight')){input.down=false;this.hunt(f,0);entities.push(dt=>this.chase(dt));return true}if(!this.ready())return false;const[x,y]=aimAt(),h=hitAt(x,y)||camera.position.clone().normalize();input.down=false;
   this.n=toLocal(h);this.stroke(0);entities.push(dt=>this.step(dt));return true},
  stroke(c){const S=this.STEP[c],w=toWorld(this.n),[cr,cu]=camAxes(),e=cr.multiplyScalar(Math.cos(S.a)).addScaledVector(cu,Math.sin(S.a));e.addScaledVector(w,-e.dot(w)).normalize();const E1=toLocal(e);
   this.act={c,S,t:0,E1,E2:new V3().crossVectors(this.n,E1).normalize(),f:-S.h,R:{area:0,deep:0,kill:0},in:c?.24:.44,sw:c===2?.19:.14,more:false,hit:false};store.shot('blade');if(!c){ship.kick(.8);whoosh()}},
  at(f,o=new V3()){const A=this.act;return o.copy(this.n).multiplyScalar(Math.cos(f)).addScaledVector(A.E1,Math.sin(f)).addScaledVector(A.E2,.7*(1-Math.cos(f))).normalize()},
+ /* 斬敵：衝到敵人面前揮刀，連按就接著砍下一架；衝刺期間打不到你 */
+ T:new V3(),
+ hunt(f,c){const S=this.STEP[c];this.act={foe:f,c,S,t:0,in:c?.20:.30,sw:.15,more:false,hit:false};this.far=true;this.T.copy(f.w);store.shot('blade');flight.inv=Math.max(flight.inv,.6);ship.kick(.7);if(!c)whoosh()},
+ chase(dt){const A=this.act;if(!A)return false;if(game.mode!=='play'||rig.mode==='warp'||ship.stun>0)return this.end();A.t+=dt;const x=A.t-A.in;if(foes.live(A.foe))this.T.copy(A.foe.w);flight.inv=Math.max(flight.inv,.12);
+  this.k=A.c?1:Math.max(this.k,Math.pow(clamp(A.t/A.in,0,1),2));this.rush=x<-.08?1:0;this.cut=x<-.12?0:x<0?1:x<A.sw+.16?2:0;if(x<0)return;
+  if(!A.hit){A.hit=true;const m=foes.cut,a=foes.a;m.position.copy(this.T).addScaledVector(this._w.subVectors(camera.position,this.T).normalize(),.08*a);m.quaternion.copy(camera.quaternion);m.rotateZ(A.S.a+(A.c===1?0:PI));m.scale.setScalar(.34*a);m.visible=true;foes.cutT=0;sfx.play('blade',{gain:1,rate:[1,1.12,.84][A.c],prio:true});buzz(A.c===2?[10,20,45]:18);fx.punch(.45,.06,.03,[.6,1,.95]);foes.boom(this.T,.30*a,A.c===2?300:180,0);foes.sparks(this.T,40,[1.6,3.4,3.1])}
+  if(A.more&&x>A.sw+.03){const n=foes.live(A.foe)&&A.foe.st!=='gone'?A.foe:foes.targets().sort((a,b)=>a.w.distanceTo(this.T)-b.w.distanceTo(this.T))[0];if(n){this.hunt(n,(A.c+1)%3);return}}
+  if(x>A.sw+.24)return this.end()},
  end(){this.act=null;this.cut=0;crescent.visible=false;return false},
  step(dt){const A=this.act,S=A.S,u=crescent.material.uniforms;if(game.mode!=='play'||rig.mode!=='orbit'&&rig.mode!=='flight')return this.end();A.t+=dt;const x=A.t-A.in;
   if(!A.c)this.k=Math.max(this.k,Math.pow(clamp(A.t/A.in,0,1),2.2));else this.k=1;this.rush=!A.c&&x<-.14?1:0;this.cut=x<-.2?0:x<0?1:x<A.sw+.2?2:0;
@@ -27,7 +35,8 @@ const blade={act:null,k:0,rush:0,cut:0,n:new V3(0,0,1),_w:new V3(),_m:new THREE.
   if(A.hit&&A.more&&x>A.sw+.06){this.stroke(A.c+1);return}
   if(x>A.sw+.36)return this.end()},
  // 把艦體從鏡頭旁的位置拉到星球面前；k 是拉過去的程度
- place(o,s){if(!this.act){this.rush=this.k>.12?.75:0;this.k=Math.max(0,this.k-this.dt/.5)}if(this.k<=0)return;const A=this.act,x=A?A.t-A.in:0,alt=Math.max(.05,camera.position.length()-1),k=A?this.k:this.k*this.k*(3-2*this.k),
+ place(o,s){if(this.act&&!this.act.foe)this.far=false;if(this.far){if(!this.act){this.rush=0;this.k=Math.max(0,this.k-this.dt/.42);if(!this.k)this.far=false}if(this.k<=0)return;const k=this.act?this.k:this.k*this.k*(3-2*this.k),a=foes.a,w=this._w.subVectors(camera.position,this.T).normalize(),y=new V3(0,1,0).applyQuaternion(camera.quaternion),x=y.clone().cross(w).normalize();this._q.setFromRotationMatrix(this._m.makeBasis(x,y.crossVectors(w,x),w));o.g.quaternion.slerp(this._q,k);o.g.position.lerp(w.multiplyScalar(.17*a).add(this.T).addScaledVector(x,.05*a),k);return}
+  if(!this.act){this.rush=this.k>.12?.75:0;this.k=Math.max(0,this.k-this.dt/.5)}if(this.k<=0)return;const A=this.act,x=A?A.t-A.in:0,alt=Math.max(.05,camera.position.length()-1),k=A?this.k:this.k*this.k*(3-2*this.k),
    f=A?(x<0?-A.S.h:lerp(-A.S.h,A.S.h,sstep(0,A.sw+.12,x)))*.55:this.f0||0;if(A)this.f0=f;const p=A?this.at(f,this._w):this._w.copy(this.n),w=toWorld(p),R=1+Math.min(.27,alt*.34),z=w.clone(),cu=new V3(0,1,0).applyQuaternion(camera.quaternion),X=cu.cross(z).normalize(),Y=new V3().crossVectors(z,X);
   this._q.setFromRotationMatrix(this._m.makeBasis(X,Y,z));o.g.quaternion.slerp(this._q,k);o.g.position.lerp(w.multiplyScalar(R).addScaledVector(Y,-.02),k);const l=o.g.position.length();if(l<R*.96)o.g.position.setLength(R*.96);o.g.scale.setScalar(lerp(s,Math.min(1.25,alt*.62),k));
   if(this.rush&&this.dt>0)for(let i=0;i<4;i++){const j=rvec(.02),g=o.g.position;parts.emit(K.MOTE,g.x+j.x,g.y+j.y,g.z+j.z,j.x*3,j.y*3,j.z*3,rnd(.2,.45),rnd(.008,.018),.5,2.1,2)}},dt:0};

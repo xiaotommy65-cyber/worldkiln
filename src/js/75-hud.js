@@ -1,7 +1,7 @@
 /* ───────────── HUD ───────────── */
 const fmt=n=>n>=1e8?(n/1e8).toFixed(3)+' 億':n>=1e4?(n/1e4).toLocaleString('zh-TW',{minimumFractionDigits:1,maximumFractionDigits:1})+' 萬':Math.round(n).toLocaleString('zh-TW');
 const hud={lastT:1,say:0,
- init(){this.bar();ui.init();stick.init();pwa.init();$('#gskip').onclick=()=>guide.go(99);$('#bNext').onclick=()=>this.jump();
+ init(){this.bar();ui.init();foes.init();stick.init();pwa.init();$('#gskip').onclick=()=>guide.go(99);$('#bNext').onclick=()=>this.jump();
   // 再按一次暫停或 2x 就回到原本的速度（直向手機只放得下這兩顆）
   document.querySelectorAll('#time [data-t]').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;this.time(t!==game.time?t:t?1:this.lastT||1)});
   $('#mute').onclick=()=>this.mute();$('#again').onclick=$('#bAgain').onclick=()=>rebuild();this.initNav();$('#bMech').onclick=()=>ship.morph();$('#bView').onclick=()=>cockpit.toggle();$('#bSlash').addEventListener('pointerdown',e=>{e.preventDefault();input.touch=e.pointerType==='touch';blade.go()});$('#bSlash').onclick=e=>{if(!e.detail)blade.go()};wheel.init();

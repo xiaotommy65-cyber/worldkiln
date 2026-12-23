@@ -15,6 +15,7 @@ if (fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') !== build()) { consol
 
 export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = false, root = ROOT, ...ctxOpt } = {}) {
   if (!query.includes('start=')) query += (query ? '&' : '?') + 'start=0'; // 預設跳過開始畫面與教學
+  if (!query.includes('foes=')) query += '&foes=0'; // 預設關掉會反擊的敵人，結果才可重現；測敵人時明寫 foes=1
   const server = http.createServer((q, r) => {
     const p = decodeURIComponent(q.url.split('?')[0]);
     if (p === '/favicon.ico') { r.writeHead(204); return r.end(); }

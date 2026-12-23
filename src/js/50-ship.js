@@ -58,7 +58,7 @@ const ship=new class{
   if(cockpit.k>0){const f=sstep(0,.7,cockpit.k);S=lerp(S,this.rs,f);this.g.quaternion.slerp(q,f*.72);const E=this._h.copy(cockpit.at()).multiplyScalar(S).applyQuaternion(this.g.quaternion);this.g.position.lerp(E.negate().add(camera.position),f);this.hull.visible=this.flame.visible=cockpit.k<.62}
   this.g.scale.setScalar(S);blade.dt=rd;blade.place(this,s);this.g.updateMatrixWorld(true);
   // 舉槍：開火中與開火後兩秒都對準目標
-  this.hot=input.down||this.ch>.25?2:Math.max(0,this.hot-rd);if(this.m>0){let h=null;if(rig.mode==='orbit'||rig.mode==='flight'){const[x,y]=aimAt();h=hitAt(x,y);if(!h){const r=ray(x,y);h=this._h.copy(r.o).addScaledVector(r.d,6)}}if(h)this._t.copy(h);else this._t.set(0,0,-6).applyQuaternion(q).add(camera.position);this._t.sub(this.on(12,0,0,0)).applyQuaternion(this._q.copy(this.g.quaternion).invert()).normalize();this.tgt.lerp(this._t,1-Math.exp(-rd*14)).normalize()}
+  this.hot=input.down||this.ch>.25?2:Math.max(0,this.hot-rd);if(this.m>0){let h=null;if(rig.mode==='orbit'||rig.mode==='flight'){const[x,y]=aimAt();h=foes.lock?foes.lock.w:hitAt(x,y);if(!h){const r=ray(x,y);h=this._h.copy(r.o).addScaledVector(r.d,6)}}if(h)this._t.copy(h);else this._t.set(0,0,-6).applyQuaternion(q).add(camera.position);this._t.sub(this.on(12,0,0,0)).applyQuaternion(this._q.copy(this.g.quaternion).invert()).normalize();this.tgt.lerp(this._t,1-Math.exp(-rd*14)).normalize()}
   mecha.pose(rd,{eye:cockpit.k,m:this.m,fly:Math.max(this.fly,blade.rush),t,tgt:this.tgt,aim:this.hot>0?1:0,kick:Math.max(this.ch,laser.pow*.3),cut:blade.cut});this.u.uEdge.value=mecha.edge;
   this.u.uCh.value=Math.max(this.ch,laser.pow);this.u.uTh.value=this.th*(1+W.dash*.5);this.u.uFt.value=this.m>=1?Math.max(this.th*.8*this.fly,W.dash*1.2,W.turn*1.1,W.dodge*.8,W.coil*.3):0}
 };
@@ -80,6 +80,9 @@ const laser={beam,arc,bez,on:false,pow:0,last:null,held:0,drill:0,core:null,bore
   if(!want&&this.on){this.on=false;this.last=null;this.snd?.stop(.18);this.snd=null}
   if(!this.on){this.drill=0;this.core=this.bore=null}
   this.pow=clamp(this.pow+(this.on?rd*9:-rd*5),0,1);beam.visible=this.pow>0;beamOut.visible=false;const L=U.uLB.value[0];if(!this.pow){L.set(0,0,0);return}
+  const F=this.on&&game.mode==='play'?foes.find(input.x,input.y,this.drill>.25?.6:1):null;
+  // 準心上有敵人就打敵人；正在鑽的洞先停著，敵人閃開後接著鑽
+  if(F){const A=ship.bow(),B=beam.material.uniforms,w=F.w,z=foes.a;this.end.copy(w);B.A.value.copy(A);B.B.value.copy(w);B.M.value.copy(A).add(w).multiplyScalar(.5);B.cA.value.set(1,.9,.7);B.cB.value.set(1,.4,.08);B.uP.value=this.pow*(1.05+.12*Math.sin(game.t*70));B.uW.value=.040*z/Math.max(.3*z,camera.position.distanceTo(w))*this.pow;L.set(0,0,0);this.last=null;if(dt>0){foes.hurt(F,dt*150);foes.sparks(w,Math.random()<dt*60?3:0);parts.emit(K.GLOW,w.x,w.y,w.z,0,0,0,.05,rnd(.07,.10)*z,2.6,1.2,.3);parts.emit(K.GLOW,A.x,A.y,A.z,0,0,0,.05,rnd(.05,.065)*ship.rs,2.2,1,.28)}return}
   let hit=this.on&&game.mode==='play'?hitAt(input.x,input.y):null;
   // 停在同一點：光束鎖定鑽點、逐漸聚焦，鑽穿地核後從背面射出；移開就重新開始
   if(hit&&dt>0){const w=this.core&&toWorld(this.core),still=w&&Math.hypot(input.x-this.sx,input.y-this.sy)<(this.drill>.25?26:8)&&w.dot(camera.position)>1.02;if(still)this.drill+=dt;else{this.core=toLocal(hit);this.drill=0;this.bore=null;this.sx=input.x;this.sy=input.y}if(this.drill>.25)hit=toWorld(this.core)}

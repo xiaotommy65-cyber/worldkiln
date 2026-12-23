@@ -13,7 +13,7 @@ function impact(n,h,axis){ // n：星球座標法線；axis：入射方向的切
  if(la){la.addScaledVector(n,-la.dot(n)).normalize()}
  const R=scars.stamp(n,{heat:1,...h.st,r:h.st.r*TUNE.crater,axis:la,k:la?h.st.k:1});
  h.waves.forEach(o=>fx.wave(n,o));fx.light(n,h.light);burst(w,{...h.fx,axis});fx.punch(...h.punch);
- const ice=surf.iced(n)?1.7:1;if(ice>1){store.s.iced++;R.area*=ice;R.deep*=ice;burst(w,{sparks:60,debris:16,smoke:6,v:1.2,s:1,col:[.7,1.6,2.4]});fx.wave(n,{d:.9,max:h.st.r*5,w:.02,c:[.5,1.6,2.4]})}damage(R,h.base*ice)}
+ foes.blast(w,h);const ice=surf.iced(n)?1.7:1;if(ice>1){store.s.iced++;R.area*=ice;R.deep*=ice;burst(w,{sparks:60,debris:16,smoke:6,v:1.2,s:1,col:[.7,1.6,2.4]});fx.wave(n,{d:.9,max:h.st.r*5,w:.02,c:[.5,1.6,2.4]})}damage(R,h.base*ice)}
 class Pool{constructor(make){this.make=make;this.idle=[]}get(){const o=this.idle.pop()||this.make();o.visible=true;return o}put(o){o.visible=false;this.idle.push(o)}}
 const camAxes=()=>{const e=camera.matrixWorld.elements;return[new V3(e[0],e[1],e[2]),new V3(e[4],e[5],e[6])]};
 const metal=(c,g)=>new THREE.ShaderMaterial({uniforms:{uSunW:{value:SUN},c:{value:new V3(...c)},g:{value:new V3(...g)}},vertexShader:`varying vec3 vN,vW;void main(){mat4 M=modelMatrix;
@@ -26,14 +26,15 @@ vec4 w=M*vec4(position,1.);vN=mat3(M)*normal;vW=w.xyz;gl_Position=projectionMatr
 /* 2 飛彈齊射：左右彈艙輪流離架，三次貝茲曲線先外翻、再從目標正上方俯衝，沿途追著自轉中的目標 */
 const missiles={list:[],m:new THREE.Matrix4(),q:new THREE.Quaternion(),up:new V3(0,1,0),sc:new V3(),d:new V3(),thump:0,
  mesh:new THREE.InstancedMesh(new THREE.CylinderGeometry(.0012,.0075,.05,8).translate(0,.01,0),metal([.55,.58,.56],[.25,.1,.02]),72),
- launch(n){for(let i=0;i<7&&this.list.length<72;i++)this.list.push({t:n.clone().addScaledVector(tangent(n),i?rnd(.05,.2):0).normalize(),side:i%2?1:-1,k:(i>>1)%3-1,p0:null,j:rvec(.22),T:-i*.085,d:rnd(.95,1.25),p:new V3(),l:new V3()});whoosh()},
+ launch(n){const F=foes.targets(n.foe);for(let i=0;i<7&&this.list.length<72;i++)this.list.push({f:F.length?n.foe?i<4?n.foe:F[i%F.length]:i%3===2?F[i%F.length]:null:null,fw:new V3(),t:n.clone().addScaledVector(tangent(n),i?rnd(.05,.2):0).normalize(),side:i%2?1:-1,k:(i>>1)%3-1,p0:null,j:rvec(.22),T:-i*.085,d:rnd(.95,1.25),p:new V3(),l:new V3()});whoosh()},
  lift(o){const s=ship.g.scale.x,Q3=ship.g.quaternion,v=(x,y,z)=>new V3(x,y,z).applyQuaternion(Q3);o.p0=ship.pod(o.side,o.k);o.p.copy(o.p0);o.l.copy(o.p0);
   o.c1=o.p0.clone().add(v(o.side*rnd(.25,.95),rnd(-.15,.7),-rnd(.35,.8)).multiplyScalar(s));if(o.c1.length()<1.25)o.c1.setLength(1.25)},
- update(dt){this.thump-=dt;const L=this.list;for(let i=L.length-1;i>=0;i--){const o=L[i];o.T+=dt;if(o.T<0)continue;if(!o.p0)this.lift(o);const x=o.x=Math.min(1,o.T/o.d),s=x*x*.6+x*.4,a=1-s,w=toWorld(o.t);
-   o.l.copy(o.p);const c2=w.clone().multiplyScalar(1.5).add(o.j);o.p.copy(o.p0).multiplyScalar(a*a*a).addScaledVector(o.c1,3*a*a*s).addScaledVector(c2,3*a*s*s).addScaledVector(w,s*s*s);
+ update(dt){this.thump-=dt;const L=this.list;for(let i=L.length-1;i>=0;i--){const o=L[i];o.T+=dt;if(o.T<0)continue;if(!o.p0)this.lift(o);const x=o.x=Math.min(1,o.T/o.d),s=x*x*.6+x*.4,a=1-s,w=o.f?foes.chase(o,o.fw.lengthSq()?o.fw:o.fw.copy(o.f.w)):toWorld(o.t);
+   o.l.copy(o.p);const c2=o.f?w.clone().addScaledVector(o.j,foes.a*2):w.clone().multiplyScalar(1.5).add(o.j);if(o.f&&!o.air){o.air=true;o.d*=.78;o.c1.lerp(o.p0,1-Math.max(.12,foes.a))}o.p.copy(o.p0).multiplyScalar(a*a*a).addScaledVector(o.c1,3*a*a*s).addScaledVector(c2,3*a*s*s).addScaledVector(w,s*s*s);
    const g=lerp(.4,1,sstep(0,.45,x)),c=Math.min(8,Math.ceil(o.p.distanceTo(o.l)/.028));for(let k=0;k<c;k++){const f=k/c,X=lerp(o.l.x,o.p.x,f),Y=lerp(o.l.y,o.p.y,f),Z=lerp(o.l.z,o.p.z,f);parts.emit(K.FIRE,X,Y,Z,rnd(-.03,.03),rnd(-.03,.03),rnd(-.03,.03),rnd(.14,.3),rnd(.012,.02)*g,3.4,1.9,.7);if(k%2)parts.emit(K.SMOKE,X,Y,Z,rnd(-.02,.02),rnd(-.02,.02),rnd(-.02,.02),rnd(.5,1.1),rnd(.012,.02)*g,.12,.115,.11)}
-   if(x>=1){L.splice(i,1);impact(o.t,HIT.missile);if(this.thump<=0){sfx.play('missile',{gain:rnd(.55,.8),pan:clamp(w.x*.6,-1,1)});this.thump=.07}}}
-  let k=0;for(const o of L){if(o.T<0||!o.p0)continue;this.d.subVectors(o.p,o.l);if(this.d.lengthSq()<1e-10)continue;this.q.setFromUnitVectors(this.up,this.d.normalize());this.m.compose(o.p,this.q,this.sc.setScalar(lerp(.4,1,sstep(0,.45,o.x))));this.mesh.setMatrixAt(k++,this.m)}
+   if(x>=1){L.splice(i,1);if(o.f)foes.boom(w,.17*foes.a,44,.55);else impact(o.t,HIT.missile);if(!L.length)break; // 這一發打爆星球時，崩解會把清單清空
+    if(this.thump<=0){sfx.play('missile',{gain:rnd(.55,.8),pan:clamp(w.x*.6,-1,1)});this.thump=.07}}}
+  let k=0;for(const o of L){if(o.T<0||!o.p0)continue;this.d.subVectors(o.p,o.l);if(this.d.lengthSq()<1e-10)continue;this.q.setFromUnitVectors(this.up,this.d.normalize());this.m.compose(o.p,this.q,this.sc.setScalar(lerp(.4,1,sstep(0,.45,o.x))*clamp(o.p.distanceTo(camera.position)/1.3,.02,1)));this.mesh.setMatrixAt(k++,this.m)}
   this.mesh.count=k;this.mesh.instanceMatrix.needsUpdate=true}};
 missiles.mesh.count=0;missiles.mesh.frustumCulled=false;scene.add(missiles.mesh);
 
@@ -48,11 +49,11 @@ const asteroids=new Pool(()=>{const g=new THREE.Group(),geo=new THREE.Icosahedro
 // 窯門：艦艇旁撕開的傳送環，小行星從裡面被拋出來
 const gates=new Pool(()=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,uniforms:{uA:{value:0},uTime:U.uTime},vertexShader:`varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`/*@glsl gate.frag*/`}));m.renderOrder=4;scene.add(m);return m});
-function asteroid(n){const g=asteroids.get(),gate=gates.get(),e=camera.quaternion,v=(x,y,z)=>new V3(x,y,z).applyQuaternion(e),side=Math.random()<.5?-1:1,s=ship.rs,h=Math.tan(camera.fov*PI/360)*2.3,size=rnd(.062,.082),spin=rvec();
- const off=v(side*h*camera.aspect*rnd(.5,.66),h*rnd(.4,.6),-2.3).multiplyScalar(s),S=camera.position.clone().add(off);if(S.length()<1.3)S.setLength(1.3);const bend=v(side*.35,.45,.15),OPEN=.3,D=1.05,P=new V3(),dir=new V3();let t=-OPEN;ship.kick(1);whoosh();
- gate.position.copy(S);gate.lookAt(toWorld(n).multiplyScalar(.6).add(camera.position.clone().multiplyScalar(.35)));g.scale.setScalar(.001);
- entities.push(dt=>{t+=dt;const w=toWorld(n),x=clamp(t/D,0,1),M=arc(S,w,.25).add(bend),end=x>=1;if(M.length()<1.3)M.setLength(1.3);const ga=sstep(-OPEN,-.05,t)*(1-sstep(.25,.6,t));gate.material.uniforms.uA.value=ga;gate.scale.setScalar(.2*s*(.3+.7*sstep(-OPEN,0,t)));gate.visible=ga>0;
-  if(game.mode!=='play'||end){asteroids.put(g);gates.put(gate);if(end){dir.subVectors(w,M).normalize();impact(n,HIT.asteroid,dir.addScaledVector(w,-dir.dot(w)).normalize());sfx.play('asteroid',{gain:1,pan:clamp(w.x*.5,-1,1)})}return false}
+function asteroid(n){const g=asteroids.get(),gate=gates.get(),e=camera.quaternion,v=(x,y,z)=>new V3(x,y,z).applyQuaternion(e),side=Math.random()<.5?-1:1,s=ship.rs,h=Math.tan(camera.fov*PI/360)*2.3,F=n.foe,size=rnd(.062,.082)*(F?Math.max(.4,s):1),spin=rvec();
+ const off=v(side*h*camera.aspect*rnd(.5,.66),h*rnd(.4,.6),-2.3).multiplyScalar(s),S=camera.position.clone().add(off);if(S.length()<1.3&&!F)S.setLength(1.3);const bend=v(side*.35,.45,.15).multiplyScalar(F?s:1),OPEN=.3,D=F?.8:1.05,P=new V3(),dir=new V3();let t=-OPEN;ship.kick(1);whoosh();
+ gate.position.copy(S);gate.lookAt(spot(n).multiplyScalar(F?1:.6).add(camera.position.clone().multiplyScalar(F?0:.35)));g.scale.setScalar(.001);
+ entities.push(dt=>{t+=dt;const w=spot(n),x=clamp(t/D,0,1),M=(F?S.clone().add(w).multiplyScalar(.5):arc(S,w,.25)).add(bend),end=x>=1;if(M.length()<1.3&&!F)M.setLength(1.3);const ga=sstep(-OPEN,-.05,t)*(1-sstep(.25,.6,t));gate.material.uniforms.uA.value=ga;gate.scale.setScalar(.2*s*(.3+.7*sstep(-OPEN,0,t)));gate.visible=ga>0;
+  if(game.mode!=='play'||end){asteroids.put(g);gates.put(gate);if(end&&F){foes.boom(w,.75*foes.a,280,1.8);fx.punch(.7,.09,.14);sfx.play('asteroid',{gain:1})}else if(end){dir.subVectors(w,M).normalize();impact(n,HIT.asteroid,dir.addScaledVector(w,-dir.dot(w)).normalize());sfx.play('asteroid',{gain:1,pan:clamp(w.x*.5,-1,1)})}return false}
   const q=x*.5+x*x*.5;bez(P,S,M,w,q);dir.subVectors(M,S).multiplyScalar(1-q).addScaledVector(_s.subVectors(w,M),q).normalize();g.position.copy(P);g.u.uD.value.copy(dir);g.lookAt(P.clone().add(dir));g.u.uI.value=lerp(.22,1,x*x);g.scale.setScalar(size*lerp(.62*s,1,x)*sstep(-.12,.06,t)+1e-4);g.rock.rotateOnAxis(spin,dt*2.6);if(t<0)return;
   for(let k=dt*130;k>0;k--)if(Math.random()<k){const j=rvec(size*.7),b=rnd(0,.12);parts.emit(Math.random()<.5?K.FIRE:K.SPARK,P.x+j.x-dir.x*b,P.y+j.y-dir.y*b,P.z+j.z-dir.z*b,dir.x*.7+j.x*3,dir.y*.7+j.y*3,dir.z*.7+j.z*3,rnd(.3,.7),rnd(.012,.034)*lerp(s,1,x),2.8,1.2,.3)}
   if(Math.random()<dt*46)parts.emit(K.SMOKE,P.x-dir.x*.2,P.y-dir.y*.2,P.z-dir.z*.2,0,0,0,rnd(.8,1.6),rnd(.03,.05),.07,.06,.055);fx.shake=Math.max(fx.shake,x*x*.22)})}
@@ -65,15 +66,15 @@ const shells=new Pool(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,64,
 function shell(w,size,d,c1,c2){const m=shells.get();let t=0;m.material.uniforms.c1.value.set(...c1);m.material.uniforms.c2.value.set(...c2);m.position.copy(w);m.scale.setScalar(.01);m.rotation.set(rnd(0,6),rnd(0,6),0);entities.push(dt=>{t+=dt;if(t>=d){shells.put(m);return false}const x=t/d;m.material.uniforms.uT.value=x;m.scale.setScalar(size*(1-Math.pow(1-x,3))+.01)})}
 const pinch={w:0,p:new V3(),r:.3,set(p,w,r){this.p.copy(p);this.w=w;this.r=r},update(rd){this.w*=Math.exp(-rd*9);if(Math.abs(this.w)<.002)this.w=0;const s=toScreen(this.p,this.r);post.comp.uniforms.uPinch.value.set(s.x,s.y,s.z,this.w)}};
 const _s=new V3();function toScreen(p,r){const d=p.distanceTo(camera.position);_s.copy(p).project(camera);return{x:_s.x*.5+.5,y:_s.y*.5+.5,z:r/(2*d*Math.tan(camera.fov*PI/360))}}
-function antimatter(n){const g=bombs.get(),D=.8,I=.35,A=ship.bow(),P=new V3();ship.kick(1);whoosh();let t=0,sucked=false;const well={p:new V3(),g:3.2,eat:.035},done=()=>{bombs.put(g);const i=wells.indexOf(well);if(i>=0)wells.splice(i,1);post.comp.uniforms.uDim.value=1};
- entities.push(dt=>{t+=dt;const w=toWorld(n);if(game.mode!=='play'){done();return false}
+function antimatter(n){const F=n.foe,z=F?Math.max(.12,foes.a):1,g=bombs.get(),D=F?.55:.8,I=.35,A=ship.bow(),P=new V3();ship.kick(1);whoosh();let t=0,sucked=false;const well={p:new V3(),g:3.2,eat:.035},done=()=>{bombs.put(g);const i=wells.indexOf(well);if(i>=0)wells.splice(i,1);post.comp.uniforms.uDim.value=1};
+ entities.push(dt=>{t+=dt;const w=spot(n),hv=F?1:1.03;if(game.mode!=='play'){done();return false}
   g.rings[0].rotation.set(t*7,t*4,0);g.rings[1].rotation.set(-t*5,0,t*8);
-  if(t<D){const s=Math.pow(t/D,1.5);bez(P,A,w.clone().multiplyScalar(1.45).addScaledVector(camera.position,.16),w.clone().multiplyScalar(1.03),s);g.position.copy(P);g.scale.setScalar(lerp(.45,1,s));if(Math.random()<dt*90)parts.emit(K.MOTE,g.position.x,g.position.y,g.position.z,w.x*.2,w.y*.2,w.z*.2,.4,.012,1,.8,3.4);return}
-  g.position.copy(w).multiplyScalar(1.03);const x=Math.min(1,(t-D)/I);
+  if(t<D){const s=Math.pow(t/D,1.5);bez(P,A,F?A.clone().add(w).multiplyScalar(.5):w.clone().multiplyScalar(1.45).addScaledVector(camera.position,.16),w.clone().multiplyScalar(hv),s);g.position.copy(P);g.scale.setScalar(lerp(.45,1,s)*z);if(Math.random()<dt*90)parts.emit(K.MOTE,g.position.x,g.position.y,g.position.z,w.x*.2,w.y*.2,w.z*.2,.4,.012,1,.8,3.4);return}
+  g.position.copy(w).multiplyScalar(hv);const x=Math.min(1,(t-D)/I);
   if(!sucked){sucked=true;well.p.copy(g.position);wells.push(well);sfx.duck(I/(game.time||1));sfx.play('antimatter',{rate:game.time||1,gain:1.1,prio:true})}
-  well.p.copy(g.position);g.scale.setScalar(1-x*.7);post.comp.uniforms.uDim.value=1-.68*sstep(0,.8,x);pinch.set(g.position,.42*x*x,.42);
-  for(let k=dt*620;k>0;k--)if(Math.random()<k){const j=rvec(rnd(.25,.6));if(j.dot(w)<-.05)j.negate();const v=-1.9;parts.emit(K.MOTE,g.position.x+j.x,g.position.y+j.y,g.position.z+j.z,j.x*v,j.y*v,j.z*v,.34,rnd(.005,.011),1.2,1,4)}
-  if(x>=1){g.scale.setScalar(1);done();pinch.set(g.position,-.5,.6);shell(w,.78,1.15,[1.5,1.1,4.6],[.5,.8,3.6]);shell(w,1.25,1.7,[.2,.25,1.2],[.35,.3,1.5]);impact(n,HIT.antimatter);return false}})}
+  well.p.copy(g.position);g.scale.setScalar((1-x*.7)*z);post.comp.uniforms.uDim.value=1-.68*sstep(0,.8,x);pinch.set(g.position,.42*x*x,.42);
+  for(let k=dt*620;k>0;k--)if(Math.random()<k){const j=rvec(rnd(.25,.6)*z);if(!F&&j.dot(w)<-.05)j.negate();const v=-1.9;parts.emit(K.MOTE,g.position.x+j.x,g.position.y+j.y,g.position.z+j.z,j.x*v,j.y*v,j.z*v,.34,rnd(.005,.011),1.2,1,4)}
+  if(x>=1){g.scale.setScalar(1);done();pinch.set(g.position,-.5,.6);if(F){shell(w,.42*z,.8,[1.5,1.1,4.6],[.5,.8,3.6]);shell(w,.72*z,1.1,[.2,.25,1.2],[.35,.3,1.5]);foes.boom(w,1.5*foes.a,420,1.6);fx.punch(1.1,.12,.35,[.66,.62,1.2]);return false}shell(w,.78,1.15,[1.5,1.1,4.6],[.5,.8,3.6]);shell(w,1.25,1.7,[.2,.25,1.2],[.35,.3,1.5]);impact(n,HIT.antimatter);return false}})}
 
 /* 5 微型黑洞：懸浮 4 秒，吸積盤吞噬碎片，最後蒸發引爆 */
 const holes=new Pool(()=>{const g=new THREE.Group(),u={uTime:U.uTime,uA:{value:1}};g.u=u;
@@ -83,22 +84,22 @@ const holes=new Pool(()=>{const g=new THREE.Group(),u={uTime:U.uTime,uA:{value:1
  g.halo=new THREE.Mesh(new THREE.PlaneGeometry(.3,.3),new THREE.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexShader:`varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 q;uniform float uA;void main(){float r=length(q)*.15;float e=exp(-pow((r-.0535)/.0028,2.))*3.4+exp(-pow((r-.058)/.012,2.))*.5;gl_FragColor=vec4(vec3(1.,.78,.6)*e*.6*uA,1.);}`}));
  g.halo.renderOrder=6.4;g.disk.renderOrder=6.6;g.add(g.core,g.disk,g.halo);scene.add(g);return g});
 const slots=[0,0,0];
-function blackhole(n){const s=slots.indexOf(0);if(s<0)return;slots[s]=1;const g=holes.get(),well={p:new V3(),g:.42,eat:.045},tilt=tangent(toWorld(n)).multiplyScalar(.85),LIFE=4,PRE=.5,A=ship.bow(),P=new V3();ship.kick(1);whoosh();let t=-PRE,tick=0,snd=null;
+function blackhole(n){const s=slots.indexOf(0);if(s<0)return;slots[s]=1;const g=holes.get(),well={p:new V3(),g:.42,eat:.045},tilt=tangent(toWorld(n)).multiplyScalar(.85),LIFE=4,PRE=.5,A=ship.bow(),P=new V3(),C=n.foe?foes.into(n.foe.w):null,zz=()=>C?clamp(foes.a,.16,1):1;let H=1.235;/* C：打敵人時，黑洞留在戰場裡的那一點，跟著玩家走 */const at=()=>{if(!C)return toWorld(n);const w=foes.out(C);H=Math.max(1.05,w.length());w.normalize();n.copy(toLocal(w));return w};ship.kick(1);whoosh();let t=-PRE,tick=0,snd=null;
  const close=()=>{holes.put(g);g.disk.visible=g.halo.visible=true;slots[s]=0;const i=wells.indexOf(well);if(i>=0)wells.splice(i,1);U.uBH.value[s].w=0;post.comp.uniforms.uLens.value[s].w=0;snd?.stop(.12)};
  entities.push((dt,rd)=>{t+=dt;if(game.mode!=='play'){close();return false}
   if(t<0){ // 奇異點種子：由艦艏射向懸浮點
-   const w=toWorld(n),k=1+t/PRE;bez(P,A,w.clone().multiplyScalar(1.9),w.multiplyScalar(1.235),k*k*(1.6-.6*k));g.position.copy(P);g.scale.setScalar(lerp(.12,.3,k));g.disk.visible=false;g.halo.quaternion.copy(camera.quaternion);g.u.uA.value=2.4;for(let i=0;i<3;i++){const j=rvec(.05);parts.emit(K.MOTE,P.x+j.x,P.y+j.y,P.z+j.z,-j.x*3,-j.y*3,-j.z*3,.3,.006,1.6,.8,1.1)}return}
+   const w=at(),k=1+t/PRE;bez(P,A,w.clone().multiplyScalar(C?H:1.9),w.multiplyScalar(H),k*k*(1.6-.6*k));g.position.copy(P);g.scale.setScalar(lerp(.12,.3,k)*zz());g.disk.visible=false;g.halo.quaternion.copy(camera.quaternion);g.u.uA.value=2.4;for(let i=0;i<3;i++){const j=rvec(.05);parts.emit(K.MOTE,P.x+j.x,P.y+j.y,P.z+j.z,-j.x*3,-j.y*3,-j.z*3,.3,.006,1.6,.8,1.1)}return}
   if(!snd){snd=sfx.play('blackhole',{gain:1,rate:game.time||1});wells.push(well);g.disk.visible=true}tick+=dt;
-  const w=toWorld(n),x=t/LIFE,out=sstep(LIFE-.22,LIFE,t),z=sstep(0,.5,t)*(.8+.45*x+.03*Math.sin(t*23))*(1-out*.86);
-  g.position.copy(w).multiplyScalar(1.235+.012*Math.sin(t*3));well.p.copy(g.position);g.scale.setScalar(Math.max(.001,z));g.u.uA.value=1+out*5;
+  const w=at(),x=t/LIFE,out=sstep(LIFE-.22,LIFE,t),z=zz()*sstep(0,.5,t)*(.8+.45*x+.03*Math.sin(t*23))*(1-out*.86);
+  g.position.copy(w).multiplyScalar(H+(C?0:.012*Math.sin(t*3)));well.p.copy(g.position);g.scale.setScalar(Math.max(.001,z));g.u.uA.value=1+out*5;
   g.disk.up.copy(tilt);g.disk.quaternion.setFromUnitVectors(new V3(0,0,1),w.clone().add(tilt).normalize());g.halo.quaternion.copy(camera.quaternion);
-  const L=toLocal(w);U.uBH.value[s].set(L.x*1.235,L.y*1.235,L.z*1.235,Math.min(1,z)*(1-out));const c=toScreen(g.position,.05*z);post.comp.uniforms.uLens.value[s].set(c.x,c.y,c.z,1-out);
+  const L=toLocal(w);U.uBH.value[s].set(L.x*H,L.y*H,L.z*H,Math.min(1,z)*(1-out));const c=toScreen(g.position,.05*z);post.comp.uniforms.uLens.value[s].set(c.x,c.y,c.z,1-out);
   if(tick>.075&&dt>0){const R=scars.stamp(n,{r:.05+.17*x,depth:.035,heat:.36+.24*x,jag:.6,dark:1.7});R.kill*=1;damage(R,tick*.55);tick=0}
   fx.shake=Math.max(fx.shake,.1+.16*x);const e1=tangent(w),e2=new V3().crossVectors(w,e1);
   for(let k=dt*(70+90*x);k>0;k--)if(Math.random()<k){const a=rnd(0,TAU),r=rnd(.05,.12+.26*x),p=w.clone().addScaledVector(e1,Math.cos(a)*r).addScaledVector(e2,Math.sin(a)*r).normalize().multiplyScalar(1.004),v=new V3().crossVectors(w,p).multiplyScalar(2.2).addScaledVector(w,rnd(.25,.6));
    if(Math.random()<.24)rocks.emit(p,v,rnd(.003,.011),rnd(.5,1));else parts.emit(Math.random()<.7?K.SPARK:K.FIRE,p.x,p.y,p.z,v.x,v.y,v.z,rnd(.7,1.5),rnd(.004,.009)*(Math.random()<.2?3:1),1.05,.4,.1)}
-  for(let k=dt*70;k>0;k--)if(Math.random()<k){const f=g.disk.quaternion,a=rnd(0,TAU),r=rnd(.18,.36),p=new V3(Math.cos(a)*r,Math.sin(a)*r,0).applyQuaternion(f),v=new V3(-Math.sin(a),Math.cos(a),0).applyQuaternion(f).multiplyScalar(Math.sqrt(.36/r));p.add(g.position);if(p.lengthSq()>1.03&&p.distanceTo(camera.position)>g.position.distanceTo(camera.position)-.06)parts.emit(K.MOTE,p.x,p.y,p.z,v.x,v.y,v.z,rnd(.4,.9),rnd(.0025,.005),1.3,.7,.8)}
-  if(t>=LIFE){const p=g.position.clone();close();pinch.set(p,-.55,.7);shell(w,1.05,1.3,[3,2.3,3.4],[1.6,.6,2.4]);for(let i=0;i<150;i++){const v=rvec(rnd(1.2,3));parts.emit(K.MOTE,p.x,p.y,p.z,v.x,v.y,v.z,rnd(.4,1.1),rnd(.004,.009),3,2.3,3.4)}
+  for(let k=dt*70;k>0;k--)if(Math.random()<k){const f=g.disk.quaternion,a=rnd(0,TAU),r=rnd(.18,.36)*zz(),p=new V3(Math.cos(a)*r,Math.sin(a)*r,0).applyQuaternion(f),v=new V3(-Math.sin(a),Math.cos(a),0).applyQuaternion(f).multiplyScalar(Math.sqrt(.36/r));p.add(g.position);if(p.lengthSq()>1.03&&p.distanceTo(camera.position)>g.position.distanceTo(camera.position)-.06)parts.emit(K.MOTE,p.x,p.y,p.z,v.x,v.y,v.z,rnd(.4,.9),rnd(.0025,.005),1.3,.7,.8)}
+  if(t>=LIFE){const p=g.position.clone();close();pinch.set(p,-.55,.7);shell(C?p:w,1.05*zz(),1.3,[3,2.3,3.4],[1.6,.6,2.4]);if(C)foes.boom(p,1.3*foes.a,300,1.4);for(let i=0;i<150;i++){const v=rvec(rnd(1.2,3));parts.emit(K.MOTE,p.x,p.y,p.z,v.x,v.y,v.z,rnd(.4,1.1),rnd(.004,.009),3,2.3,3.4)}
    impact(n,HIT.evaporate);sfx.play('antimatter',{offset:.35,rate:.82,gain:1.15});return false}})}
 const whoosh=()=>sfx.play('jump',{offset:.86,rate:1.9,gain:.2});
 /* 6 動能穿甲棒：不帶炸藥，純靠速度，一瞬間貫穿整顆星球 */
@@ -106,16 +107,16 @@ const jetPuff=(w,k)=>{const o=w.clone().normalize(),d=rvec(.16*k).addScaledVecto
 function jet(n,life,k){let t=0;entities.push(dt=>{t+=dt;if(t>life||game.mode!=='play')return false;const w=toWorld(n),a=1-t/life;for(let i=dt*260*k*a;i>0;i--)if(Math.random()<i)jetPuff(w,k*(.5+a))})}
 function pierce(n){store.s.pierce++;const o=n.clone().negate();impact(o,HIT.exit);if(game.mode!=='play')return;jet(o,2.6,1.3);jet(n,1.3,.7);sfx.play('asteroid',{gain:1.1,rate:1.15,prio:true})}
 const rods=new Pool(()=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.0035,.0075,.34,10),metal([.5,.5,.55],[1.6,1,.5]));scene.add(m);return m});
-function rod(n){const g=rods.get(),A=ship.bow(),D=.42,P=new V3(),L=A.clone(),d=new V3(),up=new V3(0,-1,0);let t=0,b=null,e=0;ship.kick(1);whoosh();fx.punch(.16,0,.05);
+function rod(n){if(n.foe)return rail(n);const hs=new Set(),g=rods.get(),A=ship.bow(),D=.42,P=new V3(),L=A.clone(),d=new V3(),up=new V3(0,-1,0);let t=0,b=null,e=0;ship.kick(1);whoosh();fx.punch(.16,0,.05);
  entities.push(dt=>{if(game.mode!=='play'){if(!b)rods.put(g);return false}t+=dt;const w=toWorld(n);
-  if(!b){const x=Math.min(1,t/D),q=x*x*(.6+.4*x);bez(P,A,arc(A,w),w,q);d.subVectors(P,L);if(d.lengthSq()>1e-9)g.quaternion.setFromUnitVectors(up,d.normalize());g.position.copy(P);g.scale.setScalar(lerp(.35,1,x));const c=Math.min(14,Math.ceil(P.distanceTo(L)/.02));for(let i=0;i<c;i++){_s.lerpVectors(L,P,i/c);parts.emit(K.MOTE,_s.x,_s.y,_s.z,0,0,0,rnd(.12,.35),rnd(.006,.011),2.4,1.7,1.1)}L.copy(P);
+  if(!b){const x=Math.min(1,t/D),q=x*x*(.6+.4*x);bez(P,A,arc(A,w),w,q);d.subVectors(P,L);if(d.lengthSq()>1e-9)g.quaternion.setFromUnitVectors(up,d.normalize());g.position.copy(P);g.scale.setScalar(lerp(.35,1,x));const c=Math.min(14,Math.ceil(P.distanceTo(L)/.02));for(let i=0;i<c;i++){_s.lerpVectors(L,P,i/c);parts.emit(K.MOTE,_s.x,_s.y,_s.z,0,0,0,rnd(.12,.35),rnd(.006,.011),2.4,1.7,1.1)}foes.sweep(L,P,.13*foes.a,230,hs);L.copy(P);
    if(x>=1){rods.put(g);impact(n,HIT.rod);sfx.play('missile',{gain:1.1,rate:.72});b=surf.bore(n,.02);b.r=Math.max(b.r,.02*TUNE.crater);e=b.d}return}
   b.h=1;b.d=Math.max(b.d,Math.min(1,e+(t-D)/.2));if(b.d>=1&&t>D+.2){pierce(n);return false}})}
 
 /* 7 行星切割環：能量環套住星球後收緊，兩個切割頭沿大圓一路切到背面會合 */
 const hoops=new Pool(()=>{const m=new THREE.Mesh(new THREE.TorusGeometry(1,.011,10,180),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uA:{value:1},uH:{value:0},uTime:U.uTime},vertexShader:`varying vec3 vO,vN,vV;void main(){vO=position;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
  fragmentShader:`precision highp float;varying vec3 vO,vN,vV;uniform float uA,uH,uTime;${NOISE}void main(){float a=abs(atan(vO.y,vO.x)),f=abs(dot(normalize(vN),normalize(vV))),n=vn(vec3(vO.xy*26.,uTime*9.)),h=exp(-abs(a-uH)*16.);gl_FragColor=vec4((vec3(.25,1.25,.95)*(.35+f*f*1.5)*(.55+.8*n)+vec3(2.6,3.2,2.8)*h*f)*uA,1.);}`}));m.renderOrder=5;m.frustumCulled=false;scene.add(m);return m});
-function cutter(n){const m=hoops.get(),u=m.material.uniforms,A=ship.bow(),IN=.9,CUT=2.3,[cr,cu]=camAxes(),w0=toWorld(n),e=cu.multiplyScalar(.85).addScaledVector(cr,.5);e.addScaledVector(w0,-e.dot(w0)).normalize();
+function cutter(n){if(n.foe)return saw(n);const m=hoops.get(),u=m.material.uniforms,A=ship.bow(),IN=.9,CUT=2.3,[cr,cu]=camAxes(),w0=toWorld(n),e=cu.multiplyScalar(.85).addScaledVector(cr,.5);e.addScaledVector(w0,-e.dot(w0)).normalize();
  const E=toLocal(e),X=new V3().crossVectors(n,E).normalize(),bas=new THREE.Matrix4(),at=a=>n.clone().multiplyScalar(Math.cos(a)).addScaledVector(E,Math.sin(a)).normalize(),snd=sfx.play('laser',{loop:true,gain:.4,rate:1.5});let t=0,a=0;ship.kick(1);whoosh();u.uH.value=0;
  const end=()=>{hoops.put(m);snd?.stop(.2)};
  entities.push(dt=>{t+=dt;if(game.mode!=='play'){end();return false}m.quaternion.setFromRotationMatrix(bas.makeBasis(toWorld(n),toWorld(E),toWorld(X)));
@@ -126,7 +127,7 @@ function cutter(n){const m=hoops.get(),u=m.material.uniforms,A=ship.bow(),IN=.9,
   impact(n.clone().negate(),HIT.cut);end();sfx.play('asteroid',{gain:.9,rate:1.3});return false})}
 
 /* 8 冰凍射線：凍結大片地表，城市停電；結凍處變脆，之後的命中傷害 ×1.7 */
-function freeze(n){const D=1.7,B=beamIce.material.uniforms,f=surf.freeze(n,.52),r0=f.r,snd=sfx.play('laser',{loop:true,gain:.42,rate:2.1});let t=0,tick=0;ship.kick(1);fx.wave(n,{d:D*1.15,max:f.max,w:.03,c:[.35,1.3,2]});freeze.n=(freeze.n||0)+1;const id=freeze.n;
+function freeze(n){if(n.foe)return chill(n);const D=1.7,B=beamIce.material.uniforms,f=surf.freeze(n,.52),r0=f.r,snd=sfx.play('laser',{loop:true,gain:.42,rate:2.1});let t=0,tick=0;ship.kick(1);fx.wave(n,{d:D*1.15,max:f.max,w:.03,c:[.35,1.3,2]});freeze.n=(freeze.n||0)+1;const id=freeze.n;
  entities.push(dt=>{t+=dt;const off=t>=D||game.mode!=='play';if(off){if(freeze.n===id)beamIce.visible=false;snd?.stop(.25);return false}
   const x=t/D,w=toWorld(n),A=ship.bow();f.r=Math.max(f.r,lerp(r0,f.max,1-Math.pow(1-x,2)));B.A.value.copy(A);B.B.value.copy(w);B.M.value.copy(arc(A,w));B.uP.value=sstep(0,.06,x)*sstep(1,.88,x)*(.85+.15*Math.sin(t*50));B.uW.value=.075/Math.max(.4,camera.position.distanceTo(w));beamIce.visible=true;
   if((tick+=dt)>.17){tick=0;const R=scars.stamp(n,{r:f.r*.5,scorch:0,depth:0,heat:0,jag:.3,dark:1.9});damage(R,.05)}fx.light(n,{h:.2,c:[.25,.8,1.4],d:.2,f:7});fx.shake=Math.max(fx.shake,.07);

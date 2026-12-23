@@ -41,12 +41,18 @@ const synth={
  dash(){return this.render(1.1,(c,o)=>{const x=this.drive(c,o,2);this.tone(c,x,{f0:150,f1:44,d:.45,g:.8});this.hiss(c,x,{f0:5200,f1:420,d:.75,g:.7,a:.012});this.hiss(c,o,{type:'bandpass',f0:600,f1:3800,q:1.4,d:.38,g:.4,a:.06})})},
  // 光刃：劃破空氣的尖嘯加上金屬餘音
  blade(){return this.render(1.3,(c,o)=>{const x=this.drive(c,o,2);this.hiss(c,o,{type:'bandpass',f0:700,f1:7200,q:1.6,d:.17,g:.9,a:.07});this.hiss(c,o,{type:'bandpass',f0:6800,f1:900,q:1.8,t:.13,d:.4,g:.7});this.tone(c,x,{type:'sawtooth',f0:190,f1:980,d:.16,g:.25,a:.05});this.tone(c,x,{type:'sawtooth',f0:900,f1:90,t:.14,d:.4,g:.35});[1870,2790,4180].forEach((f,i)=>this.tone(c,o,{f0:f,f1:f*.97,t:.13,d:.9-i*.2,g:.10-i*.02}))})},
+ // 敵彈：乾而短的「啪」一聲往下掉
+ bolt(){return this.render(.5,(c,o)=>{const x=this.drive(c,o,2.4);this.tone(c,x,{type:'square',f0:1350,f1:170,d:.16,g:.35});this.tone(c,x,{f0:420,f1:70,d:.22,g:.6});this.hiss(c,o,{type:'bandpass',f0:3400,f1:700,q:1.2,d:.13,g:.5})})},
+ // 被瞄準：兩聲急促的簧片
+ warn(){return this.render(.6,(c,o)=>{for(const t of[0,.16]){this.tone(c,o,{type:'square',f0:740,f1:735,t,d:.10,g:.28,a:.006});this.tone(c,o,{type:'triangle',f0:1480,f1:1475,t,d:.10,g:.3,a:.006})}})},
+ // 護盾中彈：悶響外面裹一層玻璃般的泛音
+ shield(){return this.render(1.4,(c,o)=>{const x=this.drive(c,o,2);this.tone(c,x,{f0:170,f1:42,d:.45,g:1});this.hiss(c,x,{f0:2400,f1:240,d:.3,g:.5});[613,927,1391,2087].forEach((f,i)=>this.tone(c,o,{f0:f*1.05,f1:f*.93,t:i*.006,d:1.1-i*.2,g:.17-i*.03}))})},
  // 0–1.8 秒臨界升壓 → 超新星
  collapse(){return this.render(8,(c,o)=>{const x=this.drive(c,o,3),R=(type,f0,f1,g)=>{const s=c.createOscillator(),v=c.createGain();s.type=type;s.frequency.setValueAtTime(f0,0);s.frequency.exponentialRampToValueAtTime(f1,1.72);v.gain.setValueAtTime(.004,0);v.gain.exponentialRampToValueAtTime(g,1.7);v.gain.linearRampToValueAtTime(0,1.74);s.connect(v).connect(o);s.start();s.stop(1.76)};
    R('sawtooth',32,196,.22);R('sine',48,392,.35);R('triangle',64,830,.12);this.crackle(c,o,{t:0,d:1.7,n:36,g:.4});const n=this.noise(c),f=c.createBiquadFilter(),v=c.createGain();f.type='bandpass';f.frequency.setValueAtTime(130,0);f.frequency.exponentialRampToValueAtTime(3600,1.72);v.gain.setValueAtTime(.01,0);v.gain.exponentialRampToValueAtTime(.6,1.7);v.gain.linearRampToValueAtTime(0,1.74);n.connect(f).connect(v).connect(o);n.start();n.stop(1.76);
    const t=1.8;this.tone(c,x,{f0:66,f1:14,t,d:5.4,g:1});this.tone(c,x,{type:'triangle',f0:210,f1:22,t,d:1.2,g:.8});this.hiss(c,x,{f0:9000,f1:60,t,d:3.6,g:.95});this.hiss(c,o,{f0:300,f1:36,t:t+.2,d:5.9,g:.95,a:.3});this.crackle(c,o,{t:t+.3,d:4.5,n:70,g:.26});[523,784,1175].forEach((q,i)=>this.tone(c,o,{f0:q,f1:q*.48,t:t+.25+i*.1,d:4.2,g:.055,a:.5}))})}};
 class SoundManager{
- static NAMES=['laser','missile','asteroid','antimatter','blackhole','collapse','jump','shutter','morph','blade','wind','dash'];
+ static NAMES=['laser','missile','asteroid','antimatter','blackhole','collapse','jump','shutter','morph','blade','wind','dash','bolt','warn','shield'];
  constructor(dir='./sfx/'){this.dir=dir;this.buffers={};this.source={};this.log=[];this.voices=0;this.muted=this.paused=false;this.ctx=null;this.ready=this._prepare()}
  async _prepare(){if(!window.OfflineAudioContext)return;const files=this._files().then(got=>{for(const n in got){this.buffers[n]=got[n];this.source[n]='file'}});
   await Promise.all(SoundManager.NAMES.map(async n=>{const b=await synth[n]();if(this.source[n]==='file')return;let m=1e-4;for(let k=0;k<b.numberOfChannels;k++)for(const x of b.getChannelData(k))m=Math.max(m,Math.abs(x));for(let k=0;k<b.numberOfChannels;k++){const d=b.getChannelData(k);for(let i=0;i<d.length;i++)d[i]*=.86/m}this.buffers[n]=b;this.source[n]='synth'}));
