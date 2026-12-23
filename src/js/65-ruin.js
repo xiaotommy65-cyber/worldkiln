@@ -281,7 +281,17 @@ const ruin = {
   fresh(glow) {
     const p = game.planet;
     scars.clear();
-    Object.assign(p.st, { integrity: 100, alive: p.pop, dead: false, snap: null, bores: [], frost: [], run: null });
+    Object.assign(p.st, {
+      integrity: 100,
+      alive: p.pop,
+      dead: false,
+      snap: null,
+      bores: [],
+      frost: [],
+      run: null,
+      moon: 0,
+    });
+    moon.reset();
     store.s.reb++;
     store.put(p);
     surf.load(p.st);

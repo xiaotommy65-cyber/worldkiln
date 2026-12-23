@@ -1008,7 +1008,7 @@ const foes = new (class {
   leave() {
     this.list = this.list.filter(o => !o.D.minor);
     for (const o of this.list)
-      if (o.st !== 'gone') {
+      if (o.st !== 'gone' && !o.D.moon) {
         o.st = 'gone';
         o.t = 0;
         o.chg = 0;
@@ -1045,16 +1045,29 @@ const foes = new (class {
         k;
     let b = null,
       m = 1e9;
+    let far = null;
     for (const o of this.list) {
       if (!o.vis || o.st === 'gone') continue;
       const d = Math.hypot(o.sx - x, o.sy - y) - o.sr,
         q = o === this.lock ? d - 30 : d;
+      if (o.D.moon) {
+        if (d < (input.touch ? 26 : 5)) far = o; // 衛星很大，準心真的壓到才算，而且敵人優先
+        continue;
+      }
       if (d < R && q < m) {
         m = q;
         b = o;
       }
     }
-    return b;
+    return b || far;
+  }
+  // 離目標表面多遠：衛星是一顆大球，其他都當成一個點
+  near(o, w) {
+    return o.D.moon ? Math.max(0, o.c.distanceTo(w) - o.R) : o.w.distanceTo(w);
+  }
+  // 場上有沒有衛星以外的目標
+  get busy() {
+    return this.list.some(o => !o.D.moon);
   }
   live(o) {
     return o && o.hp > 0 && this.list.includes(o);
@@ -1063,7 +1076,7 @@ const foes = new (class {
   chase(o, last) {
     if (!this.live(o.f)) {
       const n = this.list
-        .filter(f => f.vis && f.st !== 'gone')
+        .filter(f => f.vis && f.st !== 'gone' && !f.D.moon)
         .sort((a, b) => a.w.distanceTo(last) - b.w.distanceTo(last))[0];
       if (n && n.w.distanceTo(last) < this.a * 1.6) o.f = n;
     }
@@ -1087,7 +1100,8 @@ const foes = new (class {
       if (Math.random() < 0.4) this.sparks(o.w, 2, [1.5, 2.3, 2.1]);
     }
     d *= this.mult * TUNE.damage * (o.ice > 0 ? 1.7 : 1) * (o.stag > 0 ? 1.5 : 1);
-    if (o.D.part) d *= fort.soak(o, d);
+    if (o.D.moon) moon.hit(o, d);
+    else if (o.D.part) d *= fort.soak(o, d);
     o.hp -= d;
     o.hit = Math.max(o.hit, Math.min(1, 0.16 + d / 60));
     o.stung = 0.5;
@@ -1095,13 +1109,14 @@ const foes = new (class {
   }
   boom(w, r, d, vis = 1, thru) {
     for (const o of [...this.list]) {
-      const l = o.w.distanceTo(w);
+      const l = this.near(o, w);
       if (l < r + 0.08 * this.a) this.hurt(o, d * clamp(1.35 - l / r, 0.35, 1), thru);
     }
     if (vis) this.pop(w, vis);
   }
   targets(f) {
-    return this.list.filter(o => o.vis && o.st !== 'gone').sort((a, b) => (b === f) - (a === f));
+    if (f?.D.moon) return [f];
+    return this.list.filter(o => o.vis && o.st !== 'gone' && !o.D.moon).sort((a, b) => (b === f) - (a === f));
   }
   // 打在地面的爆炸也會掃到低空的敵人
   blast(w, h) {
@@ -1117,8 +1132,8 @@ const foes = new (class {
       L = X.lengthSq() || 1e-9;
     for (const o of [...this.list]) {
       if (set.has(o)) continue;
-      const t = clamp(this.y.subVectors(o.w, A).dot(X) / L, 0, 1);
-      if (this.y.copy(A).addScaledVector(X, t).distanceTo(o.w) < r) {
+      const t = clamp(this.y.subVectors(o.D.moon ? o.c : o.w, A).dot(X) / L, 0, 1);
+      if (this.near(o, this.y.copy(A).addScaledVector(X, t)) < r) {
         set.add(o);
         const w = o.w.clone();
         this.hurt(o, d, thru);
@@ -1225,6 +1240,7 @@ const foes = new (class {
     this.list.splice(i, 1);
     o.hp = 0;
     if (this.lock === o) this.lock = null;
+    if (o.D.moon) return moon.broke(o);
     if (o.D.part) return fort.broke(o);
     const w = o.w,
       a = this.a,
@@ -1939,6 +1955,7 @@ const foes = new (class {
       this.fly(dt);
     } else for (const o of this.list) this.out(o.p, o.w);
     fort.update(dt, rd);
+    moon.update(dt, rd);
     this.warn = this.list.some(
       o => (STRIKING.has(o.st) && o.chg > 0.05) || (o.st === 'home' && o.p.distanceTo(this.ship) < 1.1),
     )
@@ -1950,17 +1967,18 @@ const foes = new (class {
       H = innerHeight,
       px = H / 2 / tV;
     for (const o of this.list) {
-      const v = this.x.copy(o.w).project(c),
-        d = o.w.distanceTo(c.position);
+      const w = o.D.moon ? o.c : o.w,
+        v = this.x.copy(w).project(c),
+        d = w.distanceTo(c.position);
       o.sx = (v.x * 0.5 + 0.5) * W;
       o.sy = (0.5 - v.y * 0.5) * H;
-      o.sr = ((o.D.r * A) / d) * px;
+      o.sr = ((o.D.moon ? o.R : o.D.r * A) / d) * px;
       const z = v.z < 1;
       o.back = !z;
       const L = this.y.subVectors(o.w, c.position).divideScalar(d),
         b = c.position.dot(L),
         hid = f && b < 0 && -b < d && c.position.lengthSq() - b * b < 0.98;
-      o.vis = z && !hid && o.sx > -20 && o.sx < W + 20 && o.sy > -20 && o.sy < H + 20;
+      o.vis = z && !(o.D.moon ? o.hide : hid) && o.sx > -20 && o.sx < W + 20 && o.sy > -20 && o.sy < H + 20;
     }
     this.lock =
       game.mode === 'play' && !ui.on && !ui.title && (input.touch || input.over) && this.list.length
@@ -2065,7 +2083,7 @@ const foes = new (class {
       ry = Math.min(H * 0.36, W * 0.62);
     if (!off)
       for (const o of [...this.list].sort((a, b) => b.chg - a.chg)) {
-        if (o.st === 'gone' || n >= 4 || o === L) continue;
+        if (o.st === 'gone' || n >= 4 || o === L || o.D.moon) continue;
         const hot = o.chg > 0.05,
           out = !o.vis;
         if (!out && !hot) continue;
@@ -2103,7 +2121,7 @@ const foes = new (class {
       E.b.classList.toggle('hot', F.ch > 0);
       PARTS.slice(0, 4).forEach(([k], i) => E.bi[i].classList.toggle('x', !F.part[k]));
     }
-    const show = !off && univ.focus && (this.list.length > 0 || ship.shield < 1 || ship.stun > 0);
+    const show = !off && univ.focus && (this.busy || ship.shield < 1 || ship.stun > 0);
     this.kk += ((show ? 1 : 0) - this.kk) * (1 - Math.exp(-rd * 8));
     const vis = this.kk > 0.02 && (input.touch || input.over);
     css(E.sh, 'display', vis ? '' : 'none');
@@ -2162,8 +2180,9 @@ function rail(n) {
     }
     L.copy(P);
     const on = game.mode === 'play',
-      hit = on && W.lengthSq() < 1;
-    if (hit || s > 10 || !on) {
+      far = n.foe?.D.moon, // 打衛星時從星球邊緣旁邊飛過去，不算打到地面
+      hit = on && !far && W.lengthSq() < 1;
+    if (hit || s > (far ? 40 : 10) || (far && set.has(n.foe)) || !on) {
       rods.put(g);
       if (hit) {
         impact(toLocal(W), HIT.rod);
@@ -2178,6 +2197,7 @@ function saw(n) {
   const m = hoops.get(),
     u = m.material.uniforms,
     P = foes.into(ship.bow()),
+    fast = Math.max(1, foes.into(spot(n)).distanceTo(P) / 3.6), // 衛星很遠，飛快一點才到得了
     d = foes.into(spot(n)).sub(P).normalize(),
     L = P.clone(),
     W = new V3(),
@@ -2192,7 +2212,7 @@ function saw(n) {
     const a = foes.a,
       w = foes.into(spot(n)).sub(P);
     if (t < 0.7 && w.lengthSq() > 0.02) d.lerp(w.normalize(), 1 - Math.exp(-dt * 5)).normalize();
-    P.addScaledVector(d, dt * (1.6 + t * 2.6));
+    P.addScaledVector(d, dt * (1.6 + t * 2.6) * fast);
     foes.out(P, W);
     if (W.length() < 1.06) {
       W.setLength(1.06);

@@ -386,8 +386,8 @@ const lance = {
           foes.out(Q.copy(q0).addScaledVector(d, s), P);
           foes.sweep(L, P, 0.2 * foes.a, dmg, set, true);
           g.scale.setScalar(lerp(a0, Math.max(0.12, foes.a), Math.min(1, t * 4)));
-          if (P.lengthSq() < 1 && univ.focus) land(P);
-          else if (s > 9) {
+          if (P.lengthSq() < 1 && univ.focus && !F?.D.moon) land(P);
+          else if (s > (F?.D.moon ? 40 : 9) || (F?.D.moon && set.has(F))) {
             st = 'back';
             t = 0;
             W.copy(P);

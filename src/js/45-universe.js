@@ -1230,6 +1230,7 @@ const univ = {
       n = a.clone().normalize(),
       d = nice ? niceDir(F) : n.clone();
     if (!nice && Math.abs(d.y) > 0.9) d.setY(0.8 * Math.sign(d.y)).normalize();
+    if (!moon.staged) moon.stage(d);
     rig.dq = new THREE.Quaternion().setFromUnitVectors(n, d);
     rig.dT = 0.95 + n.angleTo(d) * 0.6;
     rig.mode = 'dock';

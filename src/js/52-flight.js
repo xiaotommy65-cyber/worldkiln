@@ -501,6 +501,10 @@ const flight = {
       }
     };
     if (c) push(c.pos, c.R * FLOOR);
+    if (univ.focus)
+      for (const m of moon.L)
+        if (m.st === 'orbit')
+          push(moon.y.copy(m.p).multiplyScalar(univ.focus.R).add(univ.focus.pos), m.R * 1.12 * univ.focus.R);
     for (const s of univ.suns) push(s.p, s.R * (s.R > 60 ? 1.35 : 1.6));
     if (!c) belt.push(push);
     this.low = c ? sstep(0.75, 0.12, h) : 0;

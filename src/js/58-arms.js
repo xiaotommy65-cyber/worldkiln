@@ -1014,7 +1014,7 @@ const hive = {
     let b = null,
       m = 1e9;
     for (const f of E) {
-      if (f.st === 'gone') continue;
+      if (f.st === 'gone' || (f.D.moon && f !== foes.lock)) continue;
       const d =
         f.w.distanceTo(o.p) + (f === o.f ? -0.4 : 0) * foes.a + (o.i % 2 && f === foes.lock ? -0.6 * foes.a : 0);
       if (d < m) {

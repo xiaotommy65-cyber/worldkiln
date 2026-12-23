@@ -766,7 +766,7 @@ function blackhole(n) {
     U.uBH.value[s].set(L.x * H, L.y * H, L.z * H, Math.min(1, z) * (1 - out));
     const c = toScreen(g.position, 0.05 * z);
     post.comp.uniforms.uLens.value[s].set(c.x, c.y, c.z, 1 - out);
-    if (tick > 0.075 && dt > 0) {
+    if (tick > 0.075 && dt > 0 && !n.foe?.D.moon) {
       const R = scars.stamp(n, { r: 0.05 + 0.17 * x, depth: 0.035, heat: 0.36 + 0.24 * x, jag: 0.6, dark: 1.7 });
       R.kill *= 1;
       damage(R, tick * 0.55);
@@ -824,7 +824,7 @@ function blackhole(n) {
         const v = rvec(rnd(1.2, 3));
         parts.emit(K.MOTE, p.x, p.y, p.z, v.x, v.y, v.z, rnd(0.4, 1.1), rnd(0.004, 0.009), 3, 2.3, 3.4);
       }
-      impact(n, HIT.evaporate);
+      if (!n.foe?.D.moon) impact(n, HIT.evaporate);
       sfx.play('antimatter', { offset: 0.35, rate: 0.82, gain: 1.15 });
       return false;
     }

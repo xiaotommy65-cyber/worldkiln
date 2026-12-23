@@ -28,6 +28,7 @@ const STAT0 = {
   down: 0,
   chain: 0,
   belt: 0,
+  moons: 0,
   fort: {}, // 攻破的駐軍星球：星球編號 → 1
   forts: 0,
   clean: 0,
@@ -181,6 +182,7 @@ const store = new (class {
       snap: r.snap ? { z: r.snap } : null,
       bores: r.bores.map(b => ({ n: v(b.n), r: b.r, d: b.d, h: 0 })),
       frost: r.frost.map(f => ({ n: v(f.n), r: f.r, max: f.max })),
+      moon: r.moon || 0,
     });
   }
   put(p) {
@@ -202,6 +204,7 @@ const store = new (class {
         frost: (s.frost || []).map(f => ({ n: a(f.n), r: f.r, max: f.max })),
         t: Date.now(),
       };
+    if (s.moon) r.moon = s.moon; // 打掉了哪幾顆衛星
     if (r.snap) s.snap = { z: r.snap }; // 記憶體裡也只留壓縮過的，否則每顆受創星球占 2 MB
     this.pl.set(p.key, r);
     this.tx(o => o.put(r, p.key));
@@ -387,6 +390,7 @@ const FEATS = [
   { id: 'fort', seal: '破', name: '攻破防線', desc: '攻破一顆聯邦駐軍星球', goal: 1, val: s => s.forts },
   { id: 'fort5', seal: '陷', name: '五星淪陷', desc: '攻破 5 顆聯邦駐軍星球', goal: 5, val: s => s.forts },
   { id: 'clean', seal: '穩', name: '全身而退', desc: '攻破駐軍星球，途中護盾一次都沒耗盡', goal: 1, val: s => s.clean },
+  { id: 'moon', seal: '月', name: '月落', desc: '把一顆衛星打下來，砸在星球上', goal: 1, val: s => s.moons },
   { id: 'belt', seal: '岩', name: '亂石穿行', desc: '飛進小行星帶', goal: 1, val: s => s.belt },
   {
     id: 'odd',

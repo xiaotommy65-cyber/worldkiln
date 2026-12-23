@@ -27,7 +27,8 @@ async function one(id) {
   } else if (CRAFT.some(x => x[0] === id)) {
     out.name = CRAFT.find(x => x[0] === id)[1]; const run = s => p.evaluate(s => { const W = WORLDKILN; for (let i = 0; i < s; i += 1 / 60) { W.input.down = !!W.shooting; W.advance(1 / 60); } }, s);
     await p.evaluate(([id, squad]) => { const W = WORLDKILN; W.store.s.guide = 1; if (id !== 'ship') W.ship.morph(true, true); W.input.touch = true; W.input.x = innerWidth / 2; W.input.y = innerHeight / 2; if (id === 'foe') { W.univ.undock(); W.game.integrity = 50; } if (squad?.jet) { W.game.integrity = 80; W.foes.next = 99; W.foes.deploy(squad); } }, [id, squad]); if (squad?.fort != null) { await p.evaluate(VIEW.planet, [4]); await p.evaluate(VIEW.fort, squad.fort); } await run(squad ? 2.6 : foe ? 8 : 1); await snap(0);
-    if (foe) { for (let k = 1; k < 4; k++) { await p.evaluate(k => { WORLDKILN.shooting = k > 1; }, k); await run(1.4); await snap(k); } out.ok = await p.evaluate(() => WORLDKILN.foes.list.length > 0); }
+    if (id === 'moon') { await p.evaluate(VIEW.moon); for (const [k, s] of [[1, 3.6], [2, 2.6], [3, 1.8]]) { await run(s); await snap(k); } out.ok = await p.evaluate(() => WORLDKILN.game.integrity < 90); }
+    else if (foe) { for (let k = 1; k < 4; k++) { await p.evaluate(k => { WORLDKILN.shooting = k > 1; }, k); await run(1.4); await snap(k); } out.ok = await p.evaluate(() => WORLDKILN.foes.list.length > 0); }
     else { await p.evaluate(() => WORLDKILN.univ.undock()); await run(6); await snap(1); await p.evaluate(() => WORLDKILN.cockpit.toggle(true)); await run(1); await snap(2); await p.evaluate(() => { WORLDKILN.cockpit.toggle(false); WORLDKILN.shooting = true; }); await run(1.5); await snap(3); out.ok = true; }
   } else if (PLANETS.some(x => x[0] === id)) { // 正面、晨昏線、低空、受創
     const s = PLANETS.find(x => x[0] === id); out.name = s[1]; out.ok = true;

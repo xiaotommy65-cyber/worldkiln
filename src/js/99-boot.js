@@ -36,6 +36,7 @@ window.WORLDKILN = {
   cockpit,
   foes,
   fort,
+  moon,
   damage,
   motion,
   moves,

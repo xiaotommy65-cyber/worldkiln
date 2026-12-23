@@ -360,7 +360,7 @@ const fort = new (class {
   update(dt, rd) {
     this.scene(dt);
     // 等撤退的都飛走了才換回一般守軍的紅漆，不然會在眼前變色
-    if (!this.p && !foes.list.length) foes.livery(0);
+    if (!this.p && !foes.busy) foes.livery(0);
     if (this.slow > 0) {
       // 最後一擊的慢動作（以真實時間計）
       this.slow = Math.max(0, this.slow - rd);
