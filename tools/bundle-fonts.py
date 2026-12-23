@@ -10,6 +10,8 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 root = pathlib.Path(__file__).resolve().parent.parent; src = pathlib.Path(sys.argv[1])
 text = ''.join(p.read_text('utf8') for p in [*sorted((root/'src/js').glob('*.js')), root/'src/index.html'])
+import re
+text = re.sub(r'/\*[\s\S]*?\*/|// .*', '', text)  # 註解裡的字不會出現在畫面上，與 build.mjs 的檢查一致
 chars = {c for c in text if ord(c) >= 0x20} | {chr(c) for c in range(0x20, 0x7f)}
 out = ['/* 由 tools/bundle-fonts.py 產生，請勿手動修改。字體授權：SIL Open Font License 1.1（見 OFL.txt） */']
 def add(file, family, wght, keep):

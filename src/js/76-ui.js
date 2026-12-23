@@ -6,15 +6,17 @@ const clockText=t=>{t=Math.round(t);const h=t/3600|0,m=t/60%60|0,s=t%60;return h
 const chime={c:null,play(f=1,g=.05){if(sfx.muted||!sfx.ctx)return;try{const c=this.c||=new AudioContext(),t=c.currentTime;for(const[k,a,d]of[[1240,1,.05],[2710,.5,.035],[410,.7,.07]]){const o=c.createOscillator(),v=c.createGain();o.frequency.value=k*f;v.gain.setValueAtTime(g*a*Math.min(1,TUNE.vol),t);v.gain.exponentialRampToValueAtTime(1e-4,t+d);o.connect(v).connect(c.destination);o.start(t);o.stop(t+d)}}catch{}},seal(){this.play(.5,.16)}};
 // 臂章轉成圖片並快取：瀏覽器只需描繪一次，捲動時不必重算上千條繡線
 const seals={},sealOf=(f,on)=>{const k=f.id+(on?1:0);return seals[k]||=`<img class="patch" alt="" src="data:image/svg+xml,${encodeURIComponent(patch.draw(f.id,!!on).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="208" height="208" ').replace('>','>'+patch.defs))}">`},big=(v,u)=>`${v}<em>${u}</em>`;
-const ui={on:false,title:false,tab:'arms',
+const ui={on:false,title:false,tab:'arms',z:1,
+ // 大螢幕把整套介面等比放大（--z），版面仍以約 1280×720 的邏輯尺寸計算
+ fit(){this.z=clamp(Math.min(innerHeight/760,innerWidth/1330),1,2.500);document.documentElement.style.setProperty('--z',this.z)},
  look:0,init(){this.el=$('#sheet');this.skin();document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.onclick=()=>this.show(b.dataset.tab));$('#sx').onclick=()=>this.close();$('#bMenu').onclick=()=>this.open('codex');
   this.el.addEventListener('click',e=>{if(e.target===this.el)this.close()});this.el.addEventListener('cancel',e=>{e.preventDefault();this.close()});
   $('#tabs').addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[e.key];if(!d)return;e.preventDefault();const T=['arms','codex','set'];this.show(T[(T.indexOf(this.tab)+d+3)%3]);$(`#tabs [data-tab=${this.tab}]`).focus()});
   $('#bTune').addEventListener('click',()=>this.close());$('#bGuide').onclick=()=>{this.close();if(this.title)this.start();guide.begin()};
   let sure=0;$('#bWipe').onclick=async e=>{const b=e.target;if(!sure){sure=1;b.textContent='確定清除？再按一次';setTimeout(()=>{sure=0;b.textContent='清除所有進度'},4000);return}await store.wipe();location.reload()};
   for(const b of document.querySelectorAll('#gfx button')){b.setAttribute('aria-pressed',b.dataset.q===gfxPref);b.onclick=()=>{if(b.dataset.q===gfxPref)return;try{localStorage.setItem('worldkiln.gfx',b.dataset.q)}catch{}store.save();sessionSet('go');if(Q.has('q')){const u=new URL(location.href);u.searchParams.delete('q');location.replace(u)}else location.reload()}}
-  $('#vols').innerHTML=['vol','shake','flash','expo'].map(id=>{const k=KNOBS.find(k=>k[1]===id);return`<label for="s-${id}"><span>${k[2]}</span><input id="s-${id}" type="range" min="${k[4]}" max="${k[5]}" step=".05"></label>`}).join('');
-  $('#vols').addEventListener('input',e=>{TUNE[e.target.id.slice(2)]=+e.target.value;tuner.save()});
+  $('#vols').innerHTML=['vol','shake','flash','expo'].map(id=>{const k=KNOBS.find(k=>k[1]===id);return`<label for="s-${id}"><span>${k[2]}</span><input id="s-${id}" type="range" min="${k[4]}" max="${k[5]}" step=".05"><output for="s-${id}"></output></label>`}).join('');
+  $('#vols').addEventListener('input',e=>{TUNE[e.target.id.slice(2)]=+e.target.value;this.pct(e.target);tuner.save()});
   SMALL.addEventListener('change',()=>hud.bar());addEventListener('resize',()=>{if(this.on)this.port()});
   document.addEventListener('click',e=>{if(e.target.closest('button'))chime.play(rnd(.94,1.06))},true);$('#go').onclick=()=>this.start();$('#gNew').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='會清除進度，再按一次';setTimeout(()=>{delete b.dataset.sure;b.textContent='新的開始'},4000);return}await store.wipe();sessionSet('go');location.reload()};
   $('#gCodex').onclick=()=>this.open('codex');$('#gSet').onclick=()=>this.open('set')},
@@ -22,17 +24,17 @@ const ui={on:false,title:false,tab:'arms',
  close(){if(!this.on)return;this.on=false;document.body.classList.remove('menu');this.el.close();if(!this.title&&this.t0)hud.time(this.t0)},
  show(tab){this.tab=tab;document.querySelectorAll('#tabs [data-tab]').forEach(b=>{const s=b.dataset.tab===tab;b.setAttribute('aria-selected',s);b.tabIndex=s?0:-1;$('#t-'+b.dataset.tab+'-p').hidden=!s});this[tab]();$('#sbody').scrollTop=0},
  // 舷窗：窗的位置與大小、艙壁材質，以及窗框上的完整度刻度（橘色＝低於一半）
- port(){const W=innerWidth,H=innerHeight,S=$('#slab').style,low=H<=480,tall=W<=760&&H>W,r=this.wr=tall?0:low?H*.46:Math.min(H*.3,W*.18),x=this.wx=low?W-r*.5:W-r*1.24-14,y=this.wy=low?H*.5:r*1.24+8;S.setProperty('--wr',r+'px');S.setProperty('--wx',x+'px');S.setProperty('--wy',y+'px');S.setProperty('--wc',(low?W-x+r*1.24+10:r*2.48+40)+'px');
-  const p=univ.focus,key=[W,H,p?.name].join(),dp=Math.min(devicePixelRatio||1,2,3000/W),c=$('#wall'),h=tall?H-72:H;if(key!==this.wk){this.wk=key;this.g=kit.wall(c,{w:W,h,dp,wx:x,wy:y,wr:r,cols:tall?[]:low||W<=1000?[168]:[216,Math.round(x-r*1.24-22)],light:p?p.atm:[.7,.75,.8],horizon:tall,head:112});S.setProperty('--wo',(this.g.outerR||0)+'px')}if(tall)return;
+ port(){const z=this.z,W=innerWidth/z,H=innerHeight/z,S=$('#slab').style,low=H<=480,tall=W<=760&&H>W,r=this.wr=tall?0:low?H*.46:Math.min(H*.3,W*.18),x=this.wx=low?W-r*.5:W-r*1.24-14,y=this.wy=low?H*.5:r*1.24+8;S.setProperty('--wr',r+'px');S.setProperty('--wx',x+'px');S.setProperty('--wy',y+'px');S.setProperty('--wc',(low?W-x+r*1.24+10:r*2.48+40)+'px');
+  const p=univ.focus,hurt=p?game.mode==='dead'?1:sstep(65,8,game.integrity):0,lit=(p?p.atm:[.7,.75,.8]).map((v,i)=>lerp(v,[1,.3,.1][i],hurt)),key=[W,H,p?.name,Math.round(hurt*5)].join(),dp=Math.min(devicePixelRatio||1,2,3000/innerWidth)*z,c=$('#wall'),h=tall?H-72:H;if(key!==this.wk){this.wk=key;this.g=kit.wall(c,{w:W,h,dp,wx:x,wy:y,wr:r,cols:tall?[]:low||W<=1000?[168]:[216,Math.round(x-r*1.24-22)],light:lit,horizon:tall,head:112});S.setProperty('--wo',(this.g.outerR||0)+'px')}if(tall)return;
   const g=this.g,I=p?(game.mode==='dead'?0:game.integrity):0;let on='',off='';for(let i=0;i<120;i++){const a=i/60*PI,l=g.gaugeW*(i%10?.36:.6),cx=Math.sin(a),cy=-Math.cos(a),q=g.gaugeR,d=`M${(x+cx*(q-l)).toFixed(1)} ${(y+cy*(q-l)).toFixed(1)}L${(x+cx*(q+l)).toFixed(1)} ${(y+cy*(q+l)).toFixed(1)}`;if(i<I*1.2)on+=d;else off+=d}
   $('#dial').innerHTML=`<path d="${off}" stroke="rgba(200,214,211,.2)" stroke-width="2.200" stroke-linecap="butt"/><path d="${on}" stroke="${I<50?'var(--fire)':'#eef4f2'}" stroke-width="2.600" stroke-linecap="butt"/>`},
  // 把材質畫成圖片，交給 CSS 變數
  skin(){const v=(k,w,h,f)=>{const c=document.createElement('canvas');f(c,{w,h,dp:2});document.documentElement.style.setProperty(k,`url(${c.toDataURL()})`)},b=(tone,state='up')=>(c,o)=>kit.button(c,{...o,tone,state});
-  v('--kw',340,56,b('white'));v('--kf',340,56,b('fire'));v('--kd',340,56,b('dark'));v('--ks',340,56,kit.slot);v('--kq',38,32,(c,o)=>{const t=document.createElement('canvas');kit.button(t,{w:140,h:32,dp:2,tone:'white',state:'up'});c.width=76;c.height=64;c.getContext('2d').drawImage(t,-160,0)});v('--kn',18,32,kit.fader);v('--kr',300,34,kit.rail);v('--kp',340,760,(c,o)=>kit.wall(c,{...o,dp:1.5,wr:0,wx:0,wy:0,cols:[],light:[.6,.7,.75],horizon:false}))},
+  v('--kw',340,56,b('white'));v('--kf',340,56,b('fire'));v('--kd',340,56,b('dark'));v('--ks',340,56,kit.slot);const sq=tone=>(c,o)=>{const t=document.createElement('canvas');kit.button(t,{w:260,h:o.h,dp:2,tone,state:'up'});c.width=o.w*2;c.height=o.h*2;const x=c.getContext('2d');x.drawImage(t,(o.w-260)*2,0);x.save();x.beginPath();x.rect(0,0,o.w,o.h*2);x.clip();x.translate(o.w*2,0);x.scale(-1,1);x.drawImage(t,(o.w-260)*2,0);x.restore()};v('--kq',120,44,sq('white'));v('--kg',120,44,sq('dark'));v('--kl',30,30,c=>kit.lamp(c,{r:5,dp:2,on:true}));v('--kn',18,32,kit.fader);v('--kr',300,34,kit.rail);v('--kp',340,760,(c,o)=>kit.wall(c,{...o,dp:1.5,wr:0,wx:0,wy:0,cols:[],light:[.6,.7,.75],horizon:false}))},
  side(a,b,c=''){$('#side').innerHTML=`<b>${a}</b><p>${b}</p><small>${c}</small>`},
  here(){const p=univ.focus;p?this.side(p.name,`${p.kind}，${game.mode==='dead'?'已毀滅':'完整度 '+game.integrity.toFixed(1)+'%'}`,game.mode==='dead'?'':`存活 ${fmt(game.alive)}`):this.side(info(univ.star).name,info(univ.star).cls)},
  // 選單打開時把畫面縮進舷窗
- view(cam,rd){const W=innerWidth,H=innerHeight;this.sh=(this.sh||0)+((this.on&&this.wr?1:0)-(this.sh||0))*(CALM?1:1-Math.exp(-rd*11));const s=this.sh;if(s<.003){this.sh=0;return}const k=lerp(1,this.wr/(Math.min(W,H)*.475),s),x=lerp(W/2,this.wx,s),y=lerp(H/2,this.wy,s);cam.setViewOffset(W,H,W/2-x/k,H/2-y/k,W/k,H/k)},
+ view(cam,rd){const W=innerWidth,H=innerHeight;this.sh=(this.sh||0)+((this.on&&this.wr?1:0)-(this.sh||0))*(CALM?1:1-Math.exp(-rd*11));const s=this.sh;if(s<.003){this.sh=0;return}const z=this.z,k=lerp(1,this.wr*z/(Math.min(W,H)*.475),s),x=lerp(W/2,this.wx*z,s),y=lerp(H/2,this.wy*z,s);cam.setViewOffset(W,H,W/2-x/k,H/2-y/k,W/k,H/k)},
  /* 武器庫：依類別分組，點一張就裝備；不在快捷列的會換進最後一格 */
  arms(){const G={};WEAPONS.forEach((w,i)=>(G[w.kind]||=[]).push([w,i]));const used=w=>store.s.w[w.id]?`用過 ${store.s.w[w.id].toLocaleString('zh-TW')} 次`:'還沒用過';
   $('#t-arms-p').innerHTML=`${Object.entries(G).map(([k,l])=>`<h3>${k}</h3>${l.map(([w,i])=>{const s=hud.slots.indexOf(i);return`<button class="card" data-w="${i}" aria-pressed="${game.weapon===i}"><img alt="" src="${bay.thumb(w.id)}"><span><b>${w.name}${s>=0?`<kbd>${s+1}</kbd>`:''}</b><small>${w.desc}</small></span></button>`}).join('')}`).join('')}`;
@@ -44,13 +46,14 @@ const ui={on:false,title:false,tab:'arms',
    <h3>星球</h3><div class="orbs">${KIND.map((k,i)=>`<div class="${s.seen[i]?'':'no'}">${s.seen[i]&&s.th[i]?`<img class="orb" alt="" src="${s.th[i]}">`:'<i class="orb"></i>'}<b>${s.seen[i]?k:'未發現'}</b><small>${s.seen[i]?`毀滅 ${s.broke[i]||0} 顆`:'躍遷去找'}</small></div>`).join('')}</div>
    <h3>恆星</h3><div class="orbs">${cls.map((k,i)=>{const T=[3100,4300,5700,8400,15000,4000,22000,3400,28000,0][i],c=T?tint(T).map(v=>v*255|0):[0,0,0],d=[26,34,42,50,60,68,78,90,18,44][i];return`<div class="${s.stars[k]?'':'no'}"><i class="orb ${T?'st':'bh'}" style="--c:${c};--d:${d}px"></i><b>${s.stars[k]?k:'未發現'}</b><small>${s.stars[k]?`造訪 ${s.stars[k]} 次`:'　'}</small></div>`}).join('')}</div>`},
  keep(P,c){if(!store.s.th[P.type])store.s.th[P.type]=c.toDataURL()},
- set(){this.here();for(const i of document.querySelectorAll('#vols input'))i.value=TUNE[i.id.slice(2)];$('#sstat').textContent=store.ok&&store.db?'進度會自動存在這個瀏覽器裡，換瀏覽器或清除瀏覽資料就會消失。':'這個瀏覽器目前不允許儲存，關掉分頁後進度不會保留。'},
+ pct(i){i.nextElementSibling.textContent=Math.round(i.value*100)+'%'},
+ set(){this.here();for(const i of document.querySelectorAll('#vols input')){i.value=TUNE[i.id.slice(2)];this.pct(i)}$('#sstat').textContent=store.ok&&store.db?'進度會自動存在這個瀏覽器裡，換瀏覽器或清除瀏覽資料就會消失。':'這個瀏覽器目前不允許儲存，關掉分頁後進度不會保留。'},
  // 成就提示：一次一則；崩解與結算時不跳，改列在結算畫面
  q:[],feat(f){this.fresh=[...(this.fresh||[]),f];if($('#end').classList.contains('on'))this.result();if(game.mode!=='dead'&&game.mode!=='critical'){this.q.push(f);this.pop()}},
- pop(){if(this.busy||!this.q.length)return;this.busy=true;const f=this.q.shift(),e=document.createElement('div');e.className='toast';e.innerHTML=`${sealOf(f,1)}<span><small>成就達成</small><b>${f.name}</b></span>`;$('#toasts').append(e);setTimeout(()=>chime.seal(),240);setTimeout(()=>e.classList.add('off'),2400);setTimeout(()=>{e.remove();this.busy=false;this.pop()},2900)},
+ pop(){if(this.busy||!this.q.length||document.body.classList.contains('over'))return;this.busy=true;const f=this.q.shift(),e=document.createElement('div');e.className='toast';e.innerHTML=`${sealOf(f,1)}<span><small>成就達成</small><b>${f.name}</b></span>`;$('#toasts').append(e);setTimeout(()=>chime.seal(),240);setTimeout(()=>e.classList.add('off'),2400);setTimeout(()=>{e.remove();this.busy=false;this.pop()},2900)},
  /* 毀滅結算 */
  result(){const p=game.planet,r=p.st.run||{t:0,w:{}},w=WEAPONS.filter(w=>r.w[w.id]).sort((a,b)=>r.w[b.id]-r.w[a.id]),f=(this.fresh||[]).filter(f=>store.s.feats[f.id]>=(r.at||0));
-  $('#sum').innerHTML=`<dl><div><dt>用時</dt><dd>${clockText(r.t).replace(/ ?([^\d ]+) ?/g,'<em>$1</em> ')}</dd></div><div><dt>累計毀滅</dt><dd>${store.s.dead} <em>顆</em></dd></div></dl><div class="used">${w.map(w=>`<span title="${w.name}"><img alt="${w.name}" src="${bay.thumb(w.id)}">${r.w[w.id]}</span>`).join('')}</div><div id="newf">${f.map(f=>`<div>${sealOf(f,1)}${f.name}</div>`).join('')}</div>`},
+  $('#sum').innerHTML=`<dl><div><dt>用時</dt><dd>${clockText(r.t).replace(/ ?([^\d ]+) ?/g,'<em>$1</em> ')}</dd></div><div><dt>累計毀滅</dt><dd>${store.s.dead} <em>顆</em></dd></div></dl><div class="kills stamp" aria-hidden="true">${'<i></i>'.repeat(Math.min(store.s.dead,20))}</div><div class="used">${w.map(w=>`<span title="${w.name}"><img alt="${w.name}" src="${bay.thumb(w.id)}">${r.w[w.id]}</span>`).join('')}</div><div id="newf">${f.map(f=>`<div>${sealOf(f,1)}${f.name}</div>`).join('')}</div>`},
  enter(){this.title=true;document.body.classList.add('title');orbit.autoRotate=true;orbit.autoRotateSpeed=.35;orbit.enabled=false;$('#title').hidden=false;const m=store.meta,p=univ.focus;$('#go b').textContent=m?'繼續':'開始';$('#go small').textContent=m?`${p.name}　${game.mode==='dead'?'已毀滅':'完整度 '+game.integrity.toFixed(1)+'%'}`:'';$('#gNew').hidden=!m;$('#go').focus({focusVisible:false})},
  start(){if(!this.title)return;this.title=false;sfx.unlock();document.body.classList.remove('title');orbit.autoRotate=false;orbit.enabled=rig.mode==='orbit';$('#title').hidden=true;hud.hm=0;if(!store.s.guide)guide.begin()}
 };
@@ -59,13 +62,13 @@ const sessionSet=k=>{try{sessionStorage.setItem('worldkiln.'+k,'1')}catch{}},ses
 /* 新手教學：每一步做到了才前進，隨時可略過 */
 const guide={i:-1,
  steps:[
-  {t:'在星球上<b>按住左鍵拖曳</b>，燒出一道熔岩',m:'用<b>一根手指</b>在星球上拖曳，燒出一道熔岩',of:()=>scars.stamps,done:(v,b)=>v>=b+15},
+  {t:'打到 0% 星球就會崩解。先<b>按住左鍵拖曳</b>，燒出熔岩',m:'打到 0% 星球就會崩解。先用<b>一根手指拖曳</b>試試',of:()=>scars.stamps,done:(v,b)=>v>=b+15},
   {t:'<b>停在同一點按住不放</b>約 4 秒，打穿地核',m:'<b>按住同一點不放</b>約 4 秒，打穿地核',of:()=>store.s.pierce,done:(v,b)=>v>b,prep:()=>{if(game.weapon)hud.equip(0)}},
   {t:'<b>按住右鍵拖曳</b>，繞到背面看出口',m:'用<b>兩根手指拖曳</b>，繞到背面看出口',of:()=>camera.position.clone().normalize(),done:(v,b)=>v.angleTo(b)>.9},
   {t:'按 <b>B</b> 打開武器庫，挑一種新武器試射',m:'點右側的<b>武器庫</b>，挑一種新武器試射',of:()=>store.s.shots-(store.s.w.laser||0),done:(v,b)=>v>b},
-  {t:'按 <b>J</b> 躍遷到下一顆星球',m:'點右上角的<b>躍遷</b>箭頭，飛往下一顆星球',of:()=>store.s.warps,done:(v,b)=>v>b}],
+  {t:'按 <b>J</b> 躍遷到下一顆星球',m:'點橘色的<b>躍遷鍵</b>，飛往下一顆星球',of:()=>store.s.warps,done:(v,b)=>v>b}],
  begin(){this.go(0)},
- go(i){this.i=i;const s=this.steps[i],e=$('#guide');if(!s){this.i=-1;e.hidden=true;store.s.guide=1;store.mark='';return}s.prep?.();this.b=s.of();e.hidden=false;$('#gt').innerHTML=input.touch||matchMedia('(pointer:coarse)').matches?s.m:s.t;$('#gn').textContent=`${i+1}／${this.steps.length}`;e.classList.remove('in');void e.offsetWidth;e.classList.add('in')},
+ go(i){this.i=i;document.body.dataset.step=this.steps[i]?i:'';const s=this.steps[i],e=$('#guide');if(!s){this.i=-1;e.hidden=true;store.s.guide=1;store.mark='';return}s.prep?.();this.b=s.of();e.hidden=false;$('#gt').innerHTML=input.touch||matchMedia('(pointer:coarse)').matches?s.m:s.t;$('#gn').textContent=`${i+1}／${this.steps.length}`;e.classList.remove('in');void e.offsetWidth;e.classList.add('in')},
  tick(){const s=this.steps[this.i];if(s&&s.done(s.of(),this.b))this.go(this.i+1)}
 };
 

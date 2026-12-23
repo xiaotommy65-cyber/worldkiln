@@ -18,6 +18,8 @@ body.bare .hud{opacity:0}body.bare .hud button{pointer-events:none}
 svg{display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:square;stroke-linejoin:miter}
 kbd{font:17px/1 var(--num);opacity:.62}
 
+#tele,#worlds,#time,#rail,#arms,#nav,#hint,#pad,#guide,#toasts,#end,#title nav,#slab,#mhud,#tune{zoom:var(--z,1)}
+
 /* 左上：這顆星球。儀表顯示完整度，旁邊是人口 */
 #tele{left:20px;top:16px;display:flex;align-items:center;gap:16px}
 #dialg{position:relative;width:158px;height:158px;flex:none}#gauge{display:block;width:100%;height:100%}
@@ -40,11 +42,12 @@ kbd{font:17px/1 var(--num);opacity:.62}
 #worlds:has(.world:hover) #again,#worlds:has(.world:focus-visible) #again{opacity:0}
 
 /* 上方：時間 */
-#time{top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center}
+#time{top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:0 8px;border:0 solid;border-image:var(--kg) 26 fill/13px}
 #time button{min-width:44px;height:44px;display:grid;place-items:center;font:22px/1 var(--num);color:var(--dim)}#time svg{width:20px;height:20px}#time button:hover{color:var(--bone)}
-#time button[aria-pressed=true]{color:var(--ink);text-shadow:none;background:var(--kq) center/38px 32px no-repeat}#time button[aria-pressed=true] svg{filter:none}#time #mute[aria-pressed=true]{background:none;color:#ff8a5c}
+#time button[aria-pressed=true]{color:var(--ink);text-shadow:none;border:0 solid;border-image:var(--kq) 26 fill/12px;height:36px;min-width:42px}#time button[aria-pressed=true] svg{filter:none}#time #mute[aria-pressed=true]{border-image:none;height:44px;color:#ff8a5c}
 #time i{width:16px}
 
+#rail{right:0;top:50%;transform:translateY(-50%)}
 /* 右側：武器。沿著星球的同心圓弧排列，--o 是每一格離右緣的距離（hud.arc 計算） */
 #arms{right:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-end}
 .arm,#bArms{--o:0px;position:relative;display:flex;flex-direction:row-reverse;align-items:center;height:54px;width:calc(86px + var(--o));padding-right:calc(34px + var(--o));transition:width .18s cubic-bezier(.2,.8,.2,1)}
@@ -58,10 +61,10 @@ kbd{font:17px/1 var(--num);opacity:.62}
 /* 右下：航行 */
 #nav{right:26px;bottom:18px;display:flex;align-items:center;gap:20px;white-space:nowrap}
 #nt{text-align:right}#ntn{display:block;font:22px/1.2 var(--head)}#nti{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
-#nb{display:flex}#nb button{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px}#nb svg{width:23px;height:23px}#nb button:hover{color:#fff}#nb button:disabled{opacity:.4;cursor:default}
+#nb{display:flex;gap:6px}#bFly,#bMap{border:0 solid;border-image:var(--kg) 26 fill/13px}#bJump kbd{opacity:1}#nb #bJump:disabled{border-image-source:var(--kd);color:var(--bone);opacity:1;filter:none}#nb button{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px}#nb svg{width:23px;height:23px}#nb button:hover{color:#fff}#nb button:disabled{opacity:.4;cursor:default}
 #nb #bJump{border:0 solid;border-image:var(--kf) 0 88 fill/0 44px;color:var(--ink);text-shadow:none;padding:0 46px 0 32px}#bJump svg{filter:none}#nb #bJump:hover{color:var(--ink);filter:brightness(1.15)}
 
-#hint{left:50%;top:68px;transform:translateX(-50%);font-size:15px;color:var(--dim);white-space:nowrap}#hint b{color:var(--bone)}
+#hint{left:50%;top:66px;transform:translateX(-50%);font-size:15px;color:rgba(241,245,244,.82);white-space:nowrap;padding:8px 20px;opacity:0;border:0 solid;border-image:var(--kg) 26 fill/13px}#hint b{color:var(--bone)}
 #marks{inset:0}#marks .mk{position:absolute;left:0;top:0;display:flex;align-items:center;gap:8px;height:28px;margin:-14px 0 0 -14px;will-change:transform;white-space:nowrap}
 .mk i{width:28px;height:28px;flex:none;display:grid;place-items:center}.mk i::before{content:'';width:11px;height:11px;border:1.5px solid currentColor;border-radius:50%}
 .mk.star i::before{width:7px;height:7px;transform:rotate(45deg);border-radius:0}.mk b{font:16px var(--head)}.mk small{color:var(--dim);font-size:13px;margin-left:7px}
@@ -81,13 +84,14 @@ kbd{font:17px/1 var(--num);opacity:.62}
 /* 星圖 */
 #map{position:fixed;inset:0;z-index:7;background:#04070a}#map[hidden]{display:none}
 #map>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
-#map h2{position:absolute;left:28px;top:20px;font:44px/1.1 var(--head);pointer-events:none;text-shadow:var(--sh)}#mscale{position:absolute;left:30px;top:78px;color:var(--dim);font-size:14px;pointer-events:none;text-shadow:var(--sh)}
-#mside{position:absolute;right:0;top:0;bottom:0;width:310px;overflow:auto;background:var(--kp) right top/auto 100%,#1b2123;padding:26px 24px 26px 34px;box-shadow:-14px 0 34px rgba(0,0,0,.6)}
+#mwall{pointer-events:none;cursor:auto}#mhud{position:absolute;inset:0;pointer-events:none}#mhud>*{position:absolute}#mbtn,#mside{pointer-events:auto}
+#map h2{left:28px;top:34px;font:34px/1.1 var(--head);width:4.200em}#mtip{left:29px;top:78px;width:150px;font-size:14px;color:var(--dim)}#mscale{left:var(--sx);top:var(--sy);transform:translateX(-50%);text-align:center;font-size:14px;color:var(--bone);text-shadow:var(--sh)}#mscale svg{margin:auto;display:inline-block}
+#mside{left:calc(var(--ml) + 38px);right:calc(var(--mr) + 16px);top:36px;bottom:42px;overflow:auto;padding:4px 14px 16px 0;scrollbar-color:rgba(241,245,244,.35) transparent;scrollbar-width:thin}
 #mside h3{font:19px var(--head);margin:24px 0 4px}#mcard b{font:34px/1.15 var(--head);display:block}#mcard p{color:var(--dim);margin:6px 0 14px;line-height:1.6}
 #mside .pl,#mside li button{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;min-height:38px;padding:7px 8px;margin:0 -8px;text-align:left}#mside small{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
 #mside .pl:hover,#mside li button:hover{background:rgba(241,245,244,.13)}#mside button:hover small{color:inherit}
 #mgo{width:100%;height:50px;margin-bottom:10px;border:0 solid;border-image:var(--kf) 0 88 fill/0 44px;color:var(--ink);font:21px var(--head)}#mgo:hover{filter:brightness(1.15)}#mlist,#mwon{list-style:none;padding:0}
-#mbtn{position:absolute;left:20px;bottom:18px;display:flex}#mbtn button{height:46px;min-width:46px;padding:0 14px;text-shadow:var(--sh)}#mbtn button:hover{color:#fff}
+#mbtn{left:24px;bottom:22px;width:calc(var(--ml) - 44px);display:grid;grid-template-columns:1fr 1fr;gap:7px}#mbtn button{height:46px;border:0 solid;border-image:var(--kg) 26 fill/13px}#mbtn button:hover{filter:brightness(1.4)}#mhome,#mfull,#mx{grid-column:1/3}
 
 /* 進階調整 */
 #tune{position:fixed;z-index:6;right:0;top:0;bottom:0;width:330px;overflow:auto;padding:22px 24px 22px 30px;background:var(--kp) right top/auto 100%,#1b2123;box-shadow:-14px 0 34px rgba(0,0,0,.6)}#tune[hidden]{display:none}
@@ -106,11 +110,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
  #arms{display:grid;grid-template-columns:auto auto}.arm,#bArms,.arm:hover,.arm:focus-visible,.arm[aria-pressed=true]{width:52px;height:52px;padding:0;justify-content:center}.arm kbd,#bArms kbd{display:none}#bArms{margin:0}.arm img{width:50px;height:50px;margin:0}#bArms svg{width:29px;height:29px}
  .arm em,.arm:hover em,.arm:focus-visible em,.arm[aria-pressed=true] em{position:absolute;right:58px;margin:0;opacity:0;color:var(--bone);text-shadow:var(--sh);pointer-events:none}.arm:nth-child(even) em{right:58px}.arm:nth-child(odd) em{right:112px}.arm:nth-child(even) em{right:58px}#arms .arm.say em{opacity:1}
  #arms .arm:nth-child(odd) em{right:58px}#arms .arm:nth-child(even) em{right:110px}
- #map h2{left:18px;top:12px;font-size:30px}#mscale{left:19px;top:50px}#pad{right:12px;bottom:66px}#tune{width:290px}}
-@media(max-width:760px){#mside{left:0;top:auto;bottom:58px;width:auto;height:40%;padding:26px 20px 14px;background-size:cover}#mbtn{left:4px;bottom:6px}#mbtn button{padding:0 11px}#mscale{max-width:70vw}}
+ #map h2{left:16px;top:14px;font-size:25px}#mtip{display:none}#mbtn{left:12px;bottom:10px;width:calc(var(--ml) - 26px)}#mbtn button{height:44px}#mside{left:calc(var(--ml) + 22px);top:16px;bottom:16px}#pad{right:12px;bottom:66px}#tune{width:290px}}
+@media(max-width:760px) and (orientation:portrait){#mwall{top:auto!important;bottom:0;height:var(--mh)!important}#mhud{top:auto;height:var(--mh)}#mside{left:20px;right:12px;top:58px;bottom:62px}#map h2{top:auto;bottom:calc(100% - 26px);text-shadow:var(--sh)}#mscale{left:auto;right:16px;top:auto;bottom:calc(100% - 22px);transform:none}#mbtn{left:12px;right:12px;width:auto;bottom:10px;display:flex}#mbtn button{flex:1 0 auto;padding:0 8px}}
 @media(max-width:760px) and (orientation:portrait){
- #time{top:auto;bottom:10px;left:auto;right:6px;transform:none}#time i{display:none}#worlds{bottom:62px}#again{position:absolute;left:2px;top:46px;margin:0}
+ #time{padding:0 4px;top:auto;bottom:10px;left:auto;right:6px;transform:none}#time i{display:none}#worlds{bottom:62px}#again{position:absolute;left:2px;top:46px;margin:0}
  #nav{top:114px;right:8px;bottom:auto;gap:8px}#nb button{height:44px}
  #arms{grid-template-columns:auto}.arm,#bArms,.arm:hover,.arm:focus-visible,.arm[aria-pressed=true]{width:52px;height:46px}#arms .arm:nth-child(n) em{right:60px}#pad{bottom:120px}.mk small{display:none}}
 @media(max-height:480px) and (max-width:760px){#again{font-size:0;gap:0}#again kbd{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* 狀態：躍遷中收起教學、武器變暗；結算時收起會打架的東西；教學時提示該看哪裡 */
+body.warp #guide{visibility:hidden}body.warp #arms,body.warp #rail{opacity:.35}
+body.over #worlds,body.over #nav,body.over #arms,body.over #rail,body.over #hint,body.over #toasts,body.over #marks{opacity:0;visibility:hidden}
+body[data-step="0"] #dialg,body[data-step="4"] #bJump{animation:look 1.300s 3 ease-in-out}@keyframes look{50%{filter:brightness(1.500) drop-shadow(0 0 10px rgba(255,120,60,.9))}}
