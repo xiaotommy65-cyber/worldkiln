@@ -15,9 +15,9 @@ const HIT={
 function impact(n,h,axis){ // n：星球座標法線；axis：入射方向的切線分量（世界座標）
  const w=toWorld(n),la=axis?axis.clone().applyQuaternion(world.getWorldQuaternion(_q).invert()):null;
  if(la){la.addScaledVector(n,-la.dot(n)).normalize()}
- const R=scars.stamp(n,{heat:1,...h.st,r:h.st.r*TUNE.crater,axis:la,k:la?h.st.k:1});
+ const ice=surf.iced(n)?1.7:1;scars.blast(n,{heat:1,...h.st,r:h.st.r*TUNE.crater,axis:la,k:la?h.st.k:1},R=>{R.area*=ice;R.deep*=ice;damage(R,h.base*ice)});
  h.waves.forEach(o=>fx.wave(n,o));fx.light(n,h.light);burst(w,{...h.fx,axis});fx.punch(...h.punch);
- foes.blast(w,h);const ice=surf.iced(n)?1.7:1;if(ice>1){store.s.iced++;R.area*=ice;R.deep*=ice;burst(w,{sparks:60,debris:16,smoke:6,v:1.2,s:1,col:[.7,1.6,2.4]});fx.wave(n,{d:.9,max:h.st.r*5,w:.02,c:[.5,1.6,2.4]})}damage(R,h.base*ice)}
+ foes.blast(w,h);if(ice>1){store.s.iced++;burst(w,{sparks:60,debris:16,smoke:6,v:1.2,s:1,col:[.7,1.6,2.4]});fx.wave(n,{d:.9,max:h.st.r*5,w:.02,c:[.5,1.6,2.4]})}}
 class Pool{constructor(make){this.make=make;this.idle=[]}get(){const o=this.idle.pop()||this.make();o.visible=true;return o}put(o){o.visible=false;this.idle.push(o)}}
 const camAxes=()=>{const e=camera.matrixWorld.elements;return[new V3(e[0],e[1],e[2]),new V3(e[4],e[5],e[6])]};
 const metal=(c,g)=>new THREE.ShaderMaterial({uniforms:{uSunW:{value:SUN},c:{value:new V3(...c)},g:{value:new V3(...g)}},vertexShader:`varying vec3 vN,vW;void main(){mat4 M=modelMatrix;

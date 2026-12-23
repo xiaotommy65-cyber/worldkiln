@@ -7,6 +7,10 @@ function packScar(im){const d=im.data,N=im.width*im.height,o=new Uint8Array(N*3+
  for(let c=0;c<3;c++){let i=0;while(i<N){const v=d[i*4+c];let n=1;while(n<130&&i+n<N&&d[(i+n)*4+c]===v)n++;if(n>2){o[k++]=n+125;o[k++]=v;i+=n;continue}
    const s=k++;let m=0;while(m<128&&i<N){const a=d[i*4+c];if(i+2<N&&d[i*4+4+c]===a&&d[i*4+8+c]===a)break;o[k++]=a;m++;i++}o[s]=m-1}}
  return o.slice(0,k)}
+// 壓縮放到背景執行緒做，畫面不會頓。瀏覽器不支援、或出錯時，pack 會回傳 false，由呼叫的人當場壓縮
+const packer={w:null,n:0,q:new Map(),
+ pack(im,done){if(this.w===null)try{const u=URL.createObjectURL(new Blob([packScar+';onmessage=e=>{const z=packScar(e.data);postMessage({id:e.data.id,z},[z.buffer])}'],{type:'text/javascript'}));this.w=new Worker(u);this.w.onmessage=e=>{const f=this.q.get(e.data.id);this.q.delete(e.data.id);f?.(e.data.z)};this.w.onerror=()=>{this.w=false;const Q=[...this.q.values()];this.q.clear();for(const f of Q)f(null)}}catch{this.w=false}
+  if(!this.w)return false;const id=++this.n;this.q.set(id,done);this.w.postMessage({id,data:im.data,width:im.width,height:im.height});return true}};
 function unpackScar(z,w=DW/2,h=DH/2){const im=new ImageData(w,h),d=im.data,N=w*h;d.fill(255);let k=0;for(let c=0;c<3;c++){let i=0;while(i<N){const t=z[k++];if(t>127){const v=z[k++];for(let n=t-125;n--;)d[i++*4+c]=v}else for(let n=t+1;n--;)d[i++*4+c]=z[k++]}}return im}
 const store=new class{
  constructor(){this.s=structuredClone(STAT0);this.pl=new Map();this.meta=null;this.db=null;this.ok=false;this.off=false;this.idle=0;this.mark='';this.chk=0}
@@ -18,13 +22,16 @@ const store=new class{
  put(p){if(this.off||!p.key)return;const s=p.st;if(s.integrity>=100&&!s.dead){if(this.pl.delete(p.key))this.tx(o=>o.delete(p.key));return}
   const a=n=>[n.x,n.y,n.z],r={k:p.type,integrity:s.integrity,alive:s.alive,dead:s.dead,run:s.run,snap:s.dead||!s.snap?null:s.snap.z||packScar(s.snap),bores:(s.bores||[]).map(b=>({n:a(b.n),r:b.r,d:b.d})),frost:(s.frost||[]).map(f=>({n:a(f.n),r:f.r,max:f.max})),t:Date.now()};if(r.snap)s.snap={z:r.snap}; // 記憶體裡也只留壓縮過的，否則每顆受創星球占 2 MB
   this.pl.set(p.key,r);this.tx(o=>o.put(r,p.key));const S=[...this.pl].filter(e=>e[1].snap);if(S.length>80){const[k,x]=S.sort((a,b)=>a[1].t-b[1].t)[0];x.snap=null;this.tx(o=>o.put(x,k))}} // 傷痕圖最多留 80 顆，更舊的只留完整度與人口
+ // 平常存檔用這個：先在背景壓縮，回來時若這顆星球又有新的傷痕圖，就丟掉舊的（新的那次會自己存）
+ later(p){const im=p.st.snap;if(!im||im.z||p.st.dead||this.off||!p.key||!packer.pack(im,z=>{if(p.st.snap!==im)return;if(z)p.st.snap={z};this.put(p)}))this.put(p)}
  // 立刻 commit：否則要等主執行緒有空才定案，畫面卡住或馬上關閉分頁時這筆會作廢
  tx(f){try{if(!this.db)return;const t=this.db.transaction('planets','readwrite');f(t.objectStore('planets'));t.commit?.()}catch{}}
- save(){if(this.off)return;const p=univ.focus;if(p&&['play','dead','critical'].includes(game.mode)){const d=game.mode!=='play';Object.assign(p.st,{integrity:d?0:game.integrity,alive:d?0:game.alive,dead:d});if(d)p.st.snap=null;else if(scars.stamps)p.st.snap=scars.snapshot();this.put(p)}
+ // soft：不急著完成（停手自動存）；切到背景、關閉分頁時一定要當場存完
+ save(soft){if(this.off)return;scars.drain();const p=univ.focus;if(p&&['play','dead','critical'].includes(game.mode)){const d=game.mode!=='play';Object.assign(p.st,{integrity:d?0:game.integrity,alive:d?0:game.alive,dead:d});if(d)p.st.snap=null;else if(scars.stamps)p.st.snap=scars.snapshot();soft?this.later(p):this.put(p)}
   const s=univ.star,at=p||(univ.near?.p.star===s?univ.near.p:univ.planets[0]);this.meta={v:1,s:this.s,t:univ.t,at:{star:s===HOME?null:{id:s.id,l:s.l,x:s.x,y:s.y,z:s.z,w:s.w,seed:s.seed},i:Math.max(0,univ.planets.indexOf(at))}};try{localStorage.setItem('worldkiln.save',JSON.stringify(this.meta))}catch{}}
  wipe(){this.off=true;try{localStorage.removeItem('worldkiln.save')}catch{}return new Promise(r=>{if(!this.db)return r();const t=this.db.transaction('planets','readwrite');t.objectStore('planets').clear();t.oncomplete=t.onerror=t.onabort=()=>r()})}
  // 停手 2.5 秒後才存，避免轟炸途中卡頓
- tick(rd){if(game.time)this.s.time+=rd;const m=[scars.stamps,game.mode,univ.focus?.key,this.s.shots,this.s.warps].join();if(input.down||entities.length||rig.mode==='warp'||m!==this.last){this.last=m;this.idle=0}else if((this.idle+=rd)>2.5&&m!==this.mark){this.mark=m;this.save()}
+ tick(rd){if(game.time)this.s.time+=rd;const m=[scars.stamps,game.mode,univ.focus?.key,this.s.shots,this.s.warps].join();if(input.down||entities.length||rig.mode==='warp'||m!==this.last){this.last=m;this.idle=0}else if((this.idle+=rd)>2.5&&m!==this.mark){this.mark=m;this.save(true)}
   if((this.chk-=rd)<0){this.chk=.4;for(const f of FEATS)if(!this.s.feats[f.id]&&f.val(this.s)>=f.goal){this.s.feats[f.id]=Date.now();this.mark='';ui.feat(f)}}}
  /* 事件：由各系統呼叫 */
  run(){const s=game.planet.st;return s.run||(s.run={t:0,w:{}})}
