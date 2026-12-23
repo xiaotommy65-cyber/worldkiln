@@ -23,7 +23,7 @@ const PARTS = {
     ok((await snap()).mode === 'play', '網頁啟動進入可遊玩狀態');
     const dia = await ev(() => { const c = WORLDKILN.camera, d = c.position.length(); return 1 / Math.sqrt(d * d - 1) / Math.tan(c.fov * Math.PI / 360); });
     ok(dia >= .8, '星球直徑佔畫面高度 ≥ 80%', (dia * 100).toFixed(1) + '%');
-    ok(await p.locator('.arm').count() === 5 && await p.locator('.world').count() === 5, '5 個武器鈕、母星系 5 顆行星');
+    ok(await p.locator('.arm').count() === 8 && await ev(() => WORLDKILN.WEAPONS.length) === 8 && await p.locator('.world').count() === 5, '8 個武器鈕、母星系 5 顆行星');
     ok(await ev(() => WORLDKILN.scars.scar.c !== WORLDKILN.scars.heat.c && WORLDKILN.scars.scar.c instanceof HTMLCanvasElement), '破壞遮罩與熱度圖是兩張獨立 Canvas');
     { const g0 = await ev(() => WORLDKILN.game.t); await p.keyboard.press('1'); await p.mouse.move(420, 300); await p.mouse.down(); for (let i = 0; i < 10; i++) { await p.mouse.move(420 + i * 12, 300 + i * 3); await p.waitForTimeout(150); } await p.mouse.up(); await p.waitForTimeout(500);
       const r = await snap(), g1 = await ev(() => WORLDKILN.game.t); ok(g1 > g0 && r.stamps > 8 && r.integrity < 100, '真實主迴圈（不凍結、不快轉）下光束正常燒灼', `模擬前進 ${(g1 - g0).toFixed(2)}s，${r.stamps} 次燒灼，${r.integrity}%`);
@@ -47,6 +47,37 @@ const PARTS = {
     await p.click('[data-t="2"]'); const x2 = await clock(); await p.click('[data-t="0"]'); const x0 = await clock(); await p.keyboard.press(' '); await p.click('[data-t="1"]'); const x1 = await clock();
     ok(x0 === 0 && x1 > .9 && x1 < 1.4 && x2 > 1.9 && x2 < 2.6, '暫停／1x／2x', `${x0} / ${x1.toFixed(2)} / ${x2.toFixed(2)}`);
     await p.keyboard.press('m'); const m1 = await ev(() => WORLDKILN.sfx.muted); await p.keyboard.press('m'); ok(m1 && !await ev(() => WORLDKILN.sfx.muted), 'M 鍵靜音切換'); await g.close('武器段');
+  },
+
+  /* 內容工廠：光束貫穿，以及配方表裡每一種武器 */
+  async arsenal() {
+    const g = await open(), { p, ev, adv, shot, fire, until, snap } = g; await g.hold();
+    const bore = () => ev(() => { const b = WORLDKILN.surf.bores[0]; return b ? { d: b.d, n: WORLDKILN.surf.bores.length } : { d: 0, n: 0 }; }), width = () => ev(() => WORLDKILN.laser.beam.material.uniforms.uW.value);
+    await p.keyboard.press('1'); await p.mouse.move(430, 270); await p.mouse.down(); await adv(.2); const w0 = await width(); await adv(2.2); const w1 = await width(), b1 = await bore(); await adv(1); const b2 = await bore();
+    ok(w1 < w0 * .8, '光束停在同一點會聚焦變細', `${w0.toFixed(4)} → ${w1.toFixed(4)}`); ok(b1.d > .05 && b2.d > b1.d && b2.d < 1, '孔洞越鑽越深、尚未打穿', `${b1.d.toFixed(2)} → ${b2.d.toFixed(2)}`);
+    const back = () => ev(() => { const W = WORLDKILN, n = W.surf.bores[0].n; return W.scars.scarAt(n.clone().negate())[0]; }), k0 = await back(), i0 = (await snap()).integrity, t = await until('W.surf.bores[0].d>=1', 6); await adv(.4); const k1 = await back(), i1 = (await snap()).integrity;
+    ok(t < 6 && k0 === 0 && k1 > 100 && i1 < i0 - 4, '打穿地核後從背面噴出', `再 ${t.toFixed(2)}s 打穿；背面焦化 ${k0} → ${k1}，完整度 ${i0} → ${i1}`); await shot('v11_pierce');
+    await p.mouse.move(620, 330, { steps: 4 }); await adv(.3); ok(await ev(() => WORLDKILN.laser.drill < .35) && (await bore()).n === 1, '移開準心就重新聚焦，不會留下新孔'); await p.mouse.up(); await adv(1);
+    const keep = await ev(() => { const W = WORLDKILN, u = W.univ, f = u.focus; u.dropFocus(); u.setFocus(f); return W.surf.bores.length; }); ok(keep === 1, '離開星球再回來，貫穿孔仍在');
+    await p.keyboard.press('r'); await until("W.game.mode==='play'&&W.game.integrity===100", 6); ok((await bore()).n === 0, '重建後貫穿孔消失');
+    // 每張配方都要能開火、造成傷害、收尾乾淨
+    for (const [i, w] of (await ev(() => WORLDKILN.WEAPONS.map(w => w.name))).entries()) { if (!i) continue; const a = await snap(), e0 = await ev(() => WORLDKILN.entities.length); await fire(String(i + 1), 470, 290); await adv(6.6); const b = await snap(); ok(b.integrity < a.integrity && await ev(() => WORLDKILN.entities.length) <= e0, `配方「${w}」開火、造成傷害、特效回收`, `完整度 ${a.integrity} → ${b.integrity}`); if (b.integrity < 45) { await p.keyboard.press('r'); await until("W.game.mode==='play'&&W.game.integrity===100", 6); } }
+    await p.keyboard.press('r'); await until("W.game.mode==='play'&&W.game.integrity===100", 6);
+    const hit = async () => { const a = (await snap()).integrity; await fire('3', 470, 290); await adv(3); return a - (await snap()).integrity; }, dry = await hit(); await p.keyboard.press('r'); await until("W.game.mode==='play'&&W.game.integrity===100", 6); await fire('8', 470, 290); await adv(3); const ice = await hit(); ok(ice > dry * 1.4, '結凍後再命中，傷害更高', `${dry.toFixed(2)} → ${ice.toFixed(2)}`);
+    await g.close('武器配方段');
+  },
+
+  /* 特殊恆星：太陽、脈衝星、黑洞 */
+  async exotic() {
+    const g = await open(), { p, ev, adv, shot, until } = g; await g.hold(); await adv(.1);
+    const list = await ev(() => WORLDKILN.stars.wonders(WORLDKILN.univ.gal).map(x => ({ k: WORLDKILN.info(x.s).kind, c: WORLDKILN.info(x.s).cls, d: x.d, id: x.s.id }))); ok(list.length === 2 && new Set(list.map(x => x.k)).size === 2 && list.every(x => x.d < 300), '母星附近找得到黑洞與脈衝星', list.map(x => `${x.c} ${x.d.toFixed(0)} 光年`).join('、'));
+    await p.keyboard.press('g'); ok(await p.locator('#mwon button').count() === 2, '星圖列出附近的奇觀'); await p.click('#mwon li:has-text("黑洞") button'); ok((await p.textContent('#mcard')).includes('黑洞'), '點選後顯示黑洞資料卡'); await p.keyboard.press('Escape');
+    const lum = () => ev(async () => { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const c = document.createElement('canvas'); c.width = 80; c.height = 50; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(WORLDKILN.renderer.domElement, 0, 0, 80, 50); const d = x.getImageData(0, 0, 80, 50).data, at = (i, j) => (d[(j * 80 + i) * 4] + d[(j * 80 + i) * 4 + 1] + d[(j * 80 + i) * 4 + 2]) / 3; let s = 0, m = 0; for (let j = 0; j < 50; j++) for (let i = 0; i < 80; i++) { s += at(i, j); m = Math.max(m, at(i, j)); } return { avg: s / 4000, max: m, mid: at(40, 25) }; });
+    const go = (k, d, y) => ev(([k, d, y]) => { const W = WORLDKILN, u = W.univ, V = W.rig.pos.constructor; if (u.focus) u.dropFocus(); const x = k === 'sun' ? null : W.stars.wonders(u.gal).find(x => W.info(x.s).kind === k); if (x) u.enter(x.s); if (W.rig.mode !== 'flight') u.undock(); W.rig.pos.copy(new V(.8, y, .6).normalize().multiplyScalar(W.info(u.star).R * d)); W.camera.position.set(0, 0, 0); W.camera.up.set(0, 1, 0); W.camera.lookAt(W.rig.pos.clone().negate()); W.rig.vel.set(0, 0, 0); W.advance(1 / 60); }, [k, d, y]);
+    await go('sun', 3, .1); let q = await lum(); await shot('v12_sun'); ok(q.avg > 20 && q.avg < 200 && q.mid > 60 && q.mid < 250, '近看太陽不過曝', JSON.stringify(q));
+    const h = []; for (const [d, y] of [[14, .1], [18, -.33], [24, .1], [40, 0]]) { await go('hole', d, y); h.push(await lum()); } await go('hole', 18, .5); q = await lum(); await shot('v13_hole'); ok(h.every(x => x.avg > 4 && x.max > 120), '黑洞從各角度都有畫面（無整片變黑）', h.map(x => x.avg.toFixed(0)).join('/')); ok(q.mid < 40 && q.max > 150, '黑洞中心全黑、吸積盤明亮', JSON.stringify(q));
+    await ev(() => { const W = WORLDKILN, x = W.stars.wonders(W.univ.gal).find(x => W.info(x.s).kind === 'pulsar'); W.univ.aim(x.s); }); await p.keyboard.press('j'); await until("W.rig.mode==='orbit'", 40); const n = await ev(() => [WORLDKILN.game.mode, WORLDKILN.info(WORLDKILN.univ.star).cls]); await adv(.5); await shot('v14_arrive'); ok(n[0] === 'play' && n[1] === '脈衝星', '能躍遷到脈衝星旁的行星', n.join(' ')); await go('pulsar', 40, .3); q = await lum(); ok(q.max > 150 && q.avg < 150, '脈衝星正常顯示', JSON.stringify(q));
+    await g.close('特殊恆星段');
   },
 
   async collapse() {
