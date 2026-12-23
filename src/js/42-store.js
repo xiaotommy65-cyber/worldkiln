@@ -1,7 +1,7 @@
 /* ───────────── 存檔與統計 ─────────────
    統計、成就、目前位置放 localStorage；每顆星球的傷痕（壓縮後）放 IndexedDB。
    星球本體由種子重建，所以只存「被改變的部分」。瀏覽器不允許儲存時照常遊玩，只是不會保留。 */
-const STAT0={time:0,shots:0,kills:0,dead:0,warps:0,ly:0,far:0,pierce:0,iced:0,reb:0,solo:0,best:0,w:{},broke:{},seen:{},stars:{},feats:{},th:{},guide:0,slots:null};
+const STAT0={time:0,shots:0,kills:0,dead:0,warps:0,ly:0,far:0,pierce:0,iced:0,reb:0,solo:0,best:0,mech:0,blade:0,w:{},broke:{},seen:{},stars:{},feats:{},th:{},guide:0,slots:null};
 // PackBits：0–127＝接下來 n+1 個原始位元組，128–255＝下一個位元組重複 n−125 次
 function packScar(im){const d=im.data,N=im.width*im.height,o=new Uint8Array(N*3+(N*3>>6)+64);let k=0;
  for(let c=0;c<3;c++){let i=0;while(i<N){const v=d[i*4+c];let n=1;while(n<130&&i+n<N&&d[(i+n)*4+c]===v)n++;if(n>2){o[k++]=n+125;o[k++]=v;i+=n;continue}
@@ -51,6 +51,7 @@ const FEATS=[
  {id:'star',seal:'離',name:'離家',desc:'抵達另一個恆星系',goal:2,val:s=>kinds(s.stars)>1||s.far>1?2:1},
  {id:'far',seal:'渡',name:'橫渡銀河',desc:'單次躍遷超過 4 萬光年',goal:4e4,val:s=>s.far},
  {id:'hole',seal:'淵',name:'深淵邊緣',desc:'抵達黑洞旁的行星',goal:1,val:s=>s.stars['黑洞']||0},
- {id:'pulsar',seal:'燈',name:'宇宙燈塔',desc:'抵達脈衝星旁的行星',goal:1,val:s=>s.stars['脈衝星']||0}
+ {id:'pulsar',seal:'燈',name:'宇宙燈塔',desc:'抵達脈衝星旁的行星',goal:1,val:s=>s.stars['脈衝星']||0},
+ {id:'blade',seal:'斬',name:'光刃出鞘',desc:'開機甲砍中星球 30 刀',goal:30,val:s=>s.blade}
 ];
 

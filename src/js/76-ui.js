@@ -1,12 +1,12 @@
 /* ───────────── 選單、武器庫、圖鑑、設定、教學、開始畫面 ───────────── */
-const SMALL=matchMedia('(max-width:760px),(max-height:480px)'),LOW=matchMedia('(max-height:480px) and (orientation:landscape)'),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const SMALL=matchMedia('(max-width:760px),(max-height:480px)'),LOW=matchMedia('(max-height:480px) and (orientation:landscape)'),TALL=matchMedia('(max-width:760px) and (orientation:portrait)'),FAN=matchMedia('(max-height:480px) and (orientation:landscape),(max-width:760px) and (orientation:portrait)'),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const svg=(p,v=32)=>`<svg viewBox="0 0 ${v} ${v}" aria-hidden="true">${p}</svg>`;
 const clockText=t=>{t=Math.round(t);const h=t/3600|0,m=t/60%60|0,s=t%60;return h?`${h} 小時 ${m} 分`:m?`${m} 分 ${s} 秒`:`${s} 秒`};
 /* 介面音：短促的金屬輕敲。開選單時遊戲音訊會暫停，所以自己用一個音訊環境 */
 const chime={c:null,play(f=1,g=.05){if(sfx.muted||!sfx.ctx)return;try{const c=this.c||=new AudioContext(),t=c.currentTime;for(const[k,a,d]of[[1240,1,.05],[2710,.5,.035],[410,.7,.07]]){const o=c.createOscillator(),v=c.createGain();o.frequency.value=k*f;v.gain.setValueAtTime(g*a*Math.min(1,TUNE.vol),t);v.gain.exponentialRampToValueAtTime(1e-4,t+d);o.connect(v).connect(c.destination);o.start(t);o.stop(t+d)}}catch{}},seal(){this.play(.5,.16)}};
 // 臂章轉成圖片並快取：瀏覽器只需描繪一次，捲動時不必重算上千條繡線
 const seals={},sealOf=(f,on)=>{const k=f.id+(on?1:0);return seals[k]||=`<img class="patch" alt="" src="data:image/svg+xml,${encodeURIComponent(patch.draw(f.id,!!on).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="208" height="208" ').replace('>','>'+patch.defs))}">`},big=(v,u)=>`${v}<em>${u}</em>`;
-const ui={on:false,title:false,tab:'arms',z:1,
+const ui={on:false,title:false,tab:'arms',z:1,lift:0,
  // 大螢幕把整套介面等比放大（--z），版面仍以約 1280×720 的邏輯尺寸計算
  fit(){this.z=clamp(Math.min(innerHeight/760,innerWidth/1330),1,2.500);document.documentElement.style.setProperty('--z',this.z)},
  safe(){const s=getComputedStyle($('#safe')),f=k=>parseFloat(s['padding'+k])/this.z||0;return{l:f('Left'),r:f('Right'),t:f('Top'),b:f('Bottom')}},
@@ -18,8 +18,8 @@ const ui={on:false,title:false,tab:'arms',z:1,
   for(const b of document.querySelectorAll('#gfx button')){b.setAttribute('aria-pressed',b.dataset.q===gfxPref);b.onclick=()=>{if(b.dataset.q===gfxPref)return;try{localStorage.setItem('worldkiln.gfx',b.dataset.q)}catch{}store.save();sessionSet('go');if(Q.has('q')){const u=new URL(location.href);u.searchParams.delete('q');location.replace(u)}else location.reload()}}
   $('#vols').innerHTML=['vol','shake','flash','expo'].map(id=>{const k=KNOBS.find(k=>k[1]===id);return`<label for="s-${id}"><span>${k[2]}</span><input id="s-${id}" type="range" min="${k[4]}" max="${k[5]}" step=".05"><output for="s-${id}"></output></label>`}).join('');
   $('#vols').addEventListener('input',e=>{TUNE[e.target.id.slice(2)]=+e.target.value;this.pct(e.target);tuner.save()});
-  SMALL.addEventListener('change',()=>hud.bar());addEventListener('resize',()=>{if(this.on)this.port()});
-  document.addEventListener('click',e=>{if(e.target.closest('button'))chime.play(rnd(.94,1.06))},true);$('#go').onclick=()=>this.start();$('#gNew').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='會清除進度，再按一次';setTimeout(()=>{delete b.dataset.sure;b.textContent='新的開始'},4000);return}await store.wipe();sessionSet('go');location.reload()};
+  for(const m of[SMALL,FAN])m.addEventListener('change',()=>hud.bar());addEventListener('resize',()=>{if(this.on)this.port()});
+  document.addEventListener('click',e=>{if(e.target.closest('button'))chime.play(rnd(.94,1.06))},true);$('#go').onclick=()=>{pwa.enter();this.start()};$('#gNew').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='會清除進度，再按一次';setTimeout(()=>{delete b.dataset.sure;b.textContent='新的開始'},4000);return}await store.wipe();sessionSet('go');location.reload()};
   $('#gCodex').onclick=()=>this.open('codex');$('#gSet').onclick=()=>this.open('set')},
  open(tab){if(this.on||map.on||rig.mode==='warp'&&tab==='arms'&&!univ.focus)return this.on&&this.show(tab);this.on=true;this.t0=game.time;input.down=false;input.keys={};if(!this.title)hud.time(0);$('#tune').hidden=true;this.show(tab);document.body.classList.add('menu');this.el.showModal();this.port();$(`#tabs [data-tab=${tab}]`).focus()},
  close(){if(!this.on)return;this.on=false;document.body.classList.remove('menu');this.el.close();if(!this.title&&this.t0)hud.time(this.t0)},
@@ -54,7 +54,7 @@ const ui={on:false,title:false,tab:'arms',z:1,
  pop(){if(this.busy||!this.q.length||document.body.classList.contains('over'))return;this.busy=true;const f=this.q.shift(),e=document.createElement('div');e.className='toast';e.innerHTML=`${sealOf(f,1)}<span><small>成就達成</small><b>${f.name}</b></span>`;$('#toasts').append(e);setTimeout(()=>chime.seal(),240);setTimeout(()=>e.classList.add('off'),2400);setTimeout(()=>{e.remove();this.busy=false;this.pop()},2900)},
  /* 毀滅結算 */
  result(){const p=game.planet,r=p.st.run||{t:0,w:{}},w=WEAPONS.filter(w=>r.w[w.id]).sort((a,b)=>r.w[b.id]-r.w[a.id]),f=(this.fresh||[]).filter(f=>store.s.feats[f.id]>=(r.at||0));
-  $('#sum').innerHTML=`<dl><div><dt>用時</dt><dd>${clockText(r.t).replace(/ ?([^\d ]+) ?/g,'<em>$1</em> ')}</dd></div><div><dt>累計毀滅</dt><dd>${store.s.dead} <em>顆</em></dd></div></dl><div class="kills stamp" aria-hidden="true">${'<i></i>'.repeat(Math.min(store.s.dead,20))}</div><div class="used">${w.map(w=>`<span title="${w.name}"><img alt="${w.name}" src="${bay.thumb(w.id)}">${r.w[w.id]}</span>`).join('')}</div><div id="newf">${f.map(f=>`<div>${sealOf(f,1)}${f.name}</div>`).join('')}</div>`},
+  $('#sum').innerHTML=`<dl><div><dt>用時</dt><dd>${clockText(r.t).replace(/ ?([^\d ]+) ?/g,'<em>$1</em> ')}</dd></div><div><dt>累計毀滅</dt><dd>${store.s.dead} <em>顆</em></dd></div></dl><div class="kills stamp" aria-hidden="true">${'<i></i>'.repeat(Math.min(store.s.dead,20))}</div><div class="used">${w.map(w=>`<span title="${w.name}"><img alt="${w.name}" src="${bay.thumb(w.id)}">${r.w[w.id]}</span>`).join('')}${r.w.blade?`<span><b>光刃</b>${r.w.blade}</span>`:''}</div><div id="newf">${f.map(f=>`<div>${sealOf(f,1)}${f.name}</div>`).join('')}</div>`},
  enter(){this.title=true;document.body.classList.add('title');orbit.autoRotate=true;orbit.autoRotateSpeed=.35;orbit.enabled=false;$('#title').hidden=false;const m=store.meta,p=univ.focus;$('#go b').textContent=m?'繼續':'開始';$('#go small').textContent=m?`${p.name}　${game.mode==='dead'?'已毀滅':'完整度 '+game.integrity.toFixed(1)+'%'}`:'';$('#gNew').hidden=!m;$('#go').focus({focusVisible:false})},
  start(){if(!this.title)return;this.title=false;sfx.unlock();document.body.classList.remove('title');orbit.autoRotate=false;orbit.enabled=rig.mode==='orbit';$('#title').hidden=true;hud.hm=0;if(!store.s.guide)guide.begin()}
 };
@@ -65,11 +65,11 @@ const guide={i:-1,
  steps:[
   {t:'打到 0% 星球就會崩解。先<b>按住左鍵拖曳</b>，燒出熔岩',m:'打到 0% 星球就會崩解。先用<b>一根手指拖曳</b>試試',of:()=>scars.stamps,done:(v,b)=>v>=b+15},
   {t:'<b>停在同一點按住不放</b>約 4 秒，打穿地核',m:'<b>按住同一點不放</b>約 4 秒，打穿地核',of:()=>store.s.pierce,done:(v,b)=>v>b,prep:()=>{if(game.weapon)hud.equip(0)}},
-  {t:'<b>按住右鍵拖曳</b>，繞到背面看出口',m:'用<b>兩根手指拖曳</b>，繞到背面看出口',l:'推左邊的<b>搖桿</b>，繞到背面看出口',of:()=>camera.position.clone().normalize(),done:(v,b)=>v.angleTo(b)>.9},
-  {t:'按 <b>B</b> 打開武器庫，挑一種新武器試射',m:'點右側的<b>武器庫</b>，挑一種新武器試射',of:()=>store.s.shots-(store.s.w.laser||0),done:(v,b)=>v>b},
+  {t:'<b>按住右鍵拖曳</b>，繞到背面看出口',m:'推左下的<b>搖桿</b>，繞到背面看出口',of:()=>camera.position.clone().normalize(),done:(v,b)=>v.angleTo(b)>.9},
+  {t:'按 <b>B</b> 打開武器庫，挑一種新武器試射',m:'<b>滑動右下的武器轉輪</b>，換一種武器試射',of:()=>store.s.shots-(store.s.w.laser||0),done:(v,b)=>v>b},
   {t:'按 <b>J</b> 躍遷到下一顆星球',m:'點橘色的<b>躍遷鍵</b>，飛往下一顆星球',of:()=>store.s.warps,done:(v,b)=>v>b}],
  begin(){this.go(0)},
- go(i){this.i=i;document.body.dataset.step=this.steps[i]?i:'';const s=this.steps[i],e=$('#guide');if(!s){this.i=-1;e.hidden=true;store.s.guide=1;store.mark='';return}s.prep?.();this.b=s.of();e.hidden=false;$('#gt').innerHTML=input.touch||matchMedia('(pointer:coarse)').matches?LOW.matches&&s.l||s.m:s.t;$('#gn').textContent=`${i+1}／${this.steps.length}`;e.classList.remove('in');void e.offsetWidth;e.classList.add('in')},
+ go(i){this.i=i;document.body.dataset.step=this.steps[i]?i:'';const s=this.steps[i],e=$('#guide');if(!s){this.i=-1;e.hidden=true;store.s.guide=1;store.mark='';return}s.prep?.();this.b=s.of();e.hidden=false;$('#gt').innerHTML=input.touch||matchMedia('(pointer:coarse)').matches?s.m:s.t;$('#gn').textContent=`${i+1}／${this.steps.length}`;e.classList.remove('in');void e.offsetWidth;e.classList.add('in')},
  tick(){const s=this.steps[this.i];if(s&&s.done(s.of(),this.b))this.go(this.i+1)}
 };
 

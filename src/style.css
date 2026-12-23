@@ -72,6 +72,9 @@ kbd{font:17px/1 var(--num);opacity:.62}
 #pad{right:26px;bottom:78px;display:none;gap:8px}body.fly #pad{display:flex}#pad button{height:58px;min-width:92px;padding-left:18px;border:0 solid;border-image:var(--kd) 0 88 fill/0 44px;font:19px var(--head);touch-action:none}#pad button:active{border-image-source:var(--kw);color:var(--ink);text-shadow:none}
 @media(hover:hover) and (pointer:fine){body.fly #pad{display:none}}
 
+/* 變形：平時一顆鍵，機甲形態才多出斬擊 */
+#bMech{border:0 solid;border-image:var(--kg) 26 fill/13px}body.mech #bMech{color:#ff8a5c}#nb #bSlash{display:none;border:0 solid;border-image:var(--kg) 26 fill/13px}body.mech:not(.fly):not(.void) #nb #bSlash{display:flex}#nb #bMech span,#nb #bSlash span{display:inline}
+
 /* 斷字：標題被一道光束斜斜切開，兩半錯位 */
 .split{position:relative;color:transparent;font-family:var(--head);white-space:pre;text-shadow:none}
 .split::before,.split::after{content:attr(data-t);position:absolute;left:0;top:0;color:var(--bone)}

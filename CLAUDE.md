@@ -30,6 +30,7 @@
 | 太陽、脈衝星、黑洞 | `exotic` |
 | 崩解、重建、音效 | `collapse` |
 | 艦艇、自由飛行 | `ship` |
+| 機甲、變形、光刃 | `mecha` |
 | 躍遷、星圖、星系生成、損傷記憶 | `universe` |
 | 介面版面、手機操作 | `touch`（直向）、`phone`（橫向） |
 | 安裝成 App、離線快取 | `pwa` |
@@ -49,8 +50,9 @@
 
 - 外觀配方 `LOOKS`（每型星球的大氣、亮度、對比、細節）與畫質分級 `QUALITY` 都在 `00-core.js`；改美術先調這兩張表，再動著色器。
 - 介面零件：`71-patches.js` 臂章、`72-kit.js` 艙壁與按鍵材質、`73-armory.js` 武器模型、`74-gauge.js` 儀表、`77-bay.js` 舷窗裡的展示。材質由 `ui.skin()` 畫成圖片放進 CSS 變數；舷窗位置由 `ui.port()` 算，`ui.view()` 把畫面縮進窗裡；武器列與滑軌的弧線由 `hud.arc()` 排；星圖用同一面艙壁，版面在 `map.layout()`。`ui.fit()` 決定大螢幕放大倍率 `ui.z`，凡是用 `innerWidth` 算介面位置都要先除以它。
+- 機甲和星艦是同一個網格：`49-mecha.js` 定義 20 根骨頭（0–7 是艦上零件，8–19 是機甲裝甲）、造型與姿勢，`50-ship.js` 的 `ship.m` 是變形進度。武器起點一律用 `ship.bow()` 與 `ship.pod()`，才會兩種形態都對。`56-blade.js` 是衝刺斬擊，進行中（`blade.act`）不能開火。
 - `79-shutter.js` 是毀滅時的防爆快門：`ruin` 決定何時關、何時開，引爆 `nova()` 發生在開門那一刻。系統設定「減少動態效果」時不播。
-- 橫向手機（`LOW`）有自己的版面：`82-touch.js` 的左搖桿與開火鍵、`hud.fan()` 的武器弧。安全區用 CSS 變數 `--sl --sr --st --sb`，JS 用 `ui.safe()`。
+- 手機版面分直向（`TALL`）與橫向（`LOW`），兩者合稱 `FAN`，共用 `82-touch.js` 的搖桿、開火鍵與武器轉輪 `wheel`（`hud.fan()` 只畫滑軌）。直向時星球往上讓 `ui.lift` 像素，做法是 `camera.setViewOffset`，所以畫面中央要用 `mid()`、準心要用 `aimAt()`，不要自己寫 `innerHeight/2`。安全區用 CSS 變數 `--sl --sr --st --sb`，JS 用 `ui.safe()`。
 - `76-ui.js` 是所有選單。新頁面做成 `#sheet` 的分頁，不要另開視窗。選單開啟時 `ui.on` 為真，遊戲按鍵會停用。
 - 統計放 `store.s`（預設值在 `STAT0`），成就在 `FEATS` 加一列即可。武器 id、成就 id、`planet.type` 的順序都寫進存檔，不要改名或重排。
 - 測試預設 `?start=0` 跳過開始畫面。

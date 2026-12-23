@@ -1,6 +1,6 @@
 /* ───────────── 尺寸、畫質自適應、主迴圈 ───────────── */
 let scale=GFX.scale,fitD=3.4;const forced=gfxPref!=='auto';
-function resize(refit){ui.fit();hud.arc();const w=innerWidth,h=innerHeight,pr=Math.min(devicePixelRatio||1,1.75)*scale;renderer.setPixelRatio(pr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+function resize(refit){ui.fit();hud.arc();const w=innerWidth,h=innerHeight,pr=Math.min(devicePixelRatio||1,1.75)*scale;renderer.setPixelRatio(pr);renderer.setSize(w,h,false);camera.aspect=w/h;const lf=ui.lift=TALL.matches?Math.round(h*.085):0;if(lf)camera.setViewOffset(w,h,0,lf,w,h);else{camera.clearViewOffset();camera.updateProjectionMatrix()}
  const s=renderer.getDrawingBufferSize(new THREE.Vector2());post.size(s.x,s.y);
  const t=Math.tan(FOV*PI/360)*Math.min(1,camera.aspect),old=fitD;fitD=Math.sqrt(1+1/Math.pow(.86*t,2));if(refit&&rig.mode==='orbit')camera.position.setLength(camera.position.length()*fitD/old)}
 addEventListener('resize',()=>{resize(true);map.draw()});
@@ -17,7 +17,7 @@ U.uTime.value=game.t;clock+=rd;ruin.update(dt,rd);if(game.time)shutter.update(rd
  laser.update(dt,rd);for(let i=entities.length-1;i>=0;i--)if(entities[i](dt,rd)===false)entities.splice(i,1);
  missiles.update(dt);pinch.update(rd);rocks.update(dt);parts.update(dt);scars.cool(dt*TUNE.cool);surf.sync(dt);fx.update(dt,rd);
  const target=sstep(82,6,game.integrity);U.uFrac.value+=(target-U.uFrac.value)*(1-Math.exp(-rd*3));
- const sight=input.touch&&stick.sight>0&&rig.mode==='orbit',h=game.mode!=='play'?null:sight?pick(innerWidth/2,innerHeight/2):input.over&&!input.touch?pick(input.x,input.y):null;reticle.visible=!!h;if(h){reticle.position.copy(h).multiplyScalar(1.02);reticle.lookAt(h.clone().multiplyScalar(3));reticle.scale.setScalar(WEAPONS[game.weapon].ret*(input.down?.85:1));reticle.material.uniforms.uA.value=laser.on?.25:1}
+ const sight=input.touch&&stick.sight>0&&rig.mode==='orbit',h=game.mode!=='play'?null:sight?pick(...mid()):input.over&&!input.touch?pick(input.x,input.y):null;reticle.visible=!!h;if(h){reticle.position.copy(h).multiplyScalar(1.02);reticle.lookAt(h.clone().multiplyScalar(3));reticle.scale.setScalar(WEAPONS[game.weapon].ret*(input.down?.85:1));reticle.material.uniforms.uA.value=laser.on?.25:1}
 }
 function frame(now){requestAnimationFrame(frame);const c0=performance.now(),raw=(now-last)/1000,rd=clamp(raw,0,.05);last=now;if(!WORLDKILN.hold)advance(rd);
  shakeCam.copy(camera);ui.view(shakeCam,rd);bay.update(shakeCam,rd);const a=fx.shake*fx.shake*(CALM?.008:.034)*TUNE.shake,t=clock*38;if(a>1e-5){shakeCam.translateX(a*(Math.sin(t*1.1)+Math.sin(t*2.3+1)*.6));shakeCam.translateY(a*(Math.sin(t*1.3+2)+Math.sin(t*2.9)*.6));shakeCam.rotateZ(a*.35*Math.sin(t*.9+4))}shakeCam.updateMatrixWorld();

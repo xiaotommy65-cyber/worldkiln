@@ -27,7 +27,7 @@ vec4 w=M*vec4(position,1.);vN=mat3(M)*normal;vW=w.xyz;gl_Position=projectionMatr
 const missiles={list:[],m:new THREE.Matrix4(),q:new THREE.Quaternion(),up:new V3(0,1,0),sc:new V3(),d:new V3(),thump:0,
  mesh:new THREE.InstancedMesh(new THREE.CylinderGeometry(.0012,.0075,.05,8).translate(0,.01,0),metal([.55,.58,.56],[.25,.1,.02]),72),
  launch(n){for(let i=0;i<7&&this.list.length<72;i++)this.list.push({t:n.clone().addScaledVector(tangent(n),i?rnd(.05,.2):0).normalize(),side:i%2?1:-1,k:(i>>1)%3-1,p0:null,j:rvec(.22),T:-i*.085,d:rnd(.95,1.25),p:new V3(),l:new V3()});whoosh()},
- lift(o){const s=ship.g.scale.x,Q3=ship.g.quaternion,v=(x,y,z)=>new V3(x,y,z).applyQuaternion(Q3);o.p0=ship.at(o.side*.093+o.k*.0068,-.002,.008);o.p.copy(o.p0);o.l.copy(o.p0);
+ lift(o){const s=ship.g.scale.x,Q3=ship.g.quaternion,v=(x,y,z)=>new V3(x,y,z).applyQuaternion(Q3);o.p0=ship.pod(o.side,o.k);o.p.copy(o.p0);o.l.copy(o.p0);
   o.c1=o.p0.clone().add(v(o.side*rnd(.25,.95),rnd(-.15,.7),-rnd(.35,.8)).multiplyScalar(s));if(o.c1.length()<1.25)o.c1.setLength(1.25)},
  update(dt){this.thump-=dt;const L=this.list;for(let i=L.length-1;i>=0;i--){const o=L[i];o.T+=dt;if(o.T<0)continue;if(!o.p0)this.lift(o);const x=o.x=Math.min(1,o.T/o.d),s=x*x*.6+x*.4,a=1-s,w=toWorld(o.t);
    o.l.copy(o.p);const c2=w.clone().multiplyScalar(1.5).add(o.j);o.p.copy(o.p0).multiplyScalar(a*a*a).addScaledVector(o.c1,3*a*a*s).addScaledVector(c2,3*a*s*s).addScaledVector(w,s*s*s);
