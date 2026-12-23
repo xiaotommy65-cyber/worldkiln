@@ -3,18 +3,14 @@
 // 不給代號時全部重拍。每列四格：武器＝出手、命中、冷卻後近拍、背面；恆星＝由遠到近；星球＝正面、晨昏線、低空、受創；機體＝軌道、低空、第一人稱、開火；敵人＝四個瞬間。單張在 .shots/gallery/，總覽圖是 .shots/gallery.png。
 // 武器直接讀遊戲內的 WEAPONS 配方表，新增一列就會自動出現在圖鑑裡。
 import { start, ROOT } from '../tests/harness.mjs';
+import { PLANETS, STARS, CRAFT, VIEW } from './scenes.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const DIR = path.join(ROOT, '.shots', 'gallery'); fs.mkdirSync(DIR, { recursive: true });
 const SHOT = { // 拍攝時間（模擬秒）：出手、命中、冷卻後（近拍，再拍背面）；沒列的武器用預設值
   default: [.45, 1.3, 7], laser: [2.6, 5, 10], missile: [.7, 1.4, 7], asteroid: [.95, 1.5, 7], antimatter: [1.05, 1.4, 8], blackhole: [2.6, 4.7, 10], rod: [.36, .72, 6], cutter: [.75, 2, 7], freeze: [.6, 1.7, 5],
   gatling: [.8, 2.2, 7], quake: [1.9, 4.4, 9], flare: [1.3, 2.9, 9], drones: [1.6, 6, 14],
 };
-const STARS = [['sun', '翻騰的太陽', [[9, .25], [5, .1], [2.6, .5], [1.45, .1]]], ['pulsar', '脈衝星', [[90, .3], [45, .2], [20, .5], [8, .1]]], ['hole', '黑洞', [[60, -.3], [34, -.33], [24, .1], [16, -.36]]],
-  ['binary', '雙星', [[3.4, .5], [2.6, .25], [1.7, .4], [1.1, .2]]], ['giant', '紅巨星', [[8, .25], [3.4, .1], [2.2, .4], [1.4, .1]]], ['dwarf', '白矮星', [[2200, .3], [1100, .35], [100, .35], [9, .2]]], ['magnetar', '磁星', [[80, .3, 1.6], [28, .25, 7], [26, .2, .16], [8, .2, 4]]],
-  ['belt', '小行星帶', [[.72, 5], [1, 0], [1.02, .1], [.99, .2]]]]; // 前兩個數字是距離（恆星半徑的倍數）與高度；磁星第三個是週期裡的秒數；小行星帶是（帶子半徑的倍數，厚度的倍數）
 
-const PLANETS = [['p0', '類地行星', 1], ['p1', '熔岩星', 0], ['p2', '冰封行星', 4], ['p3', '荒岩星', 2], ['p4', '氣態巨行星', 3], ['p5', '海洋星', 5, 1], ['p6', '結晶星', 6, 1], ['p7', '都市星', 7, 1]]; // 代號、名稱、母星系第幾顆；第四欄有值時，第三欄是型態，到最近有這一型的恆星系去拍
-const CRAFT = [['ship', '星艦'], ['mech', '機甲'], ['foe', '敵方小隊']];
 
 async function one(id) {
   const g = await start({ query: '?q=mid' + (id === 'foe' ? '&foes=1' : ''), width: 960, height: 600 }), p = g.page, adv = s => p.evaluate(s => { for (let i = 0; i < s - 1e-6; i += 1 / 60) WORLDKILN.advance(1 / 60); }, s);
@@ -34,16 +30,14 @@ async function one(id) {
     else { await p.evaluate(() => WORLDKILN.univ.undock()); await run(6); await snap(1); await p.evaluate(() => WORLDKILN.cockpit.toggle(true)); await run(1); await snap(2); await p.evaluate(() => { WORLDKILN.cockpit.toggle(false); WORLDKILN.shooting = true; }); await run(1.5); await snap(3); out.ok = true; }
   } else if (PLANETS.some(x => x[0] === id)) { // 正面、晨昏線、低空、受創
     const s = PLANETS.find(x => x[0] === id); out.name = s[1]; out.ok = true;
-    await p.evaluate(([i, far]) => { const W = WORLDKILN, u = W.univ; if (far) { const s = W.stars.near(u.gal, 400).map(x => x.s).find(s => !W.info(s).kind && W.systemOf(s).some(p => p.type === i)); u.dropFocus(); u.enter(s); i = u.planets.findIndex(p => p.type === i); } const q = u.planets[i]; if (u.focus !== q) { u.dropFocus(); u.finish(q); u.setFocus(q); } W.rig.pos.copy(q.pos); }, [s[2], s[3]]);
-    const cam = (a, y, d) => p.evaluate(([a, y, d]) => { const W = WORLDKILN, f = W.univ.focus, V = W.camera.position.constructor, s = f.pos.clone().negate().setY(0).normalize(); W.camera.position.copy(s.applyAxisAngle(new V(0, 1, 0), a).setY(y).setLength(d)); for (let i = 0; i < 90; i++) W.advance(1 / 60); W.camera.position.setLength(d); W.advance(1 / 60); }, [a, y, d]);
+    await p.evaluate(VIEW.planet, [s[2], s[3]]);
+    const cam = (a, y, d) => p.evaluate(VIEW.look, [a, y, d]);
     await cam(-.55, .2, 3.4); await snap(0); await cam(-1.75, .15, 3.4); await snap(1); await cam(-1.1, .25, 1.72); await snap(2);
     await cam(-.55, .2, 3.4); for (const [k, x, y] of [['3', 430, 230], ['1', 520, 330], ['3', 560, 380]]) { await p.keyboard.press(k); await p.mouse.move(x, y); await p.mouse.down(); if (k === '1') for (let i = 0; i < 20; i++) { await p.mouse.move(x - i * 9, y - i * 5); await adv(1 / 60); } else await adv(1 / 60); await p.mouse.up(); await adv(.5); } await adv(2.4); await snap(3);
   } else {
     const s = STARS.find(s => s[0] === id); out.name = s[1];
-    out.ok = await p.evaluate(id => { const W = WORLDKILN, u = W.univ; if (id === 'sun' || id === 'belt') { u.dropFocus(); u.undock(); return true; } const x = W.stars.wonders(u.gal).find(x => W.info(x.s).kind === id); if (!x) return false; u.dropFocus(); u.enter(x.s); u.undock(); return true; }, id);
-    if (out.ok) for (let k = 0; k < 4; k++) { await p.evaluate(([d, y, t, k]) => { const W = WORLDKILN, R = W.info(W.univ.star).R, V = W.rig.pos.constructor; if (t) W.univ.t = Math.floor(W.univ.t / 11 + 1) * 11 + t; W.rig.pos.copy(new V(.8, y, .6).normalize().multiplyScalar(R * d)); const f = W.rig.pos.clone().negate();
-      if (k) { const b = W.belt, a = b.ang + .6; W.rig.pos.set(Math.cos(a) * d * b.def.R, y * b.def.h, -Math.sin(a) * d * b.def.R); f.copy(W.rig.pos).negate(); if (d > .9) f.set(Math.sin(a), .02 * k, Math.cos(a)); }
-      W.camera.up.set(0, 1, 0); W.camera.position.set(0, 0, 0); W.camera.lookAt(f); W.rig.vel.set(0, 0, 0); W.rig.thr = 0; for (let i = 0; i < 2; i++) W.advance(1 / 60); }, [...s[2][k].slice(0, 2), s[2][k][2] || 0, id === 'belt' ? k + 1 : 0]); await snap(k); }
+    out.ok = await p.evaluate(VIEW.star, id);
+    if (out.ok) for (let k = 0; k < 4; k++) { await p.evaluate(VIEW.near, [...s[2][k].slice(0, 2), s[2][k][2] || 0, id === 'belt' ? k + 1 : 0]); await snap(k); }
   }
   out.errors = g.log.errors; out.ok = out.ok && !out.errors.length; await g.stop(); return out;
 }

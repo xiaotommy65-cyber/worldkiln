@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from '../tools/build.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -24,7 +24,8 @@ export async function start({ query = '?q=low', width = 960, height = 600, sfxDi
     r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
   });
   await new Promise(r => server.listen(0, r));
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  // 預設用軟體渲染，每台電腦結果一致；設 GPU=1 會打開看得見的視窗、改用真的顯示卡（桌機量效能、拍圖鑑時用）
+  const gpu = !!process.env.GPU, browser = await chromium.launch({ headless: !gpu, args: [...gpu ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width, height }, ...ctxOpt });
   const page = await ctx.newPage();
   if (init) await page.addInitScript(init); // 需要在遊戲啟動前先動手腳時用（例：固定亂數）
@@ -33,7 +34,7 @@ export async function start({ query = '?q=low', width = 960, height = 600, sfxDi
   page.on('pageerror', e => log.errors.push('pageerror: ' + e.message + '\n' + e.stack));
   // 遊戲必須完全離線可用：擋下所有外部請求，並記成錯誤
   await page.route(u => /^https?:$/.test(u.protocol) && u.hostname !== 'localhost', r => { log.errors.push('外部請求：' + r.request().url()); r.abort(); });
-  await page.goto(file ? 'file://' + path.join(ROOT, 'index.html') + query : `http://localhost:${server.address().port}/${query}`);
+  await page.goto(file ? pathToFileURL(path.join(ROOT, 'index.html')).href + query : `http://localhost:${server.address().port}/${query}`);
   await page.waitForFunction(() => window.WORLDKILN?.game.mode === 'play', null, { timeout: 90000 }).catch(e => { log.errors.push('boot timeout'); });
   const snap = () => page.evaluate(() => { const g = WORLDKILN.game; return { mode: g.mode, integrity: +g.integrity.toFixed(2), alive: Math.round(g.alive), total: g.total, stamps: WORLDKILN.scars.stamps, fps: +WORLDKILN.perf.fps.toFixed(1), jsMs: +(WORLDKILN.perf.ms || 0).toFixed(2) }; });
   return { page, log, snap, stop: async () => { await browser.close(); server.close(); } };

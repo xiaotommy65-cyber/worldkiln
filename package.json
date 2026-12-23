@@ -1,0 +1,13 @@
+{
+  "name": "worldkiln",
+  "private": true,
+  "description": "玩遊戲與開展示間不需要安裝這些；只有跑測試、拍圖鑑、重新打包 Three.js 才需要（見 DESKTOP.md）",
+  "engines": { "node": ">=20.11" },
+  "scripts": {
+    "start": "node tools/play.mjs",
+    "show": "node tools/play.mjs --show",
+    "build": "node tools/build.mjs",
+    "test": "node tests/verify.mjs"
+  },
+  "devDependencies": { "esbuild": "^0.28.0", "playwright": "1.63.0", "three": "0.188.0" }
+}

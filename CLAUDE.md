@@ -22,9 +22,11 @@
 - `tools/cost.mjs`：比較兩個版本的繪圖成本與畫面差異，改著色器前後都要跑（用法在檔案開頭，要單獨跑）。
 - `tests/verify.mjs`：驗收測試；`tests/harness.mjs`：測試工具。
 - `tools/bundle-fonts.py`：重新嵌入字型子集。介面用到新的字時 `build.mjs` 會警告，直接重跑就好（原始字型會自動下載）。
+- `tools/play.mjs`（`start.bat`、`start.command`）：桌機用，開遊戲與「展示間」並自動重組。使用者的評語在 `review/評語.md`。**在使用者電腦上工作時先讀 `DESKTOP.md`**；要他看成果就給展示間網址，不要貼一排截圖。圖鑑與展示間的清單在 `tools/scenes.mjs`。
 - `tools/shots.mjs`：桌機、直向、橫向三種尺寸一次拍齊，拼成 `.shots/sizes.png`。改介面後先自己看過。
 - `DESIGN.md`：介面與 3D 美術的設計規則、試過不要的方向。**改介面或外觀前先讀。**
 - `RENDERING.md`：畫面管線的順序、每項做法、沒採用的方案與出處。**改著色器或後製前先讀。**
+- `FEDERATION.md`：星際聯邦玩法計畫（提案）。
 - `SPEC.md` 規格、`UNIVERSE_ALGORITHMS.md` 宇宙演算法與取捨、`MORNING_REPORT.md` 現況與已知限制。
 
 ## 測試
@@ -88,7 +90,7 @@
 ## 新增內容流程
 1. **武器**：在 `WEAPONS` 加一列（id、kind、name、desc、hold、ret、fire、icon），並在 `73-armory.js` 加同 id 的立體模型；`fire(n)` 收到星球座標的法線。一般命中在 `HIT` 加一筆再呼叫 `impact(n, HIT.xxx)`；持續效果用 `entities.push(dt => …)`，回傳 `false` 結束，並記得處理 `game.mode !== 'play'` 的收尾。
 2. **特殊恆星**：在 `info()` 指定 `kind`、顏色、半徑與最內側行星軌道 `a0`，在 `EXO` 加一個著色器。
-3. 拍攝時間寫在 `tools/gallery.mjs` 的 `SHOT`／`STARS`。跑圖鑑，自己先看圖淘汰難看的，再把總覽圖給使用者選「留／改／丟」。
+3. 武器的拍攝時間寫在 `tools/gallery.mjs` 的 `SHOT`，恆星與星球的鏡頭在 `tools/scenes.mjs`。跑圖鑑，自己先看圖淘汰難看的，再把總覽圖給使用者選「留／改／丟」。
 4. 跑 `arsenal` 或 `exotic`。武器數量改變時，更新 `weapons` 分段的數量斷言，以及 `menu` 分段的卡片數；武器列會自動掛上全部武器並重算格距，超過 12 把時要在 `hud.keys` 補快捷鍵。
 5. 著色器裡 `pow` 的底數要先夾在 0 以上：一個 NaN 像素會被泛光擴散成整片黑畫面。
 

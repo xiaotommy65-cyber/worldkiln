@@ -1,0 +1,4 @@
+# 所有電腦都用同一種換行，否則 Windows 上 index.html 會和 src/ 對不起來
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
