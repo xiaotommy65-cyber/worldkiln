@@ -1,0 +1,9 @@
+// 機體共用的光照環境：反射星空、反射到腳下的星球與地平線空氣光、自己的影子。星艦、機甲、座艙外的手臂和敵機都用這一份
+uniform sampler2D tS0,tS1,tSh;uniform float uSkyM,uShOn;uniform vec4 uC0;uniform vec3 uGnd,uGlow,uAirC;uniform mat3 uE;
+vec3 starSky(vec3 d){vec2 u=vec2(atan(d.z,-d.x)/6.2831853,1.-acos(clamp(d.y,-1.,1.))/3.14159265);return mix(texture2D(tS0,u).rgb,texture2D(tS1,u).rgb,uSkyM);}
+// R：反射方向；ro：粗糙度，越粗糙星球邊緣越糊
+vec3 envLight(vec3 R,float ro){vec3 r=uE*R,s=uE*uSunW,c=min(starSky(r),vec3(1.5))*1.6;if(uC0.w>.5){float b=dot(uC0.xyz,r),q=dot(uC0.xyz,uC0.xyz),g=b*b-q+1.,w=.02+ro*.5;float hit=smoothstep(-w,w,g)*step(b,0.);
+  vec3 p=normalize(uC0.xyz+r*(-b-sqrt(max(g,0.))));float day=smoothstep(-.12,.6,dot(p,s)),rim=exp(-max(sqrt(max(q-b*b,0.))-1.,0.)*(18.-12.*ro))*step(b,0.)*(1.-hit*.6);c=mix(c,(uGnd*(.03+1.25*day)*uSunC+uGlow),hit)+uAirC*uSunC*rim*(.03+.9*day);}
+ return c;}
+float selfSh(vec3 v,float nl){if(uShOn<.5||max(max(abs(v.x),abs(v.y)),abs(v.z))>.98)return 1.;vec2 u=v.xy*.5+.5;float z=.5-v.z*.5+.0045+.007*(1.-nl),s=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)s+=smoothstep(-.0035,.0015,z-texture2D(tSh,u+vec2(x,y)*.0022).r);return s/9.;}
+float ggx(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(d*d);}

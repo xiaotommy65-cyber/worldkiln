@@ -6,7 +6,7 @@
 const foes=new class{
  constructor(){this.list=[];this.bolts=[];this.lock=null;this.a=1;this.q=new THREE.Quaternion();this.o=new V3();this.ship=new V3();this.ev=new V3();this.pc=new V3();this.next=1.5;this.wave=0;this.heavy=false;this.gap=0;this.warn=0;this.chain=0;this.ct=0;this.mult=1;this.calm=9;this.bub=0;this.id=0;this.lastC=.5;
   this.i=new THREE.Quaternion();this.x=new V3();this.y=new V3();this.z=new V3();this.m=new THREE.Matrix4();this.s=new V3();this.r=new THREE.Quaternion();this.e=new THREE.Euler();ship.shield=1;
-  const mat=(()=>{const S=ship.u;return new THREE.ShaderMaterial({uniforms:{uSunW:S.uSunW,uSunC:S.uSunC,uFill:S.uFill,uFd:S.uFd,uTime:S.uTime},side:THREE.DoubleSide,transparent:true,
+  const mat=(()=>{const S=ship.u;return new THREE.ShaderMaterial({uniforms:{uSunW:S.uSunW,uSunC:S.uSunC,uFill:S.uFill,uFd:S.uFd,uTime:S.uTime,tS0:S.tS0,tS1:S.tS1,uSkyM:S.uSkyM,uC0:S.uC0,uGnd:S.uGnd,uGlow:S.uGlow,uAirC:S.uAirC,uE:S.uE,tSh:{value:null},uShOn:{value:0}},side:THREE.DoubleSide,transparent:true,
    vertexShader:`attribute float aM,aJ;attribute vec4 aP;attribute vec3 aQ;varying float vM,vH;varying vec3 vO,vW,vQ;vec3 rx(vec3 p,vec3 c,float a){p-=c;float s=sin(a),k=cos(a);return vec3(p.x,p.y*k-p.z*s,p.y*s+p.z*k)+c;}
     void main(){vM=aM;vO=position;vH=aP.w;vQ=aQ;vec3 p=position;if(aJ>.5&&aJ<1.5)p=rx(p,vec3(-.066,.050,0.),aP.x);else if(aJ>1.5&&aJ<2.5)p=rx(p,vec3(.066,.050,0.),aP.y);else if(aJ>2.5)p=rx(p,vec3(aJ<3.5?-.024:.024,-.012,0.),aP.z*(aJ<3.5?1.:.72));
     vec4 w=modelMatrix*instanceMatrix*vec4(p,1.);vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,fragmentShader:`/*@glsl foe.frag*/`})})();

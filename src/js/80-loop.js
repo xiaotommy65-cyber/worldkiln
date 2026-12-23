@@ -1,19 +1,19 @@
 /* ───────────── 尺寸、畫質自適應、主迴圈 ───────────── */
-let scale=GFX.scale,fitD=3.4;const forced=gfxPref!=='auto';
-function resize(refit){ui.fit();hud.arc();const w=innerWidth,h=innerHeight,pr=Math.min(devicePixelRatio||1,1.75)*scale;renderer.setPixelRatio(pr);renderer.setSize(w,h,false);camera.aspect=w/h;const lf=ui.lift=TALL.matches?Math.round(h*.085):0;if(lf)camera.setViewOffset(w,h,0,lf,w,h);else{camera.clearViewOffset();camera.updateProjectionMatrix()}
- const s=renderer.getDrawingBufferSize(new THREE.Vector2());post.size(s.x,s.y);
+const canvasAt={};let scale=GFX.scale,fitD=3.4;const forced=gfxPref!=='auto';
+function resize(refit){ui.fit();hud.arc();const w=innerWidth,h=innerHeight,dp=devicePixelRatio||1,pr=Math.min(dp,1.75)*scale,op=Math.max(pr,Math.min(dp,GFX===QUALITY.low?1.5:2));if(renderer.getPixelRatio()!==op||w!==canvasAt.w||h!==canvasAt.h){canvasAt.w=w;canvasAt.h=h;renderer.setPixelRatio(op);renderer.setSize(w,h,false)}camera.aspect=w/h;const lf=ui.lift=TALL.matches?Math.round(h*.085):0;if(lf)camera.setViewOffset(w,h,0,lf,w,h);else{camera.clearViewOffset();camera.updateProjectionMatrix()}
+ const s=renderer.getDrawingBufferSize(new THREE.Vector2());post.size(Math.round(s.x*pr/op),Math.round(s.y*pr/op),s.x,s.y);
  const t=Math.tan(FOV*PI/360)*Math.min(1,camera.aspect),old=fitD;fitD=Math.sqrt(1+1/Math.pow(.86*t,2));if(refit&&rig.mode==='orbit')camera.position.setLength(camera.position.length()*fitD/old)}
 addEventListener('resize',()=>{resize(true);map.draw()});
 /* 自動解析度：慢就降、順了再升。
    - 切走再回來、換裝置方向時，會有單獨一幀隔很久，那不是跑不動，不列入計算。
    - 降到底還是一樣慢，代表瓶頸不在解析度（例如省電模式鎖在 30 FPS），就還給玩家清楚的畫面，除非之後又明顯變慢。
-   改畫布尺寸會清空畫面，所以只記下 due，等下一幀開畫前才套用，否則每次調整都會閃一下黑。 */
+   畫布固定在螢幕解析度，調整的只有 3D 的內部解析度；一樣記下 due，等下一幀開畫前才套用。 */
 const perf={t:0,n:0,cpu:0,fps:60,wait:0,low:48,from:null,gap:false,due:false,tick(rd,cpu){const gap=rd>.25;if(rd>2||gap&&!this.gap){this.gap=true;this.t=this.n=this.cpu=0;this.wait=2;return}this.gap=gap;this.t+=rd;this.n++;this.cpu+=cpu;if(this.t<1)return;this.fps=this.n/this.t;this.ms=this.cpu/this.n;this.t=this.n=this.cpu=0;
  if(forced||document.hidden||--this.wait>0)return;if(this.fps<this.low&&scale>.45){this.from||={s:scale,f:this.fps};scale*=.82;this.due=true;this.wait=2}
  else if(this.fps<this.low&&this.from){if(this.fps<this.from.f*1.15){scale=this.from.s;this.low=this.fps*.7;this.due=true;this.wait=2}this.from=null}
  else if(this.fps>58.5&&scale<GFX.scale&&!this.locked){this.from=null;scale=Math.min(GFX.scale,scale*1.12);this.due=true;this.wait=5;if(++this.ups>4)this.locked=true}},ups:0};
 
-let last=performance.now(),clock=0;
+let last=performance.now(),clock=0;const _rp=new V3();
 function advance(rd){
  let ts=game.time*game.slow;if(fx.stop>0){fx.stop-=rd;ts*=.03}const dt=rd*ts;game.t+=dt;store.step(dt);
 U.uTime.value=game.t;clock+=rd;ruin.update(dt,rd);if(game.time)shutter.update(rd);univ.update(dt,rd);
@@ -30,5 +30,6 @@ function frame(now){requestAnimationFrame(frame);const c0=performance.now(),raw=
   shakeCam.rotateZ(a*.35*Math.sin(t*.9+4))}shakeCam.updateMatrixWorld();
  const C=post.comp.uniforms;C.uFlash.value.copy(fx.flash);C.uCA.value=fx.ca;C.uTime.value=clock%10;C.uBloom.value=.55*TUNE.bloom;C.uExpo.value=TUNE.expo;C.uSharp.value=lerp(.55,.16,sstep(.5,1,scale));{const L=univ.focus?LOOKS[univ.focus.type]:NOLOOK,g=C.uGrade.value,k=.06;g.x+=(L.con-g.x)*k;g.y+=(L.sat-g.y)*k}
  hud.tick(rd);shutter.draw();if(map.on)return; // 星圖是蓋滿畫面的不透明 2D 畫布，底下的 3D 不必畫
- post.render(scene,shakeCam);perf.tick(raw,performance.now()-c0);bench.tick(raw*1000,performance.now()-c0)}
+ {const u=post.comp.uniforms.uRush.value,s=ship.g,d=s.position.distanceTo(shakeCam.position)||1,r=CALM?0:rig.mode==='flight'?flight.low*Math.min(1.3,rig.nf||0)*.05+(flight.dash>0?.05:0):0,p=_rp.copy(s.position).project(shakeCam);u.set(p.x*.5+.5,p.y*.5+.5,.21*s.scale.x/(d*2*Math.tan(shakeCam.fov*PI/360)),r);post.motion(shakeCam,rd,r)}
+ gpu.poll();if(univ.focus)air.update();U.uRing.value=ring.visible?ringU.uFade.value:0;ship.light();gpu.mark('影子');ship.shade();post.render(scene,shakeCam,rd);perf.tick(raw,performance.now()-c0);bench.tick(raw*1000,performance.now()-c0)}
 

@@ -8,10 +8,10 @@ const cockpit=new class{
   const S=ship.u;this.u={uSunV:{value:this.sun},uSunC:S.uSunC,uFill:S.uFill,uFd:{value:this.fd},uCh:S.uCh,uTh:S.uTh,uTime:S.uTime,uWarn:{value:0}};
   this.mat=new THREE.ShaderMaterial({uniforms:this.u,side:THREE.DoubleSide,vertexShader:`attribute float aM;varying float vM;varying vec3 vO,vV;void main(){vM=aM;vO=position;vec4 p=modelViewMatrix*vec4(position,1.);vV=p.xyz;gl_Position=projectionMatrix*p;}`,fragmentShader:COCKPIT_F});
   // 機體：同一份頂點與骨頭，陽光改用鏡頭座標；看不到的骨頭收到裁切範圍外
-  const src=ship.hull.material;this.bu={...S,uSunW:{value:this.sun},uFd:{value:this.fd},uKeep:{value:new Float32Array(32)},uProj:{value:new THREE.Matrix4()}};this.body=new THREE.Mesh(ship.hull.geometry,new THREE.ShaderMaterial({uniforms:this.bu,side:THREE.DoubleSide,fragmentShader:src.fragmentShader,vertexShader:src.vertexShader.replace('void main(){','uniform float uKeep[32];uniform mat4 uProj;void main(){if(uKeep[int(aB+.5)]<.5){gl_Position=vec4(2.,2.,2.,1.);return;}').replace('vW=w.xyz-cameraPosition','vW=w.xyz').replace('projectionMatrix*viewMatrix*w','uProj*w')}));this.body.frustumCulled=false;this.body.matrixAutoUpdate=false;this.scene.add(this.body);
+  const src=ship.hull.material;this.bu={...S,uSunW:{value:this.sun},uFd:{value:this.fd},uE:{value:new THREE.Matrix3()},uShOn:{value:0},uKeep:{value:new Float32Array(32)},uProj:{value:new THREE.Matrix4()}};this.body=new THREE.Mesh(ship.hull.geometry,new THREE.ShaderMaterial({uniforms:this.bu,side:THREE.DoubleSide,fragmentShader:src.fragmentShader,vertexShader:src.vertexShader.replace('void main(){','uniform float uKeep[32];uniform mat4 uProj;void main(){if(uKeep[int(aB+.5)]<.5){gl_Position=vec4(2.,2.,2.,1.);return;}').replace('vW=w.xyz-cameraPosition','vW=w.xyz').replace('projectionMatrix*viewMatrix*w','uProj*w')}));this.body.frustumCulled=false;this.body.matrixAutoUpdate=false;this.scene.add(this.body);
   this.faceM=[0,1,2].map(i=>new THREE.ShaderMaterial({uniforms:{t:{value:this.face(i)},uV:{value:1},uW:this.u.uWarn},vertexShader:`varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
    fragmentShader:`varying vec2 q;uniform sampler2D t;uniform float uV;void main(){vec2 p=q*2.-1.;float r=length(p);vec3 c=pow(texture2D(t,q).rgb,vec3(2.2));float a=atan(p.x,p.y),k=(a/3.14159265+.75)/1.5;float on=step(k,uV)*step(0.,k)*step(.74,r)*step(r,.86);c+=vec3(1.25,.36,.06)*on;
-    float g=smoothstep(.02,.0,abs(p.y-p.x*.5-.42)-.10)*.035*step(r,.95);gl_FragColor=vec4(c*1.25+g,1.);}`}));
+    float g=smoothstep(.02,.0,abs(p.y-p.x*.5-.42)-.10)*.035*step(r,.95);gl_FragColor=vec4(c*1.02+g,1.);}`}));
   this.nd=[0,1,2].map(()=>spring(2.2,.42))}
  // 錶面：只畫一次，指針是另外的立體零件
  face(i){const N=256,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),C=N/2;x.fillStyle='#0b0f11';x.fillRect(0,0,N,N);const g=x.createRadialGradient(C,C*1.2,10,C,C,C);g.addColorStop(0,'#1d2527');g.addColorStop(1,'#080b0c');x.fillStyle=g;x.fillRect(0,0,N,N);
@@ -58,7 +58,7 @@ const cockpit=new class{
  at(){return ship.m>.5?this.eye.set(0,.016,-.012).applyMatrix4(mecha.M[10]):this.eye.set(0,.031,-.034)}
  update(rd){this.k=clamp(this.k+(this.want()?1:-1)*rd/(CALM?.05:.34),0,1);if(this.k<=0){ship.hull.visible=ship.flame.visible=true;return}
   const X=motion,z=CALM?0:1;sprung(this.sx,z*(X.yaw.x*.020+X.lean.x*.012),rd);sprung(this.sy,z*(X.pit.x*.018+(rig.wy||0)*.02),rd);sprung(this.sz,z*clamp(X.surge.x,-1.6,1.6),rd);
-  this.q.copy(camera.quaternion).invert();this.sun.copy(SUN).applyQuaternion(this.q);this.fd.copy(ship.u.uFd.value).applyQuaternion(this.q)}
+  this.q.copy(camera.quaternion).invert();this.sun.copy(SUN).applyQuaternion(this.q);this.fd.copy(ship.u.uFd.value).applyQuaternion(this.q);this.bu.uE.value.setFromMatrix4(camera.matrixWorld)}
  // 疊在主畫面上。視角切換時整個座艙從畫面外滑進來
  draw(cam){const e=sstep(.35,1,this.k);if(e<=0||ship.g.visible===false)return;this.build(ship.m>.5?1:0);const g=this.rig,X=motion,sh=X.shake.x,o=(1-e)*1.5,a=fx.shake*fx.shake*(CALM?.1:1)*TUNE.shake,t=clock*41;
   g.position.set(-this.sx.x*.55+a*.012*Math.sin(t),this.sy.x*.5-this.sz.x*.010+a*.012*Math.sin(t*1.3+1),-this.sz.x*.022+o*.62);g.rotation.set(this.sz.x*.016-this.sy.x*.35,this.sx.x*.6,(X.lean.x*.028+sh*.10+(rig.wr||0)*.10)*(CALM?0:1));g.scale.setScalar(1+o*.9);

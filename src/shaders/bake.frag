@@ -53,7 +53,7 @@ void main(){
   for(int i=0;i<5;i++){vec3 k=h33(uSeed+float(i)*5.1),a=k-.5;a.y*=.7;a=normalize(a);vec3 d=p-a;float r=length(vec3(d.x,d.y*2.1,d.z))/(.05+.13*k.z*k.z);al=mix(al,mix(vec3(.66,.31,.17),vec3(.8,.74,.64),step(.6,k.x))*(.7+.45*sin(r*14.+sw*9.)),smoothstep(1.,.55,r)*.75);al*=1.-.3*exp(-pow((r-1.05)*6.,2.));}
   h=.3;pop=.02+clus*smoothstep(.45,.6,b1);city=pop*pts*.35;
  }
- if(uPass==0)gl_FragColor=vec4(sqrt(clamp(al*uTint,0.,1.)),clamp(h,0.,1.));
+ if(uPass==0)gl_FragColor=vec4(sqrt(clamp(al*uTint,0.,1.)),clamp(h+(h31(vec3(gl_FragCoord.xy,7.))-.5)/255.,0.,1.));
  else if(uPass==1)gl_FragColor=vec4(min(city,1.),wat,min(pop,1.),ck);
  else gl_FragColor=vec4(clamp((fbm(p*15.,4)-.5)*1.7+.5,0.,1.),rdg(p*18.,3),min(pop,1.),1.);
 }

@@ -1,13 +1,28 @@
 /* ───────────── 星球材質 ───────────── */
 const NW=8,NL=6,vec4s=n=>Array.from({length:n},()=>new THREE.Vector4(0,0,0,0)); // w 預設是 1，會被當成啟用中
 const texA=mapRT(2048,1024),texB=mapRT(2048,1024),texC=mapRT(2048,1024);
+// 近看地表用的細節貼圖：開機時烤兩張（丘陵、稜線），依星球型態擇一；分三種尺度重複貼，越飛越低都還有東西看
+const detail={rt:[0,1].map(()=>new THREE.WebGLRenderTarget(512,512,{depthBuffer:false,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping})),m:pass(`/*@glsl detail.frag*/`,{uKind:{value:0}}),
+ bake(){this.rt.forEach((r,i)=>{this.m.uniforms.uKind.value=i;blit(this.m,r)});renderer.setRenderTarget(null)},pick(t){U.tG.value=this.rt[t===1||t===2||t===3?1:0].texture}};
 const scars=new ScarField();
-const U={tA:{value:texA.texture},tB:{value:texB.texture},tC:{value:texC.texture},tD:{value:scars.scar.t},tH:{value:scars.heat.t},
+const U={tA:{value:texA.texture},tB:{value:texB.texture},tC:{value:texC.texture},tG:{value:detail.rt[0].texture},tAir:{value:null},tD:{value:scars.scar.t},tH:{value:scars.heat.t},
  uSun:{value:SUN.clone()},uCam:{value:new V3()},uAtm:{value:new V3()},uCity:{value:new V3()},uTime:{value:0},uCloudRot:{value:0},uFrac:{value:0},uCrit:{value:0},uHeal:{value:2},uLava:{value:0},uCloud:{value:1},uIce:{value:0},
- uWA:{value:vec4s(NW)},uWB:{value:vec4s(NW)},uLA:{value:vec4s(NL)},uLB:{value:Array.from({length:NL},()=>new V3())},uBH:{value:vec4s(3)},uBore:{value:vec4s(8)},uBoreD:{value:Array.from({length:8},()=>new THREE.Vector2())},uFz:{value:vec4s(6)},uSunC:{value:new V3(1,1,1)},uAir:{value:1},uLook:{value:new THREE.Vector4(1,1,1,0)}};
-const UNI=`uniform sampler2D tA,tB,tC,tD,tH;uniform vec3 uSun,uCam,uAtm,uCity,uSunC;uniform float uTime,uCloudRot,uFrac,uCrit,uHeal,uLava,uCloud,uIce,uAir;uniform vec4 uLook;
+ uWA:{value:vec4s(NW)},uWB:{value:vec4s(NW)},uLA:{value:vec4s(NL)},uLB:{value:Array.from({length:NL},()=>new V3())},uBH:{value:vec4s(3)},uBore:{value:vec4s(8)},uBoreD:{value:Array.from({length:8},()=>new THREE.Vector2())},uFz:{value:vec4s(6)},uSunC:{value:new V3(1,1,1)},uAir:{value:1},uDet:{value:.5},uRing:{value:0},uLook:{value:new THREE.Vector4(1,1,1,0)}};
+const UNI=`uniform sampler2D tA,tB,tC,tD,tH,tG,tAir;uniform vec3 uSun,uCam,uAtm,uCity,uSunC;uniform float uTime,uCloudRot,uFrac,uCrit,uHeal,uLava,uCloud,uIce,uAir,uRing;uniform vec4 uLook;
 uniform vec4 uWA[${NW}],uWB[${NW}],uLA[${NL}],uBH[3],uBore[8],uFz[6];uniform vec2 uBoreD[8];uniform vec3 uLB[${NL}];
-vec2 fy(vec2 u){return vec2(u.x,1.-u.y);}`; // fy：破壞場貼圖的第 0 列是北極，取樣時上下對調
+vec2 fy(vec2 u){return vec2(u.x,1.-u.y);}`;
+// 三平面投影取細節貼圖：回傳高度與世界方向的坡度，沒有接縫也沒有極點。幾乎看不到的方向直接不取樣，平均只取一到兩次；
+// 模糊層級自己算（長短軸取中間值），不靠昂貴的非等向取樣
+const TRI=`vec4 tri(vec3 p,vec3 q,float f,out float m){vec3 w=p*p;w*=w;w*=w;w/=w.x+w.y+w.z;w=max(w-.05,0.);w/=w.x+w.y+w.z;q*=f;vec3 dx=dFdx(q),dy=dFdy(q);float l=max(.25*log2(max(dot(dx,dx)*dot(dy,dy),1e-24))+9.2,0.);vec4 a=vec4(.5),b=a,c=a;
+ if(w.x>0.)a=textureLod(tG,q.yz,l);if(w.y>0.)b=textureLod(tG,q.zx+.37,l);if(w.z>0.)c=textureLod(tG,q.xy+.71,l);m=a.a*w.x+b.a*w.y+c.a*w.z;
+ vec2 x=(a.gb-.5)*w.x,y=(b.gb-.5)*w.y,z=(c.gb-.5)*w.z;return vec4(vec3(y.y+z.x,x.x+z.y,x.y+y.x)*20.,a.r*w.x+b.r*w.y+c.r*w.z);}`;
+detail.bake();
+const AIR=`/*@glsl lib-air.glsl*/`;
+// 大氣查表：星球的空氣顏色或破損程度改變時才重烤，平常不花時間
+const air={rt:new THREE.WebGLRenderTarget(64,32,{type:THREE.HalfFloatType,depthBuffer:false}),m:pass(`/*@glsl air-bake.frag*/`,U),k:'',
+ update(){const k=[U.uAtm.value.x,U.uAtm.value.y,U.uAtm.value.z,U.uAir.value].map(v=>v.toFixed(3)).join()+(U.uFrac.value*24|0);if(k!==this.k){this.k=k;U.tAir.value=null;blit(this.m,this.rt);renderer.setRenderTarget(null)}U.tAir.value=this.rt.texture;
+  // 鏡頭貼近外殼時，外側會落在近裁面裡而消失；改畫內側、不比深度，地面才蓋得到霧
+  const n=camera.position.length()<1.35;atmoMat.side=n?THREE.BackSide:THREE.FrontSide;atmoMat.depthTest=!n}}; // fy：破壞場貼圖的第 0 列是北極，取樣時上下對調
 // 每顆星球的貫穿孔與冰霜（存在 planet.st，離開再回來仍在）
 const surf={bores:[],frost:[],
  load(s){this.bores=s.bores||=[];this.frost=s.frost||=[];this.sync(0)},

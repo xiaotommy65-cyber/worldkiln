@@ -1,8 +1,9 @@
-precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;${NOISE}${RAMP}
-// 近看細節的高度場：依星球型態換一種質地
-float dh(vec3 p,float water){float k=uLook.w;if(k<.5)return mix(fbm(p*230.,3)*.0015,fbm(p*vec3(420.)+vec3(uTime*.5,0.,-uTime*.4),2)*.0005,water);
- if(k<1.5)return rdg(p*170.,3)*.0026;if(k<2.5)return fbm(p*190.,3)*.0008+rdg(p*52.,2)*.0014;if(k<3.5)return fbm(p*150.,3)*.0006*(.3+1.2*vn(p*11.));return 0.;}
+precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;uniform float uDet;${NOISE}${RAMP}${AIR}
+${TRI}
+const mat3 R2=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6),R3=mat3(.6,0.,.8,.64,.6,-.48,-.48,.8,.36);
 float hh(vec2 u){return texture2D(tA,u).a*.034-texture2D(tD,fy(u)).g*.055;}
+// 一格一盞燈：圓點，大小與亮度各自不同
+float lamp(vec3 x){vec3 i=floor(x),h=h33(i+.5);float d=length(fract(x)-.5-(h-.5)*.5),z=.12+.22*h.x*h.x;return smoothstep(z,z*.25,d)*(2.6+30.*h.y*h.y*h.y*h.y);}
 void main(){
  vec3 p=normalize(vP);float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);
  float n1=vn(p*62.),n2=vn(p*62.+19.),n3=vn(p*150.);
@@ -16,30 +17,41 @@ void main(){
  float fz=0.;for(int i=0;i<6;i++){vec4 o=uFz[i];if(o.w<=0.)continue;float x=acos(clamp(dot(p,o.xyz),-1.,1.))+(vn(p*13.)-.5)*.13+(n1-.5)*.035;fz=max(fz,smoothstep(o.w,o.w-.07,x));}if(p.y>uHeal)fz=0.;
  vec2 uv=vUv,du=uv+(vec2(n1,n2)-.5)*vec2(.0021/s,.0042);
  if(uLook.w>3.5){vec3 q=p*vec3(5.,16.,5.);uv.x+=(vn(q+vec3(uTime*.05,0.,0.))-.5)*.012+(vn(q*3.1-vec3(uTime*.09,0.,0.))-.5)*.004;uv.y+=(vn(q*1.7+vec3(0.,uTime*.04,9.))-.5)*.003;} // 氣態星：雲帶緩緩流動
- vec4 a=texture2D(tA,uv),b=texture2D(tB,uv);vec3 d=texture2D(tD,fy(du)).rgb;vec2 ht=texture2D(tH,fy(du)).rg;
+ // 近看細節：三種尺度疊加；同一份坡度也拿來推歪低解析度的地圖，海岸線與色塊邊緣才不會糊成一團
+ float nr=uLook.z*smoothstep(2.7,1.5,length(uCam)),gas=step(3.5,uLook.w),dv=.5,m1=.5,m2=.5,m3=.5;vec3 dg=vec3(0.);vec4 t1=vec4(0.,0.,0.,.5),t2=t1,t3=t1;
+ if(nr>.01){t1=tri(p,p,7.,m1);vec3 q=R2*R3*p;{float mm,k=smoothstep(.40,.60,vn(p*4.3+3.));vec4 t=tri(q,q,5.3,mm);t.xyz=t.xyz*(R2*R3);t1=mix(t1,t,k);m1=mix(m1,mm,k);}q=R2*p;t2=tri(q,q,37.,m2);t2.xyz=t2.xyz*R2;q=R3*p;t3=tri(q,q,190.,m3);t3.xyz=t3.xyz*R3;dg=t1.xyz+t2.xyz*.8+t3.xyz*.6;dv=t1.w*.4+t2.w*.35+t3.w*.25;uv+=vec2(dot(t2.xyz+t1.xyz*.6,E)/(6.2831853*s),dot(t2.xyz+t1.xyz*.6,No)/3.14159265)*.0011*nr*(1.-gas);}
+ float cl=gas*smoothstep(2.6,1.35,length(uCam));vec4 a=texture2D(tA,uv,cl*3.2),b=texture2D(tB,uv);if(nr>.01){float k=smoothstep(.34,.66,b.g+(m2-.5)*.35);b.g=mix(b.g,mix(k,min(b.g,k),uLava),nr*(1.-gas));}vec3 d=texture2D(tD,fy(du)).rgb;vec2 ht=texture2D(tH,fy(du)).rg;
  float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);d*=keep;ht*=keep;
  float dl=.0032,h0=hh(uv);vec2 g=vec2(hh(uv+vec2(dl/(6.2831853*s),0.))-h0,hh(uv+vec2(0.,dl/3.14159265))-h0)/dl;
  g+=(vec2(n3,vn(p*150.+7.))-.5)*(.10+.5*d.r)*(1.-b.g*(1.-d.r)*(1.-uLava));
- float nr=uLook.z*smoothstep(2.7,1.5,length(uCam)),dv=0.;if(nr>.01){float e=.0016,w=b.g*(1.-uLava)*(1.-smoothstep(.1,.5,d.r)),k0=dh(p,w);dv=k0;g+=vec2(dh(p+E*e,w)-k0,dh(p+No*e,w)-k0)/e*nr;}
- vec3 N=normalize(p-E*g.x*1.25-No*g.y*1.25),V=normalize(uCam-vP);
+ g*=1.-gas*smoothstep(2.7,1.5,length(uCam)); // 氣態星沒有地形，貼近時只看得到雲
+ vec3 bump=vec3(0.);if(nr>.01){float w=b.g*(1.-uLava)*(1.-smoothstep(.1,.5,d.r));if(w>.01){float mm;vec3 wv=tri(p,p+vec3(uTime*.0004,0.,uTime*.0003),90.,mm).xyz+tri(p,p-vec3(0.,uTime*.0002,uTime*.0003),310.,mm).xyz*.7;dg=mix(dg,wv*.12,w);}
+  bump=(dg-p*dot(dg,p))*nr*uDet*mix(.42,1.,smoothstep(1.62,1.18,length(uCam)));}
+ vec3 N=normalize(p-E*g.x*1.25-No*g.y*1.25-bump),V=normalize(uCam-vP);
  float ck=b.a,water=b.g*(1.-uLava)*(1.-smoothstep(.1,.5,d.r));
- vec3 al=a.rgb*a.rgb*(.86+.28*n3);al=pow(al,vec3(uLook.y))*uLook.x;if(nr>.01)al*=1.+nr*((fbm(p*420.,3)-.5)*.9+(dv*400.-.42)*.35)*(1.-water*.85);
+ vec3 al=a.rgb*a.rgb*(.86+.28*n3);al=pow(al,vec3(mix(uLook.y,1.12,cl)))*uLook.x*(1.-cl*.25);if(nr>.01){float v=(dv-.42)*1.5+(m1-.5)*.7+(m3-.5)*.7;al*=max(1.+nr*v*(1.-water*.9)*(1.-gas*.7),.15);al=mix(al,al*vec3(1.22,1.,.78),nr*(1.-water)*clamp((m2-.5)*2.2+(m1-.5)*1.6,-.6,.8)*(1.-gas));
+  al/=1.+nr*.9*max(dot(al,vec3(.33))-.25,0.);}
+ if(cl>.01){vec3 q=p*vec3(7.,30.,7.)+vec3(uTime*.012,0.,0.);vec3 z=vec3(fbm(q,3),fbm(q+9.,3),fbm(q-9.,3))-.5;float f=fbm(p*vec3(16.,62.,16.)+z*5.,4),e=fbm(p*vec3(60.,150.,60.)+z*11.+f*2.,3);al*=1.+cl*((f-.47)*1.9+(e-.47)*.9);al=mix(al,al*vec3(1.2,1.02,.8),cl*clamp((f-.5)*3.,-.5,.7));} // 氣態星：貼近時改看流動的雲絮
  vec3 ash=mix(vec3(.013,.011,.012),vec3(.052,.044,.041),n1*n3*1.5+smoothstep(.75,.35,d.r)*.35);
  al=mix(al,ash,smoothstep(.04,.62,d.r));al*=1.-uFrac*.35;
  fz*=(1.-smoothstep(.04,.3,ht.r))*(1.-.75*smoothstep(.2,.8,d.r));water*=1.-fz;float vein=1.-smoothstep(0.,.045,abs(vn(p*17.)-.5));al=mix(al,mix(vec3(.50,.70,.86),vec3(.86,.94,1.),n1*.6+n3*.5)*(1.-.45*vein),fz*.94);
- float sd=dot(p,uSun),nd=max(dot(N,uSun),0.)*smoothstep(-.06,.16,sd);
+ float sd=dot(p,uSun),nd=max(dot(N,uSun),0.);nd=mix(nd,max(sd,0.),nr*.22)*smoothstep(-.06,.16,sd);
  vec2 so=vec2(dot(uSun,E)/(6.2831853*s),dot(uSun,No)/3.14159265)*.0135/max(sd,.18);float sh=1.-.72*texture2D(tC,vUv+so+vec2(uCloudRot,0.)).r*uCloud; // 雲影沿太陽方向偏移
+ if(uRing>0.&&uSun.y*p.y<0.){float rr=length((p-uSun*(p.y/uSun.y)).xz),x=(rr-1.34)/.91;sh*=1.-uRing*.78*smoothstep(0.,.06,x)*smoothstep(1.,.86,x)*smoothstep(.0,.03,abs(x-.56)-.022)*(.55+.45*vn(vec3(rr*26.,1.,2.)));}
  vec3 sunc=mix(vec3(1.5,.55,.2),vec3(1.55,1.45,1.32),smoothstep(-.02,.35,sd))*uSunC;
- vec3 c=al*(sunc*nd*sh*1.9+vec3(.010,.014,.022));
+ vec3 skyl=texture2D(tAir,airUV(1.,sd)).rgb*airB()*H*3.2*uSunC; // 天光：太陽下山後，地面還被天空照著
+ vec3 c=al*(sunc*(nd*sh*1.9+nr*.16*smoothstep(-.05,.6,sd)*(.35+.65*dv))+vec3(.013,.017,.026)*(1.+nr*2.2)+skyl*(.62+.38*dot(N,p)));
  vec3 H=normalize(uSun+V);float sp=pow(max(dot(normalize(p+(N-p)*.35),H),0.),210.);c+=sunc*sp*water*sh*.8*(.6+.8*n3)*smoothstep(-.02,.2,sd);
  c+=max(uIce*(1.-d.r),fz*1.6)*pow(max(dot(N,H),0.),30.)*.25*sunc*nd;c+=fz*vec3(.012,.03,.045);
  // 夜面燈火：受損像素（d.b）同步熄滅
- float night=smoothstep(.1,-.16,sd);c+=uCity*b.r*night*(1.-smoothstep(.05,.45,d.b))*(2.1+.5*sin(uTime*3.+n1*40.))*(1.-.6*(1.-sh));
+ float night=smoothstep(.1,-.16,sd);{float f=clamp(1.5/max(length(uCam)-1.,.05),.7,9.),o=floor(log2(f)),q=exp2(o),k=f/q-1.;b.r*=.05+mix(lamp(p*120.*q),lamp(p*240.*q),k)*(.25+1.5*vn(p*61.));} // 城市燈火：貼圖只管哪裡有城市，燈點依距離換大小，永遠是一顆一顆的
+ c+=mix(uCity,vec3(1.,.93,.80)*length(uCity),smoothstep(.55,.75,vn(p*97.))*.55)*b.r*night*(1.-smoothstep(.05,.45,d.b))*(2.1+.5*sin(uTime*3.+n1*40.))*(1.-.6*(1.-sh));
  // 熔岩海（熔岩星）
- if(uLava>.5){float f=vn(p*26.+vec3(0.,uTime*.12,0.))*.6+vn(p*70.-uTime*.2)*.4;c+=hot(b.g*(.40+.42*f))*smoothstep(.1,.6,b.g)*(1.-d.r*.8)*.85*(1.-fz*.96);}
+ if(uLava>.5){float f=vn(p*26.+vec3(0.,uTime*.12,0.))*.6+vn(p*70.-uTime*.2)*.4;c+=hot(b.g*(.40+.42*f)*(1.-nr*.42*smoothstep(.42,.66,m1*.6+m2*.4+(t2.w-.4)*.5)))*smoothstep(.1,.6,b.g)*(1.-d.r*.8)*.85*(1.-fz*.96);}
  // 熱度：越冷結殼越多，裂縫最後才熄
  float T=ht.r,crust=smoothstep(.0,.4,ck)*(.5+.5*n1)+.25*n3;
- float gl=T*1.22-(1.-T)*crust*.62;vec3 e=hot(gl)*(.86+.28*n3);
+ float gl=T*1.22-(1.-T)*crust*.62;gl-=nr*T*(.40+.58*smoothstep(.38,.62,m1*.6+m2*.4+(t2.w-.4)*.5)); // 貼地時看得見浮在熔岩上的黑殼，不會糊成一片白
+ vec3 e=hot(gl)*(.86+.28*n3);
  float lum=dot(e,vec3(.4,.4,.2));e=mix(e,vec3(.34,.17,1.25)*lum*.95+vec3(.5,.42,.7)*pow(max(T,0.),6.),smoothstep(.02,.55,ht.g)*.92);
  // 深坑露出地函：持續悶燒
  e+=hot(rim*.95)*rim;

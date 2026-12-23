@@ -16,7 +16,7 @@ const tuner={
 // 固定流程：靜止 5 秒 → 轟炸 9 秒 → 躍遷到下一顆行星 → 抵達後 2 秒，記錄每一幀的實際間隔
 const bench={on:false,
  run(){if(this.on)return;if(rig.mode!=='orbit'||game.mode!=='play'||game.integrity<60)return tuner.say('請先環繞一顆完整度 60% 以上的星球');
-  hud.time(1);this.on=true;this.f=[];this.ph='靜止';this.t=this.all=this.n=this.cpu=0;this.s0=scale;this.home=univ.focus;$('#tbench').disabled=true;tuner.say('測試中，請不要操作或切換分頁…')},
+  hud.time(1);gpu.time(true);this.on=true;this.f=[];this.ph='靜止';this.t=this.all=this.n=this.cpu=0;this.s0=scale;this.home=univ.focus;$('#tbench').disabled=true;tuner.say('測試中，請不要操作或切換分頁…')},
  next(p){this.ph=p;this.t=0},
  tick(ms,cpu){if(!this.on)return;const c=this.cpu;this.cpu=cpu;if(document.hidden)return this.end('分頁被切到背景，測試已取消');
   this.t+=ms/1000;this.all+=ms/1000;this.f.push([this.ph,ms,c,this.all]);if(this.all>90)return this.end('測試超時，已取消');
@@ -24,9 +24,10 @@ const bench={on:false,
   else if(this.ph==='轟炸'){if(this.t>this.n*.8&&this.n<11){const w=[1,2,1,3,2,4,1,2,3,1,2][this.n],a=this.n*2.4,h=pick(innerWidth/2+Math.cos(a)*innerHeight*.2,innerHeight/2+Math.sin(a)*innerHeight*.2);this.n++;if(h&&game.mode==='play')WEAPONS[w].fire(toLocal(h))}
    if(this.t>9){const L=univ.planets;univ.aim(L[(L.indexOf(univ.focus)+1)%L.length]);univ.jump();this.next('躍遷')}}
   else if(this.ph==='躍遷'){if(rig.mode==='orbit')this.next('抵達')}else if(this.t>2)this.end()},
- end(err){this.on=false;$('#tbench').disabled=false;if(err)return tuner.say(err);const F=this.f.slice(1),gl=renderer.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info'),s=renderer.getDrawingBufferSize(new THREE.Vector2()),out=['星窯效能報告',`顯示卡：${gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER)}`,`瀏覽器：${navigator.userAgent}`,`解析度：${s.x}×${s.y}，畫質倍率 ${this.s0.toFixed(2)} → ${scale.toFixed(2)}`];
+ end(err){this.on=false;$('#tbench').disabled=false;const G=gpu.time(false);if(err)return tuner.say(err);const F=this.f.slice(1),gl=renderer.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info'),s=renderer.getDrawingBufferSize(new THREE.Vector2()),r=post.rt,out=['星窯效能報告',`顯示卡：${gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER)}`,`瀏覽器：${navigator.userAgent}`,`解析度：內部 ${r.width}×${r.height}，螢幕 ${s.x}×${s.y}，畫質${GFX.name}，倍率 ${this.s0.toFixed(2)} → ${scale.toFixed(2)}`];
   for(const p of['靜止','轟炸','躍遷','抵達']){const a=F.filter(f=>f[0]===p).map(f=>f[1]).sort((a,b)=>a-b);if(a.length)out.push(`${p}：平均 ${(1000*a.length/a.reduce((x,y)=>x+y)).toFixed(0)} FPS，最慢 1% ${a[Math.min(a.length-1,a.length*.99|0)].toFixed(0)} ms，最慢一幀 ${a[a.length-1].toFixed(0)} ms，超過 50 ms 共 ${a.filter(v=>v>50).length} 次`)}
   const w=F.filter(f=>f[1]>50).sort((a,b)=>b[1]-a[1]).slice(0,6);out.push(w.length?'最大的卡頓：'+w.map(f=>`${f[0]} ${f[3].toFixed(1)} 秒處 ${f[1].toFixed(0)} ms（程式 ${f[2].toFixed(0)} ms）`).join('；'):'沒有超過 50 ms 的卡頓');
+  out.push(G&&Object.keys(G).length?'顯示卡耗時：'+Object.entries(G).map(([n,v])=>`${n} 平均 ${(v[0]/v[1]).toFixed(1)} ms（最高 ${v[2].toFixed(1)}）`).join('；'):'顯示卡耗時：這個瀏覽器不開放測量');
   const d=tuner.diff();if(Object.keys(d).length)out.push('調整值：'+JSON.stringify(d));this.report=out.join('\n');$('#tune').hidden=false;tuner.copy(this.report,'報告')}
 };
 tuner.init();

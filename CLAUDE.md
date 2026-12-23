@@ -17,12 +17,13 @@
 - `src/`：原始碼，**所有修改都在這裡做**。`src/js/` 依檔名順序串接、共用同一作用域；`src/shaders/` 是著色器；`src/style.css`（遊戲中介面）、`src/ui.css`（選單與開始畫面）、`src/phone.css`（安全區與手機版面）、`src/index.html` 是樣式與頁面骨架；`src/vendor/` 是產生的，不要手改。
 - `index.html`：成品，由 `node tools/build.mjs` 產生（`--watch` 存檔自動重組）。不要直接改；沒重組就跑測試會被擋下。
 - `tools/bundle-three.mjs`：重新嵌入 Three.js。用到新的 `THREE.xxx` 或升級版本後必跑，用法在檔案開頭。
-- `tools/gallery.mjs`：自動圖鑑，替每種武器與特殊恆星拍照拼成 `.shots/gallery.png`。改了外觀就跑，例：`node tools/gallery.mjs rod hole`。
+- `tools/gallery.mjs`：自動圖鑑，替每種武器、特殊恆星、星球、機體與敵人拍照拼成 `.shots/gallery.png`。改了外觀就跑，例：`node tools/gallery.mjs rod hole`。
 - `node tools/build.mjs --pwa`：另外產生可安裝、可離線的網站版 `pwa/`（不進版本庫），整個資料夾放上 https 網站即可。安裝資訊與離線快取在 `src/pwa/`，圖示用 `node tools/icons.mjs` 重畫。單檔版不含這些。
 - `tests/verify.mjs`：驗收測試；`tests/harness.mjs`：測試工具。
 - `tools/bundle-fonts.py`：重新嵌入字型子集。介面用到新的字時 `build.mjs` 會警告，直接重跑就好（原始字型會自動下載）。
 - `tools/shots.mjs`：桌機、直向、橫向三種尺寸一次拍齊，拼成 `.shots/sizes.png`。改介面後先自己看過。
-- `DESIGN.md`：介面的設計規則與試過不要的方向。**改介面前先讀。**
+- `DESIGN.md`：介面與 3D 美術的設計規則、試過不要的方向。**改介面或外觀前先讀。**
+- `RENDERING.md`：畫面管線的順序、每項做法、沒採用的方案與出處。**改著色器或後製前先讀。**
 - `SPEC.md` 規格、`UNIVERSE_ALGORITHMS.md` 宇宙演算法與取捨、`MORNING_REPORT.md` 現況與已知限制。
 
 ## 測試
@@ -47,6 +48,7 @@
 | 存檔、任何改到 `planet.st` 的事 | `save` |
 | 開檔方式、音檔載入 | `files` |
 | 主迴圈、自動解析度、傷痕貼圖上傳、切到背景、顯示卡中斷復原 | `core` |
+| 著色器、放大、曝光、大氣、影子、畫質分級 | `render` |
 | 每幀成本 | `perf`（要單獨跑） |
 
 例：`node tests/verify.mjs weapons touch`。雲端環境只有軟體渲染，FPS 沒有參考價值，實際流暢度要請使用者跑遊戲內的效能測試。
@@ -57,7 +59,9 @@
 - 用 `WebGLRenderer` 加自寫 GLSL 與後製，沒有 EffectComposer。不要換成 `WebGPURenderer`，它不支援 `ShaderMaterial`。
 - 傷痕與熱度的像素在 `scars.scar.d`、`scars.heat.d`（第 0 列是北極，著色器用 `fy()` 取樣）。改了像素要擴大髒矩形 `d0 d1 x0 x1` 再 `flush()`，或整張設 `t.needsUpdate`；直接改陣列，畫面不會變。
 - 顯示卡資源隨時可能被收走（`84-gpu.js`）：新增用 GPU 烤出來、之後不再重畫的貼圖時，要在 `univ.regen()` 補上重畫。
-- 調整畫布尺寸會清空畫面，只能在開畫前做；`perf` 用 `due` 延到下一幀。
+- 畫布固定在螢幕解析度，自動降解析度只改 3D 的內部尺寸（`post.rt`）；要內部尺寸就讀 `viewU.uRes`，不要讀畫布。
+- 機體、敵機、座艙外的手臂共用 `lib-metal.glsl` 的光照；環境數值每幀由 `ship.light()` 填，自陰影由 `ship.shade()` 畫。大氣查表是 `air`，近地細節貼圖是 `detail`（著色器用 `tri()` 取樣，模糊層級自己算，不要改回 `textureGrad` 加非等向過濾，會慢六成）。
+- 發光的東西要考慮低空：鏡頭離地只有 0.11，亮度與大小要隨距離縮小，否則整片發白（雷射用 `sp`，地表用 `nr`）。
 - 每顆星球的損傷存在 `planet.st`，由 `42-store.js` 存檔。在 `st` 加新欄位時，要同時改 `store.apply`、`store.put` 與 `rebuild`，並維持舊存檔讀得回來（格式版本 `v:1`）。貫穿孔與冰霜由 `surf` 管理（最多 8 個與 6 片），在 `planetMat` 裡畫。
 
 - 外觀配方 `LOOKS`（每型星球的大氣、亮度、對比、細節）與畫質分級 `QUALITY` 都在 `00-core.js`；改美術先調這兩張表，再動著色器。

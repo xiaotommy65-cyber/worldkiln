@@ -2,4 +2,4 @@ precision highp float;varying vec2 q;varying vec4 vC;varying float vA,vS;${NOISE
     if(k<.5||k>3.5){float a=exp(-r*4.5)-.011;if(k<.5)c*=mix(vec3(1.),vec3(1.,.32,.08),vA);gl_FragColor=vec4(c*a*f,0.);return;}
     if(k>2.5){float a=1.-sqrt(r);gl_FragColor=vec4(c*a*a*a*f*f,0.);return;}
     float n=vn(vec3(q*1.7,vS+vA*1.6))*.65+vn(vec3(q*4.,vS+vA*2.))*.35,a=smoothstep(1.,.15,sqrt(r)+(n-.5)*.9)*smoothstep(1.,.75,r);
-    if(k<1.5)gl_FragColor=vec4(c*mix(vec3(1.),vec3(.9,.28,.06),smoothstep(0.,.7,vA))*a*f*f*.62,a*f*.45);else{a*=f*min(vA*8.,1.)*.42;gl_FragColor=vec4(c*a,a);}}
+    if(k<1.5){float e=vn(vec3(q*3.1+vS,vA*3.))*.6+vn(vec3(q*7.3-vS,vA*4.))*.4,h=clamp(1.15-vA*1.25+(e-.5)*1.5-r*.35,0.,1.25);vec3 z=mix(vec3(.10,.035,.02),mix(vec3(1.05,.26,.045),vec3(1.25,.95,.62),smoothstep(.55,1.15,h)),smoothstep(.08,.55,h));gl_FragColor=vec4(c*z*(.25+1.1*h)*a*f*.62,a*f*.62);}else{a*=f*min(vA*8.,1.)*.42;gl_FragColor=vec4(c*a,a);}}

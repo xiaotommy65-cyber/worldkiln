@@ -1,5 +1,6 @@
 /* ───────────── GLSL 共用 ───────────── */
 const NOISE=`/*@glsl lib-noise.glsl*/`;
+const METAL=`/*@glsl lib-metal.glsl*/`;
 const RAMP=`/*@glsl lib-ramp.glsl*/`;
 
 /* ───────────── 程序化烘焙（地表 A/B、雲、CPU 查表） ───────────── */

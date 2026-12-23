@@ -1,6 +1,6 @@
-// 自動圖鑑：替每一種武器、特殊恆星與星球實際開火、拍照、檢查，拼成一張總覽圖。
+// 自動圖鑑：全部美術的總覽。替每一種武器、特殊恆星、星球與機體實際開火、拍照、檢查，拼成一張圖。
 // 用法：node tools/gallery.mjs [代號…]   例：node tools/gallery.mjs rod hole
-// 不給代號時全部重拍。每列四格：武器＝出手、命中、冷卻後近拍、背面；恆星＝由遠到近；星球＝正面、晨昏線、低空、受創。單張在 .shots/gallery/，總覽圖是 .shots/gallery.png。
+// 不給代號時全部重拍。每列四格：武器＝出手、命中、冷卻後近拍、背面；恆星＝由遠到近；星球＝正面、晨昏線、低空、受創；機體＝軌道、低空、第一人稱、開火；敵人＝四個瞬間。單張在 .shots/gallery/，總覽圖是 .shots/gallery.png。
 // 武器直接讀遊戲內的 WEAPONS 配方表，新增一列就會自動出現在圖鑑裡。
 import { start, ROOT } from '../tests/harness.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url';
@@ -11,9 +11,10 @@ const SHOT = { // 拍攝時間（模擬秒）：出手、命中、冷卻後（�
 const STARS = [['sun', '翻騰的太陽', [[9, .25], [5, .1], [2.6, .5], [1.45, .1]]], ['pulsar', '脈衝星', [[90, .3], [45, .2], [20, .5], [8, .1]]], ['hole', '黑洞', [[60, -.3], [34, -.33], [24, .1], [16, -.36]]]];
 
 const PLANETS = [['p0', '類地行星', 1], ['p1', '熔岩星', 0], ['p2', '冰封行星', 4], ['p3', '荒岩星', 2], ['p4', '氣態巨行星', 3]]; // 代號、名稱、母星系第幾顆
+const CRAFT = [['ship', '星艦'], ['mech', '機甲'], ['foe', '敵方小隊']];
 
 async function one(id) {
-  const g = await start({ query: '?q=high', width: 960, height: 600 }), p = g.page, adv = s => p.evaluate(s => { for (let i = 0; i < s - 1e-6; i += 1 / 60) WORLDKILN.advance(1 / 60); }, s);
+  const g = await start({ query: '?q=mid' + (id === 'foe' ? '&foes=1' : ''), width: 960, height: 600 }), p = g.page, adv = s => p.evaluate(s => { for (let i = 0; i < s - 1e-6; i += 1 / 60) WORLDKILN.advance(1 / 60); }, s);
   const snap = async n => { await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.screenshot({ path: path.join(DIR, `${id}_${n}.png`) }); };
   await p.evaluate(() => { WORLDKILN.hold = true; document.body.classList.add('bare'); WORLDKILN.world.parent.children.find(o => o.renderOrder === 8).material.visible = false; }); await adv(.5);
   const w = await p.evaluate(id => { const i = WORLDKILN.WEAPONS.findIndex(w => w.id === id); return i < 0 ? null : { i, name: WORLDKILN.WEAPONS[i].name }; }, id), out = { id, name: w?.name };
@@ -23,6 +24,11 @@ async function one(id) {
     const look = (s, d) => p.evaluate(([s, d]) => { const W = WORLDKILN, n = W.toWorld(W.shotN); W.camera.position.copy(n).multiplyScalar(s).applyAxisAngle(new n.constructor(0, 1, 0), .32).setLength(d); W.advance(1 / 60); W.advance(1 / 60); }, [s, d]);
     await look(1, 1.75); await snap(2); await look(-1, 2.3); await snap(3);
     out.integrity = await p.evaluate(() => WORLDKILN.game.integrity); out.ok = out.integrity < 100;
+  } else if (CRAFT.some(x => x[0] === id)) {
+    out.name = CRAFT.find(x => x[0] === id)[1]; const run = s => p.evaluate(s => { const W = WORLDKILN; for (let i = 0; i < s; i += 1 / 60) { W.input.down = !!W.shooting; W.advance(1 / 60); } }, s);
+    await p.evaluate(id => { const W = WORLDKILN; W.store.s.guide = 1; if (id !== 'ship') W.ship.morph(true, true); W.input.touch = true; W.input.x = innerWidth / 2; W.input.y = innerHeight / 2; if (id === 'foe') { W.univ.undock(); W.game.integrity = 50; } }, id); await run(id === 'foe' ? 8 : 1); await snap(0);
+    if (id === 'foe') { for (let k = 1; k < 4; k++) { await p.evaluate(k => { WORLDKILN.shooting = k > 1; }, k); await run(1.4); await snap(k); } out.ok = await p.evaluate(() => WORLDKILN.foes.list.length > 0); }
+    else { await p.evaluate(() => WORLDKILN.univ.undock()); await run(6); await snap(1); await p.evaluate(() => WORLDKILN.cockpit.toggle(true)); await run(1); await snap(2); await p.evaluate(() => { WORLDKILN.cockpit.toggle(false); WORLDKILN.shooting = true; }); await run(1.5); await snap(3); out.ok = true; }
   } else if (PLANETS.some(x => x[0] === id)) { // 正面、晨昏線、低空、受創
     const s = PLANETS.find(x => x[0] === id); out.name = s[1]; out.ok = true;
     await p.evaluate(i => { const u = WORLDKILN.univ, q = u.planets[i]; if (u.focus !== q) { u.dropFocus(); u.finish(q); u.setFocus(q); } }, s[2]);
@@ -38,7 +44,7 @@ async function one(id) {
 }
 const self = fileURLToPath(import.meta.url), args = process.argv.slice(2);
 if (args[0] === '--one') { console.log('@@' + JSON.stringify(await one(args[1]))); process.exit(0); }
-const g = await start(), all = [...await g.page.evaluate(() => WORLDKILN.WEAPONS.map(w => w.id)), ...STARS.map(s => s[0]), ...PLANETS.map(s => s[0])]; await g.stop();
+const g = await start(), all = [...await g.page.evaluate(() => WORLDKILN.WEAPONS.map(w => w.id)), ...STARS.map(s => s[0]), ...PLANETS.map(s => s[0]), ...CRAFT.map(s => s[0])]; await g.stop();
 const ids = args.length ? args : all, res = {}; for (const i of ids) if (!all.includes(i)) { console.error(`沒有「${i}」，可用：${all.join(' ')}`); process.exit(1); }
 const q = [...ids]; await Promise.all(Array.from({ length: 4 }, async () => { while (q.length) { const id = q.shift(); res[id] = await new Promise(r => execFile(process.execPath, [self, '--one', id], { timeout: 240000 }, (e, so, se) => { const m = /@@(.*)/.exec(so); r(m ? JSON.parse(m[1]) : { id, name: id, ok: false, errors: [String(se || e).slice(0, 400)] }); })); const o = res[id]; console.log(`${o.ok ? 'PASS' : 'FAIL'}  ${o.name}${o.integrity != null ? `  完整度 ${o.integrity.toFixed(1)}%，最慢一幀 ${o.worst.toFixed(0)} ms` : ''}${o.errors.length ? '  ' + o.errors[0].slice(0, 400) : ''}`); } }));
 const s = await start({ width: 1900, height: 600 }), img = f => fs.existsSync(f) ? `data:image/png;base64,${fs.readFileSync(f).toString('base64')}` : '';
