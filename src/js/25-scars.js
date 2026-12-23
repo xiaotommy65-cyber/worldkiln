@@ -20,6 +20,7 @@ class ScarField {
       return { d, u: new Uint32Array(d.buffer), t: tex(), src: tex() };
     };
     this.jobs = [];
+    this.last = new V3(0, 0, 1);
     this.box = new THREE.Box2();
     this.sent = 0;
     this.scar = mk(DW, DH);
@@ -211,6 +212,7 @@ class ScarField {
     while (this.jobs.length) this._step(this.jobs[0]);
   }
   *_work(n, o, parts) {
+    this.last.copy(n); // 剛被打中的地方，撤離船會從附近起飛
     const {
         r,
         depth = 0.6,

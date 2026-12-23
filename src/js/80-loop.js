@@ -200,6 +200,7 @@ function advance(rd) {
   U.uCam.value.copy(camera.position).applyQuaternion(_q);
   foes.update(dt, rd);
   music.update(rd);
+  exodus.update(dt);
   soon.tick(rd);
   if (input.down && game.weapon && game.time) {
     input.cd -= dt;

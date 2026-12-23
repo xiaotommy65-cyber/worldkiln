@@ -38,6 +38,7 @@ window.WORLDKILN = {
   fort,
   moon,
   music,
+  exodus,
   damage,
   motion,
   moves,
