@@ -17,7 +17,7 @@ vec4 w=M*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`
 const hold=fn=>{if(!entities.includes(fn))entities.push(fn)};
 const deny=()=>game.mode!=='play'||rig.mode==='warp';
 // 離鏡頭多近：低空時火光與模型都要跟著縮小
-const nearK=(w,a=.12,b=1.2)=>lerp(.24,1,sstep(a,b,camera.position.distanceTo(w)));
+const nearK=(w,a=.12,b=1.2)=>lerp(.17,1,sstep(a,b,camera.position.distanceTo(w)));
 // 一小發：小彈孔加幾點火星，成本要夠低才能每秒打十幾發
 function nick(n,r,base,o={}){const w=toWorld(n),s=nearK(w),ice=surf.iced(n)?1.7:1,R=scars.stamp(n,{r:r*TUNE.crater,depth:.42,heat:1,jag:.5,dark:1.9,...o});R.area*=ice;R.deep*=ice;damage(R,base*ice);
  for(let i=0;i<5;i++){const d=rvec(.42).addScaledVector(w,rnd(.3,1.15)).multiplyScalar(s);parts.emit(K.SPARK,w.x,w.y,w.z,d.x,d.y,d.z,rnd(.25,.7),rnd(.003,.006),4.6,2.4,.7)}
@@ -52,24 +52,25 @@ gun.tk=0;
 const PILE=armPart((add,L,cy)=>{add(cy(.10,.0,.62,8),2,0,-.62,0);add(cy(.125,.10,.10,8),4,0,-.27,0);for(let i=0;i<3;i++)add(cy(.115,.115,.05,12),2,0,-.19+i*.075,0);L(1,[[-.02,.17,.17,.4],[.05,.21,.21,.4],[.34,.21,.21,.4],[.40,.17,.17,.4]]);L(0,[[.08,.235,.13,.3],[.30,.235,.13,.3]]);L(0,[[.08,.13,.235,.3],[.30,.13,.235,.3]]);L(3,[[.31,.238,.133,.3],[.335,.238,.133,.3]]);L(3,[[.31,.133,.238,.3],[.335,.133,.238,.3]]);
  add(cy(.085,.085,.34,12),2,0,.55,0);L(1,[[.70,.15,.15,.4],[.74,.19,.19,.4],[.90,.19,.19,.4],[.95,.13,.13,.4]]);add(cy(.06,.06,.02,12),5,0,.955,0);for(let i=0;i<4;i++){const a=i*PI/2+PI/4;L(1,[[-.10,.028,.05,.4],[.16,.022,.032,.4]],Math.sin(a)*.27,.04,Math.cos(a)*.27,0,a,0);L(6,[[-.02,.034,.012,.3],[.12,.028,.010,.3]],Math.sin(a)*.315,.04,Math.cos(a)*.315,0,a,0)}});
 const piles=new Pool(()=>{const m=new THREE.Mesh(PILE,armMat());scene.add(m);return m});
-function quake(n){if(n.foe)return shock(n);const g=piles.get(),D=.62,BEAT=.42,STEP=.009,LONG=3.25,A=ship.bow(),P=new V3(),up=new V3(0,1,0),L=A.clone(),br=[],nodes=[],w0=toWorld(n);let t=0,beat=-1,grow=0,acc=0,k=0,last=0;ship.kick(1);whoosh();
- const e1=tangent(n),e2=new V3().crossVectors(n,e1),a0=rnd(0,TAU);for(let i=0;i<6;i++){const a=a0+(i+rnd(-.25,.25))/6*TAU;br.push({p:n.clone(),d:e1.clone().multiplyScalar(Math.cos(a)).addScaledVector(e2,Math.sin(a)),L:rnd(.34,.62),s:0,c:rnd(-.05,.05),k:0,on:true})}
+function quake(n){if(n.foe)return shock(n);const run=rig.mode==='flight',g=piles.get(),D=run?.26:.62,BEAT=run?.2:.42,STEP=.009,LONG=run?.85:3.25,GAP=run?.12:.062,cp=camera.position.clone(),A=ship.bow(),P=new V3(),up=new V3(0,1,0),L=A.clone(),br=[],nodes=[],w0=toWorld(n);let om=0,t=0,beat=-1,grow=0,acc=0,k=0,last=0;ship.kick(1);whoosh();
+ const e1=tangent(n);if(run){_s.set(0,0,-1).applyQuaternion(camera.quaternion).addScaledVector(n,-_s.dot(n));if(_s.lengthSq()>1e-3)e1.copy(_s).normalize()} // 飛行中裂縫往前方竄，噴發才會發生在眼前
+ const e2=new V3().crossVectors(n,e1),a0=rnd(0,TAU);for(let i=0;i<6;i++){const a=run?(i-2.5)*.17+rnd(-.06,.06):a0+(i+rnd(-.25,.25))/6*TAU;br.push({p:n.clone(),d:e1.clone().multiplyScalar(Math.cos(a)).addScaledVector(e2,Math.sin(a)),L:rnd(.34,.62),s:0,c:rnd(-.05,.05),k:0,on:true});const o=br[i];o.ax=new V3().crossVectors(n,o.d).normalize()} // ax：這條裂縫大致沿哪個大圓前進
  const size=w=>.15*clamp(camera.position.distanceTo(w)/1.5,.06,1),q=new V3();
- const step=(b,R)=>{const h=clamp(b.c+=rnd(-.09,.09),-.22,.22)+rnd(-.42,.42);b.c=clamp(b.c,-.22,.22);q.crossVectors(b.p,b.d);b.d.multiplyScalar(Math.cos(h)).addScaledVector(q,Math.sin(h));b.p.addScaledVector(b.d,STEP).normalize();b.d.addScaledVector(b.p,-b.d.dot(b.p)).normalize();b.s+=STEP;b.L-=STEP;const x=clamp(b.L/.4,0,1);
-  const r=scars.stamp(b.p,{r:lerp(.0062,.0094,x)*TUNE.crater,depth:.55,heat:1,jag:.35,dark:1.7});R.area+=r.area;R.deep+=r.deep;R.kill+=r.kill;if((b.k+=STEP)>.062&&nodes.length<44){b.k=0;nodes.push({n:b.p.clone(),s:b.s,x})}
-  if(br.length<24&&b.L>.08&&Math.random()<.062){const s=(Math.random()<.5?-1:1)*rnd(.5,1);q.crossVectors(b.p,b.d);br.push({p:b.p.clone(),d:b.d.clone().multiplyScalar(Math.cos(s)).addScaledVector(q,Math.sin(s)),L:b.L*rnd(.5,.85),s:b.s,c:0,k:0,on:true})}if(b.L<=0)b.on=false};
- entities.push(dt=>{if(deny()){piles.put(g);return false}t+=dt;const w=toWorld(n),z=size(w);
+ const step=(b,R)=>{const h=clamp(b.c+=rnd(-.09,.09)*(run?.3:1),-.22,.22)+rnd(-.42,.42)*(run?.55:1);b.c=clamp(b.c,-.22,.22);q.crossVectors(b.p,b.d);b.d.multiplyScalar(Math.cos(h)).addScaledVector(q,Math.sin(h)).addScaledVector(q.crossVectors(b.ax,b.p),run?.22:.05);b.p.addScaledVector(b.d,STEP).normalize();b.d.addScaledVector(b.p,-b.d.dot(b.p)).normalize();b.s+=STEP;b.L-=STEP;const x=clamp(b.L/.4,0,1);
+  const r=scars.stamp(b.p,{r:lerp(.0062,.0094,x)*TUNE.crater,depth:.55,heat:1,jag:.35,dark:1.7});R.area+=r.area;R.deep+=r.deep;R.kill+=r.kill;if((b.k+=STEP)>GAP&&nodes.length<(run?110:44)){b.k=0;nodes.push({n:b.p.clone(),s:b.s,x})}
+  if(br.length<(run?9:24)&&b.L>.08&&Math.random()<.062){const s=(Math.random()<.5?-1:1)*rnd(.5,1);q.crossVectors(b.p,b.d);br.push({p:b.p.clone(),d:b.d.clone().multiplyScalar(Math.cos(s)).addScaledVector(q,Math.sin(s)),L:b.L*rnd(.5,.85),s:b.s,c:0,k:0,on:true});const o=br[br.length-1];o.ax=run?b.ax:new V3().crossVectors(b.p,o.d).normalize()}if(b.L<=0)b.on=false};
+ entities.push(dt=>{if(deny()){piles.put(g);return false}t+=dt;const w=toWorld(n),z=size(w);if(run&&dt>0){om+=(Math.min(3,cp.distanceTo(camera.position)/dt)-om)*.3;cp.copy(camera.position)} // 玩家掠過地面的速度
   if(t<D){const x=t/D;bez(P,A,arc(A,w,.35),w.clone().multiplyScalar(1.02),x*x*(1.4-.4*x));g.position.copy(P);g.quaternion.setFromUnitVectors(up,w);if(x<.8)g.rotateY(t*14);g.scale.setScalar(z*lerp(.35,1,x));for(let i=0;i<4;i++){_s.lerpVectors(L,P,i/4);parts.emit(K.FIRE,_s.x+w.x*z*.7,_s.y+w.y*z*.7,_s.z+w.z*z*.7,0,0,0,rnd(.12,.3),rnd(.010,.018)*nearK(P),2.6,1.3,.45)}L.copy(P);return}
-  const T=t-D,b=Math.min(3,Math.floor(T/BEAT));if(b>beat){beat=b;if(b<3){grow=1;sfx.play('quake',{gain:.8+.15*b,rate:1.1-.08*b,prio:true,pan:clamp(w.x*.5,-1,1)});fx.punch(.42+.12*b,.03,.03);fx.wave(n,{d:1.1,max:.45+.25*b,w:.018,c:[1.9,.95,.35]});fx.light(n,{h:.14,c:[7,3.2,1],d:.4,f:14});burst(w,{sparks:46,smoke:9,debris:12,v:.95*nearK(w),s:.8*nearK(w),glow:.22*nearK(w)});damage(scars.stamp(n,{r:(.028+.008*b)*TUNE.crater,depth:.6,heat:1,jag:.5,dark:2}),.5);if(deny())return}}
+  const T=t-D,b=Math.min(3,Math.floor(T/BEAT));if(b>beat){beat=b;if(run&&!b)for(const o of br)o.L=(.45+om*2)*rnd(.75,1.25);if(b<3){grow=1;sfx.play('quake',{gain:.8+.15*b,rate:1.1-.08*b,prio:true,pan:clamp(w.x*.5,-1,1)});fx.punch(.42+.12*b,.03,.03);fx.wave(n,{d:1.1,max:.45+.25*b,w:.018,c:[1.9,.95,.35]});fx.light(n,{h:.14,c:[7,3.2,1],d:.4,f:14});burst(w,{sparks:46,smoke:9,debris:12,v:.95*nearK(w),s:.8*nearK(w),glow:.22*nearK(w)});damage(scars.stamp(n,{r:(.028+.008*b)*TUNE.crater,depth:.6,heat:1,jag:.5,dark:2}),.5);if(deny())return}}
   // 每錘一下往下沉一截，頂端的錘頭先抬起再砸下
-  const sink=Math.min(3,b)+sstep(0,.12,T-b*BEAT)*(b<3?1:0),lift=b<3?sstep(.22,BEAT,T-b*BEAT)*.10:0;g.position.copy(w).multiplyScalar(1+z*(.62-.17*Math.min(3,sink)+lift));g.quaternion.setFromUnitVectors(up,w);const tr=sstep(1.5,LONG,T);g.scale.setScalar(z);if(tr>0)g.position.addScaledVector(rvec(1),z*.03*tr);
+  const sink=Math.min(3,b)+sstep(0,.12,T-b*BEAT)*(b<3?1:0),lift=b<3?sstep(.22,BEAT,T-b*BEAT)*.10:0;g.position.copy(w).multiplyScalar(1+z*(.62-.17*Math.min(3,sink)+lift));g.quaternion.setFromUnitVectors(up,w);const tr=sstep(LONG*.45,LONG,T);g.scale.setScalar(z);if(tr>0)g.position.addScaledVector(rvec(1),z*.03*tr);
   // 裂縫：剛錘完竄得最快，之後慢慢爬
-  grow*=Math.exp(-dt*2.6);acc+=dt*(23+74*grow);if(T<LONG&&acc>=1){const R={area:0,deep:0,kill:0};let m=0;while(acc>=1){acc-=1;for(let i=br.length-1;i>=0;i--)if(br[i].on&&m++<70)step(br[i],R)}damage(R,dt*.5);for(const b of br)if(b.on&&Math.random()<dt*9){const c=toWorld(b.p),s=nearK(c),d=rvec(.2).addScaledVector(c,rnd(.3,.9)).multiplyScalar(s);parts.emit(K.SPARK,c.x,c.y,c.z,d.x,d.y,d.z,rnd(.3,.8),rnd(.003,.006),4.6,2.4,.8)}if(deny())return}
+  grow*=Math.exp(-dt*2.6);acc+=dt*(run?90+om*250:23+74*grow);if(T<LONG&&acc>=1){const R={area:0,deep:0,kill:0};let m=0;while(acc>=1){acc-=1;for(let i=br.length-1;i>=0;i--)if(br[i].on&&m++<70)step(br[i],R)}damage(R,dt*.5);for(const b of br)if(b.on&&Math.random()<dt*9){const c=toWorld(b.p),s=nearK(c),d=rvec(.2).addScaledVector(c,rnd(.3,.9)).multiplyScalar(s);parts.emit(K.SPARK,c.x,c.y,c.z,d.x,d.y,d.z,rnd(.3,.8),rnd(.003,.006),4.6,2.4,.8)}if(deny())return}
   fx.shake=Math.max(fx.shake,.07+.16*tr);
   if(T<LONG)return;
   // 連鎖噴發：從中心往外，越遠越晚
-  if(!k){k=1;piles.put(g);nodes.sort((a,b)=>a.s-b.s);impact(n,HIT.quake);sfx.play('erupt',{gain:1.1,prio:true,pan:clamp(w.x*.5,-1,1)});if(deny())return false}
-  while(k<=nodes.length&&nodes[k-1].s<(T-LONG)*.42){const o=nodes[k-1],c=toWorld(o.n),s=nearK(c),R=scars.stamp(o.n,{r:lerp(.018,.036,o.x)*rnd(.8,1.2)*TUNE.crater,depth:.75,heat:1,jag:.6,dark:1.9,rays:7,rayLen:.9});damage(R,.085);foes.blast(c,HIT.vent);burst(c,{sparks:16,fire:5,smoke:3,debris:3,v:1.05*s,s:.62*s,glow:k%2?.16*s:0});if(k%2)jet(o.n,rnd(.5,1.1),.34*s);if(k%3===0){fx.light(o.n,{h:.10,c:[7,3.2,1],d:.5,f:16});fx.punch(.10)}if(clock-last>.13){last=clock;sfx.play('missile',{gain:.34,rate:rnd(.8,1.15),pan:clamp(c.x*.6,-1,1)})}k++;if(deny())return false}
+  if(!k){k=1;piles.put(g);nodes.sort((a,b)=>a.s-b.s);if(run){const s0=om*(D+LONG)-.05;while(nodes.length>8&&nodes[0].s<s0)nodes.shift();for(const o of nodes)o.s-=s0}impact(run&&nodes[0]?nodes[0].n:n,run?HIT.sting:HIT.quake);sfx.play('erupt',{gain:1.1,prio:true,pan:clamp(w.x*.5,-1,1)});if(deny())return false}
+  while(k<=nodes.length&&nodes[k-1].s<(T-LONG)*(run?.75+om:.42)){const o=nodes[k-1],c=toWorld(o.n),s=nearK(c)*(run?.7:1),R=scars.stamp(o.n,{r:lerp(.018,.036,o.x)*rnd(.8,1.2)*TUNE.crater,depth:.75,heat:1,jag:.6,dark:1.9,rays:7,rayLen:.9});damage(R,.085);foes.blast(c,HIT.vent);burst(c,{sparks:16,fire:5,smoke:3,debris:3,v:1.05*s,s:.62*s,glow:k%2?.16*s:0});if(k%2)jet(o.n,rnd(.5,1.1),.34*s);if(k%3===0){fx.light(o.n,{h:.10,c:[7,3.2,1],d:.5,f:16});fx.punch(.10)}if(clock-last>.13){last=clock;sfx.play('missile',{gain:.34,rate:rnd(.8,1.15),pan:clamp(c.x*.6,-1,1)})}k++;if(deny())return false}
   if(k>nodes.length)return false})}
 // 打敵人：在敵群裡張開，連送三波震盪，被掃到的會失去平衡
 function shock(n){const g=piles.get(),A=ship.bow(),P=new V3(),up=new V3(0,1,0),D=.5;let t=0,b=0;ship.kick(1);whoosh();
@@ -102,11 +103,11 @@ function flare(n){const F=n.foe,m=ropes.get(),u=m.material.uniforms,IN=.8,SW=F?1
   const x=t/IN,s=clamp((t-IN)/SW,0,1),go=t>=IN&&t<IN+SW;
   if(F){foes.chase(o,end)}else{
    if(go){ // 拖著走：在準心周圍畫不規則的 8 字，準心移開就甩過去；沒有準心可跟時沿原方向蛇行
-    const live=input.down||input.over&&!input.touch,h=live&&!ui.on?hitAt(...aimAt()):null,v=t-IN;
-    if(h){g0.copy(toLocal(h)).addScaledVector(dir,.17*Math.sin(v*2.9)).addScaledVector(dq.crossVectors(n,dir),.12*Math.sin(v*4.7)).normalize();const g=g0.angleTo(c);if(g>1e-4){dq.copy(g0).addScaledVector(c,-g0.dot(c)).normalize();c.addScaledVector(dq,Math.min(g*4.5,1.15)*dt).normalize()}}
+    const fly=rig.mode==='flight',m=Math.min(1,(camera.position.length()-1)*1.1),live=fly||input.down||input.over&&!input.touch,h=live&&!ui.on?hitAt(...aimAt()):null,v=t-IN;
+    if(h){g0.copy(toLocal(h)).addScaledVector(dir,.17*m*Math.sin(v*2.9)).addScaledVector(dq.crossVectors(n,dir),.12*m*Math.sin(v*4.7)).normalize();const g=g0.angleTo(c);if(g>1e-4){dq.copy(g0).addScaledVector(c,-g0.dot(c)).normalize();c.addScaledVector(dq,Math.min(g*(fly?10:4.5),fly?3:1.15)*dt).normalize()}}
     else{dq.crossVectors(c,go2);go2.addScaledVector(dq,Math.sin(v*5.2)*dt*3.6).addScaledVector(c,-go2.dot(c)).normalize();c.addScaledVector(go2,.36*dt).normalize();go2.addScaledVector(c,-go2.dot(c)).normalize()}}
    end.copy(toWorld(c))}
-  lay(end);const k=F?clamp(foes.a,.1,1)*.75:lerp(.16,1,sstep(.05,1.3,camera.position.distanceTo(end)));u.uZ.value=k*(1+.12*Math.sin(t*19));u.uHead.value=1.06*sstep(0,1,x*x*.7+x*.3);u.uTail.value=t>IN+SW?sstep(0,1,(t-IN-SW)/OUT)*1.1:-.1;
+  lay(end);const k=F?clamp(foes.a,.1,1)*.75:lerp(.05,1,sstep(.05,1.3,camera.position.distanceTo(end)));u.uZ.value=k*(1+.12*Math.sin(t*19));u.uHead.value=1.06*sstep(0,1,x*x*.7+x*.3);u.uTail.value=t>IN+SW?sstep(0,1,(t-IN-SW)/OUT)*1.1:-.1;
   if(!go)return;const sp=nearK(end),w=end;
   if(!hitT){hitT=true;pr.copy(c);if(F){foes.boom(w,.5*foes.a,60,.9)}else{impact(c,HIT.lash);if(deny())return}}
   if(F){for(const e of[...foes.list]){const d=e.w.distanceTo(w);if(e===o.f)foes.hurt(e,dt*170);else if(d<1.1*foes.a){foes.hurt(e,dt*75);if(Math.random()<dt*30){_s.lerpVectors(w,e.w,Math.random()).add(rvec(.05*foes.a));parts.emit(K.MOTE,_s.x,_s.y,_s.z,0,0,0,rnd(.1,.25),.014*foes.a,3.6,1.7,.5)}}}if(Math.random()<dt*50)foes.sparks(w,2);parts.emit(K.GLOW,w.x,w.y,w.z,0,0,0,.05,rnd(.10,.14)*foes.a,2.6,1.15,.3);return}
@@ -122,23 +123,24 @@ const DRONE=armPart((add,L,cy)=>{const H=PI/2;L(0,[[-.50,.035,.030,.4],[-.30,.10
  for(const s of[-1,1]){L(6,[[0,.13,.020,.4,0,0],[.26,.07,.012,.4,.16,0]],s*.10,.0,.02,0,s>0?0:PI,-H*.86);L(1,[[0,.030,.030,.4],[.42,.024,.024,.4]],s*.34,-.02,.20,-H);add(cy(.012,.012,.16,6),2,s*.34,-.02,-.28,H);L(0,[[0,.012,.075,.4],[.19,.010,.045,.4,0,.05]],s*.075,.06,.24,0,0,-s*.45);add(cy(.040,.034,.03,10),5,s*.055,0,.405,H)}
  add(cy(.026,.030,.03,8),4,0,-.035,-.40,H)});
 const hive={MAX:12,LIFE:10,list:[],site:new V3(0,1,0),m:new THREE.Matrix4(),x:new V3(),y:new V3(),z:new V3(),d:new V3(),w:new V3(),s:new V3(),q:new THREE.Quaternion(),snd:0,mesh:new THREE.InstancedMesh(DRONE,armMat(),12),run:(dt,rd)=>hive.step(dt),
- end(){this.list.length=0;this.mesh.count=0;return false},
+ cp:new V3(),cv:new V3(),ct:false,end(){this.ct=false;this.list.length=0;this.mesh.count=0;return false},
  foe(o){const E=foes.list;if(!E.length)return null;let b=null,m=1e9;for(const f of E){if(f.st==='gone')continue;const d=f.w.distanceTo(o.p)+(f===o.f?-.4:0)*foes.a+(o.i%2&&f===foes.lock?-.6*foes.a:0);if(d<m){m=d;b=f}}return b},
- step(dt){const L=this.list,M=this.mesh,C=camera.position;if(deny()||!univ.focus)return this.end();if(!L.length){M.count=0;return false}
+ step(dt){const L=this.list,M=this.mesh,C=camera.position;if(deny()||!univ.focus)return this.end();if(!L.length)return this.end();
   const alt=C.length()-1,Z=clamp(alt*.95,.17,1),a=foes.a;let c=toWorld(this.site);
-  // 玩家飛遠了就換到前方的新地點，獵機會自己追上來
-  if(rig.mode==='flight'&&(c.distanceTo(C)>1.1*Z+.55||c.clone().sub(C).dot(this.d.set(0,0,-1).applyQuaternion(camera.quaternion))<-.1*Z)){const h=hitAt(...mid());if(h)this.site.copy(toLocal(h));else{const f=this.d.set(0,0,-1).applyQuaternion(camera.quaternion);this.site.copy(toLocal(C.clone().normalize().addScaledVector(f,.55*Z).normalize()))}c=toWorld(this.site)}
+  // 飛行中隊形跟著玩家走：盤旋中心永遠在前方不遠處，阻力也以玩家的速度為準
+  const fly=rig.mode==='flight',cv=this.cv;if(dt>0&&this.ct){cv.subVectors(C,this.cp).divideScalar(dt);if(cv.length()>6)cv.set(0,0,0)}this.cp.copy(C);this.ct=true;
+  if(fly){const f=this.d.set(0,0,-1).applyQuaternion(camera.quaternion);this.site.copy(toLocal(C.clone().addScaledVector(f,1.15*Z).normalize()));c=toWorld(this.site)}
   const e1=this.x.set(0,1,0).cross(c);if(e1.lengthSq()<.01)e1.set(1,0,0).cross(c);e1.normalize();const E1=e1.clone(),E2=new V3().crossVectors(c,E1),P=new V3(),T=new V3();
   for(let i=L.length-1;i>=0;i--){const o=L[i];o.t+=dt;if(o.t<0)continue;if(!o.go){o.go=true;o.p.copy(ship.pod(o.side,o.i%3-1));const q=ship.g.quaternion,r=ship.rs;o.v.set(o.side*rnd(1.1,1.6),rnd(.3,.9),-rnd(.5,1.2)).applyQuaternion(q).multiplyScalar(r*1.3);sfx.play('drone',{gain:.34,rate:rnd(.92,1.12),pan:o.side*.4})}
    const f=o.f=this.foe(o),die=o.t>this.LIFE+o.i*.16,ang=o.ph+o.t*o.w;
    // 敵人跟著玩家一起飛：阻力要以敵人的速度為準，獵機才咬得住
-   if(f){if(f===o.of&&dt>0)o.tv.subVectors(f.w,o.fp).divideScalar(dt);o.fp.copy(f.w);o.of=f}else{o.of=null;o.tv.multiplyScalar(Math.exp(-dt*4))}
-   if(f)T.copy(f.w);else{if(!o.n||o.nt<=0){let b=null,m=1e9;for(let k=0;k<3;k++){const n=this.site.clone().addScaledVector(tangent(this.site),rnd(.02,.30)*Z).normalize(),s=scars.scarAt(n)[0];if(s<m){m=s;b=n}}o.n=b;o.nt=rnd(1.1,1.9)}o.nt-=dt;T.copy(toWorld(o.n))}
+   if(f){if(f===o.of&&dt>0)o.tv.subVectors(f.w,o.fp).divideScalar(dt);o.fp.copy(f.w);o.of=f}else{o.of=null;if(fly)o.tv.copy(cv);else o.tv.multiplyScalar(Math.exp(-dt*4))}
+   if(f)T.copy(f.w);else{if(!o.n||o.nt<=0){let b=null,m=1e9;for(let k=0;k<3;k++){const n=this.site.clone().addScaledVector(tangent(this.site),rnd(.02,.30)*Z).normalize(),s=scars.scarAt(n)[0];if(s<m){m=s;b=n}}o.n=b;o.nt=rnd(1.1,1.9)*(fly?.45:1)}o.nt-=dt;T.copy(toWorld(o.n))}
    if(die){ // 最後一衝
     o.x=(o.x||0)+dt/.62;if(!o.p1){o.p1=o.p.clone();sfx.play('drone',{gain:.3,rate:1.6})}const x=Math.min(1,o.x);this.w.copy(o.p);P.copy(o.p1).lerp(T,x*x);if(!f)P.addScaledVector(c,Math.sin(x*PI)*.06*Z);o.p.copy(P);if(dt>0)o.v.subVectors(o.p,this.w).divideScalar(dt);
     if(x>=1){L[i]=L[L.length-1];L.pop();if(f)foes.boom(T,.28*a,60,.7);else impact(o.n,HIT.sting);sfx.play('missile',{gain:.5,rate:rnd(1.1,1.4),pan:clamp(T.x*.5,-1,1)});if(deny())return this.end();continue}}
    else{if(f){const r=(f.kind==='mech'?.36:.30)*a;P.copy(f.w).addScaledVector(this.y.set(1,0,0).applyQuaternion(foes.q),Math.cos(ang)*r).addScaledVector(this.y.set(0,1,0).applyQuaternion(foes.q),(.5+.35*Math.sin(ang*1.3))*r).addScaledVector(this.y.set(0,0,1).applyQuaternion(foes.q),Math.sin(ang)*r)}
-    else{const r=(.17+.05*(o.i%3))*Z,dv=o.nt<.75?1:0;o.dv=(o.dv||0)+(dv-(o.dv||0))*(1-Math.exp(-dt*4));P.copy(c).multiplyScalar(1+(.17+.03*(o.i%3))*Z).addScaledVector(E1,Math.cos(ang)*r).addScaledVector(E2,Math.sin(ang)*r).lerp(this.y.copy(T).multiplyScalar(1+.055*Z),o.dv*.6)}
+    else{const r=(.17+.05*(o.i%3))*Z,dv=o.nt<.75?1:0;o.dv=(o.dv||0)+(dv-(o.dv||0))*(1-Math.exp(-dt*4));P.copy(c).multiplyScalar(1+(fly?.42+.09*(o.i%3):.17+.03*(o.i%3))*Z).addScaledVector(E1,Math.cos(ang)*r).addScaledVector(E2,Math.sin(ang)*r).lerp(this.y.copy(T).multiplyScalar(1+.055*Z),o.dv*.6)}
     // 彈簧追位置：越遠拉得越用力，所以玩家加速時也跟得上
     this.y.subVectors(P,o.p);const l=this.y.length();o.v.sub(o.tv).addScaledVector(this.y,dt*(f?30:22)).multiplyScalar(Math.exp(-dt*5.2)).add(o.tv);o.p.addScaledVector(o.v,dt);const r=o.p.length();if(r<1.02)o.p.multiplyScalar(1.02/r);
     // 不貼到鏡頭前面
