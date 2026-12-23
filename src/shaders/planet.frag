@@ -8,13 +8,13 @@ void main(){
  vec3 p=normalize(vP);float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);
  float n1=vn(p*62.),n2=vn(p*62.+19.),n3=vn(p*150.);
  // 貫穿孔：在片段內求視線與隧道內壁的交點，看得到地層斷面；打穿後直接露出背後的星空
- float rim=0.;for(int i=0;i<8;i++){vec4 o=uBore[i];if(o.w<=0.||p.y>uHeal)continue;vec3 ax=o.xyz;float D=uBoreD[i].x,cc=dot(p,ax);if(D>=1.&&cc<0.){ax=-ax;cc=-cc;}if(cc<.9)continue;
+ float rim=0.;for(int i=0;i<8;i++){if(i>=uAny.x)break;vec4 o=uBore[i];if(o.w<=0.||p.y>uHeal)continue;vec3 ax=o.xyz;float D=uBoreD[i].x,cc=dot(p,ax);if(D>=1.&&cc<0.){ax=-ax;cc=-cc;}if(cc<.9)continue;
   float z0=dot(vP,ax);vec3 pp=vP-ax*z0;float rr=length(pp),R=o.w*(.86+.3*n1);
   if(rr<R){vec3 v=normalize(vP-uCam);float vz=dot(v,ax);vec3 vq=v-ax*vz;float A=dot(vq,vq)+1e-7,B=dot(pp,vq),tt=(-B+sqrt(max(B*B-A*(rr*rr-R*R),0.)))/A,dd=-tt*vz;vec3 w=vP+v*tt;float k=vn(w*46.)*.6+vn(w*120.)*.4,h=uBoreD[i].y;
    if(dd>2.*D){if(D>=1.)discard;gl_FragColor=vec4(hot(.62+.38*h)*(.7+.7*k)*(.5+h*1.6),1.);return;}
    float man=smoothstep(.02,.16,dd),cor=smoothstep(.55,.8,dd)*smoothstep(1.45,1.2,dd);vec3 wl=mix(vec3(.05,.038,.032)*(.5+k)*(1.-dd*6.),hot(.42+.26*k+.36*cor+.25*h)*(.55+.7*k+cor),man)+hot(h*.7)*h*.5;gl_FragColor=vec4(max(wl,0.),1.);return;}
   rim=max(rim,smoothstep(R*2.1,R,rr)*(.35+.65*uBoreD[i].y));}
- float fz=0.;for(int i=0;i<6;i++){vec4 o=uFz[i];if(o.w<=0.)continue;float x=acos(clamp(dot(p,o.xyz),-1.,1.))+(vn(p*13.)-.5)*.13+(n1-.5)*.035;fz=max(fz,smoothstep(o.w,o.w-.07,x));}if(p.y>uHeal)fz=0.;
+ float fz=0.;for(int i=0;i<6;i++){if(i>=uAny.y)break;vec4 o=uFz[i];if(o.w<=0.)continue;float x=acos(clamp(dot(p,o.xyz),-1.,1.))+(vn(p*13.)-.5)*.13+(n1-.5)*.035;fz=max(fz,smoothstep(o.w,o.w-.07,x));}if(p.y>uHeal)fz=0.;
  vec2 uv=vUv,du=uv+(vec2(n1,n2)-.5)*vec2(.0021/s,.0042);
  float gas=step(abs(uLook.w-4.),.5),cty=step(6.5,uLook.w);if(gas>.5){vec3 q=p*vec3(5.,16.,5.);uv.x+=(vn(q+vec3(uTime*.05,0.,0.))-.5)*.012+(vn(q*3.1-vec3(uTime*.09,0.,0.))-.5)*.004;uv.y+=(vn(q*1.7+vec3(0.,uTime*.04,9.))-.5)*.003;} // 氣態星：雲帶緩緩流動
  // 近看細節：三種尺度疊加；同一份坡度也拿來推歪低解析度的地圖，海岸線與色塊邊緣才不會糊成一團
@@ -22,7 +22,7 @@ void main(){
  if(nr>.01){t1=tri(p,p,7.,m1);vec3 q=R2*R3*p;{float mm,k=smoothstep(.40,.60,vn(p*4.3+3.));vec4 t=tri(q,q,5.3,mm);t.xyz=t.xyz*(R2*R3);t1=mix(t1,t,k);m1=mix(m1,mm,k);}q=R2*p;t2=tri(q,q,37.,m2);t2.xyz=t2.xyz*R2;q=R3*p;t3=tri(q,q,190.,m3);t3.xyz=t3.xyz*R3;dg=t1.xyz+t2.xyz*.8+t3.xyz*.6;dv=t1.w*.4+t2.w*.35+t3.w*.25;uv+=vec2(dot(t2.xyz+t1.xyz*.6,E)/(6.2831853*s),dot(t2.xyz+t1.xyz*.6,No)/3.14159265)*.0011*nr*(1.-gas)*(1.-step(5.5,uLook.w)*.85);}
  float cl=gas*smoothstep(2.6,1.35,length(uCam));vec4 a=texture2D(tA,uv,cl*3.2),b=texture2D(tB,uv);if(nr>.01){float k=smoothstep(.34,.66,b.g+(m2-.5)*.35);b.g=mix(b.g,mix(k,min(b.g,k),uLava),nr*(1.-gas));}vec3 d=texture2D(tD,fy(du)).rgb;vec2 ht=texture2D(tH,fy(du)).rg;
  float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);d*=keep;ht*=keep;
- float dl=.0032,h0=hh(uv);vec2 g=vec2(hh(uv+vec2(dl/(6.2831853*s),0.))-h0,hh(uv+vec2(0.,dl/3.14159265))-h0)/dl;
+ float dl=.0032,h0=a.a*.034-texture2D(tD,fy(uv)).g*.055;vec2 g=vec2(hh(uv+vec2(dl/(6.2831853*s),0.))-h0,hh(uv+vec2(0.,dl/3.14159265))-h0)/dl;
  g+=(vec2(n3,vn(p*150.+7.))-.5)*(.10+.5*d.r)*(1.-b.g*(1.-d.r)*(1.-uLava));
  g*=1.-gas*smoothstep(2.7,1.5,length(uCam)); // 氣態星沒有地形，貼近時只看得到雲
  vec3 bump=vec3(0.);if(nr>.01){float w=b.g*(1.-uLava)*(1.-smoothstep(.1,.5,d.r));if(w>.01){float mm;vec3 wv=tri(p,p+vec3(uTime*.0004,0.,uTime*.0003),90.,mm).xyz+tri(p,p-vec3(0.,uTime*.0002,uTime*.0003),310.,mm).xyz*.7;dg=mix(dg,wv*.12,w);}
@@ -34,18 +34,18 @@ void main(){
  if(cl>.01){vec3 q=p*vec3(7.,30.,7.)+vec3(uTime*.012,0.,0.);vec3 z=vec3(fbm(q,3),fbm(q+9.,3),fbm(q-9.,3))-.5;float f=fbm(p*vec3(16.,62.,16.)+z*5.,4),e=fbm(p*vec3(60.,150.,60.)+z*11.+f*2.,3);al*=1.+cl*((f-.47)*1.9+(e-.47)*.9);al=mix(al,al*vec3(1.2,1.02,.8),cl*clamp((f-.5)*3.,-.5,.7));} // 氣態星：貼近時改看流動的雲絮
  vec3 ash=mix(vec3(.013,.011,.012),vec3(.052,.044,.041),n1*n3*1.5+smoothstep(.75,.35,d.r)*.35);
  al=mix(al,ash,smoothstep(.04,.62,d.r));al*=1.-uFrac*.35;
- fz*=(1.-smoothstep(.04,.3,ht.r))*(1.-.75*smoothstep(.2,.8,d.r));water*=1.-fz;float vein=1.-smoothstep(0.,.045,abs(vn(p*17.)-.5));al=mix(al,mix(vec3(.50,.70,.86),vec3(.86,.94,1.),n1*.6+n3*.5)*(1.-.45*vein),fz*.94);
+ fz*=(1.-smoothstep(.04,.3,ht.r))*(1.-.75*smoothstep(.2,.8,d.r));water*=1.-fz;if(fz>0.){float vein=1.-smoothstep(0.,.045,abs(vn(p*17.)-.5));al=mix(al,mix(vec3(.50,.70,.86),vec3(.86,.94,1.),n1*.6+n3*.5)*(1.-.45*vein),fz*.94);}
  float sd=dot(p,uSun),nd=max(dot(N,uSun),0.);nd=mix(nd,max(sd,0.),nr*.22)*smoothstep(-.06,.16,sd);
  vec2 so=vec2(dot(uSun,E)/(6.2831853*s),dot(uSun,No)/3.14159265)*.0135/max(sd,.18);float sh=1.-.72*texture2D(tC,vUv+so+vec2(uCloudRot,0.)).r*uCloud; // 雲影沿太陽方向偏移
  if(uRing>0.&&uSun.y*p.y<0.){float rr=length((p-uSun*(p.y/uSun.y)).xz),x=(rr-1.34)/.91;sh*=1.-uRing*.78*smoothstep(0.,.06,x)*smoothstep(1.,.86,x)*smoothstep(.0,.03,abs(x-.56)-.022)*(.55+.45*vn(vec3(rr*26.,1.,2.)));}
  vec3 sunc=mix(vec3(1.5,.55,.2),vec3(1.55,1.45,1.32),smoothstep(-.02,.35,sd))*uSunC;
  vec3 skyl=texture2D(tAir,airUV(1.,sd)).rgb*airB()*H*3.2*uSunC; // 天光：太陽下山後，地面還被天空照著
  vec3 c=al*(sunc*(nd*sh*1.9+nr*.16*smoothstep(-.05,.6,sd)*(.35+.65*dv))+vec3(.013,.017,.026)*(1.+nr*2.2)+skyl*(.62+.38*dot(N,p)));
- vec3 H=normalize(uSun+V);float sp=pow(max(dot(normalize(p+(N-p)*.35),H),0.),210.);c+=sunc*sp*water*sh*.8*(.6+.8*n3)*smoothstep(-.02,.2,sd);
+ vec3 H=normalize(uSun+V);if(water>0.)c+=sunc*pow(max(dot(normalize(p+(N-p)*.35),H),0.),210.)*water*sh*.8*(.6+.8*n3)*smoothstep(-.02,.2,sd);
  c+=max(uIce*(1.-d.r),fz*1.6)*pow(max(dot(N,H),0.),30.)*.25*sunc*nd;c+=fz*vec3(.012,.03,.045);
  // 夜面燈火：受損像素（d.b）同步熄滅
- float night=max(smoothstep(.1,-.16,sd),cty*b.r*b.r*.17);{float f=clamp(1.5/max(length(uCam)-1.,.05),.7,9.),o=floor(log2(f)),q=exp2(o),k=f/q-1.;b.r*=.05+mix(lamp(p*120.*q),lamp(p*240.*q),k)*(.25+1.5*vn(p*61.))+cty*b.r*.34;} // 城市燈火：貼圖只管哪裡有城市，燈點依距離換大小，永遠是一顆一顆的
- c+=mix(uCity,vec3(1.,.93,.80)*length(uCity),smoothstep(.55,.75,vn(p*97.))*.55)*b.r*night*(1.-smoothstep(.05,.45,d.b))*(2.1+.5*sin(uTime*3.+n1*40.))*(1.-.6*(1.-sh));
+ float night=max(smoothstep(.1,-.16,sd),cty*b.r*b.r*.17);float lit=b.r*night*(1.-smoothstep(.05,.45,d.b));if(lit>.0004){float f=clamp(1.5/max(length(uCam)-1.,.05),.7,9.),o=floor(log2(f)),q=exp2(o),k=f/q-1.;b.r*=.05+mix(lamp(p*120.*q),lamp(p*240.*q),k)*(.25+1.5*vn(p*61.))+cty*b.r*.34; // 城市燈火：貼圖只管哪裡有城市，燈點依距離換大小，永遠是一顆一顆的
+ c+=mix(uCity,vec3(1.,.93,.80)*length(uCity),smoothstep(.55,.75,vn(p*97.))*.55)*b.r*night*(1.-smoothstep(.05,.45,d.b))*(2.1+.5*sin(uTime*3.+n1*40.))*(1.-.6*(1.-sh));} // 白天、海面與沒有城市的地方不必算燈
  // 熔岩海（熔岩星）
  if(uLava>.5){float f=vn(p*26.+vec3(0.,uTime*.12,0.))*.6+vn(p*70.-uTime*.2)*.4;c+=hot(b.g*(.40+.42*f)*(1.-nr*.42*smoothstep(.42,.66,m1*.6+m2*.4+(t2.w-.4)*.5)))*smoothstep(.1,.6,b.g)*(1.-d.r*.8)*.85*(1.-fz*.96);}
  // 熱度：越冷結殼越多，裂縫最後才熄
@@ -57,11 +57,11 @@ void main(){
  e+=hot(rim*.95)*rim;
  float man=smoothstep(.62,1.,d.g)*(1.-smoothstep(.0,.3,ck+.12*n1))*uFrac;e+=hot(.42+.12*sin(uTime*1.3+n2*9.))*man*.9;
  // 開片：完整度越低，全球裂紋越亮
- float n0=vn(p*2.6+3.),m=smoothstep(n0*.95,n0*.95+.22,uFrac*1.18),ln=m*(1.-smoothstep(0.,.022+.062*uFrac+.24*uCrit,ck));
- e+=vec3(1.5,.5,.09)*ln*(.95+.4*sin(uTime*2.2+n0*22.))*(.5+uFrac)*(1.+uCrit*5.);e+=vec3(1.6,.7,.25)*uCrit*uCrit*.8;
- for(int i=0;i<${NW};i++){vec4 w=uWB[i];if(w.w<=0.)continue;float x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/w.w;
+ if(uFrac+uCrit>0.){float n0=vn(p*2.6+3.),m=smoothstep(n0*.95,n0*.95+.22,uFrac*1.18),ln=m*(1.-smoothstep(0.,.022+.062*uFrac+.24*uCrit,ck));
+ e+=vec3(1.5,.5,.09)*ln*(.95+.4*sin(uTime*2.2+n0*22.))*(.5+uFrac)*(1.+uCrit*5.);e+=vec3(1.6,.7,.25)*uCrit*uCrit*.8;}
+ for(int i=0;i<${NW};i++){if(i>=uAny.z)break;vec4 w=uWB[i];if(w.w<=0.)continue;float x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/w.w;
   e+=w.rgb*(exp(-x*x*3.)+(x<0.?.28*exp(x*.55):0.))*(.55+.9*n1*n1);}
- for(int i=0;i<${NL};i++){vec3 L=uLA[i].xyz-vP;float q=dot(L,L);if(uLB[i].r+uLB[i].b<=0.)continue;c+=(al+.02)*uLB[i]*max(dot(N,L/sqrt(q)),0.)/(1.+q*uLA[i].w);}
+ for(int i=0;i<${NL};i++){if(i>=uAny.w)break;if(uLB[i].r+uLB[i].b<=0.)continue;vec3 L=uLA[i].xyz-vP;float q=dot(L,L);c+=(al+.02)*uLB[i]*max(dot(N,L/sqrt(q)),0.)/(1.+q*uLA[i].w);}
  c+=e;
  c+=vec3(.45,1.,.8)*exp(-pow((p.y-uHeal)/.022,2.))*2.6;
  gl_FragColor=vec4(c,1.);}

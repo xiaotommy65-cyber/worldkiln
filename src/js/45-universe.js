@@ -96,8 +96,8 @@ void main(){int l=int(aA.w+.5);vec3 r=fract(aA.xyz-uO[l])-.5;float D=length(r),k
 const SKYW=GFX.sky,skies=[0,1].map(()=>new THREE.WebGLRenderTarget(SKYW,SKYW/2,{type:THREE.HalfFloatType,depthBuffer:false,wrapS:THREE.RepeatWrapping}));
 const skyBake=pass(`/*@glsl sky-bake.frag*/`,{uPos:{value:new V3()},uW:{value:W2G}});
 const skyU={...viewU,t0:{value:skies[0].texture},t1:{value:skies[1].texture},uMix:{value:0}};
-const sky=new THREE.Mesh(new THREE.SphereGeometry(1,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,depthTest:false,uniforms:skyU,vertexShader:`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
- fragmentShader:`/*@glsl sky.frag*/`}));sky.frustumCulled=false;sky.renderOrder=-3;scene.add(sky);
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyU,vertexShader:`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
+ fragmentShader:`/*@glsl sky.frag*/`}));sky.frustumCulled=false;sky.renderOrder=50; /* 實體都畫完才畫天空（深度在最遠處），被擋住的像素就不用算 */ scene.add(sky);
 const skyJob={cur:0,at:new V3(1e9,0,0),row:-1,to:new V3(),N:8,
  strip(){const rt=skies[1-this.cur],h=rt.height/this.N;rt.scissorTest=true;rt.scissor.set(0,this.row*h,rt.width,h);skyBake.uniforms.uPos.value.copy(this.to).multiplyScalar(1e-3);blit(skyBake,rt);renderer.setRenderTarget(null);if(++this.row>=this.N){this.row=-1;this.at.copy(this.to);this.cur=1-this.cur;this.fade=0}},
  update(g,rd,all){if(this.fade<1){this.fade=Math.min(1,this.fade+rd*5);skyU.uMix.value=this.cur?this.fade:1-this.fade;if(!all)return}

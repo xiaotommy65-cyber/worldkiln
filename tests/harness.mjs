@@ -13,7 +13,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 // 測的一定要是最新的 src/，避免改了原始碼卻測到舊檔
 if (fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') !== build()) { console.error('index.html 不是最新的，請先執行 node tools/build.mjs'); process.exit(1); }
 
-export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = false, root = ROOT, ...ctxOpt } = {}) {
+export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = false, root = ROOT, init = null, ...ctxOpt } = {}) {
   if (!query.includes('start=')) query += (query ? '&' : '?') + 'start=0'; // 預設跳過開始畫面與教學
   if (!query.includes('foes=')) query += '&foes=0'; // 預設關掉會反擊的敵人，結果才可重現；測敵人時明寫 foes=1
   const server = http.createServer((q, r) => {
@@ -27,6 +27,7 @@ export async function start({ query = '?q=low', width = 960, height = 600, sfxDi
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width, height }, ...ctxOpt });
   const page = await ctx.newPage();
+  if (init) await page.addInitScript(init); // 需要在遊戲啟動前先動手腳時用（例：固定亂數）
   const log = { errors: [], warnings: [] };
   page.on('console', m => { if (m.type() === 'error') log.errors.push(m.text()); else if (m.type() === 'warning') log.warnings.push(m.text()); });
   page.on('pageerror', e => log.errors.push('pageerror: ' + e.message + '\n' + e.stack));

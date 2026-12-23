@@ -10,7 +10,7 @@ const pass=(frag,uniforms,extra)=>new THREE.ShaderMaterial({vertexShader:FSQ_V,f
 const bakeMat=pass(BAKE_F,{uType:{value:0},uPass:{value:0},uSeed:{value:new V3()},uTint:{value:new V3(1,1,1)},uVar:{value:0}});
 // 分條帶烘焙：s/n 指定第幾條，讓一張大貼圖分攤到多個影格
 function bake(rt,p,k,s=0,n=1){const u=bakeMat.uniforms;u.uType.value=p.type;u.uPass.value=k;u.uSeed.value.set(...p.seed);u.uTint.value.set(...p.tint);u.uVar.value=p.v;const h=rt.height/n;rt.scissorTest=n>1;rt.scissor.set(0,s*h,rt.width,h);blit(bakeMat,rt);rt.scissorTest=false;renderer.setRenderTarget(null)}
-const mapRT=(w,h,mip=true)=>new THREE.WebGLRenderTarget(w,h,{depthBuffer:false,generateMipmaps:mip,minFilter:mip?THREE.LinearMipmapLinearFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,anisotropy:8});
+const mapRT=(w,h,mip=true)=>new THREE.WebGLRenderTarget(w,h,{depthBuffer:false,generateMipmaps:mip,minFilter:mip?THREE.LinearMipmapLinearFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,anisotropy:GFX.aniso});
 
 
 const _mq=new THREE.Quaternion(),NOLOOK={con:1.04,sat:1.06};

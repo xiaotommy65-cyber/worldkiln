@@ -7,8 +7,8 @@ const detail={rt:[0,1,2,3].map(()=>new THREE.WebGLRenderTarget(512,512,{depthBuf
 const scars=new ScarField();
 const U={tA:{value:texA.texture},tB:{value:texB.texture},tC:{value:texC.texture},tG:{value:detail.rt[0].texture},tAir:{value:null},tD:{value:scars.scar.t},tH:{value:scars.heat.t},
  uSun:{value:SUN.clone()},uCam:{value:new V3()},uAtm:{value:new V3()},uCity:{value:new V3()},uTime:{value:0},uCloudRot:{value:0},uFrac:{value:0},uCrit:{value:0},uHeal:{value:2},uLava:{value:0},uCloud:{value:1},uIce:{value:0},
- uWA:{value:vec4s(NW)},uWB:{value:vec4s(NW)},uLA:{value:vec4s(NL)},uLB:{value:Array.from({length:NL},()=>new V3())},uBH:{value:vec4s(3)},uBore:{value:vec4s(8)},uBoreD:{value:Array.from({length:8},()=>new THREE.Vector2())},uFz:{value:vec4s(6)},uSunC:{value:new V3(1,1,1)},uAir:{value:1},uDet:{value:.5},uRing:{value:0},uLook:{value:new THREE.Vector4(1,1,1,0)}};
-const UNI=`uniform sampler2D tA,tB,tC,tD,tH,tG,tAir;uniform vec3 uSun,uCam,uAtm,uCity,uSunC;uniform float uTime,uCloudRot,uFrac,uCrit,uHeal,uLava,uCloud,uIce,uAir,uRing;uniform vec4 uLook;
+ uWA:{value:vec4s(NW)},uWB:{value:vec4s(NW)},uLA:{value:vec4s(NL)},uLB:{value:Array.from({length:NL},()=>new V3())},uBH:{value:vec4s(3)},uBore:{value:vec4s(8)},uBoreD:{value:Array.from({length:8},()=>new THREE.Vector2())},uFz:{value:vec4s(6)},uSunC:{value:new V3(1,1,1)},uAir:{value:1},uDet:{value:.5},uRing:{value:0},uLook:{value:new THREE.Vector4(1,1,1,0)},uAny:{value:new THREE.Vector4()}};
+const UNI=`uniform sampler2D tA,tB,tC,tD,tH,tG,tAir;uniform vec3 uSun,uCam,uAtm,uCity,uSunC;uniform float uTime,uCloudRot,uFrac,uCrit,uHeal,uLava,uCloud,uIce,uAir,uRing;uniform vec4 uLook;uniform ivec4 uAny;
 uniform vec4 uWA[${NW}],uWB[${NW}],uLA[${NL}],uBH[3],uBore[8],uFz[6];uniform vec2 uBoreD[8];uniform vec3 uLB[${NL}];
 vec2 fy(vec2 u){return vec2(u.x,1.-u.y);}`;
 // 三平面投影取細節貼圖：回傳高度與世界方向的坡度，沒有接縫也沒有極點。幾乎看不到的方向直接不取樣，平均只取一到兩次；
@@ -40,6 +40,9 @@ fragmentShader:`/*@glsl atmosphere.frag*/`});
 
 const world=new THREE.Group(),body=new THREE.Group();scene.add(world);world.add(body);world.rotation.order='ZYX';
 const globe=new THREE.Mesh(new THREE.SphereGeometry(1,288,144),planetMat);globe.frustumCulled=false;
+// 貫穿孔、冰霜、震波、光源各用到第幾格：平常全是 0，著色器就整段跳過
+globe.onBeforeRender=()=>{const top=(a,f)=>{let i=a.length;while(i&&!f(a[i-1]))i--;return i},w=v=>v.w>0;U.uAny.value.set(top(U.uBore.value,w),top(U.uFz.value,w),top(U.uWB.value,w),top(U.uLB.value,v=>v.x+v.z>0))};
+
 const clouds=new THREE.Mesh(new THREE.SphereGeometry(1.0175,128,64),cloudMat);clouds.renderOrder=2;
 const atmo=new THREE.Mesh(new THREE.SphereGeometry(1.104,128,64),atmoMat);atmo.renderOrder=3;
 body.add(globe,clouds,atmo);
