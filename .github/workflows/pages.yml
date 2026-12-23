@@ -1,19 +1,39 @@
-# 每次推上 main，就把可安裝、可離線的網站版放上 GitHub Pages
+# 每次推上 main：先跑煙霧測試，通過才把可安裝、可離線的網站版放上 GitHub Pages
 name: 更新網站
 on:
   push: { branches: [main] }
   workflow_dispatch:
-permissions: { contents: read, pages: write, id-token: write }
+permissions: { contents: read }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
-  deploy:
+  # 門檻：成品與原始碼一致，而且核心與畫面兩段測試都通過。任何一段失敗，deploy 就不會執行
+  smoke:
+    name: 煙霧測試（${{ matrix.part }}）
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { part: [core, render] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:${{ matrix.part }}
+  deploy:
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pages: write, id-token: write }
     environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: node tools/build.mjs --check && node tools/build.mjs --pwa
+        with: { node-version: 22, cache: npm }
+      # 只裝組裝成品要用的 esbuild
+      - run: npm ci --omit=dev
+      - run: npm run check && npm run build:pwa
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: pwa }

@@ -2,15 +2,16 @@
 // 用法：node tools/play.mjs         開遊戲
 //       node tools/play.mjs --show  開展示間：逐一看武器、星球、恆星、機體的即時 3D，標「留／改／丟」
 //       加 --no-open 只啟動、不開瀏覽器
+// 網頁給的是未壓縮版，所以不用裝套件；裝過套件（npm ci）時才會順便更新成品 index.html
 // 評語存在 review/評語.md（給人和 Claude 看）與 review/review.json（給展示間讀回）。只接受這台電腦自己的連線。
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
-import { build } from './build.mjs'; import { PLANETS, STARS, CRAFT, VIEW } from './scenes.mjs';
+import { build, esbuild } from './build.mjs'; import { PLANETS, STARS, CRAFT, VIEW } from './scenes.mjs';
 const ROOT = path.resolve(import.meta.dirname, '..'), SRC = path.join(ROOT, 'src'), OUT = path.join(ROOT, 'index.html'), DIR = path.join(ROOT, 'review'), JSONF = path.join(DIR, 'review.json'), MD = path.join(DIR, '評語.md');
 const PORT = +process.env.PORT || 5210, URL0 = `http://localhost:${PORT}/`, first = process.argv.includes('--show') ? 'show' : '', WORD = { keep: '留', fix: '改', drop: '丟' };
 const open = u => { if (process.argv.includes('--no-open')) return; const [c, a] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', u]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [u]]; spawn(c, a, { stdio: 'ignore', detached: true, windowsHide: true }).on('error', () => console.log('請自己打開瀏覽器，輸入 ' + u)).unref(); };
 
 let html = '', bad = ''; const tabs = new Set(), tell = m => { for (const r of tabs) r.write(`data: ${JSON.stringify(m)}\n\n`); };
-const make = () => { try { const h = build(); bad = ''; if (h !== html) { html = h; if (!fs.existsSync(OUT) || fs.readFileSync(OUT, 'utf8') !== h) fs.writeFileSync(OUT, h); console.log(new Date().toLocaleTimeString() + ' 已重組'); tell({ reload: 1 }); } else tell({ ok: 1 }); } catch (e) { bad = e.message; console.error(bad); tell({ bad }); } };
+const make = () => { try { const h = build('', { raw: true }); bad = ''; if (h !== html) { html = h; if (esbuild) { const m = build(); if (!fs.existsSync(OUT) || fs.readFileSync(OUT, 'utf8') !== m) fs.writeFileSync(OUT, m); } console.log(new Date().toLocaleTimeString() + ' 已重組'); tell({ reload: 1 }); } else tell({ ok: 1 }); } catch (e) { bad = e.message; console.error(bad); tell({ bad }); } };
 const page = show => (html || '<!doctype html><meta charset="utf-8"><body>').replace(/<\/body>\s*<\/html>\s*$|$/, m => `<script>window.PANEL=${JSON.stringify({ show, bad, PLANETS, STARS, CRAFT }).replace(/</g, '\\u003c')};PANEL.VIEW={${Object.entries(VIEW).map(([k, f]) => `${k}:${f}`).join(',')}}</script><script src="/panel.js"></script>` + m);
 const load = () => { try { return JSON.parse(fs.readFileSync(JSONF, 'utf8')); } catch { return {}; } };
 const save = d => { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(JSONF, JSON.stringify(d, null, 1) + '\n'); const L = ['# 展示間評語', '', '由 `node tools/play.mjs --show` 自動產生。Claude：先做「改」與「丟」，做完把該項從 `review.json` 刪掉。']; for (const [k, w] of Object.entries(WORD)) { const a = Object.entries(d).filter(e => e[1].v === k); if (a.length) L.push('', `## ${w}`, ...a.map(([id, r]) => `- ${r.group}・${r.name}（\`${id}\`）${r.note ? '：' + r.note : ''}`)); } const n = Object.entries(d).filter(e => !e[1].v && e[1].note); if (n.length) L.push('', '## 只有備註', ...n.map(([id, r]) => `- ${r.group}・${r.name}（\`${id}\`）：${r.note}`)); fs.writeFileSync(MD, L.join('\n') + '\n'); };

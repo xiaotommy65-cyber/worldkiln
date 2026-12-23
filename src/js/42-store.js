@@ -7,9 +7,9 @@ function packScar(im){const d=im.data,N=im.width*im.height,o=new Uint8Array(N*3+
  for(let c=0;c<3;c++){let i=0;while(i<N){const v=d[i*4+c];let n=1;while(n<130&&i+n<N&&d[(i+n)*4+c]===v)n++;if(n>2){o[k++]=n+125;o[k++]=v;i+=n;continue}
    const s=k++;let m=0;while(m<128&&i<N){const a=d[i*4+c];if(i+2<N&&d[i*4+4+c]===a&&d[i*4+8+c]===a)break;o[k++]=a;m++;i++}o[s]=m-1}}
  return o.slice(0,k)}
-// 壓縮放到背景執行緒做，畫面不會頓。瀏覽器不支援、或出錯時，pack 會回傳 false，由呼叫的人當場壓縮
+// 前面補上 const packScar=，因為成品壓縮後函式會改名。壓縮放到背景執行緒做，畫面不會頓。瀏覽器不支援、或出錯時，pack 會回傳 false，由呼叫的人當場壓縮
 const packer={w:null,n:0,q:new Map(),
- pack(im,done){if(this.w===null)try{const u=URL.createObjectURL(new Blob([packScar+';onmessage=e=>{const z=packScar(e.data);postMessage({id:e.data.id,z},[z.buffer])}'],{type:'text/javascript'}));this.w=new Worker(u);this.w.onmessage=e=>{const f=this.q.get(e.data.id);this.q.delete(e.data.id);f?.(e.data.z)};this.w.onerror=()=>{this.w=false;const Q=[...this.q.values()];this.q.clear();for(const f of Q)f(null)}}catch{this.w=false}
+ pack(im,done){if(this.w===null)try{const u=URL.createObjectURL(new Blob(['const packScar='+packScar+';onmessage=e=>{const z=packScar(e.data);postMessage({id:e.data.id,z},[z.buffer])}'],{type:'text/javascript'}));this.w=new Worker(u);this.w.onmessage=e=>{const f=this.q.get(e.data.id);this.q.delete(e.data.id);f?.(e.data.z)};this.w.onerror=()=>{this.w=false;const Q=[...this.q.values()];this.q.clear();for(const f of Q)f(null)}}catch{this.w=false}
   if(!this.w)return false;const id=++this.n;this.q.set(id,done);this.w.postMessage({id,data:im.data,width:im.width,height:im.height});return true}};
 function unpackScar(z,w=DW/2,h=DH/2){const im=new ImageData(w,h),d=im.data,N=w*h;d.fill(255);let k=0;for(let c=0;c<3;c++){let i=0;while(i<N){const t=z[k++];if(t>127){const v=z[k++];for(let n=t-125;n--;)d[i++*4+c]=v}else for(let n=t+1;n--;)d[i++*4+c]=z[k++]}}return im}
 const store=new class{

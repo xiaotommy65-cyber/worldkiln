@@ -10,12 +10,14 @@
 - 不使用外部圖片、音檔或網路資源；畫面靠著色器，聲音靠 Web Audio 合成。
 - 沒指定的細節由你挑最爽快的做法，不必停下來問。沒驗證過的事要明說。
 - 每個功能一個 commit。不要開 PR，除非使用者要求。
-- 推到 `main` 會自動更新公開網站，所以相關測試沒過就不要推；使用者這次有沒有要上線，不確定就先問。
+- 推到 `main` 會先跑 `core` 與 `render` 煙霧測試，通過才自動更新公開網站（`.github/workflows/pages.yml`）。其他分段不會自動跑，所以相關測試沒過就不要推；使用者這次有沒有要上線，不確定就先問。
 - 這個專案是公開的：不要把使用者的信箱、學校或其他個人資料寫進任何檔案或 commit。
 
 ## 檔案
 - `src/`：原始碼，**所有修改都在這裡做**。`src/js/` 依檔名順序串接、共用同一作用域；`src/shaders/` 是著色器；`src/style.css`（遊戲中介面）、`src/ui.css`（選單與開始畫面）、`src/phone.css`（安全區與手機版面）、`src/index.html` 是樣式與頁面骨架；`src/vendor/` 是產生的，不要手改。
-- `index.html`：成品，由 `node tools/build.mjs` 產生（`--watch` 存檔自動重組）。不要直接改；沒重組就跑測試會被擋下。
+- `index.html`：成品，由 `node tools/build.mjs` 產生（`--watch` 存檔自動重組）。不要直接改；沒重組就跑測試會被擋下。JS 與 CSS 用 esbuild 壓縮，所以先 `npm ci`；要看沒壓縮的版本用 `--raw`（產生 `index.raw.html`，不進版本庫）。每次組裝會列出各部分體積，超過 1.5 MB 會警告。esbuild 版本鎖死，升級後要重新組裝並一起提交。
+- 壓縮會改變數與函式的名字：不要依賴 `函式.name`；把函式轉成文字丟給 Worker 時，要像 `42-store.js` 的 `packer` 那樣自己補上名字。
+- 常用指令都在 `package.json` 的 `scripts`：`npm run build`、`check`、`test:smoke`（core 與 render）、`gallery`、`shots`、`cost`；參數接在 `--` 後面，例如 `npm test -- weapons touch`。
 - `tools/bundle-three.mjs`：重新嵌入 Three.js。用到新的 `THREE.xxx` 或升級版本後必跑，用法在檔案開頭。
 - `tools/gallery.mjs`：自動圖鑑，替每種武器、特殊恆星、星球、機體與敵人拍照拼成 `.shots/gallery.png`。改了外觀就跑，例：`node tools/gallery.mjs rod hole`。
 - `node tools/build.mjs --pwa`：另外產生可安裝、可離線的網站版 `pwa/`（不進版本庫），整個資料夾放上 https 網站即可。安裝資訊與離線快取在 `src/pwa/`，圖示用 `node tools/icons.mjs` 重畫。單檔版不含這些。

@@ -1,13 +1,25 @@
 {
   "name": "worldkiln",
   "private": true,
-  "description": "玩遊戲與開展示間不需要安裝這些；只有跑測試、拍圖鑑、重新打包 Three.js 才需要（見 DESKTOP.md）",
+  "description": "玩遊戲與開展示間不需要安裝套件；組裝成品只需要 esbuild（npm ci --omit=dev），跑測試、拍圖鑑、重新打包 Three.js 才需要全部（npm ci，見 DESKTOP.md）",
   "engines": { "node": ">=20.11" },
   "scripts": {
     "start": "node tools/play.mjs",
     "show": "node tools/play.mjs --show",
     "build": "node tools/build.mjs",
-    "test": "node tests/verify.mjs"
+    "build:watch": "node tools/build.mjs --watch",
+    "build:raw": "node tools/build.mjs --raw",
+    "build:pwa": "node tools/build.mjs --pwa",
+    "check": "node tools/build.mjs --check",
+    "test": "node tests/verify.mjs",
+    "test:core": "node tests/verify.mjs core",
+    "test:render": "node tests/verify.mjs render",
+    "test:smoke": "node tests/verify.mjs core render",
+    "gallery": "node tools/gallery.mjs",
+    "shots": "node tools/shots.mjs",
+    "cost": "node tools/cost.mjs",
+    "setup:test": "playwright install chromium"
   },
-  "devDependencies": { "esbuild": "^0.28.0", "playwright": "1.63.0", "three": "0.188.0" }
+  "dependencies": { "esbuild": "0.28.2" },
+  "devDependencies": { "playwright": "1.63.0", "three": "0.188.0" }
 }
