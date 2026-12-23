@@ -15,6 +15,8 @@
 - `tools/bundle-three.mjs`：重新嵌入 Three.js。用到新的 `THREE.xxx` 或升級版本後必跑，用法在檔案開頭。
 - `tools/gallery.mjs`：自動圖鑑，替每種武器與特殊恆星拍照拼成 `.shots/gallery.png`。改了外觀就跑，例：`node tools/gallery.mjs rod hole`。
 - `tests/verify.mjs`：驗收測試；`tests/harness.mjs`：測試工具。
+- `tools/bundle-fonts.py`：重新嵌入字型子集。介面用到新的字時 `build.mjs` 會警告，照檔案開頭的用法重跑。
+- `DESIGN.md`：介面的設計規則與試過不要的方向。**改介面前先讀。**
 - `SPEC.md` 規格、`UNIVERSE_ALGORITHMS.md` 宇宙演算法與取捨、`MORNING_REPORT.md` 現況與已知限制。
 
 ## 測試
@@ -44,12 +46,13 @@
 - 每顆星球的損傷存在 `planet.st`，由 `42-store.js` 存檔。在 `st` 加新欄位時，要同時改 `store.apply`、`store.put` 與 `rebuild`，並維持舊存檔讀得回來（格式版本 `v:1`）。貫穿孔與冰霜由 `surf` 管理（最多 8 個與 6 片），在 `planetMat` 裡畫。
 
 - 外觀配方 `LOOKS`（每型星球的大氣、亮度、對比、細節）與畫質分級 `QUALITY` 都在 `00-core.js`；改美術先調這兩張表，再動著色器。
+- 介面零件：`71-patches.js` 臂章、`72-kit.js` 艙壁與按鍵材質、`73-armory.js` 武器模型、`74-gauge.js` 儀表、`77-bay.js` 舷窗裡的展示。材質由 `ui.skin()` 畫成圖片放進 CSS 變數；舷窗位置由 `ui.port()` 算，`ui.view()` 把畫面縮進窗裡；武器列的弧線由 `hud.arc()` 排。
 - `76-ui.js` 是所有選單。新頁面做成 `#sheet` 的分頁，不要另開視窗。選單開啟時 `ui.on` 為真，遊戲按鍵會停用。
 - 統計放 `store.s`（預設值在 `STAT0`），成就在 `FEATS` 加一列即可。武器 id、成就 id、`planet.type` 的順序都寫進存檔，不要改名或重排。
 - 測試預設 `?start=0` 跳過開始畫面。
 
 ## 新增內容流程
-1. **武器**：在 `WEAPONS` 加一列（id、kind、name、desc、hold、ret、fire、icon），`fire(n)` 收到星球座標的法線。一般命中在 `HIT` 加一筆再呼叫 `impact(n, HIT.xxx)`；持續效果用 `entities.push(dt => …)`，回傳 `false` 結束，並記得處理 `game.mode !== 'play'` 的收尾。
+1. **武器**：在 `WEAPONS` 加一列（id、kind、name、desc、hold、ret、fire、icon），並在 `73-armory.js` 加同 id 的立體模型；`fire(n)` 收到星球座標的法線。一般命中在 `HIT` 加一筆再呼叫 `impact(n, HIT.xxx)`；持續效果用 `entities.push(dt => …)`，回傳 `false` 結束，並記得處理 `game.mode !== 'play'` 的收尾。
 2. **特殊恆星**：在 `info()` 指定 `kind`、顏色、半徑與最內側行星軌道 `a0`，在 `EXO` 加一個著色器。
 3. 拍攝時間寫在 `tools/gallery.mjs` 的 `SHOT`／`STARS`。跑圖鑑，自己先看圖淘汰難看的，再把總覽圖給使用者選「留／改／丟」。
 4. 跑 `arsenal` 或 `exotic`。武器數量改變時，更新 `weapons` 分段的數量斷言，以及 `menu` 分段的卡片數；快捷列格數固定，新武器會自動出現在武器庫。

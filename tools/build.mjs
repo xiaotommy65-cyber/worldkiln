@@ -14,6 +14,9 @@ export function build() {
     used.add(n); const s = read('shaders/' + n); if (s.includes('`')) throw new Error(`src/shaders/${n} 不能含有反引號`); return s;
   })).join('');
   const spare = [...all].filter(n => !used.has(n)); if (spare.length) throw new Error('沒有用到的著色器：' + spare.join('、'));
+  // 介面用到、但內嵌字體沒有的字，會變成系統字體而顯得突兀
+  const css = read('vendor/fonts.css'), have = new Set(css.slice(css.lastIndexOf('/*chars:'))), miss = new Set([...(js + read('index.html')).replace(/\/\*[\s\S]*?\*\/|\/\/ .*/g, '')].filter(c => c > '\x7f' && !have.has(c)));
+  if (miss.size) console.warn('內嵌字體缺少：' + [...miss].join('') + '。請重跑 tools/bundle-fonts.py');
   return read('index.html').replace(/<!--@include ([\w./-]+)-->/g, (_, f) => read(f)).replace('<!--@scripts-->', () => js);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

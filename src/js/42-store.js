@@ -1,7 +1,7 @@
 /* ───────────── 存檔與統計 ─────────────
    統計、成就、目前位置放 localStorage；每顆星球的傷痕（壓縮後）放 IndexedDB。
    星球本體由種子重建，所以只存「被改變的部分」。瀏覽器不允許儲存時照常遊玩，只是不會保留。 */
-const STAT0={time:0,shots:0,kills:0,dead:0,warps:0,ly:0,far:0,pierce:0,iced:0,reb:0,solo:0,best:0,w:{},broke:{},seen:{},stars:{},feats:{},guide:0,slots:null};
+const STAT0={time:0,shots:0,kills:0,dead:0,warps:0,ly:0,far:0,pierce:0,iced:0,reb:0,solo:0,best:0,w:{},broke:{},seen:{},stars:{},feats:{},th:{},guide:0,slots:null};
 // PackBits：0–127＝接下來 n+1 個原始位元組，128–255＝下一個位元組重複 n−125 次
 function packScar(im){const d=im.data,N=im.width*im.height,o=new Uint8Array(N*3+(N*3>>6)+64);let k=0;
  for(let c=0;c<3;c++){let i=0;while(i<N){const v=d[i*4+c];let n=1;while(n<130&&i+n<N&&d[(i+n)*4+c]===v)n++;if(n>2){o[k++]=n+125;o[k++]=v;i+=n;continue}
@@ -32,25 +32,25 @@ const store=new class{
  broke(p){const s=this.s,r=this.run();r.at=Date.now();s.dead++;s.broke[p.type]=(s.broke[p.type]||0)+1;if(!s.best||r.t<s.best)s.best=r.t;if(Object.keys(r.w).length===1)s.solo++}
  arrive(p){const s=this.s,c=info(p.star).cls;s.seen[p.type]=(s.seen[p.type]||0)+1;s.stars[c]=(s.stars[c]||0)+1}
 };
-/* 成就配方：加一列就會出現在圖鑑並自動判定。val 收到統計 s，達到 goal 即完成 */
+/* 成就配方：加一列就會出現在圖鑑並自動判定。seal 是標記上的一個字，val 收到統計 s，達到 goal 即完成 */
 const sum=o=>Object.values(o).reduce((a,b)=>a+b,0),kinds=o=>Object.keys(o).length;
 const FEATS=[
- {id:'spark',name:'點火',desc:'第一次開火',goal:1,val:s=>s.shots},
- {id:'core',name:'穿心',desc:'打穿一顆星球的地核',goal:1,val:s=>s.pierce},
- {id:'core10',name:'千瘡百孔',desc:'打穿地核 10 次',goal:10,val:s=>s.pierce},
- {id:'break1',name:'碎窯',desc:'毀滅第一顆星球',goal:1,val:s=>s.dead},
- {id:'break10',name:'碎窯師傅',desc:'毀滅 10 顆星球',goal:10,val:s=>s.dead},
- {id:'break50',name:'滿地瓷片',desc:'毀滅 50 顆星球',goal:50,val:s=>s.dead},
- {id:'five',name:'五色土',desc:'五種星球各毀滅一顆',goal:5,val:s=>kinds(s.broke)},
- {id:'arms',name:'十八般武藝',desc:'每一種武器都用過',goal:0,val:s=>WEAPONS.filter(w=>s.w[w.id]).length},
- {id:'ice',name:'冷熱交擊',desc:'命中結冰的地表 10 次',goal:10,val:s=>s.iced},
- {id:'fast',name:'快窯',desc:'從第一擊起，60 秒內毀滅一顆星球',goal:1,val:s=>s.best&&s.best<=60?1:0},
- {id:'solo',name:'一器之功',desc:'只用一種武器毀滅一顆星球',goal:1,val:s=>s.solo},
- {id:'again',name:'回爐',desc:'重建一顆星球',goal:1,val:s=>s.reb},
- {id:'lights',name:'百億熄燈',desc:'累計消滅 100 億人口',goal:1e10,val:s=>s.kills},
- {id:'star',name:'離家',desc:'抵達另一個恆星系',goal:2,val:s=>kinds(s.stars)>1||s.far>1?2:1},
- {id:'far',name:'橫渡銀河',desc:'單次躍遷超過 4 萬光年',goal:4e4,val:s=>s.far},
- {id:'hole',name:'深淵邊緣',desc:'抵達黑洞旁的行星',goal:1,val:s=>s.stars['黑洞']||0},
- {id:'pulsar',name:'宇宙燈塔',desc:'抵達脈衝星旁的行星',goal:1,val:s=>s.stars['脈衝星']||0}
+ {id:'spark',seal:'火',name:'點火',desc:'第一次開火',goal:1,val:s=>s.shots},
+ {id:'core',seal:'穿',name:'穿心',desc:'打穿一顆星球的地核',goal:1,val:s=>s.pierce},
+ {id:'core10',seal:'孔',name:'千瘡百孔',desc:'打穿地核 10 次',goal:10,val:s=>s.pierce},
+ {id:'break1',seal:'毀',name:'首次擊毀',desc:'毀滅第一顆星球',goal:1,val:s=>s.dead},
+ {id:'break10',seal:'十',name:'王牌',desc:'毀滅 10 顆星球',goal:10,val:s=>s.dead},
+ {id:'break50',seal:'帶',name:'小行星帶',desc:'毀滅 50 顆星球',goal:50,val:s=>s.dead},
+ {id:'five',seal:'五',name:'五種都試過',desc:'五種星球各毀滅一顆',goal:5,val:s=>kinds(s.broke)},
+ {id:'arms',seal:'兵',name:'十八般武藝',desc:'每一種武器都用過',goal:0,val:s=>WEAPONS.filter(w=>s.w[w.id]).length},
+ {id:'ice',seal:'冰',name:'冷熱交擊',desc:'命中結冰的地表 10 次',goal:10,val:s=>s.iced},
+ {id:'fast',seal:'快',name:'閃擊',desc:'從第一擊起，60 秒內毀滅一顆星球',goal:1,val:s=>s.best&&s.best<=60?1:0},
+ {id:'solo',seal:'一',name:'一器之功',desc:'只用一種武器毀滅一顆星球',goal:1,val:s=>s.solo},
+ {id:'again',seal:'回',name:'重來一次',desc:'重建一顆星球',goal:1,val:s=>s.reb},
+ {id:'lights',seal:'滅',name:'百億熄燈',desc:'累計消滅 100 億人口',goal:1e10,val:s=>s.kills},
+ {id:'star',seal:'離',name:'離家',desc:'抵達另一個恆星系',goal:2,val:s=>kinds(s.stars)>1||s.far>1?2:1},
+ {id:'far',seal:'渡',name:'橫渡銀河',desc:'單次躍遷超過 4 萬光年',goal:4e4,val:s=>s.far},
+ {id:'hole',seal:'淵',name:'深淵邊緣',desc:'抵達黑洞旁的行星',goal:1,val:s=>s.stars['黑洞']||0},
+ {id:'pulsar',seal:'燈',name:'宇宙燈塔',desc:'抵達脈衝星旁的行星',goal:1,val:s=>s.stars['脈衝星']||0}
 ];
 

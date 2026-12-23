@@ -153,7 +153,7 @@ const PARTS = {
   /* 開始畫面、教學、武器庫、成就、存檔 */
   async menu() {
     const g = await open({ query: '?q=low&start=1' }), { p, ev, adv, fire, until, snap } = g, wait = js => p.waitForFunction(js, null, { timeout: 20000 });
-    ok(await p.locator('#title').isVisible() && (await p.textContent('#go b')) === '開始' && !await p.locator('#gNew').isVisible(), '第一次開啟顯示開始畫面'); await p.mouse.click(700, 320); await p.keyboard.press('3'); ok(await ev(() => WORLDKILN.store.s.shots) === 0 && await ev(() => WORLDKILN.game.weapon) === 0, '開始畫面不會誤開火');
+    ok(await p.locator('#title').isVisible() && (await p.textContent('#go b')) === '開始' && !await p.locator('#gNew').isVisible(), '第一次開啟顯示開始畫面'); await p.mouse.click(480, 300); await p.keyboard.press('3'); ok(await ev(() => WORLDKILN.store.s.shots) === 0 && await ev(() => WORLDKILN.game.weapon) === 0, '開始畫面不會誤開火');
     await p.click('#gSet'); ok(await p.locator('#t-set-p').isVisible(), '開始畫面可開設定'); await p.keyboard.press('Escape'); ok(!await p.locator('#sheet').isVisible() && await p.locator('#title').isVisible(), 'Esc 關閉選單');
     await p.click('#go'); await g.hold(); const step = n => wait(`document.querySelector('#gn').textContent.startsWith('${n}')`);
     await step(1); await p.mouse.move(420, 280); await p.mouse.down(); for (let i = 0; i < 20; i++) { await p.mouse.move(420 + i * 7, 280 + i * 2); await adv(1 / 60); } await p.mouse.up(); await step(2); await p.mouse.move(470, 330); await p.mouse.down(); await adv(5); await p.mouse.up(); await step(3);
