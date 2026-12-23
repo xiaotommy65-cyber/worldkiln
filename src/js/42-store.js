@@ -16,7 +16,7 @@ const store=new class{
  // 生成行星系時套用存檔
  apply(p,key){p.key=key;const r=this.pl.get(key);if(!r)return;const v=a=>new V3(...a);Object.assign(p.st,{integrity:r.integrity,alive:r.alive,dead:r.dead,run:r.run,snap:r.snap?{z:r.snap}:null,bores:r.bores.map(b=>({n:v(b.n),r:b.r,d:b.d,h:0})),frost:r.frost.map(f=>({n:v(f.n),r:f.r,max:f.max}))})}
  put(p){if(this.off||!p.key)return;const s=p.st;if(s.integrity>=100&&!s.dead){if(this.pl.delete(p.key))this.tx(o=>o.delete(p.key));return}
-  const a=n=>[n.x,n.y,n.z],r={integrity:s.integrity,alive:s.alive,dead:s.dead,run:s.run,snap:s.dead||!s.snap?null:s.snap.z||packScar(s.snap),bores:(s.bores||[]).map(b=>({n:a(b.n),r:b.r,d:b.d})),frost:(s.frost||[]).map(f=>({n:a(f.n),r:f.r,max:f.max})),t:Date.now()};if(r.snap)s.snap={z:r.snap}; // 記憶體裡也只留壓縮過的，否則每顆受創星球占 2 MB
+  const a=n=>[n.x,n.y,n.z],r={k:p.type,integrity:s.integrity,alive:s.alive,dead:s.dead,run:s.run,snap:s.dead||!s.snap?null:s.snap.z||packScar(s.snap),bores:(s.bores||[]).map(b=>({n:a(b.n),r:b.r,d:b.d})),frost:(s.frost||[]).map(f=>({n:a(f.n),r:f.r,max:f.max})),t:Date.now()};if(r.snap)s.snap={z:r.snap}; // 記憶體裡也只留壓縮過的，否則每顆受創星球占 2 MB
   this.pl.set(p.key,r);this.tx(o=>o.put(r,p.key));const S=[...this.pl].filter(e=>e[1].snap);if(S.length>80){const[k,x]=S.sort((a,b)=>a[1].t-b[1].t)[0];x.snap=null;this.tx(o=>o.put(x,k))}} // 傷痕圖最多留 80 顆，更舊的只留完整度與人口
  // 立刻 commit：否則要等主執行緒有空才定案，畫面卡住或馬上關閉分頁時這筆會作廢
  tx(f){try{if(!this.db)return;const t=this.db.transaction('planets','readwrite');f(t.objectStore('planets'));t.commit?.()}catch{}}
@@ -42,7 +42,8 @@ const FEATS=[
  {id:'break1',seal:'毀',name:'首次擊毀',desc:'毀滅第一顆星球',goal:1,val:s=>s.dead},
  {id:'break10',seal:'十',name:'王牌',desc:'毀滅 10 顆星球',goal:10,val:s=>s.dead},
  {id:'break50',seal:'帶',name:'小行星帶',desc:'毀滅 50 顆星球',goal:50,val:s=>s.dead},
- {id:'five',seal:'五',name:'五種都試過',desc:'五種星球各毀滅一顆',goal:5,val:s=>kinds(s.broke)},
+ {id:'five',seal:'五',name:'五種都試過',desc:'五種不同的星球各毀滅一顆',goal:5,val:s=>kinds(s.broke)},
+ {id:'city',seal:'城',name:'不夜城',desc:'毀滅一顆都市星',goal:1,val:s=>s.broke[7]||0},
  {id:'arms',seal:'兵',name:'十八般武藝',desc:'每一種武器都用過',goal:0,val:s=>WEAPONS.filter(w=>s.w[w.id]).length},
  {id:'ice',seal:'冰',name:'冷熱交擊',desc:'命中結冰的地表 10 次',goal:10,val:s=>s.iced},
  {id:'fast',seal:'快',name:'閃擊',desc:'從第一擊起，60 秒內毀滅一顆星球',goal:1,val:s=>s.best&&s.best<=60?1:0},
