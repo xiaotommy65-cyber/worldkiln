@@ -4826,7 +4826,7 @@ void main(){vUv=uv;vec3 p=normalize(position);float g=texture2D(tD,uv).g;if(p.y>
 fragmentShader:`precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;${NOISE}${RAMP}
 // 近看細節的高度場：依星球型態換一種質地
 float dh(vec3 p,float water){float k=uLook.w;if(k<.5)return mix(fbm(p*230.,3)*.0015,fbm(p*vec3(420.)+vec3(uTime*.5,0.,-uTime*.4),2)*.0005,water);
- if(k<1.5)return rdg(p*170.,3)*.0026;if(k<2.5)return fbm(p*190.,3)*.0008+rdg(p*52.,2)*.0014;if(k<3.5)return fbm(p*260.,3)*.0009*(.4+1.2*vn(p*11.))-smoothstep(.70,.9,vn(p*78.))*.0016;return 0.;}
+ if(k<1.5)return rdg(p*170.,3)*.0026;if(k<2.5)return fbm(p*190.,3)*.0008+rdg(p*52.,2)*.0014;if(k<3.5)return fbm(p*150.,3)*.0006*(.3+1.2*vn(p*11.));return 0.;}
 float hh(vec2 u){return texture2D(tA,u).a*.034-texture2D(tD,u).g*.055;}
 void main(){
  vec3 p=normalize(vP);float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);
