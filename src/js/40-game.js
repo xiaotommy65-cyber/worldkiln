@@ -17,7 +17,8 @@ function damage(r, base = 0) {
   if (game.mode !== 'play') return;
   game.integrity = Math.max(
     0,
-    game.integrity - (((r.area + r.deep) * 62 + base) * TUNE.damage * foes.mult) / game.planet.tough,
+    game.integrity -
+      (((r.area + r.deep) * 62 + base) * TUNE.damage * foes.mult * (fort.on ? 0.25 : 1)) / game.planet.tough,
   );
   const a0 = game.alive,
     cap = game.total * clamp(game.integrity / 24, 0, 1);

@@ -9,6 +9,7 @@ const gpu = {
     if (!now && !renderer.extensions.has('KHR_parallel_shader_compile')) return; // 不支援背景編譯的裝置先編反而會卡住開始畫面
     for (const p of [asteroids, gates, bombs, shells, holes, rods, hoops, piles, ropes, lances])
       if (!p.idle.length) p.put(p.get());
+    fort.build();
     const g = new THREE.Group(),
       q = quad.geometry;
     for (const k in EXO) g.add(new THREE.Mesh(q, EXO[k].m));

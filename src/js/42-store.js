@@ -28,6 +28,9 @@ const STAT0 = {
   down: 0,
   chain: 0,
   belt: 0,
+  fort: {}, // 攻破的駐軍星球：星球編號 → 1
+  forts: 0,
+  clean: 0,
   slots: null,
 };
 // PackBits：0–127＝接下來 n+1 個原始位元組，128–255＝下一個位元組重複 n−125 次
@@ -381,6 +384,9 @@ const FEATS = [
     goal: 5,
     val: s => s.chain,
   },
+  { id: 'fort', seal: '破', name: '攻破防線', desc: '攻破一顆聯邦駐軍星球', goal: 1, val: s => s.forts },
+  { id: 'fort5', seal: '陷', name: '五星淪陷', desc: '攻破 5 顆聯邦駐軍星球', goal: 5, val: s => s.forts },
+  { id: 'clean', seal: '穩', name: '全身而退', desc: '攻破駐軍星球，途中護盾一次都沒耗盡', goal: 1, val: s => s.clean },
   { id: 'belt', seal: '岩', name: '亂石穿行', desc: '飛進小行星帶', goal: 1, val: s => s.belt },
   {
     id: 'odd',

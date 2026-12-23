@@ -146,6 +146,7 @@ function rebuild() {
   // 只重建眼前這顆；換星球改用躍遷
   if (!['play', 'critical', 'dead'].includes(game.mode) || rig.mode === 'warp') return;
   const was = game.mode;
+  if (univ.focus) fort.reset(univ.focus);
   missiles.list.length = 0;
   shutter.cancel();
   ruin.snd?.stop(0.3);

@@ -35,6 +35,8 @@ window.WORLDKILN = {
   QUALITY,
   cockpit,
   foes,
+  fort,
+  damage,
   motion,
   moves,
   rack,

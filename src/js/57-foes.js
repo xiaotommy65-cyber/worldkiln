@@ -14,6 +14,12 @@ const KINDS = {
   boat: { hp: 210, size: 1.25, r: 0.15, gap: 0.5, big: 1, back: 0.45, pop: 1.5, face: 1, max: 4 },
   aegis: { hp: 240, size: 1.25, r: 0.17, gap: 0.5, big: 1, back: 0.5, pop: 1.6, face: 1, max: 4 },
   seeker: { hp: 12, size: 1, r: 0.045, gap: 0, back: 0.04, pop: 0.42, tail: [0.03, 0.02], max: 12, minor: 1 },
+  // 旗艦的零件：part 表示只是鎖定與血量，位置、動作與畫面都在 59-fort.js
+  gen: { hp: 900, size: 1, r: 0.15, gap: 0, back: 0, pop: 1.6, part: 1 },
+  eng: { hp: 700, size: 1, r: 0.16, gap: 0, back: 0, pop: 1.6, part: 1 },
+  turA: { hp: 450, size: 1, r: 0.1, gap: 0, back: 0, pop: 1.4, part: 1 },
+  turB: { hp: 450, size: 1, r: 0.1, gap: 0, back: 0, pop: 1.4, part: 1 },
+  core: { hp: 3000, size: 1, r: 0.12, gap: 0, back: 0, pop: 2, part: 1 },
 };
 // 正在對玩家出手的狀態：輪流進攻、警示與鎖定框都看這個
 const STRIKING = new Set(['attack', 'aim', 'rush', 'swoop', 'rack']);
@@ -472,6 +478,7 @@ const foes = new (class {
           uE: S.uE,
           tSh: { value: null },
           uShOn: { value: 0 },
+          uLiv: { value: 0 },
         },
         side: THREE.DoubleSide,
         transparent: true,
@@ -823,7 +830,8 @@ const foes = new (class {
     scene.add(this.cut);
     this.cutT = 9;
   }
-  make(n, mat, build) {
+  // 造型函式 → 幾何（每個角都帶材質、關節與邊線資料）
+  shape(build) {
     const P = [],
       M = [],
       J = [],
@@ -859,6 +867,10 @@ const foes = new (class {
     g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
     g.setAttribute('aJ', new THREE.Float32BufferAttribute(J, 1));
     facet.set(g, FC);
+    return g;
+  }
+  make(n, mat, build) {
+    const g = this.shape(build);
     for (const [k, s] of [
       ['aP', 4],
       ['aQ', 3],
@@ -902,7 +914,12 @@ const foes = new (class {
 
   // 一批最多幾架；同時最多幾架能對玩家出手（蜂群一整群算一架）
   cap() {
-    return GFX === QUALITY.low ? 5 : GFX === QUALITY.mid ? 7 : 9;
+    const i = GFX === QUALITY.low ? 0 : GFX === QUALITY.mid ? 1 : 2;
+    return (fort.on ? [8, 12, 16] : [5, 7, 9])[i];
+  }
+  // 塗裝：0 一般守軍的氧化紅，1 聯邦駐軍的深藍灰
+  livery(v) {
+    this.jet.material.uniforms.uLiv.value = v;
   }
   turns = 3;
   kinds = KINDS;
@@ -949,7 +966,7 @@ const foes = new (class {
   }
   // 還在場上的敵機（不含飛彈與正在撤退的）
   crew() {
-    return this.list.filter(o => o.st !== 'gone' && !o.D.minor);
+    return this.list.filter(o => o.st !== 'gone' && !o.D.minor && !o.D.part);
   }
   // 依編隊表放出一批；大型機從另一側進場，蜂群自成一團
   deploy(M) {
@@ -982,6 +999,7 @@ const foes = new (class {
     hud.tip(first ? '敵方攔截機來了，對準它們開火' : n ? q.tip : '敵方機甲接近');
   }
   clear() {
+    fort.drop();
     this.list.length = this.bolts.length = 0;
     this.lock = null;
     this.warn = 0;
@@ -999,6 +1017,7 @@ const foes = new (class {
   set(on) {
     store.s.foes = on ? 1 : 0;
     store.mark = '';
+    if (univ.focus) hud.planet();
     if (!on) {
       this.clear();
       ship.shield = 1;
@@ -1052,7 +1071,7 @@ const foes = new (class {
   }
   // 附近有護盾艦在擋嗎？護盾艦被冰凍或失去平衡時不算
   ward(o) {
-    if (o.D.minor || o.kind === 'aegis') return null;
+    if (o.D.minor || o.D.part || o.kind === 'aegis') return null;
     for (const g of this.list)
       if (g.kind === 'aegis' && g.st !== 'gone' && g.ice <= 0 && g.stag <= 0 && g.p.distanceTo(o.p) < 1.25) return g;
     return null;
@@ -1067,6 +1086,7 @@ const foes = new (class {
       if (Math.random() < 0.4) this.sparks(o.w, 2, [1.5, 2.3, 2.1]);
     }
     d *= this.mult * TUNE.damage * (o.ice > 0 ? 1.7 : 1) * (o.stag > 0 ? 1.5 : 1);
+    if (o.D.part) d *= fort.soak(o, d);
     o.hp -= d;
     o.hit = Math.max(o.hit, Math.min(1, 0.16 + d / 60));
     o.stung = 0.5;
@@ -1147,6 +1167,7 @@ const foes = new (class {
     this.list.splice(i, 1);
     o.hp = 0;
     if (this.lock === o) this.lock = null;
+    if (o.D.part) return fort.broke(o);
     const w = o.w,
       a = this.a,
       v = o.v.clone().multiplyScalar(a).applyQuaternion(this.q);
@@ -1181,7 +1202,7 @@ const foes = new (class {
       prio: true,
     });
     buzz(big ? [20, 20, 50] : [12, 14, 24]);
-    if (!this.crew().length) {
+    if (!this.crew().length && !fort.on) {
       ship.shield = 1;
       this.next = rnd(15, 22) / Math.sqrt(Math.max(0.2, TUNE.foe));
       if (this.wave) hud.tip('敵方小隊全滅');
@@ -1212,7 +1233,7 @@ const foes = new (class {
       s = l.x >= 0 ? 1 : -1,
       S = this.shell.material.uniforms;
     this.calm = 0;
-    ship.shield = Math.max(0, ship.shield - d * TUNE.foe);
+    ship.shield = Math.max(0, ship.shield - d * TUNE.foe * (fort.on ? 0.7 : 1));
     this.bub = 1;
     S.uH.value.copy(l).applyQuaternion(this.q).applyQuaternion(this.r.copy(ship.g.quaternion).invert()).normalize();
     motion.play('hit', s);
@@ -1270,7 +1291,7 @@ const foes = new (class {
       this.gap <= 0 &&
       ship.stun <= 0 &&
       flight.inv <= 0 &&
-      new Set(this.list.filter(o => STRIKING.has(o.st)).map(o => o.flock || o)).size < this.turns
+      new Set(this.list.filter(o => STRIKING.has(o.st)).map(o => o.flock || o)).size < (fort.on ? 4 : this.turns)
     );
   }
   // 蜂群的位置：整群繞著共同的中心，各自在外圈打轉
@@ -1323,6 +1344,17 @@ const foes = new (class {
           o.t = 0;
         }
         break;
+      // 駐軍的巡邏隊：排成一列在遠處繞圈，不出手
+      case 'patrol': {
+        const f = t * 0.17 - o.slot * 0.42 - (heavy ? 0 : 0.5);
+        T.set(
+          Math.cos(f) * W * 0.95,
+          (TALL.matches ? 0.04 : 0.24) + 0.08 * Math.sin(f * 2),
+          -Z * 0.95 + Math.sin(f) * 0.3,
+        );
+        this.go(o, T, 1.3, 3, dt);
+        break;
+      }
       case 'hold':
         if (mech) {
           T.set(
@@ -1634,7 +1666,7 @@ const foes = new (class {
       f = this.x,
       T = this.y;
     // 朝向：進攻時盯著玩家，其他時候朝自己飛的方向（跟著玩家往前衝時機頭朝前）
-    if (face || o.st === 'attack' || (o.st === 'swoop' && o.t > 0 && !o.n)) {
+    if ((face && o.st !== 'patrol') || o.st === 'attack' || (o.st === 'swoop' && o.t > 0 && !o.n)) {
       f.subVectors(this.ship, o.p).normalize();
       if (o.st === 'gone') f.copy(o.v).normalize();
     } else {
@@ -1713,7 +1745,7 @@ const foes = new (class {
     }
   }
   draw() {
-    for (const kind in KINDS) {
+    for (const kind in HULLS) {
       const M = this[kind],
         s = KINDS[kind].size,
         P = M.geometry.attributes.aP,
@@ -1776,6 +1808,9 @@ const foes = new (class {
       this.heavy = false;
       this.next = game.integrity < 85 ? 4 : 1.2;
     }
+    // 駐軍星球：抵達、重建、開關對手時重新報到
+    const g = f && game.mode === 'play' && R.mode !== 'warp' && fort.held(f) ? f : null;
+    if (g !== fort.p && !fort.s?.die) fort.arrive(g);
     this.a = ship.rs;
     const A = this.a,
       alt = camera.position.length() - 1,
@@ -1823,13 +1858,15 @@ const foes = new (class {
     // 派兵
     if (f) {
       if (!ok) {
+        if (fort.s && !fort.s.die) fort.drop();
         if (this.list.length) this.leave();
         if (game.mode !== 'play') {
           this.wave = 0;
           this.heavy = false;
           this.next = 1.2;
         }
-      } else if (game.integrity <= 85) {
+      } else if (fort.on) fort.tick(dt);
+      else if (game.integrity <= 85) {
         const n = this.crew().length,
           h = game.integrity <= 55;
         if (!n && (this.next -= dt) <= 0) {
@@ -1841,12 +1878,14 @@ const foes = new (class {
     this.gap -= dt;
     if (dt > 0) {
       for (const o of [...this.list]) {
+        if (o.D.part) continue;
         this.move(o, dt);
         if (o.hp > 0) this.pose(o, dt);
       }
       for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].hp <= 0) this.list.splice(i, 1);
       this.fly(dt);
     } else for (const o of this.list) this.out(o.p, o.w);
+    fort.update(dt, rd);
     this.warn = this.list.some(
       o => (STRIKING.has(o.st) && o.chg > 0.05) || (o.st === 'home' && o.p.distanceTo(this.ship) < 1.1),
     )
@@ -1925,7 +1964,7 @@ const foes = new (class {
     e.innerHTML =
       `<svg id="flk" viewBox="-50 -50 100 100"><path class="b" d="M-40 -26V-40H-26M26 -40H40V-26M40 26V40H26M-26 40H-40V26"/><path class="h" d="M-26 47H26" pathLength="1"/><circle r="40" class="w" pathLength="1"/></svg>` +
       '<svg class="far" viewBox="-14 -14 28 28"><path d="M-6 -9 7 0-6 9-2 0z"/></svg>'.repeat(4) +
-      `<svg id="shd" viewBox="-60 -60 120 120"><path class="t" d="M-29.700 -29.700A42 42 0 0 0 -29.700 29.700"/><path class="v" d="M-29.700 29.700A42 42 0 0 1 -29.700 -29.700" pathLength="1"/></svg><b id="cmb"></b>`;
+      `<svg id="shd" viewBox="-60 -60 120 120"><path class="t" d="M-29.700 -29.700A42 42 0 0 0 -29.700 29.700"/><path class="v" d="M-29.700 29.700A42 42 0 0 1 -29.700 -29.700" pathLength="1"/></svg><b id="cmb"></b><div id="boss"><b>聯邦旗艦</b><svg viewBox="0 0 200 4" preserveAspectRatio="none"><path class="t" d="M0 2H200"/><path class="v" d="M0 2H200" pathLength="1"/></svg><span>${'<i></i>'.repeat(4)}</span></div>`;
     this.el = {
       lk: $('#flk'),
       h: $('#flk .h'),
@@ -1934,6 +1973,9 @@ const foes = new (class {
       sh: $('#shd'),
       v: $('#shd .v'),
       c: $('#cmb'),
+      b: $('#boss'),
+      bv: $('#boss .v'),
+      bi: [...e.querySelectorAll('#boss i')],
     };
     this.kk = 0;
   }
@@ -1998,6 +2040,16 @@ const foes = new (class {
         css(e, 'transform', `translate(${(x - 14).toFixed(1)}px,${(y - 14).toFixed(1)}px) rotate(${r.toFixed(2)}rad)`);
       }
     for (; n < 4; n++) css(E.far[n], 'display', 'none');
+    // 旗艦：主砲核心的血量，加上四個零件的燈（護盾產生器、引擎、兩座砲塔）
+    const F = fort.s,
+      boss = !off && F && !F.die;
+    css(E.b, 'display', boss ? '' : 'none');
+    if (this.bs !== !!boss) document.body.classList.toggle('boss', (this.bs = !!boss));
+    if (boss) {
+      css(E.bv, 'strokeDasharray', `${clamp(F.part.core ? F.part.core.hp / F.part.core.max : 0, 0, 1).toFixed(3)} 2`);
+      E.b.classList.toggle('hot', F.ch > 0);
+      PARTS.slice(0, 4).forEach(([k], i) => E.bi[i].classList.toggle('x', !F.part[k]));
+    }
     const show = !off && univ.focus && (this.list.length > 0 || ship.shield < 1 || ship.stun > 0);
     this.kk += ((show ? 1 : 0) - this.kk) * (1 - Math.exp(-rd * 8));
     const vis = this.kk > 0.02 && (input.touch || input.over);

@@ -289,9 +289,15 @@ const hud = {
     const p = univ.focus,
       S = info(univ.star);
     document.body.classList.toggle('void', !p);
-    $('#pname').innerHTML = p ? `${p.name}<small>${p.kind}</small>` : `${S.name}<small>${S.cls}</small>`;
+    $('#pname').innerHTML = p
+      ? `${p.name}<small>${fort.held(p) ? `<u>${p.kind}　</u>聯邦駐軍` : p.kind}</small>`
+      : `${S.name}<small>${S.cls}</small>`;
     for (const q of univ.planets) {
       q.btn?.setAttribute('aria-pressed', q === p);
+      if (q.btn) {
+        q.btn.classList.toggle('fort', fort.held(q));
+        q.btn.querySelector('small').textContent = q.kind + (fort.note(q) && '　' + fort.note(q));
+      }
       q.btn?.classList.toggle('dead', !!q.st.dead || (q === p && game.mode === 'dead'));
     }
     this.nav(true);

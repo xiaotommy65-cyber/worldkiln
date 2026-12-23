@@ -92,7 +92,7 @@ Object.assign(hud, {
       const b = document.createElement('button');
       b.className = 'world';
       b.setAttribute('aria-label', `躍遷到${p.name}，${p.kind}`);
-      b.innerHTML = `<canvas width="92" height="92"></canvas><span><b>${p.name}</b><small>${p.kind}</small></span>`;
+      b.innerHTML = `<canvas width="92" height="92"></canvas><span><b>${p.name}</b><small></small></span>`;
       b.onclick = () => univ.jump(p);
       p.btn = b;
       set.append(b);
@@ -478,7 +478,8 @@ const map = new (class {
     for (const p of ps) {
       const b = document.createElement('button');
       b.className = 'pl';
-      b.innerHTML = `${p.name}<small>${p.st.dead ? '已毀滅' : p.kind}</small>`;
+      b.innerHTML = `${p.name}<small>${p.st.dead ? '已毀滅' : p.kind}${fort.note(p) && '　' + fort.note(p)}</small>`;
+      b.classList.toggle('fort', fort.held(p));
       b.onclick = () => this.go(p);
       c.append(b);
     }
