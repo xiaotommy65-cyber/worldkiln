@@ -4,7 +4,7 @@ const hud={lastT:1,say:0,
  init(){this.bar();ui.init();stick.init();pwa.init();$('#gskip').onclick=()=>guide.go(99);$('#bNext').onclick=()=>this.jump();
   // 再按一次暫停或 2x 就回到原本的速度（直向手機只放得下這兩顆）
   document.querySelectorAll('#time [data-t]').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;this.time(t!==game.time?t:t?1:this.lastT||1)});
-  $('#mute').onclick=()=>this.mute();$('#again').onclick=$('#bAgain').onclick=()=>rebuild();this.initNav();$('#bMech').onclick=()=>ship.morph();$('#bSlash').addEventListener('pointerdown',e=>{e.preventDefault();input.touch=e.pointerType==='touch';blade.go()});$('#bSlash').onclick=e=>{if(!e.detail)blade.go()};wheel.init();
+  $('#mute').onclick=()=>this.mute();$('#again').onclick=$('#bAgain').onclick=()=>rebuild();this.initNav();$('#bMech').onclick=()=>ship.morph();$('#bView').onclick=()=>cockpit.toggle();$('#bSlash').addEventListener('pointerdown',e=>{e.preventDefault();input.touch=e.pointerType==='touch';blade.go()});$('#bSlash').onclick=e=>{if(!e.detail)blade.go()};wheel.init();
   document.addEventListener('click',e=>{sfx.unlock();if(e.detail)e.target.closest('button')?.blur()});
   this.arm(0,true);this.time(1)},
  thumb(P){const c=P.btn?.firstChild;if(!c)return;const W=512,H=256,rd=rt=>{const b=new Uint8Array(W*H*4);renderer.readRenderTargetPixels(rt,0,0,W,H,b);return b},a=rd(P.la),b=rd(P.lb),x=c.getContext('2d'),im=x.createImageData(92,92);

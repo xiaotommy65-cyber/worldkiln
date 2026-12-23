@@ -1,0 +1,16 @@
+precision highp float;varying float vM;varying vec3 vO,vV;uniform vec3 uSunV,uSunC,uFill,uFd;uniform float uCh,uTh,uTime,uWarn;${NOISE}
+// 座艙內裝：磨損的石墨漆、橡膠、裸金屬。陽光從窗外斜射進來，窗外星球的顏色染在朝外的面上，儀表的小燈照亮附近
+void main(){vec3 n=normalize(cross(dFdx(vV),dFdy(vV))),V=-normalize(vV);if(dot(n,V)<0.)n=-n;float id=floor(vM+.5);
+ float w=fbm(vO*vec3(9.,9.,5.),4),s=vn(vO*vec3(160.,14.,90.)),chip=smoothstep(.74,.80,w*.72+s*.38)*(id<.5?.22:1.);vec3 al;float gl,m=0.;
+ if(id<.5){al=mix(vec3(.066,.078,.083),vec3(.080,.092,.096),w)*(.86+.28*s);al=mix(al,vec3(.26,.27,.265),chip*.55);gl=.55+chip*.8;}
+ else if(id<1.5){al=vec3(.014,.016,.017)*(.7+.6*w);gl=.18;}
+ else if(id<2.5){al=vec3(.20,.21,.205)*(.7+.5*s);gl=1.5;}
+ else if(id<3.5){al=mix(vec3(.60,.125,.016),vec3(.22,.21,.20),chip*.8)*(.8+.3*w);gl=.7;}
+ else{al=vec3(.02);gl=.4;m=id<4.5?1.:id<5.5?2.:3.;}
+ float d=max(dot(n,uSunV),0.),sh=smoothstep(-.25,.35,uSunV.z*-1.+.25)*.55+.45*smoothstep(.0,.6,n.y);
+ vec3 c=al*(uSunC*d*1.9*sh+uFill*(max(dot(n,uFd),0.)*1.6+.25)+vec3(.050,.060,.066)*(.55+.45*n.y+.25*n.z));
+ c+=uSunC*pow(max(dot(n,normalize(uSunV+V)),0.),38.)*gl*d*sh*.55;c+=(uFill*1.2+vec3(.03,.04,.045))*pow(1.-max(dot(n,V),0.),3.)*gl*.35;
+ c+=al*vec3(3.4,1.5,.5)*uCh*max(dot(n,normalize(vec3(0.,-.25,-1.)-vO*.3)),0.)*1.6;                 // 開火的火光照進來
+ if(m>.5&&m<1.5)c=vec3(1.9,1.2,.55)*(.55+.15*sin(uTime*2.+vO.x*90.))+vec3(2.6,.5,.1)*uWarn*step(0.,sin(uTime*18.)); // 琥珀小燈，被瞄準時閃紅
+ if(m>1.5&&m<2.5)c=vec3(.85,1.05,1.)*.75;if(m>2.5)c=vec3(2.6,.62,.10);
+ gl_FragColor=vec4(c,1.);}

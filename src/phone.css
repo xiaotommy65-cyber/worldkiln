@@ -11,16 +11,17 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none;touch-action:manip
 #stick{width:124px;height:124px;background:var(--kj) center/100% 100%}#stick i{position:absolute;left:27px;top:27px;width:70px;height:70px;background:var(--kb) center/100% 100%;transition:transform .12s}#stick.on i{transition:none;filter:brightness(1.25)}
 #bFire{width:94px;height:94px;background:var(--ko) center/100% 100%;color:var(--ink);font:20px var(--head);text-shadow:none;padding:0}#bFire:active{filter:brightness(1.2);transform:scale(.96)}
 
-/* 兩種手機版面共用：右下武器轉輪、開火與推進旋鈕、變形與斬擊 */
+/* 兩種手機版面共用：右下武器轉輪與開火旋鈕，衝刺和斬擊夾在兩者之間；變形、視角、煞車在搖桿上方 */
 @media(max-height:480px) and (orientation:landscape),(max-width:760px) and (orientation:portrait){
  #arms{display:block;right:var(--sr);bottom:var(--sb);top:auto;transform:none;width:0;height:0;touch-action:none}#arms>.arm,#arms>#bArms{position:absolute;width:52px;height:52px;right:calc(var(--ax) - 26px);bottom:calc(var(--ay) - 26px);touch-action:none;transition:none}#arms .arm[aria-pressed=true]{z-index:1}.arm img{transition:transform .12s}#arms .arm[aria-pressed=true] img{transform:scale(1.18)}
  .arm::before,#bArms::before{border:0;border-image:none;inset:-1px;background:var(--kb) center/100% 100%;opacity:.9}#arms .arm[aria-pressed=true]::before{background-image:var(--kh);opacity:1;inset:-5px}.arm img{width:42px;height:42px}#bArms svg{width:25px;height:25px}
  #arms .arm:nth-child(n) em{right:66px;font-size:21px}
  #rail{right:var(--sr);bottom:var(--sb);top:auto;transform:none;pointer-events:auto;touch-action:none;clip-path:circle(206px at calc(100% - 36px) calc(100% - 36px))}
  body.over #rail,body.menu #rail{pointer-events:none}
- #pad{right:calc(14px + var(--sr));bottom:calc(10px + var(--sb));gap:0}#pad button{border-image:none;border:0;padding:0;min-width:0;text-shadow:none}#pad #pGo{width:94px;height:94px;background:var(--ko) center/100% 100%;color:var(--ink);font-size:20px}#pad #pNo{position:absolute;right:86px;bottom:68px;width:58px;height:58px;background:var(--kb) center/100% 100%;font-size:15px}#pad button:active{filter:brightness(1.3);color:inherit}#pad #pGo:active{color:var(--ink)}
- #nb #bMech,#nb #bSlash{position:fixed;width:58px;height:58px;padding:0;justify-content:center;font-size:15px;text-shadow:none;border:0;border-image:none;background:var(--kb) center/100% 100%;touch-action:none}#nb #bMech span,#nb #bSlash span{display:block}#nb #bMech:active,#nb #bSlash:active{filter:brightness(1.3);transform:scale(.95)}
- #nb #bMech{left:calc(18px + var(--sl));bottom:calc(142px + var(--sb))}#nb #bSlash{right:calc(88px + var(--sr));bottom:calc(84px + var(--sb))}body.fly #nb #bSlash{display:none}
+ #pad{inset:0;gap:0}#pad button{position:absolute;width:58px;height:58px;min-width:0;padding:0;border:0;border-image:none;background:var(--kb) center/100% 100%;font-size:15px;text-shadow:none}#pad button:active{filter:brightness(1.3);transform:scale(.95);color:inherit}
+ #pad #pGo{right:calc(108px + var(--sr));bottom:calc(40px + var(--sb));color:#ff8a5c}#pad #pNo{left:calc(74px + var(--sl));bottom:calc(142px + var(--sb))}
+ #nb #bMech,#nb #bView,#nb #bSlash{position:fixed;width:58px;height:58px;padding:0;justify-content:center;font-size:15px;text-shadow:none;border:0;border-image:none;background:var(--kb) center/100% 100%;touch-action:none}#nb #bMech span,#nb #bView span,#nb #bSlash span{display:block}#nb #bMech:active,#nb #bView:active,#nb #bSlash:active{filter:brightness(1.3);transform:scale(.95)}
+ #nb #bMech{left:calc(14px + var(--sl));bottom:calc(142px + var(--sb))}#nb #bView{left:calc(14px + var(--sl));bottom:calc(202px + var(--sb))}#nb #bSlash{right:calc(44px + var(--sr));bottom:calc(106px + var(--sb))}
  #time #mute{display:none}#nt{display:flex;align-items:baseline;gap:8px}}
 
 /* 直向手機：上半是星球與資訊，下緣整條是兩手拇指的操控台 */
@@ -33,7 +34,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none;touch-action:manip
  #title nav{bottom:calc(4vh + var(--sb))}#title h1{top:calc(5vh + var(--st))}#slab{top:calc(72px + var(--st))}#sbody{padding-bottom:calc(30px + var(--sb))}#mside{bottom:calc(62px + var(--sb))}#mbtn{bottom:calc(10px + var(--sb))}#tune{padding-top:calc(22px + var(--st));padding-bottom:calc(22px + var(--sb))}}
 @media(max-width:760px) and (orientation:portrait) and (pointer:coarse){
  #stick{display:block;left:calc(10px + var(--sl));bottom:calc(12px + var(--sb));width:116px;height:116px}#stick i{left:23px;top:23px}#bFire{display:block;right:calc(14px + var(--sr));bottom:calc(10px + var(--sb))}
- body.fly #bFire,body.void:not(.fly) #stick,body.void #bFire{display:none}}
+ body.void:not(.fly):not(.warp) #stick,body.void:not(.fly) #bFire{display:none}}
 
 /* 橫向手機：兩手拇指各管一邊。左下搖桿、右下開火，武器排成右拇指畫得到的弧 */
 @media(max-height:480px) and (orientation:landscape){
@@ -52,7 +53,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none;touch-action:manip
 /* 觸控裝置才有搖桿；游標在小視窗裡用不到 */
 @media(max-height:480px) and (orientation:landscape) and (pointer:coarse){
  #stick,body.fly #stick{display:block;left:calc(14px + var(--sl));bottom:calc(10px + var(--sb))}#bFire{display:block;right:calc(14px + var(--sr));bottom:calc(10px + var(--sb))}
- body.fly #bFire,body.void:not(.fly) #stick,body.void #bFire{display:none}}
+ body.void:not(.fly) #stick,body.void:not(.fly) #bFire{display:none}}
 @media(max-height:480px) and (max-width:760px) and (orientation:landscape){.world{width:32px;height:32px;padding:3px}.world canvas{width:26px;height:26px}#gfx small{display:none}#time button{min-width:40px}#gfx button{padding-left:22px}#tele{left:calc(4px + var(--sl))}.card b{font-size:14px}.card img{width:34px;height:34px}.card{gap:4px;padding:0 2px}#nti{display:none}body.fly #nti{display:inline}}
-body.over #stick,body.over #bFire,body.warp #stick,body.warp #bFire{opacity:0;visibility:hidden}
-body.title #nb #bMech,body.title #nb #bSlash{visibility:hidden}
+body.over #stick,body.over #bFire,body.warp #bFire{opacity:0;visibility:hidden}
+body.title #nb #bMech,body.title #nb #bView,body.title #nb #bSlash{visibility:hidden}

@@ -51,8 +51,8 @@ body.title .hud,body.title #guide,body.menu .hud,body.menu #guide,body.menu #tit
 /* 教學、成就提示 */
 #guide,.toast{border:0 solid;border-image:var(--kw) 0 88 fill/0 44px;color:var(--ink);text-shadow:none}
 #guide{position:fixed;z-index:5;left:50%;bottom:122px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;padding:0 14px 0 34px;height:64px;font-size:18px;white-space:nowrap}#guide[hidden]{display:none}#gn{font:34px/1 var(--num)}#gt b{color:#b83000}#gskip{height:46px;padding:0 14px;font-size:15px;color:rgba(11,15,17,.7)}#gskip:hover{color:var(--ink)}
-#guide.in{animation:gin .28s cubic-bezier(.2,.8,.2,1)}@keyframes gin{from{clip-path:inset(0 100% 0 0)}}body.fly #guide{display:none}
-#toasts{position:fixed;z-index:8;top:104px;left:50%;transform:translateX(-50%);pointer-events:none}.toast{display:flex;align-items:center;gap:14px;padding:7px 34px 7px 34px;animation:gin .28s cubic-bezier(.2,.8,.2,1);transition:opacity .4s}.toast.off{opacity:0}.toast small{display:block;font-size:14px;color:rgba(11,15,17,.7)}.toast b{font:24px/1.2 var(--head)}.toast .patch{animation:stamp .3s .22s cubic-bezier(.3,1.4,.5,1) backwards}@keyframes stamp{from{transform:scale(1.9);opacity:0}}
+#guide.in{animation:gin .28s cubic-bezier(.2,.8,.2,1)}@keyframes gin{from{clip-path:inset(0 100% 0 0)}}
+#toasts{position:fixed;z-index:8;top:104px;left:50%;transform:translateX(-50%);pointer-events:none}.toast{display:flex;align-items:center;gap:14px;padding:7px 34px 7px 34px;animation:gin .28s cubic-bezier(.2,.8,.2,1);transition:opacity .4s}.toast.off{opacity:0}.toast.tip{font-size:16px;padding:11px 34px;white-space:nowrap}.toast small{display:block;font-size:14px;color:rgba(11,15,17,.7)}.toast b{font:24px/1.2 var(--head)}.toast .patch{animation:stamp .3s .22s cubic-bezier(.3,1.4,.5,1) backwards}@keyframes stamp{from{transform:scale(1.9);opacity:0}}
 
 /* 結算：靠左，把畫面讓給爆炸 */
 #end{left:28px;top:50%;transform:translate(-24px,-34%);opacity:0;transition:opacity .5s,transform .5s cubic-bezier(.2,.8,.2,1);width:430px}#end.on{opacity:1;transform:translate(0,-34%)}#end:not(.on) button{pointer-events:none}

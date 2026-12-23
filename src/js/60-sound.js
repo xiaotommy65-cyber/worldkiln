@@ -34,6 +34,11 @@ const synth={
  morph(){return this.render(1.9,(c,o)=>{const x=this.drive(c,o,1.8);this.tone(c,o,{type:'sawtooth',f0:70,f1:310,d:.95,g:.12,a:.12});this.tone(c,o,{type:'triangle',f0:140,f1:620,d:.95,g:.12,a:.2});this.hiss(c,o,{type:'bandpass',f0:500,f1:2600,q:2,d:.9,g:.16,a:.2});
   [.12,.27,.38,.52,.63,.74,.86].forEach((t,i)=>{this.hiss(c,x,{type:'bandpass',f0:1900+i*260,q:3,t,d:.05,g:.55});this.tone(c,x,{f0:310+i*46,f1:140,t,d:.09,g:.3});this.tone(c,o,{f0:1480+i*170,t,d:.12,g:.05})});
   this.tone(c,x,{f0:130,f1:34,t:1,d:.6,g:1});this.hiss(c,x,{f0:4200,f1:160,t:1,d:.25,g:.7});[[233,.3,.8],[349,.24,.65],[622,.14,.5]].forEach(([f,g,d])=>this.tone(c,o,{f0:f,t:1,d,g}))})},
+ // 低空風聲：兩層濾過的噪音，取第二個週期 → 無縫循環
+ async wind(){const b=await this.render(4,(c,o)=>{for(const[f,q,g,lf,ld]of[[320,.8,.9,.5,120],[1500,1.6,.34,1,500]]){const n=this.noise(c),bp=c.createBiquadFilter(),v=c.createGain(),l=c.createOscillator(),lg=c.createGain();bp.type='bandpass';bp.frequency.value=f;bp.Q.value=q;v.gain.value=g;l.frequency.value=lf;lg.gain.value=ld;l.connect(lg).connect(bp.frequency);l.start();n.connect(bp).connect(v).connect(o);n.start()}});
+  const r=new AudioBuffer({numberOfChannels:2,length:2*SR,sampleRate:SR});for(let k=0;k<2;k++)r.copyToChannel(b.getChannelData(k).subarray(2*SR,4*SR),k);return r},
+ // 衝刺：短促的噴發加上往上竄的氣流
+ dash(){return this.render(1.1,(c,o)=>{const x=this.drive(c,o,2);this.tone(c,x,{f0:150,f1:44,d:.45,g:.8});this.hiss(c,x,{f0:5200,f1:420,d:.75,g:.7,a:.012});this.hiss(c,o,{type:'bandpass',f0:600,f1:3800,q:1.4,d:.38,g:.4,a:.06})})},
  // 光刃：劃破空氣的尖嘯加上金屬餘音
  blade(){return this.render(1.3,(c,o)=>{const x=this.drive(c,o,2);this.hiss(c,o,{type:'bandpass',f0:700,f1:7200,q:1.6,d:.17,g:.9,a:.07});this.hiss(c,o,{type:'bandpass',f0:6800,f1:900,q:1.8,t:.13,d:.4,g:.7});this.tone(c,x,{type:'sawtooth',f0:190,f1:980,d:.16,g:.25,a:.05});this.tone(c,x,{type:'sawtooth',f0:900,f1:90,t:.14,d:.4,g:.35});[1870,2790,4180].forEach((f,i)=>this.tone(c,o,{f0:f,f1:f*.97,t:.13,d:.9-i*.2,g:.10-i*.02}))})},
  // 0–1.8 秒臨界升壓 → 超新星
@@ -41,7 +46,7 @@ const synth={
    R('sawtooth',32,196,.22);R('sine',48,392,.35);R('triangle',64,830,.12);this.crackle(c,o,{t:0,d:1.7,n:36,g:.4});const n=this.noise(c),f=c.createBiquadFilter(),v=c.createGain();f.type='bandpass';f.frequency.setValueAtTime(130,0);f.frequency.exponentialRampToValueAtTime(3600,1.72);v.gain.setValueAtTime(.01,0);v.gain.exponentialRampToValueAtTime(.6,1.7);v.gain.linearRampToValueAtTime(0,1.74);n.connect(f).connect(v).connect(o);n.start();n.stop(1.76);
    const t=1.8;this.tone(c,x,{f0:66,f1:14,t,d:5.4,g:1});this.tone(c,x,{type:'triangle',f0:210,f1:22,t,d:1.2,g:.8});this.hiss(c,x,{f0:9000,f1:60,t,d:3.6,g:.95});this.hiss(c,o,{f0:300,f1:36,t:t+.2,d:5.9,g:.95,a:.3});this.crackle(c,o,{t:t+.3,d:4.5,n:70,g:.26});[523,784,1175].forEach((q,i)=>this.tone(c,o,{f0:q,f1:q*.48,t:t+.25+i*.1,d:4.2,g:.055,a:.5}))})}};
 class SoundManager{
- static NAMES=['laser','missile','asteroid','antimatter','blackhole','collapse','jump','shutter','morph','blade'];
+ static NAMES=['laser','missile','asteroid','antimatter','blackhole','collapse','jump','shutter','morph','blade','wind','dash'];
  constructor(dir='./sfx/'){this.dir=dir;this.buffers={};this.source={};this.log=[];this.voices=0;this.muted=this.paused=false;this.ctx=null;this.ready=this._prepare()}
  async _prepare(){if(!window.OfflineAudioContext)return;const files=this._files().then(got=>{for(const n in got){this.buffers[n]=got[n];this.source[n]='file'}});
   await Promise.all(SoundManager.NAMES.map(async n=>{const b=await synth[n]();if(this.source[n]==='file')return;let m=1e-4;for(let k=0;k<b.numberOfChannels;k++)for(const x of b.getChannelData(k))m=Math.max(m,Math.abs(x));for(let k=0;k<b.numberOfChannels;k++){const d=b.getChannelData(k);for(let i=0;i<d.length;i++)d[i]*=.86/m}this.buffers[n]=b;this.source[n]='synth'}));
@@ -66,7 +71,7 @@ class SoundManager{
   const c=this.ctx,s=c.createBufferSource(),g=c.createGain(),p=c.createStereoPanner(),t=c.currentTime;s.buffer=b;s.playbackRate.value=r;s.loop=loop;p.pan.value=pan;
   if(loop){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.06)}else g.gain.value=gain;
   s.connect(g).connect(p).connect(prio?this.prio:this.bus);s.start(0,offset);this.voices++;s.onended=()=>{this.voices--;p.disconnect()};
-  return{rate:r,set(k){s.playbackRate.value=r*k},stop(f=.1){const n=c.currentTime;g.gain.cancelScheduledValues(n);g.gain.setTargetAtTime(0,n,f/3);try{s.stop(n+f*2)}catch{}}}}
+  return{rate:r,vol(v){g.gain.setTargetAtTime(v*TUNE.vol,c.currentTime,.12)},set(k){s.playbackRate.value=r*k},stop(f=.1){const n=c.currentTime;g.gain.cancelScheduledValues(n);g.gain.setTargetAtTime(0,n,f/3);try{s.stop(n+f*2)}catch{}}}}
  duck(sec){if(!this.ctx)return;const g=this.bus.gain,t=this.ctx.currentTime;g.cancelScheduledValues(t);g.setTargetAtTime(.015,t,.02);g.setTargetAtTime(1,t+sec,.07)}
  pause(on){this.paused=on;if(this.ctx)on?this.ctx.suspend():this.ctx.resume()}
  // 切到別的 App 時整個靜下來：主迴圈那時是停的，持續音沒人會去關

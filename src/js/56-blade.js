@@ -9,14 +9,14 @@ crescent.frustumCulled=false;crescent.renderOrder=6;crescent.visible=false;scene
 HIT.slash={fx:{sparks:120,fire:22,smoke:14,debris:34,land:10,v:1.6,s:1.1,glow:.28,col:[1.2,2.5,2.2]},waves:[{d:1.3,max:.95,w:.028,c:[.6,2.2,1.9]}],light:{h:.25,c:[1.6,4.5,4],d:.5,f:7},punch:[.75,.07,.035,[.6,1,.95]]};
 const blade={act:null,k:0,rush:0,cut:0,n:new V3(0,0,1),_w:new V3(),_m:new THREE.Matrix4(),_q:new THREE.Quaternion(),
  STEP:[{a:-.62,h:.62,base:2.1,r:.026},{a:PI+.62,h:.62,base:2.1,r:.026},{a:-.05,h:.98,base:2.8,r:.034}],
- ready(){return ship.mech&&ship.m>=1&&game.mode==='play'&&rig.mode==='orbit'&&game.time>0},
- go(){if(this.act){if(this.act.c<2)this.act.more=true;return true}if(!this.ready())return false;const[x,y]=aimAt(),h=pick(x,y)||camera.position.clone().normalize();input.down=false;
+ ready(){return ship.mech&&ship.m>=1&&game.mode==='play'&&(rig.mode==='orbit'||rig.mode==='flight'&&univ.focus&&camera.position.length()<2.2)&&!ship.stun&&game.time>0},
+ go(){if(this.act){if(this.act.c<2)this.act.more=true;return true}if(!this.ready())return false;const[x,y]=aimAt(),h=hitAt(x,y)||camera.position.clone().normalize();input.down=false;
   this.n=toLocal(h);this.stroke(0);entities.push(dt=>this.step(dt));return true},
  stroke(c){const S=this.STEP[c],w=toWorld(this.n),[cr,cu]=camAxes(),e=cr.multiplyScalar(Math.cos(S.a)).addScaledVector(cu,Math.sin(S.a));e.addScaledVector(w,-e.dot(w)).normalize();const E1=toLocal(e);
   this.act={c,S,t:0,E1,E2:new V3().crossVectors(this.n,E1).normalize(),f:-S.h,R:{area:0,deep:0,kill:0},in:c?.24:.44,sw:c===2?.19:.14,more:false,hit:false};store.shot('blade');if(!c){ship.kick(.8);whoosh()}},
  at(f,o=new V3()){const A=this.act;return o.copy(this.n).multiplyScalar(Math.cos(f)).addScaledVector(A.E1,Math.sin(f)).addScaledVector(A.E2,.7*(1-Math.cos(f))).normalize()},
  end(){this.act=null;this.cut=0;crescent.visible=false;return false},
- step(dt){const A=this.act,S=A.S,u=crescent.material.uniforms;if(game.mode!=='play'||rig.mode!=='orbit')return this.end();A.t+=dt;const x=A.t-A.in;
+ step(dt){const A=this.act,S=A.S,u=crescent.material.uniforms;if(game.mode!=='play'||rig.mode!=='orbit'&&rig.mode!=='flight')return this.end();A.t+=dt;const x=A.t-A.in;
   if(!A.c)this.k=Math.max(this.k,Math.pow(clamp(A.t/A.in,0,1),2.2));else this.k=1;this.rush=!A.c&&x<-.14?1:0;this.cut=x<-.2?0:x<0?1:x<A.sw+.2?2:0;
   if(x<0)return;if(!crescent.visible||A.f===-S.h){crescent.visible=true;sfx.play('blade',{gain:1,rate:[1,1.12,.84][A.c],prio:true});buzz(A.c===2?[10,20,45]:18)}
   u.W.value.copy(toWorld(this.n));u.E1.value.copy(toWorld(A.E1));u.E2.value.copy(toWorld(A.E2));u.uH.value=S.h;const y=clamp(x/A.sw,0,1),to=lerp(-S.h,S.h,y);u.uHead.value=y+Math.max(0,x-A.sw)*.8;u.uA.value=1-sstep(A.sw,A.sw+.34,x);

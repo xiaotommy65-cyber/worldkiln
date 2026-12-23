@@ -13,45 +13,57 @@ const ship=new class{
   for(const s of[-1,1]){                                                                                                    // 音叉雙艏、彈艙、散熱翼
    const k=s>0?1:0;bn=2+k;add(box,0,s*.021,0,-.012,0,s*.10,0,.030,.014,.05);add(box,0,s*.0285,0,-.098,0,-s*.03,0,.0095,.018,.15);add(box,1,s*.0285,.0105,-.10,0,-s*.03,0,.0065,.004,.13);add(box,2,s*.0225,0,-.11,0,-s*.03,0,.0022,.006,.11);
    add(new THREE.ConeGeometry(.0085,.04,6),0,s*.0262,0,-.192,-H);add(new THREE.OctahedronGeometry(.0052),2,s*.0225,0,-.176);
-   bn=4+k;add(box,0,s*.093,-.002,.055,0,0,0,.024,.022,.082);add(box,1,s*.093,.0105,.058,0,0,0,.018,.003,.066);for(let i=0;i<3;i++)add(cyl(.0028,.0028,.006,8),2,s*.093+(i-1)*.0068,-.002,.013,H);
+   bn=4+k;add(box,0,s*.093,-.002,.055,0,0,0,.024,.022,.082);add(box,1,s*.093,.0105,.058,0,0,0,.018,.003,.066);for(let i=0;i<3;i++)add(cyl(.0028,.0028,.006,8),2,s*.093+(i-1)*.0068,-.002,.013,H);bn=23+k;add(box,0,s*.093,-.0015,.0088,0,0,0,.0235,.0205,.0026);add(box,6,s*.093,-.0085,.0073,0,0,0,.0235,.0030,.0010);add(cyl(.0014,.0014,.024,6),5,s*.093,.0092,.0092,0,0,H);
    bn=6+k;const F=(m,l,d,rz,z)=>add(mecha.loft([[0,.0022,d,.3],[l*.45,.0018,d*.86,.3,0,l*.12],[l,.0006,d*.16,.3,0,l*.42]]),m,s*.024,-.014,z,.0,0,-s*rz);
    F(1,.098,.021,1.95,.092);F(0,.074,.014,2.28,.112);F(6,.056,.0085,1.62,.120);add(cyl(.008,.008,.03,8),5,s*.024,-.014,.105,H)}
   bn=0;add(cyl(.011,.016,.05,6),0,0,.029,.085,H);add(box,4,0,.0385,.068,.25,0,0,.017,.0055,.012);add(box,0,0,.05,.10,-.5,0,0,.0024,.03,.012); // 艦橋
-  for(const[x,y,k]of[[0,.017,1],[-.019,-.011,1],[.019,-.011,1]]){add(cyl(.010*k,.0155*k,.034,14,true),0,x,y,.193,H);add(new THREE.CircleGeometry(.0112*k,14),3,x,y,.190)}
+  [[0,.017,1],[-.019,-.011,1],[.019,-.011,1]].forEach(([x,y,k],i)=>{bn=20+i;add(cyl(.0085,.0085,.012,10),5,x,y,.174,H);add(cyl(.010*k,.0155*k,.034,14,true),0,x,y,.193,H);add(new THREE.CircleGeometry(.0112*k,14),3,x,y,.190)});bn=0;
   for(let i=0;i<90;i++){const a=r()*TAU,z=-.03+r()*.2,R=.0165+.003*r();add(box,r()<.12?1:0,Math.cos(a)*R,Math.sin(a)*R,z,0,0,a,.004+.004*r(),.003+.008*r(),.004+.016*r())}
   mecha.build(add,i=>bn=i);
   const g=new THREE.BufferGeometry();g.setAttribute('aB',new THREE.Float32BufferAttribute(BN,1));g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('aM',new THREE.Float32BufferAttribute(M,1));
-  this.u={uSunW:{value:SUN},uSunC:{value:new V3(1,1,1)},uCh:{value:0},uTh:{value:0},uFill:{value:new V3()},uFd:{value:new V3(0,0,-1)},uTime:{value:0},uB:{value:mecha.M},uEdge:{value:0}};
-  this.hull=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:this.u,side:THREE.DoubleSide,vertexShader:`attribute float aM,aB;uniform mat4 uB[20];uniform float uEdge;varying float vM,vB;varying vec3 vO,vW;void main(){vM=aM;vB=aB;vO=position;vec3 p=position;if(aM>7.5)p.y=-.019+(p.y+.019)*uEdge;vec4 w=modelMatrix*uB[int(aB+.5)]*vec4(p,1.);vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  this.u={uSunW:{value:SUN},uSunC:{value:new V3(1,1,1)},uCh:{value:0},uTh:{value:0},uFill:{value:new V3()},uFd:{value:new V3(0,0,-1)},uTime:{value:0},uB:{value:mecha.M},uEdge:{value:0},uFt:{value:0}};
+  this.hull=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:this.u,side:THREE.DoubleSide,vertexShader:`attribute float aM,aB;uniform mat4 uB[32];uniform float uEdge;varying float vM,vB;varying vec3 vO,vW;void main(){vM=aM;vB=aB;vO=position;vec3 p=position;if(aM>7.5)p.y=-.019+(p.y+.019)*uEdge;vec4 w=modelMatrix*uB[int(aB+.5)]*vec4(p,1.);vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
    fragmentShader:`/*@glsl ship.frag*/`}));
-  const f=[];for(const[x,y]of[[0,.017],[-.019,-.011],[.019,-.011]]){const c=new THREE.CylinderGeometry(.0125,.0008,1,14,10,true).toNonIndexed(),a=c.attributes.position;for(let i=0;i<a.count;i++)f.push(a.getX(i)+x,a.getZ(i)+y,.5-a.getY(i))}
-  const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.Float32BufferAttribute(f,3));
-  this.flame=new THREE.Mesh(fg,new THREE.ShaderMaterial({uniforms:this.u,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,vertexShader:`uniform float uTh;uniform mat4 uB[20];varying vec3 vO;void main(){vO=position;gl_Position=projectionMatrix*modelViewMatrix*uB[0]*vec4(position.xy,.186+position.z*(.012+uTh*.17),1.);}`,
-   fragmentShader:`precision highp float;varying vec3 vO;uniform float uTh,uTime;${NOISE}void main(){float t=vO.z,n=vn(vec3(vO.xy*160.,t*7.-uTime*22.));gl_FragColor=vec4(mix(vec3(.9,1.5,1.7),vec3(.15,.42,.8),t)*(1.-t)*(1.-t)*(.35+n*.9)*(.25+uTh*1.1),1.);}`}));
-  this.flame.renderOrder=7;this.g=new THREE.Group();this.g.add(this.hull,this.flame);this.hull.frustumCulled=this.flame.frustumCulled=false;scene.add(this.g);
-  this.rs=1;this.cen=1;this.ch=0;this.th=0;this.off=new V3();this.lag=new V3();this.pq=new THREE.Quaternion();this.dq=new THREE.Quaternion();this.eu=new THREE.Euler();
-  this.mech=false;this.m=0;this.fly=0;this.hot=0;this.tgt=new V3(0,0,-1);this._t=new V3();this._q=new THREE.Quaternion()}
+  // 尾焰：每片記住自己從哪個噴口、往哪個方向噴；aJ 0 主噴口 1 機甲小腿噴口
+  const f={o:[],d:[],t:[],b:[],j:[]};for(const[x,y,z,dx,dy,dz,k,b,j]of[[0,.017,.186,0,0,1,1,20,0],[-.019,-.011,.186,0,0,1,1,21,0],[.019,-.011,.186,0,0,1,1,22,0],[0,-.0655,.026,0,-.94,.34,.62,17,1],[0,-.0655,.026,0,-.94,.34,.62,18,1]]){const D=new V3(dx,dy,dz),X=new V3(1,0,0),Y=new V3().crossVectors(D,X),c=new THREE.CylinderGeometry(.0125*k,.0008,1,14,10,true).toNonIndexed(),a=c.attributes.position;
+   for(let i=0;i<a.count;i++){const u=a.getX(i),v=a.getZ(i);f.o.push(x+X.x*u+Y.x*v,y+X.y*u+Y.y*v,z+X.z*u+Y.z*v);f.d.push(dx,dy,dz);f.t.push(.5-a.getY(i));f.b.push(b);f.j.push(j)}}
+  const fg=new THREE.BufferGeometry();for(const[n,k,w]of[['position','o',3],['aD','d',3],['aT','t',1],['aB','b',1],['aJ','j',1]])fg.setAttribute(n,new THREE.Float32BufferAttribute(f[k],w));
+  this.flame=new THREE.Mesh(fg,new THREE.ShaderMaterial({uniforms:this.u,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,vertexShader:`attribute vec3 aD;attribute float aT,aB,aJ;uniform float uTh,uFt;uniform mat4 uB[32];varying vec3 vO;varying float vT;void main(){vO=position;vT=aT;float h=mix(uTh,uFt,aJ);gl_Position=projectionMatrix*modelViewMatrix*uB[int(aB+.5)]*vec4(position+aD*aT*(.012+h*mix(.17,.12,aJ)),1.);if(h<.02&&aJ>.5)gl_Position=vec4(2.,2.,2.,1.);}`,
+   fragmentShader:`precision highp float;varying vec3 vO;varying float vT;uniform float uTh,uTime;${NOISE}void main(){float t=vT,n=vn(vec3(vO.xy*160.,t*7.-uTime*22.));gl_FragColor=vec4(mix(vec3(.9,1.5,1.7),vec3(.15,.42,.8),t)*(1.-t)*(1.-t)*(.35+n*.9)*(.25+uTh*1.1),1.);}`}));
+  this.flame.renderOrder=7;this.hull.material.transparent=true;this.hull.renderOrder=4.6; // 排在大氣之後畫，貼地飛時機體才不會被大氣染成半透明
+  this.g=new THREE.Group();this.g.add(this.hull,this.flame);this.hull.frustumCulled=this.flame.frustumCulled=false;scene.add(this.g);
+  this.rs=1;this.cen=1;this.ch=0;this.th=0;this.off=new V3();this.stun=0;this.pq=new THREE.Quaternion();this.dq=new THREE.Quaternion();this.eu=new THREE.Euler();
+  this.mech=false;this.m=0;this.fly=0;this.hot=0;this.tgt=new V3(0,0,-1);this._t=new V3();this._h=new V3();this._q=new THREE.Quaternion()}
  at(x,y,z){return new V3(x,y,z).applyMatrix4(this.g.matrixWorld)}           // 艦體座標 → 渲染座標
  bow(){return this.on(this.m>.5?3:0,this.m>.5?.0225:0,0,-.205)}             // 光束與彈體的起點：艦艏，機甲形態時是步槍口
  on(b,x,y,z){return new V3(x,y,z).applyMatrix4(mecha.M[b]).applyMatrix4(this.g.matrixWorld)}
- pod(s,k){return this.on(s>0?5:4,s*.093+k*.0068,-.002,.008)}
+ pod(s,k){motion.open(s);return this.on(s>0?5:4,s*.093+k*.0068,-.002,.008)}
  morph(on=!this.mech,now){if(on===this.mech&&!now)return;this.mech=on;store.s.mech=on?1:0;store.mark='';if(now){this.m=on?1:0;return}this.kick(.9);sfx.play('morph',{gain:.9,prio:true});buzz([14,60,18,90,30])}
- kick(k){this.ch=Math.max(this.ch,k)}
- update(rd,alt,thr,bank){ // alt：鏡頭離地高度（星球半徑）；同比縮放偏移與艦身 → 螢幕大小不變，低空也不會插進地表
-  const q=camera.quaternion,k=1-Math.exp(-rd*5);this.rs=alt==null?1:clamp(alt*.42,.1,1);this.ch*=Math.exp(-rd*4);this.th+=(thr-this.th)*(1-Math.exp(-rd*4));
-  this.dq.copy(this.pq).invert().multiply(q);this.pq.copy(q);const iv=rd>0?1/rd:0,yaw=clamp(this.dq.y*2*iv,-2.5,2.5),pit=clamp(this.dq.x*2*iv,-2.5,2.5);this.lag.x+=(yaw-this.lag.x)*k;this.lag.y+=(pit-this.lag.y)*k;this.lag.z+=((bank||0)-this.lag.z)*k;
-  this.m=clamp(this.m+(this.mech?1:-1)*rd/(CALM?.2:1.15),0,1);const e=sstep(.1,.95,this.m),spin=CALM?0:Math.sin(this.m*PI);const t=this.u.uTime.value+=rd,nar=camera.aspect<.8?.66:.84,s=this.rs*nar,c=this.cen+=((rig.mode==='orbit'||rig.mode==='dock'?1:0)-this.cen)*(1-Math.exp(-rd*2.2)),sx=c*.2*Math.min(1,camera.aspect/1.55),nx=input.touch?0:input.nx,ny=input.touch?0:input.ny;
-  const mx=c*(LOW.matches?.17:.27*Math.pow(Math.min(1,camera.aspect/1.55),1.7));this.fly+=(clamp(rig.mode==='orbit'?0:rig.mode==='warp'?1:.25+Math.abs(thr)*1.1,0,1)-this.fly)*(1-Math.exp(-rd*3));
-  this.off.set(lerp(sx,mx,e)+this.lag.x*.05+Math.sin(t*.7)*.0025,lerp(-.168-c*.012,lerp(-.135,-.10,this.fly),e)-this.lag.y*.035+Math.sin(t*1.1)*lerp(.002,.004,e)+spin*.045,-1.05-this.th*.05).multiplyScalar(this.rs);
-  this.g.position.copy(camera.position).add(this.off.applyQuaternion(q));this.g.quaternion.copy(q).multiply(this.dq.setFromEuler(this.eu.set(lerp(.05+c*.1+ny*.13,.03+ny*.05,e)-this.lag.y*.16,lerp(sx*1.9-nx*.2,.34+mx*.9-nx*.08,e)-this.lag.x*.2,(this.lag.x*.42+this.lag.z)*lerp(1,.6,e)-sx*.5*(1-e)+(this.mech?1:-1)*spin*.35,'YXZ')));
-  this.g.scale.setScalar(s*lerp(1,1.04,e));blade.dt=rd;blade.place(this,s);this.g.updateMatrixWorld(true);
+ kick(k){this.ch=Math.max(this.ch,k);if(this.m>.5)mecha.jolt(k)}
+ // alt：鏡頭離地高度（星球半徑）；同比縮放偏移與艦身 → 螢幕大小不變，低空也不會插進地表
+ update(rd,alt,thr,bank){const q=camera.quaternion,X=motion,W=X.w,R=rig;this.rs=alt==null?1:clamp(alt*.42,.034,1);this.ch*=Math.exp(-rd*4);this.th+=(thr*(1-W.brake)*(1-W.stun*.8)-this.th)*(1-Math.exp(-rd*(thr>this.th?7:4)));
+  this.dq.copy(this.pq).invert().multiply(q);this.pq.copy(q);const iv=rd>0?1/rd:0,sg=this.dq.w<0?-1:1,yaw=clamp(this.dq.y*2*sg*iv,-2.5,2.5),pit=clamp(this.dq.x*2*sg*iv,-2.5,2.5),fl=R.mode==='flight'||R.mode==='warp';
+  X.update(rd,{yaw,pit,roll:bank||0,steer:R.mode==='flight'?clamp(R.cy*.62,-1,1):clamp(yaw*.42,-.9,.9),nf:fl?R.nf||0:0,ns:fl?R.ns||0:R.os||0});
+  this.m=clamp(this.m+(this.mech?1:-1)*rd/(CALM?.2:1.15),0,1);const e=sstep(.1,.95,this.m),spin=CALM?0:Math.sin(this.m*PI),t=this.u.uTime.value+=rd,nar=camera.aspect<.8?.66:.84,s=this.rs*nar,c=this.cen+=((R.mode==='orbit'||R.mode==='dock'?1:0)-this.cen)*(1-Math.exp(-rd*2.2)),sx=c*.2*Math.min(1,camera.aspect/1.55),nx=input.touch?0:input.nx,ny=input.touch?0:input.ny;
+  const mx=c*(LOW.matches?.17:.27*Math.pow(Math.min(1,camera.aspect/1.55),1.7)),I=1-c*.55;this.fly+=(clamp(R.mode==='orbit'?0:R.mode==='warp'?1:.25+Math.abs(thr)*1.1,0,1)-this.fly)*(1-Math.exp(-rd*3));
+  // 位置：轉彎時被甩向外側、加速時往前衝、煞車時往後靠；躍遷途中跟著搖桿在航道裡游移
+  const y=X.yaw.x,p=X.pit.x,u=clamp(X.surge.x,-1.5,1.5),v=clamp(X.side.x,-1.5,1.5),wx=R.wx||0,wy=R.wy||0,nw=Math.min(1,camera.aspect/1.2);
+  this.off.set(lerp(sx,mx,e)+(y*.075+v*.09+wx*.24)*nw+Math.sin(t*.7)*.0025,lerp(-.168-c*.012,lerp(-.135,-.215,this.fly),e)-p*.045+wy*.17-W.coil*.045+W.turn*.05+Math.sin(t*1.1)*lerp(.002,.004,e)+spin*.045,-1.05-this.th*.05-u*.055*I-W.dash*.05+W.coil*.12).multiplyScalar(this.rs);
+  this.g.position.copy(camera.position).add(this.off.applyQuaternion(q));
+  // 姿態：傾身（lean）比實際轉向（yaw）早到；側閃的桶滾、躍遷掉頭與失控的翻滾疊在最外層
+  const sh=X.shake.x,st=W.stun,rol=(y*.24+X.lean.x*.46-v*.30)*lerp(1,.62,e)-sx*.5*(1-e)+(this.mech?1:-1)*spin*.35+X.roll*(1-e)*(1-cockpit.k)+(R.wr||0)+sh*.25+st*Math.sin(t*3.1)*.7;
+  this.g.quaternion.copy(q).multiply(this.dq.setFromEuler(this.eu.set(lerp(.05+c*.1+ny*.13*c,.03+ny*.05,e)-p*.20+wy*.22-u*.10*(1-e)+st*Math.sin(t*2.3)*.5,lerp(sx*1.9-nx*.2,.34*c+mx*.9-nx*.08,e)-y*.24-wx*.30+X.flip*PI*(1-e)*(1-cockpit.k)+st*Math.sin(t*1.7+1)*.6,rol,'YXZ')));
+  let S=s*lerp(1,lerp(1.04,.84,this.fly),e);this.rd=rd;cockpit.update(rd);
+  // 第一人稱：把機體往鏡頭拉，直到眼睛的位置和鏡頭重合；靠近時藏起外殼，改由座艙那一層畫
+  if(cockpit.k>0){const f=sstep(0,.7,cockpit.k);S=lerp(S,this.rs,f);this.g.quaternion.slerp(q,f*.72);const E=this._h.copy(cockpit.at()).multiplyScalar(S).applyQuaternion(this.g.quaternion);this.g.position.lerp(E.negate().add(camera.position),f);this.hull.visible=this.flame.visible=cockpit.k<.62}
+  this.g.scale.setScalar(S);blade.dt=rd;blade.place(this,s);this.g.updateMatrixWorld(true);
   // 舉槍：開火中與開火後兩秒都對準目標
-  this.hot=input.down||this.ch>.25?2:Math.max(0,this.hot-rd);if(this.m>0){let h=null;if(rig.mode==='orbit'){const[x,y]=aimAt();h=pick(x,y)}if(h)this._t.copy(h);else this._t.set(0,0,-6).applyQuaternion(q).add(camera.position);this._t.sub(this.on(12,0,0,0)).applyQuaternion(this._q.copy(this.g.quaternion).invert()).normalize();this.tgt.lerp(this._t,1-Math.exp(-rd*14)).normalize()}
-  mecha.pose(rd,{m:this.m,fly:Math.max(this.fly,blade.rush),t,tgt:this.tgt,aim:this.hot>0?1:0,kick:Math.max(this.ch,laser.pow*.3),cut:blade.cut});this.u.uEdge.value=mecha.edge;
-  this.u.uCh.value=Math.max(this.ch,laser.pow);this.u.uTh.value=this.th}
+  this.hot=input.down||this.ch>.25?2:Math.max(0,this.hot-rd);if(this.m>0){let h=null;if(rig.mode==='orbit'||rig.mode==='flight'){const[x,y]=aimAt();h=hitAt(x,y);if(!h){const r=ray(x,y);h=this._h.copy(r.o).addScaledVector(r.d,6)}}if(h)this._t.copy(h);else this._t.set(0,0,-6).applyQuaternion(q).add(camera.position);this._t.sub(this.on(12,0,0,0)).applyQuaternion(this._q.copy(this.g.quaternion).invert()).normalize();this.tgt.lerp(this._t,1-Math.exp(-rd*14)).normalize()}
+  mecha.pose(rd,{eye:cockpit.k,m:this.m,fly:Math.max(this.fly,blade.rush),t,tgt:this.tgt,aim:this.hot>0?1:0,kick:Math.max(this.ch,laser.pow*.3),cut:blade.cut});this.u.uEdge.value=mecha.edge;
+  this.u.uCh.value=Math.max(this.ch,laser.pow);this.u.uTh.value=this.th*(1+W.dash*.5);this.u.uFt.value=this.m>=1?Math.max(this.th*.8*this.fly,W.dash*1.2,W.turn*1.1,W.dodge*.8,W.coil*.3):0}
 };
 // 地平線淨空：直線會穿過星球時，求出把軌跡抬離地表所需的二次貝茲控制點
-function arc(A,B,up=0){const d=B.clone().sub(A),L=d.lengthSq()||1,t=clamp(-A.dot(d)/L,.05,.95),c=A.clone().addScaledVector(d,t),r=c.length(),M=A.clone().add(B).multiplyScalar(.5);if(r<1.02+up)M.addScaledVector(r>1e-3?c.divideScalar(r):A.clone().normalize(),Math.min((1.02+up-r)/(2*t*(1-t)),1.5));return M}
+function arc(A,B,up=0){const d=B.clone().sub(A),L=d.lengthSq()||1,t=clamp(-A.dot(d)/L,.05,.95),c=A.clone().addScaledVector(d,t),r=c.length(),M=A.clone().add(B).multiplyScalar(.5),lo=Math.min(1,(A.length()-1)/.7);up=lo<1?up*lo+.02*(lo*Math.min(1,(1-t)*2)-1):up;if(r<1.02+up)M.addScaledVector(r>1e-3?c.divideScalar(r):A.clone().normalize(),Math.min((1.02+up-r)/(2*t*(1-t)),1.5));return M}
 const bez=(o,A,M,B,s)=>{const a=1-s;return o.copy(A).multiplyScalar(a*a).addScaledVector(M,2*a*s).addScaledVector(B,s*s)};
 
 /* 1 號：主砲光束，由艦艏射出；目標在地平線附近時自動繞開地表 */
@@ -63,18 +75,18 @@ beam.frustumCulled=false;beam.renderOrder=7;beam.visible=false;scene.add(beam);r
 const beam=mkBeam(),beamOut=mkBeam(),beamIce=mkBeam();beamIce.material.uniforms.cA.value.set(.8,1,1.1);beamIce.material.uniforms.cB.value.set(.12,.62,1.1);
 const laser={beam,arc,bez,on:false,pow:0,last:null,held:0,drill:0,core:null,bore:null,sx:0,sy:0,snd:null,end:new V3(),
  update(dt,rd){
-  const want=input.down&&game.weapon===0&&!blade.act&&['play','dead','void'].includes(game.mode)&&rig.mode!=='warp'&&game.time>0;
+  const want=input.down&&game.weapon===0&&!blade.act&&['play','dead','void'].includes(game.mode)&&rig.mode!=='warp'&&!ship.stun&&game.time>0;
   if(want&&!this.on){store.shot('laser');this.on=true;this.last=null;this.held=0;this.snd=sfx.play('laser',{loop:true,gain:.62})}
   if(!want&&this.on){this.on=false;this.last=null;this.snd?.stop(.18);this.snd=null}
   if(!this.on){this.drill=0;this.core=this.bore=null}
   this.pow=clamp(this.pow+(this.on?rd*9:-rd*5),0,1);beam.visible=this.pow>0;beamOut.visible=false;const L=U.uLB.value[0];if(!this.pow){L.set(0,0,0);return}
-  let hit=this.on&&game.mode==='play'?pick(input.x,input.y):null;
+  let hit=this.on&&game.mode==='play'?hitAt(input.x,input.y):null;
   // 停在同一點：光束鎖定鑽點、逐漸聚焦，鑽穿地核後從背面射出；移開就重新開始
   if(hit&&dt>0){const w=this.core&&toWorld(this.core),still=w&&Math.hypot(input.x-this.sx,input.y-this.sy)<(this.drill>.25?26:8)&&w.dot(camera.position)>1.02;if(still)this.drill+=dt;else{this.core=toLocal(hit);this.drill=0;this.bore=null;this.sx=input.x;this.sy=input.y}if(this.drill>.25)hit=toWorld(this.core)}
   const T=4.2*Math.sqrt(game.planet?.tough||1)/TUNE.drill,foc=hit?sstep(.25,T*.85,this.drill):0,A=ship.bow(),B=beam.material.uniforms,cam=camera.position;
   if(this.on){if(hit)this.end.copy(hit);else{const r=ray(input.x,input.y);this.end.copy(r.o).addScaledVector(r.d,Math.max(cam.length()*1.6,60))}}
   B.A.value.copy(A);B.B.value.copy(this.end);B.M.value.copy(hit?arc(A,this.end):A.clone().add(this.end).multiplyScalar(.5));B.cA.value.set(1,lerp(.86,1,foc),lerp(.6,1.15,foc));B.cB.value.set(1,lerp(.36,.62,foc),lerp(.06,.3,foc));this.snd?.set?.(1+foc*.9);
-  B.uP.value=this.pow*(1+foc*1.3)*(.88+.12*Math.sin(game.t*70));B.uW.value=this.pow*lerp(1,.45,foc)*(hit?.085/Math.max(.4,cam.distanceTo(hit)):.022);
+  B.uP.value=this.pow*(1+foc*1.3)*(.88+.12*Math.sin(game.t*70));const near=lerp(.16,1,sstep(.04,.8,ship.rs));B.uW.value=this.pow*lerp(1,.45,foc)*(hit?.085*near/Math.max(.4*near,cam.distanceTo(hit)):.022);
   parts.emit(K.GLOW,A.x,A.y,A.z,0,0,0,.05,rnd(.05,.065)*ship.rs,2.2,1,.28);
   if(!hit||dt<=0){L.set(0,0,0);this.last=null;return}
   const n=toLocal(hit),base={r:.0255*TUNE.crater,depth:.15,heat:1,jag:.42,dark:2.1};let R={area:0,deep:0,kill:0};const add=q=>{R.area+=q.area;R.deep+=q.deep;R.kill+=q.kill};

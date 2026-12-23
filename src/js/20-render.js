@@ -30,7 +30,7 @@ const post=new class{
  }
  size(w,h){this.rt.setSize(w,h);this.mips.forEach((m,i)=>m.setSize(Math.max(2,w>>i+1),Math.max(2,h>>i+1)));this.comp.uniforms.uAsp.value=w/h;this.comp.uniforms.uPx.value.set(1/w,1/h)}
  render(scene,cam){
-  renderer.setRenderTarget(this.rt);renderer.clear();renderer.render(scene,cam);
+  renderer.setRenderTarget(this.rt);renderer.clear();renderer.render(scene,cam);if(cockpit.k>0)cockpit.draw(cam); // 座艙疊在世界前面
   let src=this.rt;const D=this.down.uniforms,U=this.up.uniforms;
   this.mips.forEach((m,i)=>{D.t.value=src.texture;D.px.value.set(1/src.width,1/src.height);D.th.value=i?0:.95;blit(this.down,m);src=m});
   for(let i=this.mips.length-1;i>0;i--){const s=this.mips[i];U.t.value=s.texture;U.px.value.set(1/s.width,1/s.height);U.k.value=.82;blit(this.up,this.mips[i-1])}
