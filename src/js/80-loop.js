@@ -1,11 +1,11 @@
 /* ───────────── 尺寸、畫質自適應、主迴圈 ───────────── */
-let scale=1,fitD=3.4;const forced={high:1,low:.5}[Q.get('q')];if(forced)scale=forced;
+let scale=GFX.scale,fitD=3.4;const forced=gfxPref!=='auto';
 function resize(refit){const w=innerWidth,h=innerHeight,pr=Math.min(devicePixelRatio||1,1.75)*scale;renderer.setPixelRatio(pr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
  const s=renderer.getDrawingBufferSize(new THREE.Vector2());post.size(s.x,s.y);
  const t=Math.tan(FOV*PI/360)*Math.min(1,camera.aspect),old=fitD;fitD=Math.sqrt(1+1/Math.pow(.86*t,2));if(refit&&rig.mode==='orbit')camera.position.setLength(camera.position.length()*fitD/old)}
 addEventListener('resize',()=>{resize(true);map.draw()});
 const perf={t:0,n:0,cpu:0,fps:60,wait:0,tick(rd,cpu){this.t+=rd;this.n++;this.cpu+=cpu;if(this.t<1)return;this.fps=this.n/this.t;this.ms=this.cpu/this.n;this.t=this.n=this.cpu=0;
- if(forced||document.hidden||--this.wait>0)return;if(this.fps<48&&scale>.45){scale*=.82;resize();this.wait=2}else if(this.fps>58.5&&scale<1&&!this.locked){scale=Math.min(1,scale*1.12);resize();this.wait=5;if(++this.ups>4)this.locked=true}},ups:0};
+ if(forced||document.hidden||--this.wait>0)return;if(this.fps<48&&scale>.45){scale*=.82;resize();this.wait=2}else if(this.fps>58.5&&scale<GFX.scale&&!this.locked){scale=Math.min(GFX.scale,scale*1.12);resize();this.wait=5;if(++this.ups>4)this.locked=true}},ups:0};
 
 let last=performance.now(),clock=0;
 function advance(rd){
@@ -21,6 +21,6 @@ U.uTime.value=game.t;clock+=rd;ruin.update(dt,rd);univ.update(dt,rd);
 }
 function frame(now){requestAnimationFrame(frame);const c0=performance.now(),raw=(now-last)/1000,rd=clamp(raw,0,.05);last=now;if(!WORLDKILN.hold)advance(rd);
  shakeCam.copy(camera);const a=fx.shake*fx.shake*(CALM?.008:.034)*TUNE.shake,t=clock*38;if(a>1e-5){shakeCam.translateX(a*(Math.sin(t*1.1)+Math.sin(t*2.3+1)*.6));shakeCam.translateY(a*(Math.sin(t*1.3+2)+Math.sin(t*2.9)*.6));shakeCam.rotateZ(a*.35*Math.sin(t*.9+4))}shakeCam.updateMatrixWorld();
- const C=post.comp.uniforms;C.uFlash.value.copy(fx.flash);C.uCA.value=fx.ca;C.uTime.value=clock%10;C.uBloom.value=.55*TUNE.bloom;C.uExpo.value=TUNE.expo;
+ const C=post.comp.uniforms;C.uFlash.value.copy(fx.flash);C.uCA.value=fx.ca;C.uTime.value=clock%10;C.uBloom.value=.55*TUNE.bloom;C.uExpo.value=TUNE.expo;C.uSharp.value=lerp(.55,.16,sstep(.5,1,scale));{const L=univ.focus?LOOKS[univ.focus.type]:NOLOOK,g=C.uGrade.value,k=.06;g.x+=(L.con-g.x)*k;g.y+=(L.sat-g.y)*k}
  hud.tick(rd);post.render(scene,shakeCam);perf.tick(raw,performance.now()-c0);bench.tick(raw*1000,performance.now()-c0)}
 

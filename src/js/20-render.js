@@ -13,10 +13,11 @@ function bake(rt,p,k,s=0,n=1){const u=bakeMat.uniforms;u.uType.value=p.type;u.uP
 const mapRT=(w,h,mip=true)=>new THREE.WebGLRenderTarget(w,h,{depthBuffer:false,generateMipmaps:mip,minFilter:mip?THREE.LinearMipmapLinearFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,anisotropy:8});
 
 
+const NOLOOK={con:1.04,sat:1.06};
 const post=new class{
  constructor(){
   const hf={type:THREE.HalfFloatType,depthBuffer:false};
-  this.rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:Q.get('q')==='low'?0:4});
+  this.rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:GFX.msaa});
   this.mips=[0,1,2,3,4,5].map(()=>new THREE.WebGLRenderTarget(4,4,hf));
   this.down=pass(`precision highp float;varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float th;
    void main(){vec3 c=texture2D(t,vUv).rgb*4.;c+=texture2D(t,vUv+px).rgb+texture2D(t,vUv-px).rgb+texture2D(t,vUv+vec2(px.x,-px.y)).rgb+texture2D(t,vUv+vec2(-px.x,px.y)).rgb;c/=8.;
@@ -25,9 +26,9 @@ const post=new class{
    void main(){vec3 c=texture2D(t,vUv).rgb*4.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){if(i==0&&j==0)continue;c+=texture2D(t,vUv+vec2(i,j)*px).rgb*(i==0||j==0?2.:1.);}gl_FragColor=vec4(c/16.*k,1.);}`,
    {t:{value:null},px:{value:new THREE.Vector2()},k:{value:1}},{blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,transparent:true});
   this.comp=pass(`/*@glsl post-final.frag*/`,
-   {t:{value:null},b:{value:null},uBloom:{value:.55},uExpo:{value:1},uCA:{value:0},uAsp:{value:1},uTime:{value:0},uDim:{value:1},uFlash:{value:new V3()},uLens:{value:[0,1,2].map(()=>new THREE.Vector4(0,0,1,0))},uPinch:{value:new THREE.Vector4(0,0,1,0)}});
+   {t:{value:null},b:{value:null},uBloom:{value:.55},uSharp:{value:.2},uGrade:{value:new THREE.Vector2(1,1)},uPx:{value:new THREE.Vector2()},uExpo:{value:1},uCA:{value:0},uAsp:{value:1},uTime:{value:0},uDim:{value:1},uFlash:{value:new V3()},uLens:{value:[0,1,2].map(()=>new THREE.Vector4(0,0,1,0))},uPinch:{value:new THREE.Vector4(0,0,1,0)}});
  }
- size(w,h){this.rt.setSize(w,h);this.mips.forEach((m,i)=>m.setSize(Math.max(2,w>>i+1),Math.max(2,h>>i+1)));this.comp.uniforms.uAsp.value=w/h}
+ size(w,h){this.rt.setSize(w,h);this.mips.forEach((m,i)=>m.setSize(Math.max(2,w>>i+1),Math.max(2,h>>i+1)));this.comp.uniforms.uAsp.value=w/h;this.comp.uniforms.uPx.value.set(1/w,1/h)}
  render(scene,cam){
   renderer.setRenderTarget(this.rt);renderer.clear();renderer.render(scene,cam);
   let src=this.rt;const D=this.down.uniforms,U=this.up.uniforms;

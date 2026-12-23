@@ -4556,7 +4556,16 @@ const KNOBS=[['手感','crater','坑洞大小',1,.3,3],['手感','damage','傷�
  ['航行','fly','飛行速度',1,.2,5],['航行','warp','躍遷速度',1,.5,3],['聲音','vol','音效音量',1,0,2]];
 const TUNE=Object.fromEntries(KNOBS.map(k=>[k[1],k[3]]));
 try{const s=JSON.parse(localStorage.getItem('worldkiln.tune')||'{}');for(const k of KNOBS)if(Number.isFinite(s[k[1]]))TUNE[k[1]]=Math.min(k[5],Math.max(k[4],s[k[1]]))}catch{}
+/* 畫質分級：scale 解析度、msaa 抗鋸齒、sky 天空貼圖寬、steps 黑洞光線步數、air 大氣取樣數、detail 近看地表細節。
+   auto＝桌機用 high、手機用 mid，並依流暢度自動調整解析度；網址 ?q=low|mid|high 優先。 */
+const QUALITY={low:{name:'省電',scale:.5,msaa:0,sky:512,steps:64,air:6,detail:0},mid:{name:'標準',scale:.8,msaa:2,sky:1024,steps:80,air:8,detail:.7},high:{name:'精緻',scale:1,msaa:4,sky:1024,steps:110,air:12,detail:1}};
 const Q=new URLSearchParams(location.search), CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const gfxPref=(()=>{try{return QUALITY[Q.get('q')]?Q.get('q'):localStorage.getItem('worldkiln.gfx')||'auto'}catch{return QUALITY[Q.get('q')]?Q.get('q'):'auto'}})();
+const GFX=QUALITY[gfxPref]||(matchMedia('(pointer:coarse)').matches?QUALITY.mid:QUALITY.high);
+
+/* 星球外觀配方，索引＝星球型態（類地、熔岩、冰封、荒岩、氣態）。
+   air 大氣濃度、gain 地表亮度、gam 地表對比、det 近看細節強度、con 畫面對比、sat 畫面飽和度 */
+const LOOKS=[{air:1,gain:1,gam:1,det:1,con:1.03,sat:1.08},{air:.75,gain:1,gam:1.1,det:1.1,con:1.06,sat:1.05},{air:.6,gain:.82,gam:1.15,det:.9,con:1.05,sat:1.05},{air:.02,gain:.92,gam:1.12,det:1.3,con:1.1,sat:1},{air:.5,gain:.74,gam:1.6,det:1,con:1.04,sat:1.12}];
 
 /* ───────────── GLSL 共用 ───────────── */
 const NOISE=`
@@ -4647,10 +4656,11 @@ function bake(rt,p,k,s=0,n=1){const u=bakeMat.uniforms;u.uType.value=p.type;u.uP
 const mapRT=(w,h,mip=true)=>new THREE.WebGLRenderTarget(w,h,{depthBuffer:false,generateMipmaps:mip,minFilter:mip?THREE.LinearMipmapLinearFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,anisotropy:8});
 
 
+const NOLOOK={con:1.04,sat:1.06};
 const post=new class{
  constructor(){
   const hf={type:THREE.HalfFloatType,depthBuffer:false};
-  this.rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:Q.get('q')==='low'?0:4});
+  this.rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:GFX.msaa});
   this.mips=[0,1,2,3,4,5].map(()=>new THREE.WebGLRenderTarget(4,4,hf));
   this.down=pass(`precision highp float;varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float th;
    void main(){vec3 c=texture2D(t,vUv).rgb*4.;c+=texture2D(t,vUv+px).rgb+texture2D(t,vUv-px).rgb+texture2D(t,vUv+vec2(px.x,-px.y)).rgb+texture2D(t,vUv+vec2(-px.x,px.y)).rgb;c/=8.;
@@ -4658,18 +4668,21 @@ const post=new class{
   this.up=pass(`precision highp float;varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float k;
    void main(){vec3 c=texture2D(t,vUv).rgb*4.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){if(i==0&&j==0)continue;c+=texture2D(t,vUv+vec2(i,j)*px).rgb*(i==0||j==0?2.:1.);}gl_FragColor=vec4(c/16.*k,1.);}`,
    {t:{value:null},px:{value:new THREE.Vector2()},k:{value:1}},{blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,transparent:true});
-  this.comp=pass(`precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloom,uExpo,uCA,uAsp,uTime,uDim;uniform vec3 uFlash;uniform vec4 uLens[3],uPinch;
+  this.comp=pass(`precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloom,uExpo,uCA,uAsp,uTime,uDim;uniform float uSharp;uniform vec2 uGrade,uPx;uniform vec3 uFlash;uniform vec4 uLens[3],uPinch;
    vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
    void main(){vec2 uv=vUv;vec2 A=vec2(uAsp,1.);float core=1.;
     for(int i=0;i<3;i++){vec4 L=uLens[i];if(L.w<=0.)continue;vec2 d=(uv-L.xy)*A;float r=length(d)/L.z;core*=mix(1.,smoothstep(.7,1.5,r),L.w);
       float k=smoothstep(.9,1.7,r)*exp(-r*.42)*L.w;float a=k*1.1;vec2 q=d*(1.-k*.85);q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;uv=L.xy+q/A;}
     if(uPinch.w!=0.){vec2 d=(uv-uPinch.xy)*A;float r=length(d)/uPinch.z;uv+=d/A*uPinch.w*exp(-r*r);}
-    vec2 o=(uv-.5)*uCA;vec3 c=vec3(texture2D(t,uv+o).r,texture2D(t,uv).g,texture2D(t,uv-o).b)+texture2D(b,uv).rgb*uBloom*core;
+    vec2 o=(uv-.5)*uCA;vec3 c=vec3(texture2D(t,uv+o).r,texture2D(t,uv).g,texture2D(t,uv-o).b);
+    // 銳化：與四鄰平均比較，壓縮高光避免白邊
+    vec3 nb=texture2D(t,uv+vec2(uPx.x,0.)).rgb+texture2D(t,uv-vec2(uPx.x,0.)).rgb+texture2D(t,uv+vec2(0.,uPx.y)).rgb+texture2D(t,uv-vec2(0.,uPx.y)).rgb;nb*=.25;c=max(c+clamp((c-nb)/(1.+nb),-.25,.25)*uSharp*(1.+c),0.);c+=texture2D(b,uv).rgb*uBloom*core;
     c=c*uExpo*uDim+uFlash;c=aces(c*.92);vec2 v=vUv-.5;c*=1.-dot(v,v)*.55;c=pow(c,vec3(1./2.2));
+    c=clamp((c-.42)*uGrade.x+.42,0.,1.);c=clamp(mix(vec3(dot(c,vec3(.3,.59,.11))),c,uGrade.y),0.,1.);
     c+=(fract(sin(dot(gl_FragCoord.xy+uTime,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;gl_FragColor=vec4(c,1.);}`,
-   {t:{value:null},b:{value:null},uBloom:{value:.55},uExpo:{value:1},uCA:{value:0},uAsp:{value:1},uTime:{value:0},uDim:{value:1},uFlash:{value:new V3()},uLens:{value:[0,1,2].map(()=>new THREE.Vector4(0,0,1,0))},uPinch:{value:new THREE.Vector4(0,0,1,0)}});
+   {t:{value:null},b:{value:null},uBloom:{value:.55},uSharp:{value:.2},uGrade:{value:new THREE.Vector2(1,1)},uPx:{value:new THREE.Vector2()},uExpo:{value:1},uCA:{value:0},uAsp:{value:1},uTime:{value:0},uDim:{value:1},uFlash:{value:new V3()},uLens:{value:[0,1,2].map(()=>new THREE.Vector4(0,0,1,0))},uPinch:{value:new THREE.Vector4(0,0,1,0)}});
  }
- size(w,h){this.rt.setSize(w,h);this.mips.forEach((m,i)=>m.setSize(Math.max(2,w>>i+1),Math.max(2,h>>i+1)));this.comp.uniforms.uAsp.value=w/h}
+ size(w,h){this.rt.setSize(w,h);this.mips.forEach((m,i)=>m.setSize(Math.max(2,w>>i+1),Math.max(2,h>>i+1)));this.comp.uniforms.uAsp.value=w/h;this.comp.uniforms.uPx.value.set(1/w,1/h)}
  render(scene,cam){
   renderer.setRenderTarget(this.rt);renderer.clear();renderer.render(scene,cam);
   let src=this.rt;const D=this.down.uniforms,U=this.up.uniforms;
@@ -4749,8 +4762,8 @@ const texA=mapRT(2048,1024),texB=mapRT(2048,1024),texC=mapRT(2048,1024);
 const scars=new ScarField();
 const U={tA:{value:texA.texture},tB:{value:texB.texture},tC:{value:texC.texture},tD:{value:scars.scar.t},tH:{value:scars.heat.t},
  uSun:{value:SUN.clone()},uCam:{value:new V3()},uAtm:{value:new V3()},uCity:{value:new V3()},uTime:{value:0},uCloudRot:{value:0},uFrac:{value:0},uCrit:{value:0},uHeal:{value:2},uLava:{value:0},uCloud:{value:1},uIce:{value:0},
- uWA:{value:vec4s(NW)},uWB:{value:vec4s(NW)},uLA:{value:vec4s(NL)},uLB:{value:Array.from({length:NL},()=>new V3())},uBH:{value:vec4s(3)},uBore:{value:vec4s(8)},uBoreD:{value:Array.from({length:8},()=>new THREE.Vector2())},uFz:{value:vec4s(6)},uSunC:{value:new V3(1,1,1)}};
-const UNI=`uniform sampler2D tA,tB,tC,tD,tH;uniform vec3 uSun,uCam,uAtm,uCity,uSunC;uniform float uTime,uCloudRot,uFrac,uCrit,uHeal,uLava,uCloud,uIce;
+ uWA:{value:vec4s(NW)},uWB:{value:vec4s(NW)},uLA:{value:vec4s(NL)},uLB:{value:Array.from({length:NL},()=>new V3())},uBH:{value:vec4s(3)},uBore:{value:vec4s(8)},uBoreD:{value:Array.from({length:8},()=>new THREE.Vector2())},uFz:{value:vec4s(6)},uSunC:{value:new V3(1,1,1)},uAir:{value:1},uLook:{value:new THREE.Vector4(1,1,1,0)}};
+const UNI=`uniform sampler2D tA,tB,tC,tD,tH;uniform vec3 uSun,uCam,uAtm,uCity,uSunC;uniform float uTime,uCloudRot,uFrac,uCrit,uHeal,uLava,uCloud,uIce,uAir;uniform vec4 uLook;
 uniform vec4 uWA[${NW}],uWB[${NW}],uLA[${NL}],uBH[3],uBore[8],uFz[6];uniform vec2 uBoreD[8];uniform vec3 uLB[${NL}];`;
 // 每顆星球的貫穿孔與冰霜（存在 planet.st，離開再回來仍在）
 const surf={bores:[],frost:[],
@@ -4766,6 +4779,9 @@ void main(){vUv=uv;vec3 p=normalize(position);float g=texture2D(tD,uv).g;if(p.y>
  vec3 q=p*r;for(int i=0;i<3;i++){if(uBH[i].w<=0.)continue;vec3 d=uBH[i].xyz-q;float l=length(d);q+=d/l*uBH[i].w*.075*exp(-l*l*9.);}
  vP=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
 fragmentShader:`precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;${NOISE}${RAMP}
+// 近看細節的高度場：依星球型態換一種質地
+float dh(vec3 p,float water){float k=uLook.w;if(k<.5)return mix(fbm(p*230.,3)*.0015,fbm(p*vec3(420.)+vec3(uTime*.5,0.,-uTime*.4),2)*.0005,water);
+ if(k<1.5)return rdg(p*170.,3)*.0026;if(k<2.5)return fbm(p*190.,3)*.0008+rdg(p*52.,2)*.0014;if(k<3.5)return fbm(p*260.,3)*.0009*(.4+1.2*vn(p*11.))-smoothstep(.70,.9,vn(p*78.))*.0016;return 0.;}
 float hh(vec2 u){return texture2D(tA,u).a*.034-texture2D(tD,u).g*.055;}
 void main(){
  vec3 p=normalize(vP);float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);
@@ -4779,18 +4795,20 @@ void main(){
   rim=max(rim,smoothstep(R*2.1,R,rr)*(.35+.65*uBoreD[i].y));}
  float fz=0.;for(int i=0;i<6;i++){vec4 o=uFz[i];if(o.w<=0.)continue;float x=acos(clamp(dot(p,o.xyz),-1.,1.))+(vn(p*13.)-.5)*.13+(n1-.5)*.035;fz=max(fz,smoothstep(o.w,o.w-.07,x));}if(p.y>uHeal)fz=0.;
  vec2 uv=vUv,du=uv+(vec2(n1,n2)-.5)*vec2(.0021/s,.0042);
+ if(uLook.w>3.5){vec3 q=p*vec3(5.,16.,5.);uv.x+=(vn(q+vec3(uTime*.05,0.,0.))-.5)*.012+(vn(q*3.1-vec3(uTime*.09,0.,0.))-.5)*.004;uv.y+=(vn(q*1.7+vec3(0.,uTime*.04,9.))-.5)*.003;} // 氣態星：雲帶緩緩流動
  vec4 a=texture2D(tA,uv),b=texture2D(tB,uv);vec3 d=texture2D(tD,du).rgb;vec2 ht=texture2D(tH,du).rg;
  float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);d*=keep;ht*=keep;
  float dl=.0032,h0=hh(uv);vec2 g=vec2(hh(uv+vec2(dl/(6.2831853*s),0.))-h0,hh(uv+vec2(0.,dl/3.14159265))-h0)/dl;
  g+=(vec2(n3,vn(p*150.+7.))-.5)*(.10+.5*d.r)*(1.-b.g*(1.-d.r)*(1.-uLava));
+ float nr=uLook.z*smoothstep(2.7,1.5,length(uCam)),dv=0.;if(nr>.01){float e=.0016,w=b.g*(1.-uLava)*(1.-smoothstep(.1,.5,d.r)),k0=dh(p,w);dv=k0;g+=vec2(dh(p+E*e,w)-k0,dh(p+No*e,w)-k0)/e*nr;}
  vec3 N=normalize(p-E*g.x*1.25-No*g.y*1.25),V=normalize(uCam-vP);
  float ck=b.a,water=b.g*(1.-uLava)*(1.-smoothstep(.1,.5,d.r));
- vec3 al=a.rgb*a.rgb*(.86+.28*n3);
+ vec3 al=a.rgb*a.rgb*(.86+.28*n3);al=pow(al,vec3(uLook.y))*uLook.x;if(nr>.01)al*=1.+nr*((fbm(p*420.,3)-.5)*.9+(dv*400.-.42)*.35)*(1.-water*.85);
  vec3 ash=mix(vec3(.013,.011,.012),vec3(.052,.044,.041),n1*n3*1.5+smoothstep(.75,.35,d.r)*.35);
  al=mix(al,ash,smoothstep(.04,.62,d.r));al*=1.-uFrac*.35;
  fz*=(1.-smoothstep(.04,.3,ht.r))*(1.-.75*smoothstep(.2,.8,d.r));water*=1.-fz;float vein=1.-smoothstep(0.,.045,abs(vn(p*17.)-.5));al=mix(al,mix(vec3(.50,.70,.86),vec3(.86,.94,1.),n1*.6+n3*.5)*(1.-.45*vein),fz*.94);
  float sd=dot(p,uSun),nd=max(dot(N,uSun),0.)*smoothstep(-.06,.16,sd);
- float sh=1.-.62*texture2D(tC,uv+vec2(uCloudRot+.004,.003)).r*uCloud;
+ vec2 so=vec2(dot(uSun,E)/(6.2831853*s),dot(uSun,No)/3.14159265)*.0135/max(sd,.18);float sh=1.-.72*texture2D(tC,vUv+so+vec2(uCloudRot,0.)).r*uCloud; // 雲影沿太陽方向偏移
  vec3 sunc=mix(vec3(1.5,.55,.2),vec3(1.55,1.45,1.32),smoothstep(-.02,.35,sd))*uSunC;
  vec3 c=al*(sunc*nd*sh*1.9+vec3(.010,.014,.022));
  vec3 H=normalize(uSun+V);float sp=pow(max(dot(normalize(p+(N-p)*.35),H),0.),210.);c+=sunc*sp*water*sh*.8*(.6+.8*n3)*smoothstep(-.02,.2,sd);
@@ -4813,8 +4831,6 @@ void main(){
   e+=w.rgb*(exp(-x*x*3.)+(x<0.?.28*exp(x*.55):0.))*(.55+.9*n1*n1);}
  for(int i=0;i<${NL};i++){vec3 L=uLA[i].xyz-vP;float q=dot(L,L);if(uLB[i].r+uLB[i].b<=0.)continue;c+=(al+.02)*uLB[i]*max(dot(N,L/sqrt(q)),0.)/(1.+q*uLA[i].w);}
  c+=e;
- float fr=pow(1.-max(dot(p,V),0.),2.7),day=smoothstep(-.22,.5,sd);
- vec3 at=mix(uAtm*vec3(1.,.42,.22)+vec3(.12,.03,0.),uAtm,smoothstep(-.05,.35,sd));c=mix(c,at*uSunC*day*1.15,fr*.72*(1.-uCrit));
  c+=vec3(.45,1.,.8)*exp(-pow((p.y-uHeal)/.022,2.))*2.6;
  gl_FragColor=vec4(c,1.);}`});
 const cloudMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,vertexShader:`${UNI}varying vec2 vUv;varying vec3 vP;
@@ -4822,31 +4838,38 @@ void main(){vUv=uv;vec3 q=position;for(int i=0;i<3;i++){if(uBH[i].w<=0.)continue
 fragmentShader:`precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;${NOISE}${RAMP}
 void main(){vec3 p=normalize(vP);vec2 cu=vUv+vec2(uCloudRot,0.);vec4 t=texture2D(tC,cu);float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);
  vec3 d=texture2D(tD,vUv).rgb*keep;float h=texture2D(tH,vUv).r*keep;
- float cov=t.r*(.62+.6*t.g);for(int i=0;i<8;i++){vec4 o=uBore[i];if(o.w<=0.)continue;float c=dot(p,o.xyz);if(uBoreD[i].x>=1.)c=abs(c);cov*=smoothstep(o.w*1.4,o.w*4.,acos(clamp(c,-1.,1.))+(t.g-.5)*.03);}cov*=1.-.8*smoothstep(.15,.8,d.b);
+ float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);float cov=t.r*(.62+.6*t.g),nr=uLook.z*smoothstep(2.7,1.5,length(uCam));if(nr>.01){float f=fbm(p*85.+vec3(uTime*.02),4);cov*=mix(1.,smoothstep(.2,.62,f*.75+cov*.55),nr);}for(int i=0;i<8;i++){vec4 o=uBore[i];if(o.w<=0.)continue;float c=dot(p,o.xyz);if(uBoreD[i].x>=1.)c=abs(c);cov*=smoothstep(o.w*1.4,o.w*4.,acos(clamp(c,-1.,1.))+(t.g-.5)*.03);}cov*=1.-.8*smoothstep(.15,.8,d.b);
  float ash=smoothstep(.45,.75,t.g+.15*vn(p*9.+uTime*.05))*smoothstep(.2,.9,d.b)*.55*(1.-smoothstep(.05,.35,h));
  float push=0.;for(int i=0;i<${NW};i++){if(uWB[i].w<=0.)continue;float x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/uWB[i].w,I=min(length(uWB[i].rgb),1.);cov*=1.-I*smoothstep(1.,-1.,x);push+=I*exp(-x*x);}
  cov*=1.-smoothstep(.02,.25,h);
- float sd=dot(p,uSun);float dif=smoothstep(-.12,.5,sd)*(.75+.5*(t.r-texture2D(tC,cu+vec2(.004,.002)).r)*3.);
+ float sd=dot(p,uSun);float dif=smoothstep(-.12,.5,sd)*clamp(.86+1.7*(t.r-texture2D(tC,cu+vec2(dot(uSun,E)/(6.2831853*s),dot(uSun,No)/3.14159265)*.016).r),.32,1.25);
  vec3 sc=mix(vec3(1.1,.52,.3),vec3(1.3,1.28,1.25),smoothstep(-.05,.3,sd))*uSunC;
  vec3 base=mix(mix(vec3(.82),vec3(.30,.22,.2),uLava),vec3(.09,.08,.08),ash/(ash+cov*uCloud+.001));
  vec3 c=base*(sc*max(dif,0.)+vec3(.008,.012,.02));
  for(int i=0;i<${NL};i++){vec3 L=uLA[i].xyz-vP;c+=base*uLB[i]*.2/(1.+dot(L,L)*uLA[i].w*2.2);}
  float al=clamp(cov*uCloud+ash,0.,.94)*(1.-uCrit);vec3 V=normalize(uCam-vP);al*=smoothstep(.0,.22,dot(p,V));
  gl_FragColor=vec4(c+push*vec3(.35,.3,.26),al);}`});
-const atmoMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,side:THREE.BackSide,blending:THREE.AdditiveBlending,vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-fragmentShader:`precision highp float;${UNI}varying vec3 vP;void main(){vec3 r=normalize(vP-uCam);vec3 q=uCam-r*dot(uCam,r);float b=length(q),h=max(b-.985,0.)/.17;vec3 n=q/b;float sd=dot(n,uSun);
- float g=exp(-h*6.5)*1.25+exp(-h*2.2)*.16;g*=1.-smoothstep(.7,1.,h);vec3 c=mix(uAtm*vec3(1.1,.4,.2)+vec3(.15,.03,0.),uAtm,smoothstep(-.15,.4,sd));
- float day=smoothstep(-.42,.45,sd);gl_FragColor=vec4((c*uSunC*g*(.05+day*1.25)+vec3(1.6,.6,.2)*g*uCrit)*1.05,1.);}`});
+const atmoMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+fragmentShader:`precision highp float;${UNI}varying vec3 vP;
+// 單次散射：沿視線取樣，光程用 Chapman 近似，日落變色與夜面變暗都由消光自然產生。厚度刻意誇大成約 10 倍。
+const float RT=1.1,H=.017;
+float chap(float x,float c){float k=sqrt(1.5708*x);if(c>=0.)return k/((k-1.)*c+1.);float s=sqrt(max(1.-c*c,0.)),y=x*s;return 2.*sqrt(1.5708*y)*exp(min(x-y,40.))-k/((k-1.)*-c+1.);}
+void main(){vec3 r=normalize(vP-uCam);float b=dot(uCam,r),c=dot(uCam,uCam),q=b*b-c+RT*RT;if(q<0.)discard;q=sqrt(q);float t0=max(-b-q,0.),t1=-b+q,g=b*b-c+1.;float hit=1.;if(g>0.&&b<0.)hit=mix(1.,.42,smoothstep(0.,.35,g));if(g>0.&&b<0.)t1=min(t1,-b-sqrt(g));
+ vec3 tint=mix(uAtm,vec3(.55,.38,.26),uFrac*.55),B=tint*tint*uAir*(.085+.12*uFrac)/H,S=vec3(0.),M=vec3(0.);float ds=(t1-t0)/${GFX.air}.,od=0.,mu=dot(r,uSun);
+ for(int i=0;i<${GFX.air};i++){vec3 p=uCam+r*(t0+(float(i)+.5)*ds);float R=length(p),rho=exp(-(max(R,1.)-1.)/H);od+=rho*ds*.5;float cs=dot(p,uSun)/R,o=rho*H*chap(R/H,cs);vec3 T=exp(-B*(od+min(o,9.)));S+=T*rho*ds;M+=T*rho*rho*ds;od+=rho*ds*.5;}
+ S*=mix(vec3(1.),vec3(1.7,.62,.35),smoothstep(.22,-.1,dot(normalize(uCam+r*t1),uSun))*step(g,1e3)*(1.-hit)*1.2); // 地表晨昏線偏暖
+ float ph=.75*(1.+mu*mu),mie=.09*pow(1.45-1.2*mu,-1.5)*4.;vec3 col=(S*B*ph+M*mie*B.ggg*.5)*uSunC*1.75*hit;vec3 tr=exp(-B*od*.8);
+ float fog=1.-exp(-od*22.);col+=vec3(1.6,.6,.2)*uCrit*fog*1.4;gl_FragColor=vec4(col,(1.-dot(tr,vec3(.333)))*.72*mix(.5,1.,hit)*(1.-uCrit));}`});
 
 const world=new THREE.Group(),body=new THREE.Group();scene.add(world);world.add(body);world.rotation.order='ZYX';
 const globe=new THREE.Mesh(new THREE.SphereGeometry(1,288,144),planetMat);globe.frustumCulled=false;
-const clouds=new THREE.Mesh(new THREE.SphereGeometry(1.0135,128,64),cloudMat);clouds.renderOrder=2;
-const atmo=new THREE.Mesh(new THREE.SphereGeometry(1.17,96,48),atmoMat);atmo.renderOrder=3;
+const clouds=new THREE.Mesh(new THREE.SphereGeometry(1.0175,128,64),cloudMat);clouds.renderOrder=2;
+const atmo=new THREE.Mesh(new THREE.SphereGeometry(1.104,128,64),atmoMat);atmo.renderOrder=3;
 body.add(globe,clouds,atmo);
 const ringU={...U,uFade:{value:1}};
 const ringMat=uniforms=>new THREE.ShaderMaterial({uniforms,side:THREE.DoubleSide,transparent:true,vertexShader:`varying vec3 vP;void main(){mat3 m=mat3(modelMatrix);vP=m*position/length(m[0]);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
 fragmentShader:`precision highp float;${UNI}uniform float uFade;uniform vec3 uSunW;varying vec3 vP;${NOISE}
-void main(){float r=length(vP),x=(r-1.34)/.91;float b=vn(vec3(r*26.,1.,2.))*.5+vn(vec3(r*90.,4.,2.))*.35+vn(vec3(r*300.,4.,9.))*.25;float gap=smoothstep(.0,.03,abs(x-.56)-.022);
+void main(){float r=length(vP),x=(r-1.34)/.91;float fw=fwidth(r),b=.5*mix(vn(vec3(r*26.,1.,2.)),.5,smoothstep(.25,.9,fw*26.))+.35*mix(vn(vec3(r*90.,4.,2.)),.5,smoothstep(.25,.9,fw*90.))+.25*mix(vn(vec3(r*300.,4.,9.)),.5,smoothstep(.25,.9,fw*300.));float gap=smoothstep(.0,.03,abs(x-.56)-.022);
  float a=smoothstep(0.,.06,x)*smoothstep(1.,.86,x)*gap*smoothstep(.22,.75,b);a*=.9+.1*vn(vec3(atan(vP.z,vP.x)*40.,r*8.,1.));if(a*uFade<.03)discard;
  float t=dot(vP,uSunW);float sh=t<0.?smoothstep(.96,1.05,length(vP-uSunW*t)):1.;
  gl_FragColor=vec4(mix(vec3(.42,.7,.86),vec3(.78,.74,.7),smoothstep(.35,.7,b))*uSunC*(.02+.42*sh),a*.62*uFade);}`});
@@ -5006,7 +5029,7 @@ void main(){int l=int(aA.w+.5);vec3 r=fract(aA.xyz-uO[l])-.5;float D=length(r),k
    this.u.uO.value[slot].copy(o);this.u.uS.value[slot].copy(v).multiplyScalar(1/40/box);this.u.uAl.value[slot]=(k?f:1-f)*sstep(.02,.4,sp)}}};
 
 /* 天空：從飛船所在位置對銀河密度做體積光線步進，分條帶逐幀更新並交叉淡入 */
-const SKYW=Q.get('q')==='low'?512:1024,skies=[0,1].map(()=>new THREE.WebGLRenderTarget(SKYW,SKYW/2,{type:THREE.HalfFloatType,depthBuffer:false,wrapS:THREE.RepeatWrapping}));
+const SKYW=GFX.sky,skies=[0,1].map(()=>new THREE.WebGLRenderTarget(SKYW,SKYW/2,{type:THREE.HalfFloatType,depthBuffer:false,wrapS:THREE.RepeatWrapping}));
 const skyBake=pass(`precision highp float;varying vec2 vUv;uniform vec3 uPos;uniform mat3 uW;${NOISE}
 vec3 dirOf(vec2 u){float t=3.14159265*(1.-u.y),p=u.x*6.2831853;return vec3(-cos(p)*sin(t),cos(t),sin(p)*sin(t));}
 void main(){vec3 w=dirOf(vUv),d=uW*w,o=uPos;const float H=2.8;float iy=1./(abs(d.y)<1e-4?1e-4:d.y),ta=(-H-o.y)*iy,tb=(H-o.y)*iy,t0=max(min(ta,tb),0.),t1=max(ta,tb);
@@ -5047,7 +5070,7 @@ const EXO={
  // 黑洞：數值積分史瓦西時空的光子路徑（a=−1.5h²r/r⁵），吸積盤穿越平面時取樣，背景星空跟著彎曲
  hole:{r:15,m:exoMat(`void main(){vec3 v=normalize(vR),p=uO;float b=dot(p,v),q=b*b-dot(p,p)+225.;if(q<0.)discard;float s=-b-sqrt(q);if(s>0.)p+=v*s;else if(-b+sqrt(q)<0.)discard;
  float imp=length(uO-v*b);vec3 L=cross(p,v),col=vec3(0.);float h2=dot(L,L),T=1.,y=dot(p,uAx);bool cap=false;vec3 e1=normalize(cross(uAx,vec3(0.,0.,1.))),e2=cross(uAx,e1);p+=v*.12*h31(vec3(gl_FragCoord.xy,1.));
- for(int i=0;i<${SKYW<1000?64:110};i++){float r=length(p);if(r<1.){cap=true;break;}if(r>15.6&&dot(p,v)>0.)break;float dt=clamp((r-.8)*.13,.035,1.3);vec3 o=p;v+=-1.5*h2*p/pow(r,5.)*dt;p+=v*dt;float y1=dot(p,uAx);
+ for(int i=0;i<${GFX.steps};i++){float r=length(p);if(r<1.){cap=true;break;}if(r>15.6&&dot(p,v)>0.)break;float dt=clamp((r-.8)*.13,.035,1.3);vec3 o=p;v+=-1.5*h2*p/pow(r,5.)*dt;p+=v*dt;float y1=dot(p,uAx);
   if(y*y1<0.){vec3 c=mix(o,p,y/(y-y1));float R=length(c);if(R>2.3&&R<8.){float x=clamp((R-2.3)/5.7,0.,1.),a=atan(dot(c,e2),dot(c,e1))+uTime*5./pow(R,1.5);vec2 k=vec2(cos(a),sin(a));float n=fbm(vec3(k*R*.9,R*2.6),4)*.65+.35*vn(vec3(k*1.5,R*7.)),d=smoothstep(0.,.07,x)*(1.-x)*sqrt(1.-x)*smoothstep(.18,.75,n+.25*(1.-x));
     float be=.62/sqrt(max(R-1.,.3)),dp=1./(1.+be*dot(normalize(cross(uAx,c)),normalize(v)));vec3 cl=mix(vec3(1.7,1.5,1.35),mix(vec3(2.,.86,.28),vec3(.8,.14,.05),smoothstep(.3,1.,x)),smoothstep(0.,.32,x));col+=T*cl*d*.5*pow(dp,3.)*sqrt(1.-1./R);T*=1.-min(d*1.15,.96);}}y=y1;}
  float ed=smoothstep(14.6,9.,imp),al=1.;if(!cap){vec3 n=normalize(v);vec2 u=vec2(atan(n.z,-n.x)/6.2831853,1.-acos(clamp(n.y,-1.,1.))/3.14159265);col+=T*mix(texture2D(t0,u).rgb,texture2D(t1,u).rgb,uMix)*ed;al=1.-T*(1.-ed);}
@@ -5080,7 +5103,7 @@ const univ={star:HOME,planets:[],focus:null,near:null,target:null,t:0,job:null,l
  *small(p){p.la=mapRT(512,256);p.lb=mapRT(512,256);bake(p.la,p,0);bake(p.lb,p,1);yield;const u=p.mesh.material.uniforms;u.tA.value=p.la.texture;u.tB.value=p.lb.texture;u.uOn.value=1;hud.thumb(p);yield},
  step(){if(!this.job){if(this.want&&baked!==this.want&&!(this.focus&&this.focus!==this.want)){this.job=this.load(this.want);this.job.big=true}else if(this.low.length){const i=Math.max(0,this.low.indexOf(this.want)),p=this.low.splice(i,1)[0];if(p.star===this.star)this.job=this.small(p)}}if(this.job&&this.job.next().done)this.job=null},
  finish(p){this.want=p;let n=0;while(baked!==p&&n++<400)this.step()},
- setFocus(p){this.focus=p;game.planet=p;surf.load(p.st);parts.n=0;rocks.clear();const g=game,s=p.st;U.uAtm.value.set(...p.atm);U.uCity.value.set(...p.city);U.uLava.value=p.lava;U.uCloud.value=p.cloud;U.uIce.value=p.type===2?1:0;U.uHeal.value=2;U.uCrit.value=0;ring.visible=p.ring;ringU.uFade.value=1;ring.scale.setScalar(1);world.rotation.z=p.tilt;world.visible=true;
+ setFocus(p){this.focus=p;game.planet=p;surf.load(p.st);parts.n=0;rocks.clear();const g=game,s=p.st;U.uAtm.value.set(...p.atm);{const L=LOOKS[p.type];U.uAir.value=L.air;U.uLook.value.set(L.gain,L.gam,L.det*GFX.detail,p.type)}U.uCity.value.set(...p.city);U.uLava.value=p.lava;U.uCloud.value=p.cloud;U.uIce.value=p.type===2?1:0;U.uHeal.value=2;U.uCrit.value=0;ring.visible=p.ring;ringU.uFade.value=1;ring.scale.setScalar(1);world.rotation.z=p.tilt;world.visible=true;
   g.total=p.pop;g.integrity=s.integrity;g.alive=g.shown=s.alive;g.slow=1;U.uFrac.value=sstep(82,6,g.integrity);if(s.dead){whole(false);ruinT.value=60;ember.quaternion.copy(camera.quaternion);ring.visible=false;ruin.told=true;ruin.t=9;g.mode='dead';hud.end(rig.mode==='orbit')}else{whole(true);g.mode='play'}hud.planet()},
  dropFocus(){const p=this.focus,g=game;if(!p)return;p.st.dead=g.mode==='dead'||g.mode==='critical';p.st.integrity=g.integrity;p.st.alive=g.alive;p.st.snap=p.st.dead||!scars.stamps?p.st.dead?null:p.st.snap:scars.snapshot();const u=p.mesh.material.uniforms;u.uFr.value=p.st.dead?0:sstep(82,6,p.st.integrity);u.uDead.value=p.st.dead?1:0;
   g.mode='void';g.slow=1;for(let i=entities.length-1;i>=0;i--)if(entities[i](0,0)===false)entities.splice(i,1);missiles.list.length=0;rocks.clear();parts.n=0;whole(true);phys.solid=false;U.uCrit.value=0;body.scale.setScalar(1);ruin.snd?.stop(.4);ruin.snd=null;world.visible=false;ring.visible=false;ember.visible=novaRing.visible=false;this.focus=null;hud.end(false);hud.planet()},
@@ -5613,13 +5636,13 @@ const map=new class{
 };
 
 /* ───────────── 尺寸、畫質自適應、主迴圈 ───────────── */
-let scale=1,fitD=3.4;const forced={high:1,low:.5}[Q.get('q')];if(forced)scale=forced;
+let scale=GFX.scale,fitD=3.4;const forced=gfxPref!=='auto';
 function resize(refit){const w=innerWidth,h=innerHeight,pr=Math.min(devicePixelRatio||1,1.75)*scale;renderer.setPixelRatio(pr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
  const s=renderer.getDrawingBufferSize(new THREE.Vector2());post.size(s.x,s.y);
  const t=Math.tan(FOV*PI/360)*Math.min(1,camera.aspect),old=fitD;fitD=Math.sqrt(1+1/Math.pow(.86*t,2));if(refit&&rig.mode==='orbit')camera.position.setLength(camera.position.length()*fitD/old)}
 addEventListener('resize',()=>{resize(true);map.draw()});
 const perf={t:0,n:0,cpu:0,fps:60,wait:0,tick(rd,cpu){this.t+=rd;this.n++;this.cpu+=cpu;if(this.t<1)return;this.fps=this.n/this.t;this.ms=this.cpu/this.n;this.t=this.n=this.cpu=0;
- if(forced||document.hidden||--this.wait>0)return;if(this.fps<48&&scale>.45){scale*=.82;resize();this.wait=2}else if(this.fps>58.5&&scale<1&&!this.locked){scale=Math.min(1,scale*1.12);resize();this.wait=5;if(++this.ups>4)this.locked=true}},ups:0};
+ if(forced||document.hidden||--this.wait>0)return;if(this.fps<48&&scale>.45){scale*=.82;resize();this.wait=2}else if(this.fps>58.5&&scale<GFX.scale&&!this.locked){scale=Math.min(GFX.scale,scale*1.12);resize();this.wait=5;if(++this.ups>4)this.locked=true}},ups:0};
 
 let last=performance.now(),clock=0;
 function advance(rd){
@@ -5635,7 +5658,7 @@ U.uTime.value=game.t;clock+=rd;ruin.update(dt,rd);univ.update(dt,rd);
 }
 function frame(now){requestAnimationFrame(frame);const c0=performance.now(),raw=(now-last)/1000,rd=clamp(raw,0,.05);last=now;if(!WORLDKILN.hold)advance(rd);
  shakeCam.copy(camera);const a=fx.shake*fx.shake*(CALM?.008:.034)*TUNE.shake,t=clock*38;if(a>1e-5){shakeCam.translateX(a*(Math.sin(t*1.1)+Math.sin(t*2.3+1)*.6));shakeCam.translateY(a*(Math.sin(t*1.3+2)+Math.sin(t*2.9)*.6));shakeCam.rotateZ(a*.35*Math.sin(t*.9+4))}shakeCam.updateMatrixWorld();
- const C=post.comp.uniforms;C.uFlash.value.copy(fx.flash);C.uCA.value=fx.ca;C.uTime.value=clock%10;C.uBloom.value=.55*TUNE.bloom;C.uExpo.value=TUNE.expo;
+ const C=post.comp.uniforms;C.uFlash.value.copy(fx.flash);C.uCA.value=fx.ca;C.uTime.value=clock%10;C.uBloom.value=.55*TUNE.bloom;C.uExpo.value=TUNE.expo;C.uSharp.value=lerp(.55,.16,sstep(.5,1,scale));{const L=univ.focus?LOOKS[univ.focus.type]:NOLOOK,g=C.uGrade.value,k=.06;g.x+=(L.con-g.x)*k;g.y+=(L.sat-g.y)*k}
  hud.tick(rd);post.render(scene,shakeCam);perf.tick(raw,performance.now()-c0);bench.tick(raw*1000,performance.now()-c0)}
 
 /* ───────────── 調整面板與效能測試 ───────────── */

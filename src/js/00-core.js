@@ -12,5 +12,14 @@ const KNOBS=[['手感','crater','坑洞大小',1,.3,3],['手感','damage','傷�
  ['航行','fly','飛行速度',1,.2,5],['航行','warp','躍遷速度',1,.5,3],['聲音','vol','音效音量',1,0,2]];
 const TUNE=Object.fromEntries(KNOBS.map(k=>[k[1],k[3]]));
 try{const s=JSON.parse(localStorage.getItem('worldkiln.tune')||'{}');for(const k of KNOBS)if(Number.isFinite(s[k[1]]))TUNE[k[1]]=Math.min(k[5],Math.max(k[4],s[k[1]]))}catch{}
+/* 畫質分級：scale 解析度、msaa 抗鋸齒、sky 天空貼圖寬、steps 黑洞光線步數、air 大氣取樣數、detail 近看地表細節。
+   auto＝桌機用 high、手機用 mid，並依流暢度自動調整解析度；網址 ?q=low|mid|high 優先。 */
+const QUALITY={low:{name:'省電',scale:.5,msaa:0,sky:512,steps:64,air:6,detail:0},mid:{name:'標準',scale:.8,msaa:2,sky:1024,steps:80,air:8,detail:.7},high:{name:'精緻',scale:1,msaa:4,sky:1024,steps:110,air:12,detail:1}};
 const Q=new URLSearchParams(location.search), CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const gfxPref=(()=>{try{return QUALITY[Q.get('q')]?Q.get('q'):localStorage.getItem('worldkiln.gfx')||'auto'}catch{return QUALITY[Q.get('q')]?Q.get('q'):'auto'}})();
+const GFX=QUALITY[gfxPref]||(matchMedia('(pointer:coarse)').matches?QUALITY.mid:QUALITY.high);
+
+/* 星球外觀配方，索引＝星球型態（類地、熔岩、冰封、荒岩、氣態）。
+   air 大氣濃度、gain 地表亮度、gam 地表對比、det 近看細節強度、con 畫面對比、sat 畫面飽和度 */
+const LOOKS=[{air:1,gain:1,gam:1,det:1,con:1.03,sat:1.08},{air:.75,gain:1,gam:1.1,det:1.1,con:1.06,sat:1.05},{air:.6,gain:.82,gam:1.15,det:.9,con:1.05,sat:1.05},{air:.02,gain:.92,gam:1.12,det:1.3,con:1.1,sat:1},{air:.5,gain:.74,gam:1.6,det:1,con:1.04,sat:1.12}];
 
