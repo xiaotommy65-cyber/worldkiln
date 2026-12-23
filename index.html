@@ -5802,7 +5802,7 @@ class SoundManager{
    this.master=g(this.muted?0:.8);this.bus=g(1);this.prio=g(1);const cp=c.createDynamicsCompressor();cp.threshold.value=-14;cp.ratio.value=5;cp.release.value=.2;this.master.connect(cp).connect(c.destination);
    const ir=c.createBuffer(2,c.sampleRate*2.4,c.sampleRate);for(let k=0;k<2;k++){const d=ir.getChannelData(k);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3.2)}const cv=c.createConvolver(),wet=g(.22);cv.buffer=ir;wet.connect(cv).connect(this.master);
    for(const b of[this.bus,this.prio]){b.connect(this.master);b.connect(wet)}}
-  if(this.ctx.state==='suspended'&&!this.paused)this.ctx.resume()}
+  if(this.ctx.state!=='running'&&!this.paused)this.ctx.resume()}
  play(name,{gain=1,rate=1,pan=0,loop=false,offset=0,prio=false}={}){
   gain*=TUNE.vol;const jitter=1+(Math.random()*2-1)*.08,r=rate*jitter,b=this.buffers[name];this.log.push({name,source:this.source[name]||'pending',jitter});if(this.log.length>300)this.log.shift();
   if(!b||!this.ctx||this.voices>26)return{rate:r,stop(){}};
@@ -5813,6 +5813,8 @@ class SoundManager{
   return{rate:r,set(k){s.playbackRate.value=r*k},stop(f=.1){const n=c.currentTime;g.gain.cancelScheduledValues(n);g.gain.setTargetAtTime(0,n,f/3);try{s.stop(n+f*2)}catch{}}}}
  duck(sec){if(!this.ctx)return;const g=this.bus.gain,t=this.ctx.currentTime;g.cancelScheduledValues(t);g.setTargetAtTime(.015,t,.02);g.setTargetAtTime(1,t+sec,.07)}
  pause(on){this.paused=on;if(this.ctx)on?this.ctx.suspend():this.ctx.resume()}
+ // 切到別的 App 時整個靜下來：主迴圈那時是停的，持續音沒人會去關
+ hide(on){if(this.ctx)on?this.ctx.suspend():this.paused||this.ctx.resume()}
  mute(on){this.muted=on;if(this.ctx)this.master.gain.setTargetAtTime(on?0:.8,this.ctx.currentTime,.03)}
 }
 const sfx=new SoundManager();
@@ -7050,8 +7052,14 @@ function resize(refit){ui.fit();hud.arc();const w=innerWidth,h=innerHeight,pr=Ma
  const s=renderer.getDrawingBufferSize(new THREE.Vector2());post.size(s.x,s.y);
  const t=Math.tan(FOV*PI/360)*Math.min(1,camera.aspect),old=fitD;fitD=Math.sqrt(1+1/Math.pow(.86*t,2));if(refit&&rig.mode==='orbit')camera.position.setLength(camera.position.length()*fitD/old)}
 addEventListener('resize',()=>{resize(true);map.draw()});
-const perf={t:0,n:0,cpu:0,fps:60,wait:0,tick(rd,cpu){this.t+=rd;this.n++;this.cpu+=cpu;if(this.t<1)return;this.fps=this.n/this.t;this.ms=this.cpu/this.n;this.t=this.n=this.cpu=0;
- if(forced||document.hidden||--this.wait>0)return;if(this.fps<48&&scale>.45){scale*=.82;resize();this.wait=2}else if(this.fps>58.5&&scale<GFX.scale&&!this.locked){scale=Math.min(GFX.scale,scale*1.12);resize();this.wait=5;if(++this.ups>4)this.locked=true}},ups:0};
+/* 自動解析度：慢就降、順了再升。
+   - 切走再回來、換裝置方向時，會有單獨一幀隔很久，那不是跑不動，不列入計算。
+   - 降到底還是一樣慢，代表瓶頸不在解析度（例如省電模式鎖在 30 FPS），就還給玩家清楚的畫面，除非之後又明顯變慢。
+   改畫布尺寸會清空畫面，所以只記下 due，等下一幀開畫前才套用，否則每次調整都會閃一下黑。 */
+const perf={t:0,n:0,cpu:0,fps:60,wait:0,low:48,from:null,gap:false,due:false,tick(rd,cpu){const gap=rd>.25;if(rd>2||gap&&!this.gap){this.gap=true;this.t=this.n=this.cpu=0;this.wait=2;return}this.gap=gap;this.t+=rd;this.n++;this.cpu+=cpu;if(this.t<1)return;this.fps=this.n/this.t;this.ms=this.cpu/this.n;this.t=this.n=this.cpu=0;
+ if(forced||document.hidden||--this.wait>0)return;if(this.fps<this.low&&scale>.45){this.from||={s:scale,f:this.fps};scale*=.82;this.due=true;this.wait=2}
+ else if(this.fps<this.low&&this.from){if(this.fps<this.from.f*1.15){scale=this.from.s;this.low=this.fps*.7;this.due=true;this.wait=2}this.from=null}
+ else if(this.fps>58.5&&scale<GFX.scale&&!this.locked){this.from=null;scale=Math.min(GFX.scale,scale*1.12);this.due=true;this.wait=5;if(++this.ups>4)this.locked=true}},ups:0};
 
 let last=performance.now(),clock=0;
 function advance(rd){
@@ -7065,10 +7073,11 @@ U.uTime.value=game.t;clock+=rd;ruin.update(dt,rd);if(game.time)shutter.update(rd
  const target=sstep(82,6,game.integrity);U.uFrac.value+=(target-U.uFrac.value)*(1-Math.exp(-rd*3));
  const sight=input.touch&&stick.sight>0&&rig.mode==='orbit',h=game.mode!=='play'?null:sight?pick(...mid()):input.over&&!input.touch?pick(input.x,input.y):null;reticle.visible=!!h;if(h){reticle.position.copy(h).multiplyScalar(1.02);reticle.lookAt(h.clone().multiplyScalar(3));reticle.scale.setScalar(WEAPONS[game.weapon].ret*(input.down?.85:1));reticle.material.uniforms.uA.value=laser.on?.25:1}
 }
-function frame(now){requestAnimationFrame(frame);const c0=performance.now(),raw=(now-last)/1000,rd=clamp(raw,0,.05);last=now;if(!WORLDKILN.hold)advance(rd);
+function frame(now){requestAnimationFrame(frame);const c0=performance.now(),raw=(now-last)/1000,rd=clamp(raw,0,.05);last=now;if(gpu.lost)return;if(perf.due){perf.due=false;resize()}if(!WORLDKILN.hold)advance(rd);
  shakeCam.copy(camera);ui.view(shakeCam,rd);bay.update(shakeCam,rd);const a=fx.shake*fx.shake*(CALM?.008:.034)*TUNE.shake,t=clock*38;if(a>1e-5){shakeCam.translateX(a*(Math.sin(t*1.1)+Math.sin(t*2.3+1)*.6));shakeCam.translateY(a*(Math.sin(t*1.3+2)+Math.sin(t*2.9)*.6));shakeCam.rotateZ(a*.35*Math.sin(t*.9+4))}shakeCam.updateMatrixWorld();
  const C=post.comp.uniforms;C.uFlash.value.copy(fx.flash);C.uCA.value=fx.ca;C.uTime.value=clock%10;C.uBloom.value=.55*TUNE.bloom;C.uExpo.value=TUNE.expo;C.uSharp.value=lerp(.55,.16,sstep(.5,1,scale));{const L=univ.focus?LOOKS[univ.focus.type]:NOLOOK,g=C.uGrade.value,k=.06;g.x+=(L.con-g.x)*k;g.y+=(L.sat-g.y)*k}
- hud.tick(rd);shutter.draw();post.render(scene,shakeCam);perf.tick(raw,performance.now()-c0);bench.tick(raw*1000,performance.now()-c0)}
+ hud.tick(rd);shutter.draw();if(map.on)return; // 星圖是蓋滿畫面的不透明 2D 畫布，底下的 3D 不必畫
+ post.render(scene,shakeCam);perf.tick(raw,performance.now()-c0);bench.tick(raw*1000,performance.now()-c0)}
 
 /* ───────────── 觸控操控：左拇指搖桿、右拇指開火 ─────────────
    環繞時搖桿繞著星球轉、開火鍵朝畫面中央射擊；自由飛行時搖桿轉向，同一個位置換成推進鍵。
@@ -7117,6 +7126,16 @@ const pwa={ask:null,state:'',on:!!document.querySelector('link[rel=manifest]'),a
  // 觸控裝置按下「開始」就進全螢幕；在設定按過「離開全螢幕」的人不再自動進
  enter(){let no=false;try{no=localStorage.getItem('worldkiln.full')==='0'}catch{}if(!no&&document.fullscreenEnabled&&!document.fullscreenElement&&!this.alone&&matchMedia('(pointer:coarse)').matches)this.full()},
  note(){if(!this.on)return'';if(this.state==='new')return'新版本已下載，關掉再開就會套用。';const ios=/iPhone|iPad/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;return(this.state==='ready'?'遊戲已存在這台裝置，沒有網路也能玩。':'')+(!this.alone&&ios?'想裝到主畫面，請按 Safari 的分享鍵，再選「加入主畫面」。':'')}};
+/* ───────────── 顯示卡中斷與復原 ─────────────
+   手機把遊戲放到背景、記憶體不足或驅動重開時，瀏覽器可能收走顯示卡資源。
+   Three.js 會自己重建模型與著色器，但烤在顯示卡裡的地表、行星與天空要由 univ.regen() 重畫。 */
+const gpu={lost:false,t:0,
+ say(s){$('#bootmsg').textContent=s;$('#boot').classList.remove('off')},
+ init(){canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.lost=true;input.down=false;sfx.hide(true);store.save();this.say('畫面停住，正在重新載入…');this.t=setTimeout(()=>this.say('畫面沒有回來，請重新整理。進度已保存。'),8000)});
+  // 比 Three.js 晚註冊，所以輪到這裡時它已經重建完成
+  canvas.addEventListener('webglcontextrestored',()=>{clearTimeout(this.t);univ.regen();this.lost=false;if(!document.hidden)sfx.hide(false);$('#boot').classList.add('off')})}};
+gpu.init();
+
 /* ───────────── 調整面板與效能測試 ───────────── */
 const tuner={
  init(){const box=$('#tk');let g='';for(const[grp,id,name,def,lo,hi]of KNOBS){if(grp!==g){g=grp;box.insertAdjacentHTML('beforeend',`<h3>${grp}</h3>`)}
@@ -7154,8 +7173,8 @@ tuner.init();
 await store.open();FEATS.find(f=>f.id==='arms').goal=WEAPONS.length;
 resize();hud.init();if(store.s.mech)ship.morph(true,true);{const m=store.meta?.at;univ.t=store.meta?.t||0;univ.enter(m?.star||HOME);const p=univ.planets[m?m.i:1]||univ.planets[0];univ.finish(p);univ.setFocus(p);if(!m)store.arrive(p);camera.position.copy(niceDir(p)).multiplyScalar(fitD);univ.aim(univ.planets[univ.planets.indexOf(p)?0:1]);univ.update(0,0);skyJob.update(univ.gal,0,true)}
 if(Q.get('start')!=='0'){if(sessionTake('go')){if(!store.s.guide)guide.begin()}else ui.enter()}
-addEventListener('pagehide',()=>store.save());document.addEventListener('visibilitychange',()=>{if(document.hidden)store.save()});
-window.WORLDKILN={game,scars,fx,parts,rocks,entities,perf,advance,camera,world,U,post,renderer,sfx,missiles,ruin,SoundManager,pick,toLocal,toWorld,univ,rig,ship,stars,map,laser,skyJob,TUNE,bench,WEAPONS,surf,store,packScar,unpackScar,FEATS,ui,guide,hud,shutter,stick,wheel,mecha,blade,crescent,pwa,input,bay,armory,LOOKS,GFX,systemOf,info,kepler,galaxy,HOME,AU,LY,comp}; // 除錯與自動驗證用
+addEventListener('pagehide',()=>store.save());document.addEventListener('visibilitychange',()=>{if(document.hidden)store.save();sfx.hide(document.hidden)});
+window.WORLDKILN={gpu,get scale(){return scale},game,scars,fx,parts,rocks,entities,perf,advance,camera,world,U,post,renderer,sfx,missiles,ruin,SoundManager,pick,toLocal,toWorld,univ,rig,ship,stars,map,laser,skyJob,TUNE,bench,WEAPONS,surf,store,packScar,unpackScar,FEATS,ui,guide,hud,shutter,stick,wheel,mecha,blade,crescent,pwa,input,bay,armory,LOOKS,GFX,systemOf,info,kepler,galaxy,HOME,AU,LY,comp}; // 除錯與自動驗證用
 requestAnimationFrame(t=>{last=t;frame(t);$('#boot').classList.add('off')});
 </script>
 </body>

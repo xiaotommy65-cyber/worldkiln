@@ -4,8 +4,14 @@ function resize(refit){ui.fit();hud.arc();const w=innerWidth,h=innerHeight,pr=Ma
  const s=renderer.getDrawingBufferSize(new THREE.Vector2());post.size(s.x,s.y);
  const t=Math.tan(FOV*PI/360)*Math.min(1,camera.aspect),old=fitD;fitD=Math.sqrt(1+1/Math.pow(.86*t,2));if(refit&&rig.mode==='orbit')camera.position.setLength(camera.position.length()*fitD/old)}
 addEventListener('resize',()=>{resize(true);map.draw()});
-const perf={t:0,n:0,cpu:0,fps:60,wait:0,tick(rd,cpu){this.t+=rd;this.n++;this.cpu+=cpu;if(this.t<1)return;this.fps=this.n/this.t;this.ms=this.cpu/this.n;this.t=this.n=this.cpu=0;
- if(forced||document.hidden||--this.wait>0)return;if(this.fps<48&&scale>.45){scale*=.82;resize();this.wait=2}else if(this.fps>58.5&&scale<GFX.scale&&!this.locked){scale=Math.min(GFX.scale,scale*1.12);resize();this.wait=5;if(++this.ups>4)this.locked=true}},ups:0};
+/* 自動解析度：慢就降、順了再升。
+   - 切走再回來、換裝置方向時，會有單獨一幀隔很久，那不是跑不動，不列入計算。
+   - 降到底還是一樣慢，代表瓶頸不在解析度（例如省電模式鎖在 30 FPS），就還給玩家清楚的畫面，除非之後又明顯變慢。
+   改畫布尺寸會清空畫面，所以只記下 due，等下一幀開畫前才套用，否則每次調整都會閃一下黑。 */
+const perf={t:0,n:0,cpu:0,fps:60,wait:0,low:48,from:null,gap:false,due:false,tick(rd,cpu){const gap=rd>.25;if(rd>2||gap&&!this.gap){this.gap=true;this.t=this.n=this.cpu=0;this.wait=2;return}this.gap=gap;this.t+=rd;this.n++;this.cpu+=cpu;if(this.t<1)return;this.fps=this.n/this.t;this.ms=this.cpu/this.n;this.t=this.n=this.cpu=0;
+ if(forced||document.hidden||--this.wait>0)return;if(this.fps<this.low&&scale>.45){this.from||={s:scale,f:this.fps};scale*=.82;this.due=true;this.wait=2}
+ else if(this.fps<this.low&&this.from){if(this.fps<this.from.f*1.15){scale=this.from.s;this.low=this.fps*.7;this.due=true;this.wait=2}this.from=null}
+ else if(this.fps>58.5&&scale<GFX.scale&&!this.locked){this.from=null;scale=Math.min(GFX.scale,scale*1.12);this.due=true;this.wait=5;if(++this.ups>4)this.locked=true}},ups:0};
 
 let last=performance.now(),clock=0;
 function advance(rd){
@@ -19,8 +25,9 @@ U.uTime.value=game.t;clock+=rd;ruin.update(dt,rd);if(game.time)shutter.update(rd
  const target=sstep(82,6,game.integrity);U.uFrac.value+=(target-U.uFrac.value)*(1-Math.exp(-rd*3));
  const sight=input.touch&&stick.sight>0&&rig.mode==='orbit',h=game.mode!=='play'?null:sight?pick(...mid()):input.over&&!input.touch?pick(input.x,input.y):null;reticle.visible=!!h;if(h){reticle.position.copy(h).multiplyScalar(1.02);reticle.lookAt(h.clone().multiplyScalar(3));reticle.scale.setScalar(WEAPONS[game.weapon].ret*(input.down?.85:1));reticle.material.uniforms.uA.value=laser.on?.25:1}
 }
-function frame(now){requestAnimationFrame(frame);const c0=performance.now(),raw=(now-last)/1000,rd=clamp(raw,0,.05);last=now;if(!WORLDKILN.hold)advance(rd);
+function frame(now){requestAnimationFrame(frame);const c0=performance.now(),raw=(now-last)/1000,rd=clamp(raw,0,.05);last=now;if(gpu.lost)return;if(perf.due){perf.due=false;resize()}if(!WORLDKILN.hold)advance(rd);
  shakeCam.copy(camera);ui.view(shakeCam,rd);bay.update(shakeCam,rd);const a=fx.shake*fx.shake*(CALM?.008:.034)*TUNE.shake,t=clock*38;if(a>1e-5){shakeCam.translateX(a*(Math.sin(t*1.1)+Math.sin(t*2.3+1)*.6));shakeCam.translateY(a*(Math.sin(t*1.3+2)+Math.sin(t*2.9)*.6));shakeCam.rotateZ(a*.35*Math.sin(t*.9+4))}shakeCam.updateMatrixWorld();
  const C=post.comp.uniforms;C.uFlash.value.copy(fx.flash);C.uCA.value=fx.ca;C.uTime.value=clock%10;C.uBloom.value=.55*TUNE.bloom;C.uExpo.value=TUNE.expo;C.uSharp.value=lerp(.55,.16,sstep(.5,1,scale));{const L=univ.focus?LOOKS[univ.focus.type]:NOLOOK,g=C.uGrade.value,k=.06;g.x+=(L.con-g.x)*k;g.y+=(L.sat-g.y)*k}
- hud.tick(rd);shutter.draw();post.render(scene,shakeCam);perf.tick(raw,performance.now()-c0);bench.tick(raw*1000,performance.now()-c0)}
+ hud.tick(rd);shutter.draw();if(map.on)return; // 星圖是蓋滿畫面的不透明 2D 畫布，底下的 3D 不必畫
+ post.render(scene,shakeCam);perf.tick(raw,performance.now()-c0);bench.tick(raw*1000,performance.now()-c0)}
 

@@ -58,7 +58,7 @@ class SoundManager{
    this.master=g(this.muted?0:.8);this.bus=g(1);this.prio=g(1);const cp=c.createDynamicsCompressor();cp.threshold.value=-14;cp.ratio.value=5;cp.release.value=.2;this.master.connect(cp).connect(c.destination);
    const ir=c.createBuffer(2,c.sampleRate*2.4,c.sampleRate);for(let k=0;k<2;k++){const d=ir.getChannelData(k);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3.2)}const cv=c.createConvolver(),wet=g(.22);cv.buffer=ir;wet.connect(cv).connect(this.master);
    for(const b of[this.bus,this.prio]){b.connect(this.master);b.connect(wet)}}
-  if(this.ctx.state==='suspended'&&!this.paused)this.ctx.resume()}
+  if(this.ctx.state!=='running'&&!this.paused)this.ctx.resume()}
  play(name,{gain=1,rate=1,pan=0,loop=false,offset=0,prio=false}={}){
   gain*=TUNE.vol;const jitter=1+(Math.random()*2-1)*.08,r=rate*jitter,b=this.buffers[name];this.log.push({name,source:this.source[name]||'pending',jitter});if(this.log.length>300)this.log.shift();
   if(!b||!this.ctx||this.voices>26)return{rate:r,stop(){}};
@@ -69,6 +69,8 @@ class SoundManager{
   return{rate:r,set(k){s.playbackRate.value=r*k},stop(f=.1){const n=c.currentTime;g.gain.cancelScheduledValues(n);g.gain.setTargetAtTime(0,n,f/3);try{s.stop(n+f*2)}catch{}}}}
  duck(sec){if(!this.ctx)return;const g=this.bus.gain,t=this.ctx.currentTime;g.cancelScheduledValues(t);g.setTargetAtTime(.015,t,.02);g.setTargetAtTime(1,t+sec,.07)}
  pause(on){this.paused=on;if(this.ctx)on?this.ctx.suspend():this.ctx.resume()}
+ // 切到別的 App 時整個靜下來：主迴圈那時是停的，持續音沒人會去關
+ hide(on){if(this.ctx)on?this.ctx.suspend():this.paused||this.ctx.resume()}
  mute(on){this.muted=on;if(this.ctx)this.master.gain.setTargetAtTime(on?0:.8,this.ctx.currentTime,.03)}
 }
 const sfx=new SoundManager();
