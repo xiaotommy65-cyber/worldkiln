@@ -36,5 +36,6 @@
 - `save` 分段約兩分鐘，外面包的時限要給 5 分鐘以上；時限到了會出現「Target page … has been closed」，不是遊戲壞掉。
 - 軟體渲染一張圖可能要半秒以上，`p.keyboard` 會等每一下處理完；測連按要在頁面裡連送事件。
 - 別用固定秒數等動畫，慢機器會誤判失敗；改等狀態，例如 `wheel.spin === false`。
+- 上線後要確認網站真的換新。部署失敗時不要用「重跑失敗的工作」（會變成兩份同名成品而再次失敗），改用 `workflow_dispatch` 觸發 `pages.yml` 開一次新的。
 - `index.html` 是產物，改完 `src/` 要先 `node tools/build.mjs`，並一起提交；CI 會檢查兩者是否一致。
 - 截圖先看過再說好看。`tools/shots.mjs` 拍三種尺寸，`tools/gallery.mjs` 拍武器與恆星。

@@ -95,7 +95,7 @@ const laser={beam,arc,bez,on:false,pow:0,last:null,held:0,drill:0,core:null,bore
   // 停在同一點：光束鎖定鑽點、逐漸聚焦，鑽穿地核後從背面射出；移開就重新開始。飛行時機體在前進，鑽點離開準心就放開，改成一路犁出溝槽
   if(hit&&dt>0){const w=this.core&&toWorld(this.core),still=w&&Math.hypot(input.x-this.sx,input.y-this.sy)<(this.drill>.25?26:8)&&w.dot(camera.position)>1.02&&(rig.mode!=='flight'||w.distanceTo(hit)<.07);if(still)this.drill+=dt;else{this.core=toLocal(hit);this.drill=0;this.bore=null;this.sx=input.x;this.sy=input.y}if(this.drill>.25)hit=toWorld(this.core)}
   const T=4.2*Math.sqrt(game.planet?.tough||1)/TUNE.drill,foc=hit?sstep(.25,T*.85,this.drill):0,A=ship.bow(),B=beam.material.uniforms,cam=camera.position;
-  if(this.on){if(hit)this.end.copy(hit);else{const r=ray(input.x,input.y);this.end.copy(r.o).addScaledVector(r.d,Math.max(cam.length()*1.6,60))}}
+  if(this.on){if(hit)this.end.copy(hit);else{const r=ray(input.x,input.y);this.end.copy(r.o).addScaledVector(r.d,belt.stop(r)||Math.max(cam.length()*1.6,60))}}
   B.A.value.copy(A);B.B.value.copy(this.end);B.M.value.copy(hit?arc(A,this.end):A.clone().add(this.end).multiplyScalar(.5));B.cA.value.set(1,lerp(.86,1,foc),lerp(.6,1.15,foc));B.cB.value.set(1,lerp(.36,.62,foc),lerp(.06,.3,foc));this.snd?.set?.(1+foc*.9);
   B.uP.value=this.pow*(1+foc*1.3)*(.88+.12*Math.sin(game.t*70));const near=lerp(.16,1,sstep(.04,.8,ship.rs));B.uW.value=this.pow*lerp(1,.45,foc)*(hit?.085*near/Math.max(.4*near,cam.distanceTo(hit)):.022);
   parts.emit(K.GLOW,A.x,A.y,A.z,0,0,0,.05,rnd(.05,.065)*ship.rs,2.2,1,.28);
