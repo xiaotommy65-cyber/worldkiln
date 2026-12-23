@@ -19,9 +19,11 @@ const Q=new URLSearchParams(location.search), CALM=matchMedia('(prefers-reduced-
 const gfxPref=(()=>{try{return QUALITY[Q.get('q')]?Q.get('q'):localStorage.getItem('worldkiln.gfx')||'auto'}catch{return QUALITY[Q.get('q')]?Q.get('q'):'auto'}})();
 const GFX=QUALITY[gfxPref]||(matchMedia('(pointer:coarse)').matches?QUALITY.mid:QUALITY.high);
 
-/* 星球外觀配方，索引＝星球型態（類地、熔岩、冰封、荒岩、氣態）。
+/* 星球外觀配方，索引＝星球型態（類地、熔岩、冰封、荒岩、氣態、海洋、結晶、都市）。
    air 大氣濃度、gain 地表亮度、gam 地表對比、det 近看細節強度、con 畫面對比、sat 畫面飽和度 */
 // 從機體上看下去，星球的平均反光色與自己發的光（熔岩）：機體的腹面與反射用
-const GROUND=[[.13,.19,.22,0,0,0],[.12,.06,.04,.42,.10,.012],[.52,.62,.68,0,0,0],[.27,.23,.20,0,0,0],[.44,.36,.27,0,0,0]];
-const LOOKS=[{air:1,gain:1,gam:1,det:1,con:1.03,sat:1.08},{air:.75,gain:1,gam:1.1,det:1.1,con:1.06,sat:1.05},{air:.6,gain:.82,gam:1.15,det:.9,con:1.05,sat:1.05},{air:.02,gain:.92,gam:1.12,det:1.3,con:1.1,sat:1},{air:.5,gain:.74,gam:1.6,det:1,con:1.04,sat:1.12}];
+const GROUND=[[.13,.19,.22,0,0,0],[.12,.06,.04,.42,.10,.012],[.52,.62,.68,0,0,0],[.27,.23,.20,0,0,0],[.44,.36,.27,0,0,0],[.05,.20,.27,0,0,0],[.24,.27,.42,0,0,0],[.20,.17,.14,.03,.018,.006]];
+const LOOKS=[{air:1,gain:1,gam:1,det:1,con:1.03,sat:1.08},{air:.75,gain:1,gam:1.1,det:1.1,con:1.06,sat:1.05},{air:.6,gain:.82,gam:1.15,det:.9,con:1.05,sat:1.05},{air:.02,gain:.92,gam:1.12,det:1.3,con:1.1,sat:1},{air:.5,gain:.74,gam:1.6,det:1,con:1.04,sat:1.12},{air:1.1,gain:1.1,gam:1,det:.9,con:1.04,sat:1.12},{air:.36,gain:1,gam:1.08,det:1.1,con:1.1,sat:1.1},{air:.45,gain:.92,gam:1.12,det:1.1,con:1.1,sat:1.02}];
+// 每型的其他外觀數值：bump 近看凹凸、ice 冷色反光（冰面、晶面、金屬板）、tex 細節貼圖（0 丘陵 1 稜線 2 街區 3 晶面）。型態 4 才是氣態，不要用「大於 3」判斷
+const SURF=[{bump:.15,ice:0,tex:0},{bump:.18,ice:0,tex:1},{bump:.11,ice:1,tex:1},{bump:.10,ice:0,tex:1},{bump:0,ice:0,tex:0},{bump:.12,ice:0,tex:0},{bump:.13,ice:1.1,tex:3},{bump:.09,ice:.7,tex:2}];
 

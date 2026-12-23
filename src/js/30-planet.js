@@ -1,9 +1,9 @@
 /* ───────────── 星球材質 ───────────── */
 const NW=8,NL=6,vec4s=n=>Array.from({length:n},()=>new THREE.Vector4(0,0,0,0)); // w 預設是 1，會被當成啟用中
 const texA=mapRT(2048,1024),texB=mapRT(2048,1024),texC=mapRT(2048,1024);
-// 近看地表用的細節貼圖：開機時烤兩張（丘陵、稜線），依星球型態擇一；分三種尺度重複貼，越飛越低都還有東西看
-const detail={rt:[0,1].map(()=>new THREE.WebGLRenderTarget(512,512,{depthBuffer:false,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping})),m:pass(`/*@glsl detail.frag*/`,{uKind:{value:0}}),
- bake(){this.rt.forEach((r,i)=>{this.m.uniforms.uKind.value=i;blit(this.m,r)});renderer.setRenderTarget(null)},pick(t){U.tG.value=this.rt[t===1||t===2||t===3?1:0].texture}};
+// 近看地表用的細節貼圖：開機時烤四張（丘陵、稜線、街區、晶面），依星球型態擇一；分三種尺度重複貼，越飛越低都還有東西看
+const detail={rt:[0,1,2,3].map(()=>new THREE.WebGLRenderTarget(512,512,{depthBuffer:false,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping})),m:pass(`/*@glsl detail.frag*/`,{uKind:{value:0}}),
+ bake(){this.rt.forEach((r,i)=>{this.m.uniforms.uKind.value=i;blit(this.m,r)});renderer.setRenderTarget(null)},pick(t){U.tG.value=this.rt[SURF[t].tex].texture}};
 const scars=new ScarField();
 const U={tA:{value:texA.texture},tB:{value:texB.texture},tC:{value:texC.texture},tG:{value:detail.rt[0].texture},tAir:{value:null},tD:{value:scars.scar.t},tH:{value:scars.heat.t},
  uSun:{value:SUN.clone()},uCam:{value:new V3()},uAtm:{value:new V3()},uCity:{value:new V3()},uTime:{value:0},uCloudRot:{value:0},uFrac:{value:0},uCrit:{value:0},uHeal:{value:2},uLava:{value:0},uCloud:{value:1},uIce:{value:0},

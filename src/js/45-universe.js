@@ -24,19 +24,27 @@ function info(s){if(s.i)return s.i;const r=prng(s.seed),l=s.l,t=r(),T=s.home?575
 const HOME={id:'home',home:true,l:2,x:27000*Math.cos(2.257),y:40,z:27000*Math.sin(2.257),w:.6,seed:20261222};
 
 /* 行星系：種子 → 軌道根數、型態、人口。每顆星球的損傷狀態掛在 st 上 */
-const KIND=['類地行星','熔岩星','冰封行星','荒岩星','氣態巨行星'];
+const KIND=['類地行星','熔岩星','冰封行星','荒岩星','氣態巨行星','海洋星','結晶星','都市星'];
 function mkPlanet(star,type,name,a,r,o={}){const j=()=>.82+r()*.36,atm=[[.22,.58,1],[1,.36,.15],[.42,.8,1],[.16,.13,.11],[.75,.6,.42]][type];
  const p={star,type,name,a,R:type===4?6+r()*5:type===3?.4+r()*.5:.7+r()*.8,seed:[r()*40,r()*40,r()*40],atm:atm.map(c=>c*j()),city:[[1,.7,.34],[.5,.92,1],[.72,1,.9],[1,.85,.6],[1,.8,.5]][type],tint:type===0?[j(),1,j()]:[j()*1.05,j(),j()],
   cloud:[1,.5,.55,0,.35][type],lava:type===1?1:0,ring:type===4?r()<.5:type===2&&r()<.4,pop:[1.2e9+r()*1.1e10,2e7+r()*9e7,1e8+r()*1.2e9,1e5+r()*4e6,3e5+r()*3e7][type],e:r()*r()*.22,inc:(r()-.5)*.09,w:r()*TAU,M0:r()*TAU,tilt:.05+r()*.4,spin:.012+r()*.02,rot:r()*6,tough:type===4?2:1,v:r()*2-1,
   pos:new V3(),prev:new V3(),st:{integrity:100,alive:-1,dead:false,snap:null},...o};
  p.kind=p.kind||(type===2&&p.ring?'冰環星':KIND[type]);p.T=43200*Math.pow(a/AU,1.5);p.st.alive=p.pop;return p}
+/* 後來才加的三種星球：行星照舊生成完，再用獨立的雜湊挑幾顆改型，所以既有亂數順序、其他星球都不受影響。
+   玩家已經打過的舊星球（存檔裡沒有型態 k，或 k 是舊型態）維持原樣 */
+const TURN=[[[5,.30],[7,.17]],[],[[6,.30]],[[6,.24],[7,.10]],[]],NEW={
+ 5:{atm:[.13,.62,.95],city:[1,.84,.56],cloud:1,R:[1.1,.9],pop:[1.4e9,8e9],ring:0},
+ 6:{atm:[.44,.52,1],city:[.42,.95,1],cloud:.14,R:[.7,.6],pop:[2e6,9e7],ring:.4},
+ 7:{atm:[.62,.60,.58],city:[1,.71,.37],cloud:.26,R:[.95,.6],pop:[3e10,1.1e11],ring:.2}};
+function turn(p,s,i){const r=prng(mix32(s.seed,i,p.type,5021,3));let x=r(),T=0;for(const[t,w]of TURN[p.type]){if(x<w){T=t;break}x-=w}const old=store.pl.get(s.id+'/'+i);if(old&&(old.k??0)<5)return;if(!T)return;
+ const N=NEW[T],j=()=>.88+r()*.24;Object.assign(p,{type:T,atm:N.atm.map(c=>c*j()),city:N.city,tint:[j(),j(),j()],cloud:N.cloud,lava:0,R:N.R[0]+r()*N.R[1],pop:N.pop[0]+r()*(N.pop[1]-N.pop[0]),ring:r()<N.ring,kind:KIND[T]});p.st.alive=p.pop}
 const systems=new Map();
 function systemOf(s){let y=systems.get(s.id);if(y)return y;const r=prng(s.seed^0x5bd1e995),S=info(s);y=[];
  if(s.home)y.push(mkPlanet(s,1,'赤窯',.42*AU,r,{R:.92,v:0,seed:[11.3,2.4,8.8],pop:4.73e7,atm:[1,.36,.15],tint:[1,1,1],spin:.028,ring:false}),
   mkPlanet(s,0,'青釉',AU,r,{R:1,v:0,seed:[3.1,7.7,1.9],pop:8.264e9,atm:[.22,.58,1],tint:[1,1,1],tilt:.16,rot:0,spin:.02,w:0,M0:2.2,e:.017}),mkPlanet(s,3,'灰胎',1.55*AU,r),mkPlanet(s,4,'大甕',4.8*AU,r,{ring:false,R:10.4}),
   mkPlanet(s,2,'霜環',9.2*AU,r,{R:1.3,v:0,seed:[5.6,14.2,6.1],pop:9.12e8,atm:[.42,.8,1],tint:[1,1,1],ring:true,kind:'冰環星',tilt:.16,spin:.016}));
  else{const n=3+(r()*6|0);let a=S.a0||Math.max(.34*AU*Math.sqrt(S.R/109),S.R*11);for(let k=0;k<n;k++){if(k)a*=1.42+r()*.7;const t=k/(n-1),q=r();y.push(mkPlanet(s,t<.28?q<.6?1:3:t<.62?q<.68?0:q<.85?3:1:q<.52?4:2,N1[r()*18|0]+N2[r()*16|0],a,r))}}
- y.forEach((p,i)=>store.apply(p,s.id+'/'+i));systems.set(s.id,y);return y}
+ if(!s.home)y.forEach((p,i)=>turn(p,s,i));y.forEach((p,i)=>store.apply(p,s.id+'/'+i));systems.set(s.id,y);return y}
 // 克卜勒方程 M=E−e·sinE：Danby 初值 ＋ 牛頓法
 function kepler(p,t){const m=(p.M0+TAU*t/p.T)%TAU;let E=m+.85*p.e*Math.sign(Math.sin(m));for(let i=0;i<6;i++){const d=(E-p.e*Math.sin(E)-m)/(1-p.e*Math.cos(E));E-=d;if(Math.abs(d)<1e-10)break}
  const x=p.a*(Math.cos(E)-p.e),z=p.a*Math.sqrt(1-p.e*p.e)*Math.sin(E),c=Math.cos(p.w),s=Math.sin(p.w),X=x*c-z*s,Z=x*s+z*c;p.pos.set(X,Z*Math.sin(p.inc),Z*Math.cos(p.inc));return p.pos}
@@ -123,7 +131,7 @@ const univ={star:HOME,planets:[],focus:null,near:null,target:null,t:0,job:null,l
  // 顯示卡中斷後，畫在顯示卡裡的貼圖全沒了：眼前的星球立刻重烤，沒載完的重新載入，遠方行星與天空排隊補上。傷痕在記憶體裡，不受影響
  regen(){this.job=null;detail.bake();air.k='';this.low=[...this.planets];if(baked)for(const[rt,k]of[[texA,0],[texB,1],[texC,2]])bake(rt,baked,k);skyJob.row=-1;skyJob.at.set(1e9,0,0);skyJob.update(this.gal,0,true)},
  finish(p){this.want=p;let n=0;while(baked!==p&&n++<400)this.step()},
- setFocus(p){this.focus=p;game.planet=p;surf.load(p.st);parts.n=0;rocks.clear();const g=game,s=p.st;U.uAtm.value.set(...p.atm);{const L=LOOKS[p.type];U.uAir.value=L.air;U.uLook.value.set(L.gain,L.gam,L.det*GFX.detail,p.type);U.uDet.value=[.15,.18,.11,.10,0][p.type];detail.pick(p.type)}U.uCity.value.set(...p.city);U.uLava.value=p.lava;U.uCloud.value=p.cloud;U.uIce.value=p.type===2?1:0;U.uHeal.value=2;U.uCrit.value=0;ring.visible=p.ring;ringU.uFade.value=1;ring.scale.setScalar(1);world.rotation.z=p.tilt;world.visible=true;
+ setFocus(p){this.focus=p;game.planet=p;surf.load(p.st);parts.n=0;rocks.clear();const g=game,s=p.st;U.uAtm.value.set(...p.atm);{const L=LOOKS[p.type];U.uAir.value=L.air;U.uLook.value.set(L.gain,L.gam,L.det*GFX.detail,p.type);U.uDet.value=SURF[p.type].bump;detail.pick(p.type)}U.uCity.value.set(...p.city);U.uLava.value=p.lava;U.uCloud.value=p.cloud;U.uIce.value=SURF[p.type].ice;U.uHeal.value=2;U.uCrit.value=0;ring.visible=p.ring;ringU.uFade.value=1;ring.scale.setScalar(1);world.rotation.z=p.tilt;world.visible=true;
   g.total=p.pop;g.integrity=s.integrity;g.alive=g.shown=s.alive;g.slow=1;U.uFrac.value=sstep(82,6,g.integrity);if(s.dead){whole(false);ruinT.value=60;ember.quaternion.copy(camera.quaternion);ring.visible=false;ruin.told=true;ruin.t=9;g.mode='dead';hud.end(rig.mode==='orbit')}else{whole(true);g.mode='play'}hud.planet()},
  dropFocus(){const p=this.focus,g=game;if(!p)return;p.st.dead=g.mode==='dead'||g.mode==='critical';p.st.integrity=g.integrity;p.st.alive=g.alive;p.st.snap=p.st.dead||!scars.stamps?p.st.dead?null:p.st.snap:scars.snapshot();const u=p.mesh.material.uniforms;u.uFr.value=p.st.dead?0:sstep(82,6,p.st.integrity);u.uDead.value=p.st.dead?1:0;
   g.mode='void';g.slow=1;for(let i=entities.length-1;i>=0;i--)if(entities[i](0,0)===false)entities.splice(i,1);missiles.list.length=0;rocks.clear();parts.n=0;whole(true);phys.solid=false;U.uCrit.value=0;body.scale.setScalar(1);ruin.snd?.stop(.4);ruin.snd=null;world.visible=false;ring.visible=false;ember.visible=novaRing.visible=false;this.focus=null;hud.end(false);hud.planet();store.put(p)},

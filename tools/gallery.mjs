@@ -10,7 +10,7 @@ const SHOT = { // 拍攝時間（模擬秒）：出手、命中、冷卻後（�
 };
 const STARS = [['sun', '翻騰的太陽', [[9, .25], [5, .1], [2.6, .5], [1.45, .1]]], ['pulsar', '脈衝星', [[90, .3], [45, .2], [20, .5], [8, .1]]], ['hole', '黑洞', [[60, -.3], [34, -.33], [24, .1], [16, -.36]]]];
 
-const PLANETS = [['p0', '類地行星', 1], ['p1', '熔岩星', 0], ['p2', '冰封行星', 4], ['p3', '荒岩星', 2], ['p4', '氣態巨行星', 3]]; // 代號、名稱、母星系第幾顆
+const PLANETS = [['p0', '類地行星', 1], ['p1', '熔岩星', 0], ['p2', '冰封行星', 4], ['p3', '荒岩星', 2], ['p4', '氣態巨行星', 3], ['p5', '海洋星', 5, 1], ['p6', '結晶星', 6, 1], ['p7', '都市星', 7, 1]]; // 代號、名稱、母星系第幾顆；第四欄有值時，第三欄是型態，到最近有這一型的恆星系去拍
 const CRAFT = [['ship', '星艦'], ['mech', '機甲'], ['foe', '敵方小隊']];
 
 async function one(id) {
@@ -31,7 +31,7 @@ async function one(id) {
     else { await p.evaluate(() => WORLDKILN.univ.undock()); await run(6); await snap(1); await p.evaluate(() => WORLDKILN.cockpit.toggle(true)); await run(1); await snap(2); await p.evaluate(() => { WORLDKILN.cockpit.toggle(false); WORLDKILN.shooting = true; }); await run(1.5); await snap(3); out.ok = true; }
   } else if (PLANETS.some(x => x[0] === id)) { // 正面、晨昏線、低空、受創
     const s = PLANETS.find(x => x[0] === id); out.name = s[1]; out.ok = true;
-    await p.evaluate(i => { const u = WORLDKILN.univ, q = u.planets[i]; if (u.focus !== q) { u.dropFocus(); u.finish(q); u.setFocus(q); } }, s[2]);
+    await p.evaluate(([i, far]) => { const W = WORLDKILN, u = W.univ; if (far) { const s = W.stars.near(u.gal, 400).map(x => x.s).find(s => !W.info(s).kind && W.systemOf(s).some(p => p.type === i)); u.dropFocus(); u.enter(s); i = u.planets.findIndex(p => p.type === i); } const q = u.planets[i]; if (u.focus !== q) { u.dropFocus(); u.finish(q); u.setFocus(q); } W.rig.pos.copy(q.pos); }, [s[2], s[3]]);
     const cam = (a, y, d) => p.evaluate(([a, y, d]) => { const W = WORLDKILN, f = W.univ.focus, V = W.camera.position.constructor, s = f.pos.clone().negate().setY(0).normalize(); W.camera.position.copy(s.applyAxisAngle(new V(0, 1, 0), a).setY(y).setLength(d)); for (let i = 0; i < 90; i++) W.advance(1 / 60); W.camera.position.setLength(d); W.advance(1 / 60); }, [a, y, d]);
     await cam(-.55, .2, 3.4); await snap(0); await cam(-1.75, .15, 3.4); await snap(1); await cam(-1.1, .25, 1.72); await snap(2);
     await cam(-.55, .2, 3.4); for (const [k, x, y] of [['3', 430, 230], ['1', 520, 330], ['3', 560, 380]]) { await p.keyboard.press(k); await p.mouse.move(x, y); await p.mouse.down(); if (k === '1') for (let i = 0; i < 20; i++) { await p.mouse.move(x - i * 9, y - i * 5); await adv(1 / 60); } else await adv(1 / 60); await p.mouse.up(); await adv(.5); } await adv(2.4); await snap(3);
