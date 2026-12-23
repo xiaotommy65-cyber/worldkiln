@@ -441,7 +441,9 @@ const PARTS = {
       const s = await g.ev(() => { const W = WORLDKILN, r = W.renderer, t = W.post.rt; return { name: W.GFX.name, in: [t.width, t.height], out: [r.domElement.width, r.domElement.height], sh: W.ship.u.uShOn.value }; });
       ok(!o.n && !worst && Math.min(...lit) > .05, `${s.name}：軌道與五種星球低空都沒有壞掉的像素`, `內部 ${s.in.join('×')} → 畫布 ${s.out.join('×')}`); return { g, s };
     };
-    const [L, M, H] = await Promise.all(['low', 'mid', 'high'].map(one)), { ev, adv } = M.g;
+    // GitHub 的機器核心少、快慢不定，三個一起開會連啟動都超時，所以在那裡一個一個來，查完就關（開著會繼續畫圖搶資源）；檢查項目相同
+    const shut = (x, n) => x.g.close('畫面段（' + n + '）'), solo = async (q, n) => { const x = await one(q); await shut(x, n); return x; }, ci = !!process.env.CI;
+    const [L, H, M] = ci ? [await solo('low', '省電'), await solo('high', '精緻'), await one('mid')] : await Promise.all(['low', 'high', 'mid'].map(one)), { ev, adv } = M.g;
     ok(L.s.in[0] < L.s.out[0] * .7 && L.s.out[0] >= 480 && M.s.out[0] === 640, '畫布維持螢幕解析度，3D 用較小的內部解析度'); ok(!L.s.sh && M.s.sh && H.s.sh, '自陰影在標準與精緻開啟、省電關閉');
     // 放大品質：畫一條低解析度斜邊，和高解析度的正確答案比，誤差要比瀏覽器直接拉大小
     const up = await ev(() => { const W = WORLDKILN, T = window.THREE, r = W.renderer, P = W.post, n = 96, m = 192, mk = s => new T.WebGLRenderTarget(s, s, { depthBuffer: false }), a = mk(n), b = mk(m), edge = new T.ShaderMaterial({ depthTest: false, uniforms: { s: { value: n }, k: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float s,k;void main(){float v=0.;for(int y=0;y<8;y++)for(int x=0;x<8;x++){vec2 q=k>.5?(vec2(x,y)+.5)/8.:vec2(.5);vec2 u=(gl_FragCoord.xy-.5+q)/s;v+=step(.5,u.y+(u.x-.5)*.31)*step(u.y+(u.x-.5)*.31,.62);}gl_FragColor=vec4(vec3(v/64.),v/64.);}' }), copy = new T.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 u;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,u);}' }), q = new T.Mesh(new T.PlaneGeometry(2, 2), edge), sc = new T.Scene(), cam = new T.Camera(); q.frustumCulled = false; sc.add(q); const go = (mat, rt) => { q.material = mat; r.setRenderTarget(rt); r.clear(); r.render(sc, cam); }, read = () => { const o = new Uint8Array(m * m * 4); r.readRenderTargetPixels(b, 0, 0, m, m, o); return o; };
@@ -457,7 +459,7 @@ const PARTS = {
     ok(!lut.nan && lut.night > lut.rim && lut.rim > lut.noon * 4 && lut.day > lut.dawn, '大氣查表：正午透光最好、地平線變厚、夜面透不過', `${lut.noon.toFixed(3)} ／ ${lut.rim.toFixed(2)} ／ ${lut.night.toFixed(1)}`);
     // 顯示卡中斷後，新的烘焙貼圖也要回來
     const mean = () => ev(() => { const W = WORLDKILN, b = new Uint8Array(4 * 1024); return W.detail.rt.map(t => { W.renderer.readRenderTargetPixels(t, 64, 64, 32, 32, b); let v = 0; for (let i = 0; i < b.length; i += 4) v += Math.abs(b[i] - 128); return v; }); }), d0 = await mean(); await ev(() => new Promise(r => { const x = WORLDKILN.renderer.getContext().getExtension('WEBGL_lose_context'); WORLDKILN.renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(r, 300), { once: true }); x.loseContext(); setTimeout(() => x.restoreContext(), 200); })); await low(M.g, 1, .8); await draw(M.g, 3); const d1 = await mean(), after = await bad(M.g); ok(d0.every((v, i) => v > 1000 && Math.abs(v - d1[i]) < v * .02) && !after.n && after.lit > .05, '顯示卡中斷後，細節貼圖、大氣與影子都會重畫');
-    M.g.t.log.errors = M.g.t.log.errors.filter(e => !/context lost/i.test(e)); for (const [x, n] of [[L, '省電'], [M, '標準'], [H, '精緻']]) await x.g.close('畫面段（' + n + '）');
+    M.g.t.log.errors = M.g.t.log.errors.filter(e => !/context lost/i.test(e)); for (const [x, n] of ci ? [[M, '標準']] : [[L, '省電'], [M, '標準'], [H, '精緻']]) await shut(x, n);
   },
   async perf() {
     const g = await open(), { ev } = g; await g.hold(); const st = a => { a.sort((x, y) => x - y); return { avg: a.reduce((x, y) => x + y) / a.length, p95: a[a.length * .95 | 0], p99: a[a.length * .99 | 0] }; };

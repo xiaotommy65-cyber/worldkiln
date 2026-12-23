@@ -10,7 +10,7 @@ jobs:
   smoke:
     name: 煙霧測試（${{ matrix.part }}）
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix: { part: [core, render] }
