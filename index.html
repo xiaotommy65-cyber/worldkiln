@@ -320,7 +320,7 @@ body.title #nb #bMech,body.title #nb #bView,body.title #nb #bSlash{visibility:hi
   </div>
 </section>
 <div class="hud" id="stick" role="img" aria-label="搖桿：環繞或轉向"><i></i></div><button class="hud" id="bFire" aria-label="朝畫面中央開火">開火</button>
-<div class="hud" id="pad"><button id="pNo" aria-label="煞車或繼續巡航">煞車</button><button id="pGo" aria-label="衝刺，按住全速">衝刺</button></div>
+<div class="hud" id="pad"><button id="pNo" aria-label="煞車或繼續巡航">煞車</button><button id="pGo" aria-label="衝刺，按住飛往準心旁的星球">衝刺</button></div>
 <svg class="hud" id="sight" viewBox="-30 -30 60 60" aria-hidden="true" style="display:none"><circle r="1.6"/><path d="M-24 0h10M14 0h10M0 -24v10M0 14v10"/></svg>
 <div class="hud" id="foe" aria-hidden="true"></div>
 <section id="map" role="dialog" aria-label="銀河星圖" hidden><canvas></canvas><canvas id="mwall"></canvas><div id="mhud"><h2>銀河星圖</h2><p id="mtip">點選恆星，拖曳與滾輪縮放</p><div id="mscale"></div>
@@ -5627,7 +5627,7 @@ const mecha=new class{
   const mix=(P,w)=>{if(w>0)for(const k in P)o[k]+=(P[k]-o[k])*w};for(const k of['warp','turn','coil','dash','brake','hit','stun'])mix(this.P[k],W[k]);if(W.dodge)mix(this.side(X.sd),W.dodge);if(eye>.5&&!cut)mix(this.P.eye,1); // 第一人稱：身體擺正，雙手舉到看得見的地方
   if(cut)mix(cut<1.5?this.P.up:this.P.down,1);
   // 慣性：軀幹先傾、頭看向彎內、腿和手被甩向外側；加速時手腳往後飄，煞車時往前甩
-  const y=clamp(X.trail.x,-2.4,2.4),n=clamp(X.lean.x,-2,2),u=clamp(X.surge.x,-1.6,1.6),v=clamp(X.side.x,-1.6,1.6),p=clamp(X.pit.x,-2.2,2.2);
+  const fp=eye>.5&&!cut?.3:1,y=clamp(X.trail.x,-2.4,2.4)*fp,n=clamp(X.lean.x,-2,2)*fp,u=clamp(X.surge.x,-1.6,1.6)*fp,v=clamp(X.side.x,-1.6,1.6)*fp,p=clamp(X.pit.x,-2.2,2.2)*fp; // 第一人稱收小，手臂才不會甩到眼前
   o.wz+=n*.10;o.wy+=y*.10;o.tw+=n*.10;o.hy+=n*.20;o.hx+=p*.16;o.wx+=p*.07-u*.10;o.tp-=u*.10;o.rz-=v*.12;
   o.lx-=u*.42+p*.10;o.rX-=u*.36+p*.10;o.le+=Math.abs(u)*.18;o.re+=Math.abs(u)*.15;o.lz+=Math.max(0,y)*.16+v*.18;o.rz_+=Math.max(0,-y)*.16-v*.18;o.lw-=u*.4;
   o.ax-=u*.34+p*.12;o.bx-=u*.30+p*.12;o.ak-=Math.abs(u)*.22;o.bk-=Math.abs(u)*.18;o.az+=y*.12+v*.14;o.bz-=y*.12+v*.14;o.af+=u*.2;o.bf+=u*.2;
@@ -5873,17 +5873,25 @@ const cockpit=new class{
 /* ───────────── 自由飛行 ─────────────
    速限和最近天體的距離成正比：靠近自動變慢、遠離自動變快，不必換檔。
    低空時多三樣東西：機頭沿著星球弧度自動下彎（貼地飛）、快撞地時自動拉起、掠過的氣流與風聲。
+   長程推進（burn）：按住衝刺超過 0.3 秒就接上，自動對準準心旁的星球，速度與最近天體的距離成正比，所以兩端都是平順的加減速。
    衝刺、急煞、側閃的身體動作在 48-motion.js，這裡只管速度。 */
 const FLOOR=1.11;                     // 最低高度（星球半徑）：剛好在大氣殼外，再低會穿進雲裡
 const _eu=new THREE.Euler();
-const flight={bank:0,dcd:0,scd:0,dash:0,slip:0,slipV:new V3(),inv:0,low:0,h:9,wind:null,fov:0,k:0,up:new V3(),up1:new V3(),c:new V3(),q:new THREE.Quaternion(),a:new V3(),
+const flight={bank:0,burn:0,held:0,goal:null,gx:false,PUSH:2.6,dcd:0,scd:0,dash:0,slip:0,slipV:new V3(),inv:0,low:0,h:9,wind:null,fov:0,k:0,up:new V3(),up1:new V3(),c:new V3(),q:new THREE.Quaternion(),a:new V3(),
  CRUISE:.6,
- begin(){const R=rig;R.vel.set(0,0,0);R.yaw=R.pit=R.roll=R.nf=R.ns=this.k=0;R.cy=0;R.hold=this.CRUISE;this.rest=false},
+ begin(){const R=rig;R.vel.set(0,0,0);R.yaw=R.pit=R.roll=R.nf=R.ns=this.k=0;R.cy=0;R.hold=this.CRUISE;this.rest=false;this.burn=this.held=0;this.goal=null;this.gx=true},
  // 滑鼠離畫面中央越遠轉越快；中間留一塊不動的區域，方便瞄準
  mouse(){if(input.touch||!input.over||input.look)return[0,0];const d=(v,z)=>Math.abs(v)<z?0:(Math.abs(v)-z)/(1-z)*Math.sign(v);return[-d(input.nx,.16)*this.k,d(input.ny,.18)*this.k*.8]},
- boost(){return!!input.keys.shift||input.boost},
+ boost(){return!!input.keys.shift||input.boost||!!input.wb},
+ // 推進要去哪：準心（滑鼠時是游標）附近最近的一顆；附近沒有就去標示中的目的地。貼地時一定要自己指向天空，才不會掃射到一半被帶走
+ seek(f,h){const n=univ.near,skip=n&&n.d<4*n.p.R?n.p:null,cur=!input.touch&&input.over?ray(input.x,input.y).d.clone():f,T=univ.target,ok=t=>t&&t!==skip&&t!==univ.focus&&t.id!==univ.star.id;if(h<.35&&cur.dot(this.up)<.12)return null;let best=null,b=.30;for(const t of new Set([...univ.planets,...univ.nearStars.slice(0,5).map(x=>x.s),...T?[T]:[]])){if(!ok(t))continue;const v=this.way(t),a=Math.min(v.angleTo(cur),v.angleTo(f)+.06)-(t===T?.08:0);if(a<b){b=a;best=t}}return best||(h>.35&&ok(T)?T:null)},
+ // 從這裡到某顆行星或恆星的方向
+ way(t){if(t.pos&&t.star===univ.star)return t.pos.clone().sub(rig.pos).normalize();const s=t.pos?t.star:t;return new V3(s.x-univ.gal.x,s.y-univ.gal.y,s.z-univ.gal.z).applyMatrix3(G2W).normalize()},
+ // 還要幾秒：前半程由起點天體的距離、後半程由終點的距離決定，都是對數
+ eta(){const t=this.goal,n=univ.near;if(!t||!n)return 0;const D=univ.distTo(t),R=(t.pos?t.R:info(t).R)*1.6,K=this.PUSH*TUNE.fly;return Math.max(0,(n.p===t?Math.log(D/R):Math.log(Math.max(1,D/2/Math.max(n.d,.3*n.p.R)))+Math.log(Math.max(1,D/2/R)))/K+.9)},
+ arrive(t){this.goal=null;this.gx=true;rig.hold=this.CRUISE;this.rest=false;motion.play('brake');sfx.play('dash',{gain:.5,rate:.6});fx.shake=Math.max(fx.shake,.3);buzz([20,30,40]);hud.tip(input.touch?`抵達${t.name}`:`抵達${t.name}，按 F 入軌`);hud.nav(true)},
  ok(){return game.time>0&&!ship.stun&&!ui.on&&!map.on&&!ui.title},
-  go(){if(!this.ok()||this.dcd>0||rig.mode!=='flight')return false;this.dcd=1.5;this.dash=.62;rig.hold=Math.max(rig.hold,this.CRUISE);this.rest=false;motion.play('dash');ship.kick(.5);fx.punch(.22,0,.03,[.7,.95,1]);sfx.play('dash',{gain:.8,prio:true});buzz([18,30,12]);hud.nav(true);return true},
+  go(){if(!this.ok()||this.dcd>0||rig.mode!=='flight')return false;this.dcd=1.35;this.dash=.62;rig.hold=Math.max(rig.hold,this.CRUISE);this.rest=false;motion.play('dash');ship.ch=Math.max(ship.ch,.25);fx.punch(.22,0,.03,[.7,.95,1]);sfx.play('dash',{gain:.8,prio:true});buzz([18,30,12]);hud.nav(true);return true},
  // 側閃：s=1 往右、−1 往左。閃的那一下打不到你
  dodge(s){if(!this.ok()||this.scd>0||!['orbit','flight','warp'].includes(rig.mode)||blade.act)return false;if(rig.mode==='warp'){if(this.lane<.4)return false;this.sX.v+=s*7}this.scd=.95;this.slip=motion.LEN.dodge;this.sd=s;this.inv=.5;motion.play('dodge',s);sfx.play('dash',{gain:.5,rate:1.45});buzz(16);
   this.jet(s);return true},
@@ -5907,34 +5915,45 @@ const flight={bank:0,dcd:0,scd:0,dash:0,slip:0,slipV:new V3(),inv:0,low:0,h:9,wi
   if(this.slip>0){const T=motion.LEN.dodge,x=this.slip/T;this.slip=Math.max(0,this.slip-rd);if(rig.mode==='orbit'){const v=x*x*1.15;camera.position.applyAxisAngle(camera.up,this.sd*v*rd);rig.os=this.sd*v}}else rig.os=0},
  step(fd){const k=input.keys,R=rig,ax=(a,b)=>(k[a]?1:0)-(k[b]?1:0),n=univ.near,P=n&&n.d<60*n.p.R?n.p:null,un=P?P.R:univ.focus?univ.focus.R:1,off=ship.stun>0?0:1,e=r=>1-Math.exp(-fd*r);if(n&&n.d<300*n.p.R)R.pos.add(n.p.pos).sub(n.p.prev); // 先跟著最近的行星公轉，後面的高度與方向才會準
   this.k+=(1-this.k)*e(2.2);
+  if(off&&this.boost())this.held+=fd;else{this.held=0;this.goal=null;this.gx=false}if(this.goal&&!this.goal.pos&&this.goal.id===univ.star.id)univ.aim(this.goal=univ.best(univ.star));
+  const go=this.held>.3&&!this.gx;this.burn+=((go?1:0)-this.burn)*e(go?2.6:4);const gk=this.goal?1-this.burn:1;
   // 1. 轉向：先記下玩家想轉多快（機體立刻傾身），機頭慢半拍才跟上
-  const[mx,my]=this.mouse(),cy=off*(ax('arrowleft','arrowright')*1.15+input.sx-stick.x*1.45+mx*1.35),cp=off*(ax('arrowup','arrowdown')*.95+input.sy-stick.y*1.1+my*1.05),hv=1/Math.sqrt(TUNE.heavy);R.cy=cy;R.yaw+=(cy-R.yaw)*e(4.2*hv);R.pit+=(cp-R.pit)*e(5*hv);R.roll+=(off*ax('q','e')*1.6-R.roll)*e(5);input.sx*=Math.exp(-fd*9);input.sy*=Math.exp(-fd*9);
+  const[m0,m1]=this.mouse(),ms=this.goal?.12:1,mx=m0*ms,my=m1*ms,cy=off*(ax('arrowleft','arrowright')*1.15+input.sx-stick.x*1.45+mx*1.35),cp=off*(ax('arrowup','arrowdown')*.95+input.sy-stick.y*1.1+my*1.05),hv=1/Math.sqrt(TUNE.heavy);R.cy=cy;R.yaw+=(cy-R.yaw)*e(4.2*hv);R.pit+=(cp-R.pit)*e(5*hv);R.roll+=(off*ax('q','e')*1.6-R.roll)*e(5);input.sx*=Math.exp(-fd*9);input.sy*=Math.exp(-fd*9);
   const b0=this.bank;this.bank+=(clamp(R.yaw,-1.4,1.4)*(CALM?0:.13)-this.bank)*e(3);
   camera.quaternion.multiply(R.q1.setFromEuler(new THREE.Euler(R.pit*fd,R.yaw*fd,R.roll*fd+this.bank-b0,'YXZ'))).normalize();
   const f=this.a.set(0,0,-1).applyQuaternion(camera.quaternion).clone(),rt=new V3(1,0,0).applyQuaternion(camera.quaternion),c=P&&!(univ.focus===P&&game.mode==='dead')?P:null,h=this.h=c?R.pos.distanceTo(c.pos)/c.R-1:9;if(c)this.up.copy(R.pos).sub(c.pos).normalize();
+  // 推進中：機頭自己轉向目標；星球或恆星擋在路上就沿著邊緣繞過去，快到時瞄準側邊，抵達時星球正好在腳下
+  if(go&&!this.goal&&(this.goal=this.seek(f,h))){univ.aim(this.goal);sfx.play('jump',{gain:.35,rate:1.5})}
+  if(this.goal){const t=this.goal,g=this.way(t),D=univ.distTo(t),Y=new V3(0,1,0).applyQuaternion(camera.quaternion);if(t.pos&&t.star===univ.star)g.multiplyScalar(D).addScaledVector(Y.clone().addScaledVector(g,-Y.dot(g)).normalize(),t.R*1.55).normalize();
+   for(const[p,r]of[[P&&P!==t?P.pos:null,un],[_o0,info(univ.star).R*1.5]]){if(!p)continue;const o=R.pos.clone().sub(p),x=-o.dot(g);if(x<=0||x>D)continue;const q=o.clone().addScaledVector(g,x),l=q.length();if(l<r*1.4){if(l<r*.02)q.copy(Y);g.copy(p).addScaledVector(q.normalize(),r*2.1).sub(R.pos).normalize()}}
+   const l=g.dot(rt);R.cy+=clamp(l*2.2,-1.2,1.2);this.q.setFromUnitVectors(f,g);camera.quaternion.premultiply(R.q1.identity().slerp(this.q,Math.min(e(3.4)*this.burn,2.1*fd/Math.max(f.angleTo(g),.01)))).normalize();f.set(0,0,-1).applyQuaternion(camera.quaternion);rt.set(1,0,0).applyQuaternion(camera.quaternion)}
   // 2. 速限
   let d=n?n.d:1e9;const to=n?n.p.pos.clone().sub(R.pos).normalize():f.clone(),ds=R.pos.length()-info(univ.star).R;if(ds<d){d=ds;to.copy(R.pos).normalize().negate()}if(univ.nearStars[0])d=Math.min(d,Math.max(univ.nearStars[0].d*LY,1e6));d=Math.min(d,4000*LY);
   const G0=Math.max(1.15*un,d*lerp(1.25,.6,sstep(1.5,20,d/un)))*TUNE.fly,far=f.dot(to)>.35?1.6:4.5,bo=off&&this.boost()?lerp(far,1.7,sstep(.8,.2,h)):1;if(k.s&&off&&!this.rest)this.stop();if(!k.s&&k.w)this.rest=false;
   const want=k.s?0:off?clamp(Math.max(k.w?1:0,R.hold,this.boost()?1:0),0,1):.15,brk=motion.w.brake;R.thr+=(want-R.thr)*e(want>R.thr?4:9);if(R.thr<.004)R.thr=0;
-  const dz=this.dash>0?1.25+1.6*this.dash:0,v=f.clone().multiplyScalar(Math.max(R.thr*bo,dz)*G0).addScaledVector(rt,off*ax('d','a')*G0*.42);R.vel.lerp(v,e(dz?9:k.s||brk>.2?5.2:2.7));
+  const dz=this.dash>0?1.25+1.6*this.dash:0,s1=Math.max(R.thr*bo,dz)*G0,v=f.clone();
+  // 長程推進的速度：離最近天體多遠，每秒就飛那段距離的 PUSH 倍。地表還沒載完時先慢下來等
+  const Rn=n&&d===n.d?n.p.R:un;let s2=this.PUSH*TUNE.fly*(d+.28*Rn);if(this.goal&&n?.p===this.goal&&univ.focus!==n.p&&n.d<66*Rn)s2*=.12;s2=Math.max(s1,s2);const sp=this.burn>.01?Math.exp(lerp(Math.log(Math.max(s1,.02*un)),Math.log(s2),this.burn)):s1;
+  v.multiplyScalar(sp).addScaledVector(rt,off*ax('d','a')*(this.burn>.5?sp*.16:G0*.42));R.vel.lerp(v,e(this.burn>.3?sp<R.vel.length()?14:6:dz?9:k.s||brk>.2||this.gx?5.2:2.7));
+  if(this.goal&&n&&n.p===this.goal&&n.d<1.7*Rn)this.arrive(n.p);
   const sl=this.slip>0?this.sd*Math.pow(this.slip/motion.LEN.dodge,1.5)*clamp(h,.22,1.1)*un*2.6:0;
   // 3. 前進，然後把鏡頭跟著星球弧度一起彎下去，飛再遠地平線都在原來的高度
   if(c&&h<.7){const vd=-R.vel.dot(this.up),mx=Math.max(0,(h-(FLOOR-1))*3.2+.02)*c.R;if(vd>mx){const s0=R.vel.length();R.vel.addScaledVector(this.up,vd-mx);const s1=R.vel.length();if(s1>1e-6)R.vel.multiplyScalar(Math.min(1.6,s0/s1))}}
-  R.pos.addScaledVector(R.vel,fd).addScaledVector(rt,sl*fd);R.speed=Math.hypot(R.vel.length(),sl);R.nf=R.vel.dot(f)/G0;R.ns=(R.vel.dot(rt)+sl*.5)/G0;
+  R.pos.addScaledVector(R.vel,fd).addScaledVector(rt,sl*fd);R.speed=Math.hypot(R.vel.length(),sl);R.nf=Math.min(3,R.vel.dot(f)/G0);R.ns=(R.vel.dot(rt)+sl*.5)/G0;
   const push=(p,r)=>{const o=this.c.copy(R.pos).sub(p),l=o.length();if(l<r){o.divideScalar(l||1);R.pos.copy(p).addScaledVector(o,r);const vn=R.vel.dot(o);if(vn<0)R.vel.addScaledVector(o,-vn)}};if(c)push(c.pos,c.R*FLOOR);push(new V3(),info(univ.star).R*1.35);
   this.low=c?sstep(.75,.12,h):0;
-  if(c&&h<1.2){const g=this.low*TUNE.assist,u1=this.up1.copy(R.pos).sub(c.pos).normalize(),K=Math.min(1,g*1.2);this.q.setFromUnitVectors(this.up,u1);if(K<1)this.q.slerp(R.q1.identity(),1-K);camera.quaternion.premultiply(this.q);R.vel.applyQuaternion(this.q);
+  if(c&&h<1.2){const g=this.low*TUNE.assist*gk,u1=this.up1.copy(R.pos).sub(c.pos).normalize(),K=Math.min(1,g*1.2);this.q.setFromUnitVectors(this.up,u1);if(K<1)this.q.slerp(R.q1.identity(),1-K);camera.quaternion.premultiply(this.q);R.vel.applyQuaternion(this.q);
    // 自動拉起：往前飛又俯得太陡時，把機頭帶到地平線下方一點，讓地平線落在畫面上緣、眼前大半是飛掠而過的地面
-   const F=this.a.set(0,0,-1).applyQuaternion(camera.quaternion),dv=-F.dot(u1),mxd=h>.95?1:Math.sin(Math.acos(1/(1+h))*.80+Math.max(0,h-.25)*.7),go=clamp(R.nf*1.6,0,1);if(dv>mxd&&go>.05){const x=this.c.crossVectors(F,u1);if(x.lengthSq()<.01)x.set(1,0,0).applyQuaternion(camera.quaternion);camera.quaternion.premultiply(this.q.setFromAxisAngle(x.normalize(),Math.min(.9,(dv-mxd)*3.2)*go*Math.min(1,TUNE.assist)*fd*1.7))}
+   const F=this.a.set(0,0,-1).applyQuaternion(camera.quaternion),dv=-F.dot(u1),mxd=h>.95?1:Math.sin(Math.acos(1/(1+h))*.80+Math.max(0,h-.25)*.7),pu=clamp(R.nf*1.6,0,1)*gk;if(dv>mxd&&pu>.05){const x=this.c.crossVectors(F,u1);if(x.lengthSq()<.01)x.set(1,0,0).applyQuaternion(camera.quaternion);camera.quaternion.premultiply(this.q.setFromAxisAngle(x.normalize(),Math.min(.9,(dv-mxd)*3.2)*pu*Math.min(1,TUNE.assist)*fd*1.7))}
    // 自動擺正：玩家沒在滾轉時，慢慢把地平線轉回水平
    if(!k.q&&!k.e){const X=this.c.set(1,0,0).applyQuaternion(camera.quaternion),Y=this.a.set(0,1,0).applyQuaternion(camera.quaternion),tilt=Math.atan2(X.dot(u1),Y.dot(u1)),flat=Math.hypot(X.dot(u1),Y.dot(u1));camera.quaternion.multiply(this.q.setFromAxisAngle(this.a.set(0,0,1),clamp(-(tilt-this.bank),-1,1)*fd*1.8*g*flat))}camera.quaternion.normalize()}},
  // 畫面感：視野隨速度變寬、近裁面隨高度縮小、低空震動與風
- feel(rd){const R=rig,on=R.mode==='flight',v=on?clamp(R.nf||0,0,2.6):0,L=on?this.low:0;this.fov+=((CALM?0:Math.min(13,(v>.6?(v-.6)*4:0)+L*Math.min(1,v)*6+(this.dash>0?4:0)))-this.fov)*(1-Math.exp(-rd*4));
+ feel(rd){const R=rig,on=R.mode==='flight',v=on?clamp(R.nf||0,0,2.6):0,L=on?this.low:0;this.fov+=((CALM?0:Math.min(13,(v>.6?(v-.6)*4:0)+L*Math.min(1,v)*6+(this.dash>0?4:0)+this.burn*5))-this.fov)*(1-Math.exp(-rd*4));
   const alt=univ.focus?camera.position.length()-1:9,nr=clamp(alt*.13,.008,.05);if(Math.abs(nr-camera.near)>camera.near*.04){camera.near=nr;camera.updateProjectionMatrix()}
   if(L*v>.05)fx.shake=Math.max(fx.shake,Math.min(.24,L*v*.15));gust.update(rd,on&&univ.focus?L*clamp(v*1.5,0,1.6):0,alt);
-  const w=on&&game.time?L*Math.min(1,v)*.5:0;if(w>.02){this.wind||=sfx.play('wind',{loop:true,gain:.5});this.wind.vol?.(w);this.wind.set?.(.75+v*.5)}else if(this.wind){this.wind.stop(.5);this.wind=null}}
+  const w=on&&game.time?Math.max(L*Math.min(1,v)*.5,this.burn*.42):0;if(w>.02){this.wind||=sfx.play('wind',{loop:true,gain:.5});this.wind.vol?.(w);this.wind.set?.(.75+v*.5)}else if(this.wind){this.wind.stop(.5);this.wind=null}}
 };
-univ.fly=fd=>flight.step(fd);univ.undock=function(){rig.mode='flight';orbit.enabled=false;flight.begin();hud.end(false);hud.nav(true)};
+const _o0=new V3();univ.fly=fd=>flight.step(fd);univ.undock=function(){rig.mode='flight';orbit.enabled=false;flight.begin();hud.end(false);hud.nav(true)};
 
 /* 掠地氣流：鏡頭周圍一箱細線，位置固定在星球上，所以速度越快拉得越長。熔岩星上是火星 */
 const gust=new class{constructor(n=GFX===QUALITY.low?70:150){const g=quadGeo(n),a=new Float32Array(n*4);for(let i=0;i<n*4;i++)a[i]=Math.random();g.setAttribute('aA',new THREE.InstancedBufferAttribute(a,4));this.o=new V3();this.p=new V3();this.v=new V3();this.d=new V3();this.a=0;
@@ -5947,15 +5966,15 @@ const gust=new class{constructor(n=GFX===QUALITY.low?70:150){const g=quadGeo(n),
 
 /* 躍遷航道：機體四周往後飛的光條，越快拉得越長。航道的中心會跟著搖桿反向錯開，
    近的光條錯得多、遠的錯得少，所以游移時真的感覺得到自己在移動 */
-const lane=new class{constructor(n=GFX===QUALITY.low?90:200){const g=quadGeo(n),a=new Float32Array(n*4);for(let i=0;i<n;i++){a[i*4]=Math.random()*TAU;a[i*4+1]=Math.sqrt(Math.random());a[i*4+2]=Math.random();a[i*4+3]=Math.random()}g.setAttribute('aA',new THREE.InstancedBufferAttribute(a,4));this.a=0;this.z=0;this.sp=0;
+const lane=new class{constructor(n=GFX===QUALITY.low?90:200){const g=quadGeo(n),a=new Float32Array(n*4);for(let i=0;i<n;i++){a[i*4]=Math.random()*TAU;a[i*4+1]=Math.sqrt(Math.random());a[i*4+2]=Math.random();a[i*4+3]=Math.random()}g.setAttribute('aA',new THREE.InstancedBufferAttribute(a,4));this.a=0;this.z=0;this.sp=0;this.vd=new V3();
   this.u={uX:{value:new V3()},uY:{value:new V3()},uZ:{value:new V3()},uO:{value:new THREE.Vector2()},uT:{value:0},uLen:{value:1},uA:{value:0}};this.m=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:this.u,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
    vertexShader:`attribute vec4 aA;uniform vec3 uX,uY,uZ;uniform vec2 uO;uniform float uT,uLen,uA;varying vec2 q;varying vec3 vC;void main(){q=position.xy;float r=.55+aA.y*2.6,z=(fract(aA.z-uT*(.6+.8*aA.w))-.12)*26.,l=uLen*(.5+aA.w);vec2 o=vec2(cos(aA.x),sin(aA.x))*r-uO;
     vec3 b=uX*o.x+uY*o.y,p0=b+uZ*(z-l*.5),p1=b+uZ*(z+l*.5);vec3 A=(viewMatrix*vec4(cameraPosition+p0,1.)).xyz,B=(viewMatrix*vec4(cameraPosition+p1,1.)).xyz;if(B.z>-.15){gl_Position=vec4(2.,2.,2.,1.);return;}if(A.z>-.15)A=mix(B,A,(B.z+.15)/(B.z-A.z));
     vec3 c=mix(A,B,position.x*.5+.5);vec2 t=B.xy/-B.z-A.xy/-A.z;t=length(t)>1e-5?normalize(t):vec2(1.,0.);c.xy+=vec2(-t.y,t.x)*position.y*(.0035+.0016*-c.z)*(.5+aA.w);
     float f=smoothstep(22.,9.,-c.z)*smoothstep(.1,1.2,-c.z);vC=mix(vec3(.62,.85,.9),aA.w>.8?vec3(1.5,.62,.2):vec3(1.,.95,.86),step(.45,aA.w))*uA*f*(.4+aA.w);gl_Position=projectionMatrix*vec4(c,1.);}`,
    fragmentShader:`varying vec2 q;varying vec3 vC;void main(){float x=q.x*q.x,y=q.y*q.y;gl_FragColor=vec4(vC*(1.-x)*(1.-y)*(1.-y),1.);}`}));this.m.frustumCulled=false;this.m.renderOrder=5;this.m.visible=false;scene.add(this.m)}
- update(rd){const R=rig,w=R.w,on=R.mode==='warp'&&w&&w.t>0,x=on?w.t<w.ta?sstep(0,w.ta*.8,w.t):sstep(0,w.T-w.ta,w.T-w.t):0;this.a+=((on?.25+.75*x:0)-this.a)*(1-Math.exp(-rd*(on?5:9)));this.m.visible=this.a>.01;if(!this.m.visible)return;const u=this.u;
-  if(w){u.uZ.value.copy(w.dir);u.uX.value.set(1,0,0).applyQuaternion(camera.quaternion).addScaledVector(w.dir,-u.uX.value.dot(w.dir)).normalize();u.uY.value.crossVectors(u.uX.value,w.dir)}
+ update(rd){const R=rig,fl=R.mode==='flight'?Math.max(flight.burn,flight.dash>0?.45:0)*sstep(.12,.6,flight.h):0,w=fl>.02?null:R.w,on=fl>.02||R.mode==='warp'&&w&&w.t>0,x=fl>.02?fl*.55:on?w.t<w.ta?sstep(0,w.ta*.8,w.t):sstep(0,w.T-w.ta,w.T-w.t):0;this.a+=((on?.25+.75*x:0)-this.a)*(1-Math.exp(-rd*(on?5:9)));this.m.visible=this.a>.01;if(!this.m.visible)return;const u=this.u;
+  const dir=w?w.dir:fl>.02&&R.vel.lengthSq()>1e-9?this.vd.copy(R.vel).normalize():null;if(dir){u.uZ.value.copy(dir);u.uX.value.set(1,0,0).applyQuaternion(camera.quaternion).addScaledVector(dir,-u.uX.value.dot(dir)).normalize();u.uY.value.crossVectors(u.uX.value,dir)}
   this.sp+=((.12+x*1.5)-this.sp)*(1-Math.exp(-rd*4));u.uT.value=this.z=(this.z+this.sp*rd)%1e3;u.uLen.value=(CALM?.4:1)*(.35+x*4.2);u.uA.value=this.a*(CALM?.35:.8);u.uO.value.set((R.wx||0)*.85,(R.wy||0)*.6)}};
 /* 2–5 號：飛彈、小行星、反物質、黑洞 */
 const entities=[];
@@ -6512,14 +6531,14 @@ canvas.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&!input.mul
 const release=e=>{if(e.pointerType==='touch'){if(!input.fingers.has(e.pointerId))return;input.fingers.delete(e.pointerId);if(input.pend){clearTimeout(input.pend);input.pend=0;if(e.type==='pointerup'&&!input.multi){press();fire();input.down=false}}
   else if(rig.mode==='flight'&&!input.multi&&e.type==='pointerup'&&input.drag<=10&&e.timeStamp-input.at<350&&!input.aim){press();fire();setTimeout(()=>{if(!input.aim)input.down=false},game.weapon?0:280);return}
   if(!input.fingers.size)input.multi=false;if(!input.aim)input.down=false}else{if(e.type!=='pointerup'||e.button===0)input.down=false;if(e.type!=='pointerup'||e.button===2)input.look=false}};
-addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',()=>{input.down=input.look=false;input.keys={}});
+addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',()=>{input.down=input.look=input.wb=false;input.keys={}});
 canvas.addEventListener('pointerleave',()=>input.over=false);canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{if(rig.mode==='flight'){e.preventDefault();rig.hold=clamp(Math.round(rig.hold*10-Math.sign(e.deltaY))/10,0,1);flight.rest=!rig.hold;hud.nav(true)}},{passive:false});
 function fire(){if(blade.act||rig.mode==='warp'||ship.stun>0)return;if(game.mode==='void'&&game.weapon&&rig.mode==='flight'){hud.tip('附近沒有星球，這裡只有光束打得到東西');return}if(game.mode!=='play'||!game.weapon)return;const f=foes.find(input.x,input.y),h=f?f.w:hitAt(input.x,input.y);if(h){const n=toLocal(h);if(f)n.foe=f;store.shot(WEAPONS[game.weapon].id);WEAPONS[game.weapon].fire(n)}}
-addEventListener('keyup',e=>{delete input.keys[e.key.toLowerCase()]});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();delete input.keys[k];if(k==='w')input.wb=false});
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(ui.on){if(k==='b'&&!e.repeat)ui.close();return}if(ui.title)return;if(map.on){if(k==='escape'||k==='g')map.open(false);else if(k==='j')hud.jump();return}
  input.keys[k]=true;if(k.startsWith('arrow'))e.preventDefault();if(e.repeat)return;sfx.unlock();
- if(k==='a'||k==='d'){const n=e.timeStamp;if(_tap.k===k&&n-_tap.t<TAP){flight.dodge(k==='d'?1:-1);_tap.k=''}else{_tap.k=k;_tap.t=n}}else if(k==='shift')flight.go();
+ if(k==='a'||k==='d'){const n=e.timeStamp;if(_tap.k===k&&n-_tap.t<TAP){flight.dodge(k==='d'?1:-1);_tap.k=''}else{_tap.k=k;_tap.t=n}}else if(k==='w'&&rig.mode==='flight'){const n=e.timeStamp;if(_tap.k===k&&n-_tap.t<TAP){input.wb=true;flight.go();_tap.k=''}else{_tap.k=k;_tap.t=n}}else if(k==='shift')flight.go();
  if(/^[1-9]$/.test(k)){if(+k<=hud.slots.length)hud.arm(hud.slots[k-1])}else if(k==='r')rebuild();else if(k==='m')hud.mute();else if(k==='j')hud.jump();else if(k==='f')univ.toggle();else if(k==='g')map.open(true);else if(k===' '){e.preventDefault();hud.time(game.time?0:hud.lastT||1)}else if(k==='p')tuner.open();else if(k==='v')ship.morph();else if(k==='c')cockpit.toggle();else if(k==='x')blade.go();else if(k==='b')ui.open('arms');else if(k==='escape'){e.preventDefault();ui.open('codex')}else if(k==='h')document.body.classList.toggle('bare')});
 
 /* 準星 */
@@ -7558,7 +7577,7 @@ const guide={i:-1,
   {t:'<b>按住右鍵拖曳</b>，繞到背面看出口',m:'推左下的<b>搖桿</b>，繞到背面看出口',of:()=>camera.position.clone().normalize(),done:(v,b)=>v.angleTo(b)>.9},
   {t:'按 <b>B</b> 打開武器庫，挑一種新武器試射',m:'<b>滑動右下的武器轉輪</b>，換一種武器試射',of:()=>store.s.shots-(store.s.w.laser||0),done:(v,b)=>v>b},
   {t:'按 <b>F</b> 離開軌道，飛到地表上空',m:'點右上的<b>離軌鍵</b>，飛到地表上空',of:()=>0,done:()=>rig.mode==='flight'&&camera.position.length()<1.5},
-  {t:'<b>Shift</b> 衝刺；左鍵照樣開火。再按 <b>F</b> 回到軌道',m:'按<b>衝刺</b>往前竄，<b>開火</b>照樣能用。再點<b>入軌鍵</b>回去',of:()=>0,done:()=>rig.mode==='orbit'},
+  {t:'<b>Shift</b> 衝刺，按住會飛往準心旁的星球。再按 <b>F</b> 回到軌道',m:'按<b>衝刺</b>往前竄，按住會飛往準心旁的星球。再點<b>入軌鍵</b>回去',of:()=>0,done:()=>rig.mode==='orbit'},
   {t:'按 <b>J</b> 躍遷到下一顆星球',m:'點橘色的<b>躍遷鍵</b>，飛往下一顆星球',of:()=>store.s.warps,done:(v,b)=>v>b}],
  begin(){this.go(0)},
  go(i){this.i=i;document.body.dataset.step=this.steps[i]?i:'';const s=this.steps[i],e=$('#guide');if(!s){this.i=-1;e.hidden=true;store.s.guide=1;store.mark='';return}s.prep?.();this.b=s.of();e.hidden=false;$('#gt').innerHTML=input.touch||matchMedia('(pointer:coarse)').matches?s.m:s.t;$('#gn').textContent=`${i+1}／${this.steps.length}`;e.classList.remove('in');void e.offsetWidth;e.classList.add('in')},
@@ -7578,7 +7597,7 @@ const bay={id:'',o:null,k:0,a:0,spin:0,
 };
 
 /* ───────────── 導航介面：目的地、標記、星圖 ───────────── */
-const HINT={orbit:'完整度打到 <b>0%</b> 就能毀掉星球　<b>左鍵</b> 開火　<b>右鍵</b> 環繞　<b>J</b> 躍遷　<b>F</b> 離軌　<b>G</b> 星圖',flight:'<b>滑鼠</b> 轉向　<b>左鍵</b> 開火　<b>Shift</b> 衝刺　<b>S</b> 煞車　<b>A／D 連按兩下</b> 側閃　<b>C</b> 視角　<b>F</b> 入軌',warp:'<b>滑鼠</b> 在航道裡游移　<b>Q／E</b> 翻滾　<b>A／D 連按兩下</b> 側閃'};
+const HINT={orbit:'完整度打到 <b>0%</b> 就能毀掉星球　<b>左鍵</b> 開火　<b>右鍵</b> 環繞　<b>J</b> 躍遷　<b>F</b> 離軌　<b>G</b> 星圖',flight:'<b>滑鼠</b> 轉向　<b>左鍵</b> 開火　<b>按住 Shift</b> 飛往準心旁的星球　<b>S</b> 煞車　<b>A／D 連按</b> 側閃　<b>C</b> 視角　<b>F</b> 入軌',warp:'<b>滑鼠</b> 在航道裡游移　<b>Q／E</b> 翻滾　<b>A／D 連按兩下</b> 側閃'};
 Object.assign(hud,{nt:0,mk:new Map(),v:new V3(),
  dist(u){const km=u*6371,f=(x,d)=>x.toLocaleString('zh-TW',{maximumFractionDigits:d});if(km<1e4)return f(km,0)+' 公里';if(u<.04*AU)return f(km/1e4,km<1e6?1:0)+' 萬公里';if(u<.05*LY)return f(u/AU,u<10*AU?2:u<1000*AU?1:0)+' AU';const l=u/LY;return f(l,l<100?2:0)+' 光年'},
  speed(u){const c=u/LIGHT,f=(x,d)=>x.toLocaleString('zh-TW',{maximumFractionDigits:d});return c<.01?f(u*6371,0)+' 公里/秒':u<.01*LY?f(c,c<100?2:0)+' 倍光速':f(u/LY,2)+' 光年/秒'},
@@ -7592,7 +7611,7 @@ Object.assign(hud,{nt:0,mk:new Map(),v:new V3(),
  system(){const set=$('#worlds .set');set.innerHTML='';for(const p of univ.planets){const b=document.createElement('button');b.className='world';b.setAttribute('aria-label',`躍遷到${p.name}，${p.kind}`);b.innerHTML=`<canvas width="92" height="92"></canvas><span><b>${p.name}</b><small>${p.kind}</small></span>`;b.onclick=()=>univ.jump(p);p.btn=b;set.append(b)}this.planet()},
  nav(force){if(!force&&clock<this.nt)return;this.nt=clock+.2;this.txt=true;const R=rig,T=univ.target,f=univ.focus,m=R.mode,warp=m==='warp',here=T&&(T===f||T===univ.star&&f);document.body.classList.toggle('fly',m==='flight');document.body.classList.toggle('warp',warp||m==='dock');
   this.set('#ntn',warp?`躍遷：${this.name(R.w.p)}`:T?this.name(T):'未選擇目的地');
-  this.set('#nti',warp?`${this.speed(R.speed)}　剩 ${this.dist(univ.distTo(R.w.p))}`:m==='flight'?`${this.speed(R.speed)}${R.hold?`　推力 ${Math.round(R.hold*100)}%`:''}${T&&!here?`　距 ${this.dist(univ.distTo(T))}`:''}`:here?'環繞中':T?`距離 ${this.dist(univ.distTo(T))}`:'');
+  this.set('#nti',warp?`${this.speed(R.speed)}　剩 ${this.dist(univ.distTo(R.w.p))}`:flight.goal?`${this.speed(R.speed)}　約 ${Math.max(1,Math.ceil(flight.eta()))} 秒抵達`:m==='flight'?`${this.speed(R.speed)}${R.hold?`　推力 ${Math.round(R.hold*100)}%`:''}${T&&!here?`　距 ${this.dist(univ.distTo(T))}`:''}`:here?'環繞中':T?`距離 ${this.dist(univ.distTo(T))}`:'');
   this.set('#bJt',warp?'躍遷中':here?'下一站':'躍遷');this.set('#bFt',m==='flight'?'入軌':'離軌');this.set('#pNo',flight.rest?'巡航':'煞車');$('#bJump').disabled=$('#bFly').disabled=warp||m==='dock';
   if(!f){const g=univ.gal;this.set('#vinfo',`距銀心 ${Math.round(Math.hypot(g.x,g.y,g.z)).toLocaleString('zh-TW')} 光年`)}
   const h=HINT[m];if(m==='dock'&&this.hm!==m){this.hm=m;$('#hint').style.opacity=0}if(h&&this.hm!==m&&!input.touch&&!ui.title&&guide.i<0){this.hm=m;const e=$('#hint');e.innerHTML=h;e.style.opacity=1;clearTimeout(this.ht);this.ht=setTimeout(()=>{e.style.opacity=0},9000)}},

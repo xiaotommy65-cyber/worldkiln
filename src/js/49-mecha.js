@@ -73,7 +73,7 @@ const mecha=new class{
   const mix=(P,w)=>{if(w>0)for(const k in P)o[k]+=(P[k]-o[k])*w};for(const k of['warp','turn','coil','dash','brake','hit','stun'])mix(this.P[k],W[k]);if(W.dodge)mix(this.side(X.sd),W.dodge);if(eye>.5&&!cut)mix(this.P.eye,1); // 第一人稱：身體擺正，雙手舉到看得見的地方
   if(cut)mix(cut<1.5?this.P.up:this.P.down,1);
   // 慣性：軀幹先傾、頭看向彎內、腿和手被甩向外側；加速時手腳往後飄，煞車時往前甩
-  const y=clamp(X.trail.x,-2.4,2.4),n=clamp(X.lean.x,-2,2),u=clamp(X.surge.x,-1.6,1.6),v=clamp(X.side.x,-1.6,1.6),p=clamp(X.pit.x,-2.2,2.2);
+  const fp=eye>.5&&!cut?.3:1,y=clamp(X.trail.x,-2.4,2.4)*fp,n=clamp(X.lean.x,-2,2)*fp,u=clamp(X.surge.x,-1.6,1.6)*fp,v=clamp(X.side.x,-1.6,1.6)*fp,p=clamp(X.pit.x,-2.2,2.2)*fp; // 第一人稱收小，手臂才不會甩到眼前
   o.wz+=n*.10;o.wy+=y*.10;o.tw+=n*.10;o.hy+=n*.20;o.hx+=p*.16;o.wx+=p*.07-u*.10;o.tp-=u*.10;o.rz-=v*.12;
   o.lx-=u*.42+p*.10;o.rX-=u*.36+p*.10;o.le+=Math.abs(u)*.18;o.re+=Math.abs(u)*.15;o.lz+=Math.max(0,y)*.16+v*.18;o.rz_+=Math.max(0,-y)*.16-v*.18;o.lw-=u*.4;
   o.ax-=u*.34+p*.12;o.bx-=u*.30+p*.12;o.ak-=Math.abs(u)*.22;o.bk-=Math.abs(u)*.18;o.az+=y*.12+v*.14;o.bz-=y*.12+v*.14;o.af+=u*.2;o.bf+=u*.2;

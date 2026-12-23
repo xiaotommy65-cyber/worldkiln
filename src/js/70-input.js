@@ -28,14 +28,14 @@ canvas.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&!input.mul
 const release=e=>{if(e.pointerType==='touch'){if(!input.fingers.has(e.pointerId))return;input.fingers.delete(e.pointerId);if(input.pend){clearTimeout(input.pend);input.pend=0;if(e.type==='pointerup'&&!input.multi){press();fire();input.down=false}}
   else if(rig.mode==='flight'&&!input.multi&&e.type==='pointerup'&&input.drag<=10&&e.timeStamp-input.at<350&&!input.aim){press();fire();setTimeout(()=>{if(!input.aim)input.down=false},game.weapon?0:280);return}
   if(!input.fingers.size)input.multi=false;if(!input.aim)input.down=false}else{if(e.type!=='pointerup'||e.button===0)input.down=false;if(e.type!=='pointerup'||e.button===2)input.look=false}};
-addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',()=>{input.down=input.look=false;input.keys={}});
+addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',()=>{input.down=input.look=input.wb=false;input.keys={}});
 canvas.addEventListener('pointerleave',()=>input.over=false);canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{if(rig.mode==='flight'){e.preventDefault();rig.hold=clamp(Math.round(rig.hold*10-Math.sign(e.deltaY))/10,0,1);flight.rest=!rig.hold;hud.nav(true)}},{passive:false});
 function fire(){if(blade.act||rig.mode==='warp'||ship.stun>0)return;if(game.mode==='void'&&game.weapon&&rig.mode==='flight'){hud.tip('附近沒有星球，這裡只有光束打得到東西');return}if(game.mode!=='play'||!game.weapon)return;const f=foes.find(input.x,input.y),h=f?f.w:hitAt(input.x,input.y);if(h){const n=toLocal(h);if(f)n.foe=f;store.shot(WEAPONS[game.weapon].id);WEAPONS[game.weapon].fire(n)}}
-addEventListener('keyup',e=>{delete input.keys[e.key.toLowerCase()]});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();delete input.keys[k];if(k==='w')input.wb=false});
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(ui.on){if(k==='b'&&!e.repeat)ui.close();return}if(ui.title)return;if(map.on){if(k==='escape'||k==='g')map.open(false);else if(k==='j')hud.jump();return}
  input.keys[k]=true;if(k.startsWith('arrow'))e.preventDefault();if(e.repeat)return;sfx.unlock();
- if(k==='a'||k==='d'){const n=e.timeStamp;if(_tap.k===k&&n-_tap.t<TAP){flight.dodge(k==='d'?1:-1);_tap.k=''}else{_tap.k=k;_tap.t=n}}else if(k==='shift')flight.go();
+ if(k==='a'||k==='d'){const n=e.timeStamp;if(_tap.k===k&&n-_tap.t<TAP){flight.dodge(k==='d'?1:-1);_tap.k=''}else{_tap.k=k;_tap.t=n}}else if(k==='w'&&rig.mode==='flight'){const n=e.timeStamp;if(_tap.k===k&&n-_tap.t<TAP){input.wb=true;flight.go();_tap.k=''}else{_tap.k=k;_tap.t=n}}else if(k==='shift')flight.go();
  if(/^[1-9]$/.test(k)){if(+k<=hud.slots.length)hud.arm(hud.slots[k-1])}else if(k==='r')rebuild();else if(k==='m')hud.mute();else if(k==='j')hud.jump();else if(k==='f')univ.toggle();else if(k==='g')map.open(true);else if(k===' '){e.preventDefault();hud.time(game.time?0:hud.lastT||1)}else if(k==='p')tuner.open();else if(k==='v')ship.morph();else if(k==='c')cockpit.toggle();else if(k==='x')blade.go();else if(k==='b')ui.open('arms');else if(k==='escape'){e.preventDefault();ui.open('codex')}else if(k==='h')document.body.classList.toggle('bare')});
 
 /* 準星 */

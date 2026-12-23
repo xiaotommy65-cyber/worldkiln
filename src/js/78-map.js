@@ -1,5 +1,5 @@
 /* ───────────── 導航介面：目的地、標記、星圖 ───────────── */
-const HINT={orbit:'完整度打到 <b>0%</b> 就能毀掉星球　<b>左鍵</b> 開火　<b>右鍵</b> 環繞　<b>J</b> 躍遷　<b>F</b> 離軌　<b>G</b> 星圖',flight:'<b>滑鼠</b> 轉向　<b>左鍵</b> 開火　<b>Shift</b> 衝刺　<b>S</b> 煞車　<b>A／D 連按兩下</b> 側閃　<b>C</b> 視角　<b>F</b> 入軌',warp:'<b>滑鼠</b> 在航道裡游移　<b>Q／E</b> 翻滾　<b>A／D 連按兩下</b> 側閃'};
+const HINT={orbit:'完整度打到 <b>0%</b> 就能毀掉星球　<b>左鍵</b> 開火　<b>右鍵</b> 環繞　<b>J</b> 躍遷　<b>F</b> 離軌　<b>G</b> 星圖',flight:'<b>滑鼠</b> 轉向　<b>左鍵</b> 開火　<b>按住 Shift</b> 飛往準心旁的星球　<b>S</b> 煞車　<b>A／D 連按</b> 側閃　<b>C</b> 視角　<b>F</b> 入軌',warp:'<b>滑鼠</b> 在航道裡游移　<b>Q／E</b> 翻滾　<b>A／D 連按兩下</b> 側閃'};
 Object.assign(hud,{nt:0,mk:new Map(),v:new V3(),
  dist(u){const km=u*6371,f=(x,d)=>x.toLocaleString('zh-TW',{maximumFractionDigits:d});if(km<1e4)return f(km,0)+' 公里';if(u<.04*AU)return f(km/1e4,km<1e6?1:0)+' 萬公里';if(u<.05*LY)return f(u/AU,u<10*AU?2:u<1000*AU?1:0)+' AU';const l=u/LY;return f(l,l<100?2:0)+' 光年'},
  speed(u){const c=u/LIGHT,f=(x,d)=>x.toLocaleString('zh-TW',{maximumFractionDigits:d});return c<.01?f(u*6371,0)+' 公里/秒':u<.01*LY?f(c,c<100?2:0)+' 倍光速':f(u/LY,2)+' 光年/秒'},
@@ -13,7 +13,7 @@ Object.assign(hud,{nt:0,mk:new Map(),v:new V3(),
  system(){const set=$('#worlds .set');set.innerHTML='';for(const p of univ.planets){const b=document.createElement('button');b.className='world';b.setAttribute('aria-label',`躍遷到${p.name}，${p.kind}`);b.innerHTML=`<canvas width="92" height="92"></canvas><span><b>${p.name}</b><small>${p.kind}</small></span>`;b.onclick=()=>univ.jump(p);p.btn=b;set.append(b)}this.planet()},
  nav(force){if(!force&&clock<this.nt)return;this.nt=clock+.2;this.txt=true;const R=rig,T=univ.target,f=univ.focus,m=R.mode,warp=m==='warp',here=T&&(T===f||T===univ.star&&f);document.body.classList.toggle('fly',m==='flight');document.body.classList.toggle('warp',warp||m==='dock');
   this.set('#ntn',warp?`躍遷：${this.name(R.w.p)}`:T?this.name(T):'未選擇目的地');
-  this.set('#nti',warp?`${this.speed(R.speed)}　剩 ${this.dist(univ.distTo(R.w.p))}`:m==='flight'?`${this.speed(R.speed)}${R.hold?`　推力 ${Math.round(R.hold*100)}%`:''}${T&&!here?`　距 ${this.dist(univ.distTo(T))}`:''}`:here?'環繞中':T?`距離 ${this.dist(univ.distTo(T))}`:'');
+  this.set('#nti',warp?`${this.speed(R.speed)}　剩 ${this.dist(univ.distTo(R.w.p))}`:flight.goal?`${this.speed(R.speed)}　約 ${Math.max(1,Math.ceil(flight.eta()))} 秒抵達`:m==='flight'?`${this.speed(R.speed)}${R.hold?`　推力 ${Math.round(R.hold*100)}%`:''}${T&&!here?`　距 ${this.dist(univ.distTo(T))}`:''}`:here?'環繞中':T?`距離 ${this.dist(univ.distTo(T))}`:'');
   this.set('#bJt',warp?'躍遷中':here?'下一站':'躍遷');this.set('#bFt',m==='flight'?'入軌':'離軌');this.set('#pNo',flight.rest?'巡航':'煞車');$('#bJump').disabled=$('#bFly').disabled=warp||m==='dock';
   if(!f){const g=univ.gal;this.set('#vinfo',`距銀心 ${Math.round(Math.hypot(g.x,g.y,g.z)).toLocaleString('zh-TW')} 光年`)}
   const h=HINT[m];if(m==='dock'&&this.hm!==m){this.hm=m;$('#hint').style.opacity=0}if(h&&this.hm!==m&&!input.touch&&!ui.title&&guide.i<0){this.hm=m;const e=$('#hint');e.innerHTML=h;e.style.opacity=1;clearTimeout(this.ht);this.ht=setTimeout(()=>{e.style.opacity=0},9000)}},
