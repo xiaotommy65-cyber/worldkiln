@@ -8,17 +8,17 @@ import { build } from '../tools/build.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.ogg': 'audio/ogg' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.ogg': 'audio/ogg', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 // 測的一定要是最新的 src/，避免改了原始碼卻測到舊檔
 if (fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') !== build()) { console.error('index.html 不是最新的，請先執行 node tools/build.mjs'); process.exit(1); }
 
-export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = false, ...ctxOpt } = {}) {
+export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = false, root = ROOT, ...ctxOpt } = {}) {
   if (!query.includes('start=')) query += (query ? '&' : '?') + 'start=0'; // 預設跳過開始畫面與教學
   const server = http.createServer((q, r) => {
     const p = decodeURIComponent(q.url.split('?')[0]);
     if (p === '/favicon.ico') { r.writeHead(204); return r.end(); }
-    const f = p.startsWith('/sfx/') && sfxDir ? path.join(sfxDir, p.slice(5)) : path.join(ROOT, p === '/' ? 'index.html' : p);
+    const f = p.startsWith('/sfx/') && sfxDir ? path.join(sfxDir, p.slice(5)) : path.join(root, p === '/' ? 'index.html' : p);
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end('not found'); }
     r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
   });

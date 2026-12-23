@@ -21,7 +21,7 @@ Object.assign(hud,{nt:0,mk:new Map(),v:new V3(),
   for(const t of show){let e=this.mk.get(t);if(!e){e=document.createElement('button');e.innerHTML=`<i></i><span><b>${this.name(t)}</b><small></small></span>`;e.setAttribute('aria-label','設為目的地：'+this.name(t));e.onclick=()=>univ.aim(t);e.ondblclick=()=>hud.jump();$('#marks').append(e);this.mk.set(t,e);e.fresh=true}
    const tg=t===T,o=this.at(t);let hid=false;if(f&&game.mode!=='dead'){d.copy(o).sub(camera.position).normalize();const b=camera.position.dot(d);hid=b<0&&camera.position.lengthSq()-b*b<1}
    o.project(camera);const back=o.z>1;let x=o.x,y=o.y;if(back){x=-x;y=-y}const mx=x>0?1-190/W:1-60/W,my=y<0?.7:.88,out=back||Math.abs(x)>mx||Math.abs(y)>my;if(out){if(!tg||m==='orbit')hid=true;else{const k=Math.max(Math.abs(x)/mx,Math.abs(y)/my,1e-3);x/=k;y/=k}}
-   e.style.display=hid?'none':'';if(hid)continue;x=(x*.5+.5)*W;y=(.5-y*.5)*H;const near=used.some(u=>Math.abs(u[0]-x)<128&&Math.abs(u[1]-y)<20);if(!near)used.push([x,y]);e.className='mk'+(t.pos?'':' star')+(tg?' tg':'')+(near&&!tg?' mini':'');const flip=x>W-250;e.classList.toggle('l',flip);e.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)${flip?' translateX(calc(-100% + 28px))':''}`;
+   e.style.display=hid?'none':'';if(hid)continue;x=(x*.5+.5)*W;y=(.5-y*.5)*H;const near=used.some(u=>Math.abs(u[0]-x)<128&&Math.abs(u[1]-y)<20);if(!near)used.push([x,y]);e.className='mk'+(t.pos?'':' star')+(tg?' tg':'')+(near&&!tg||LOW.matches&&x>W-300&&y>H-250?' mini':'');const flip=x>W-250;e.classList.toggle('l',flip);e.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)${flip?' translateX(calc(-100% + 28px))':''}`;
    if(this.txt||e.fresh){e.fresh=false;e.querySelector('small').textContent=this.dist(univ.distTo(t))}}this.txt=false}
 });
 /* 銀河星圖：底圖直接計算密度公式；放大到看得見個別恆星時，用同一套雜湊網格列出來 */
@@ -36,10 +36,10 @@ const map=new class{
  center(s){this.cx=s.x;this.cz=s.z;this.draw()}
  // 版面與選單同一面艙壁：左欄是指令，中間凹槽是清單，右邊一扇大舷窗看銀河；直向手機改成下半部是艙壁
  g={x:0,y:0,r:0};key='';
- layout(){const z=ui.z,W=innerWidth/z,H=innerHeight/z,tall=W<=760&&H>W,low=H<=480&&!tall,s=this.el.style,dp=Math.min(devicePixelRatio||1,2,3000/innerWidth)*z,c=$('#mwall');let O;
-  if(tall){const h=Math.round(H*.44+58);O={w:W,h,dp,wr:0,wx:0,wy:0,cols:[],horizon:true,head:44,light:[.62,.72,1]};this.g={x:innerWidth/2,y:(H-h+40)*z/2,r:0};s.setProperty('--mh',h+'px')}
-  else{const c0=low?150:200,r=low?H*.46:Math.min(H*.385,(W-c0-300)*.36),x=low?W-r*.72:W-r*1.25-14;O={w:W,h:H,dp,wr:r,wx:x,wy:H/2,cols:low?[c0]:[c0,Math.round(x-r*1.25-22)],light:[.62,.72,1],horizon:false};this.g={x:x*z,y:H/2*z,r:r*z};s.setProperty('--ml',c0+'px');s.setProperty('--mr',(W-x+r*1.25+(low?6:26))+'px');s.setProperty('--sx',x+'px');s.setProperty('--sy',(H/2+r*.74)+'px')}
-  const k=[W,H].join();if(k!==this.key){this.key=k;kit.wall(c,O)}}
+ layout(){const z=ui.z,W=innerWidth/z,H=innerHeight/z,tall=W<=760&&H>W,low=H<=480&&!tall,s=this.el.style,dp=Math.min(devicePixelRatio||1,2,3000/innerWidth)*z,c=$('#mwall'),sf=ui.safe();let O;
+  if(tall){const h=Math.round(H*.44+58+sf.b);O={w:W,h,dp,wr:0,wx:0,wy:0,cols:[],horizon:true,head:44,light:[.62,.72,1]};this.g={x:innerWidth/2,y:(H-h+40)*z/2,r:0};s.setProperty('--mh',h+'px')}
+  else{const c0=low?150+Math.round(sf.l):200,r=low?H*.46:Math.min(H*.385,(W-c0-300)*.36),x=low?W-r*.72:W-r*1.25-14;O={w:W,h:H,dp,wr:r,wx:x,wy:H/2,cols:low?[c0]:[c0,Math.round(x-r*1.25-22)],light:[.62,.72,1],horizon:false};this.g={x:x*z,y:H/2*z,r:r*z};s.setProperty('--ml',c0+'px');s.setProperty('--mr',(W-x+r*1.25+(low?6:26))+'px');s.setProperty('--sx',x+'px');s.setProperty('--sy',(H/2+r*.74)+'px')}
+  const k=[W,H,sf.l,sf.b].join();if(k!==this.key){this.key=k;kit.wall(c,O)}}
  mid(){return[this.g.x,this.g.y]}
  zoom(f,px=this.mid()[0],py=this.mid()[1]){const[ox,oz]=this.mid(),s=clamp(this.span*f,40,1.6e5),r=s/this.span,x=(px-ox)*this.k,y=(py-oz)*this.k;this.cx+=x*(1-r);this.cz+=y*(1-r);this.span=s;this.draw()}
  select(s){this.sel=s;const S=info(s),ps=systemOf(s),here=s.id===univ.star.id,d=Math.hypot(s.x-univ.gal.x,s.y-univ.gal.y,s.z-univ.gal.z)*LY,c=$('#mcard');c.innerHTML=`<b>${S.name}</b><p>${S.cls}　${Math.round(S.T).toLocaleString('zh-TW')} K<br>${here?'本艦所在星系':'距離 '+hud.dist(d)}　${ps.length} 顆行星</p>`;

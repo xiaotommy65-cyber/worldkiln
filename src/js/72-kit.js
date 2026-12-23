@@ -257,4 +257,17 @@ function lamp(cv,o){const r=o.r,S=r*6,[c,dp]=open(cv,S,S,o.dp),x=S/2;flat(S,S,dp
  ring(c,x,x,r*1.02,r*1.42,STEEL,.6);ring(c,x,x,r*.92,r*1.08,IRON,-.8);disc(c,x,x,r*.96,'#050404');
  const g=c.createRadialGradient(x-r*.1,x-r*.15,0,x,x,r*.92);for(const[t,v]of o.on?[[0,'#fff0dc'],[.28,'#ffb27a'],[.6,'#ff5a1c'],[1,'#a82a04']]:[[0,'#3a1a10'],[.6,'#22100b'],[1,'#0d0706']])g.addColorStop(t,v);disc(c,x,x,r*.9,g);
  c.strokeStyle=o.on?'rgba(255,236,214,.5)':'rgba(214,226,226,.4)';c.lineWidth=r*.14;c.beginPath();c.arc(x,x,r*.66,KA-.5,KA+.5);c.stroke();return{size:S}}
-return{wall,button,slot,fader,rail,lamp}})();
+/* 圓形旋鈕：base＝搖桿座（凹盤）、fire／dark／white＝按鈕帽 */
+function knob(cv,o){const S=o.w,[c,dp]=open(cv,S,S,o.dp),x=S/2,r=S*.43,m=o.tone=='fire'?FIRE:o.tone=='white'?BONE:KEY;flat(S,S,dp);tiles(dp);seed(S);
+ if(o.tone=='base'){disc(c,x+1,x+2,r*1.12,'rgba(0,0,0,.35)');ring(c,x,x,r*.95,r*1.12,KEY,.45);ring(c,x,x,r*.86,r*.95,IRON,-.7);const g=c.createRadialGradient(x,x*1.1,0,x,x,r*.88);g.addColorStop(0,'rgba(38,46,49,.82)');g.addColorStop(.7,'rgba(16,21,23,.85)');g.addColorStop(1,'rgba(4,6,7,.92)');disc(c,x,x,r*.87,g);c.save();c.strokeStyle='rgba(214,224,221,.5)';c.lineWidth=1.6;for(let i=0;i<4;i++){c.save();c.translate(x,x);c.rotate(i*Math.PI/2);c.beginPath();c.moveTo(-4,-r*.7);c.lineTo(0,-r*.78);c.lineTo(4,-r*.7);c.stroke();c.restore()}c.restore();for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4;screw(c,x+Math.cos(a)*r*1.035,x+Math.sin(a)*r*1.035,2.1)}return}
+ disc(c,x+1.5,x+3,r*1.1,'rgba(0,0,0,.45)');ring(c,x,x,r*.93,r*1.09,IRON,.5);disc(c,x,x,r*.95,'#050708');const p=[],q=circ(x,x,r*.92);for(let i=0;i<32;i++){const a=i/32*PI2;p.push([x+Math.cos(a)*r*.92,x+Math.sin(a)*r*.92])}c.fillStyle=face(c,p,m);c.fill(q);wear(c,q,1.1,3);ring(c,x,x,r*.8,r*.92,m,.62);if(o.tone=='dark'&&o.grip){c.save();c.clip(circ(x,x,r*.72));for(let i=0;i<4;i++)ring(c,x,x,r*(.18+i*.15),r*(.24+i*.15),m,.6);c.restore()}}
+/* 防爆葉片：尖端在左上角、夾角 45° 的厚鋼板。斜邊是咬合的前緣，漆一條火控橘 */
+function blade(cv,o){const L=o.len,H=L*Math.SQRT1_2,[c,dp]=open(cv,L,H,o.dp),s=Math.SQRT1_2;env(L,H,{dp,key:1.15,amb:1.1});tiles(dp);seed(23);const P=(u,v)=>[u*s+v*s,u*s-v*s],edge=(a,b,v0,v1)=>[P(a,v0),P(b,v0),P(b,v1),P(a,v1)];
+ const body=[[3,1],[L,1],[L,H],[H-2.6,H]];plate(c,body,{m:PAINT,drop:0,b:4,wear:2.2});
+ c.save();c.clip(path(body));const st=L*.2;for(let i=1;i<5;i++){const u=st*i*1.02;groove(c,line(u*1.02,0,u*.72,u*.72),u,u*.4,1.6)}
+ plate(c,[[L*.24,L*.035],[L*.62,L*.035],[L*.56,L*.17],[L*.29,L*.17]],{m:DEEP,drop:7,b:2.5,wear:1.4});louvre(c,L*.31,L*.055,L*.09,6,L*.016);
+ c.fillStyle=face(c,edge(L*.03,L*1.4,9,20),FIRE);c.fill(path(edge(L*.03,L*1.4,9,20)));wear(c,path(edge(L*.03,L*1.4,9,20)),3.4,2);groove(c,line(...P(0,28),...P(L*1.4,28)),L*.3,L*.3,1.5);
+ rivets(c,along(...P(L*.09,38),...P(L*1.3,38),24),2);rivets(c,along(L*.1,13,L,13,24),2);for(const[u,v]of[[.2,.03],[.45,.05],[.75,.06],[1.02,.07]])bolt(c,...P(L*u,L*v+36),7);for(let i=0;i<9;i++)scratch(c,L*R(.1,.95),L*R(.03,.6),L*.07,8,.2);stain(c,L*.1,L*.05,L*.12,.3);stain(c,L*.6,L*.32,L*.16,.22);
+ // 下緣被前一片壓住，留一道陰影；斜邊受光
+ {const g=c.createLinearGradient(0,0,0,L*.09);g.addColorStop(0,'rgba(0,0,0,.72)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,L,L*.09)}c.restore()}
+return{wall,button,slot,fader,rail,lamp,knob,blade}})();

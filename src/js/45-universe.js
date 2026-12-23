@@ -148,7 +148,7 @@ const univ={star:HOME,planets:[],focus:null,near:null,target:null,t:0,job:null,l
  toggle(){if(!game.time)hud.time(hud.lastT);if(rig.mode==='orbit')this.undock();else if(rig.mode==='flight'){const n=this.near;if(!n)return;if(this.focus===n.p&&n.d<14*n.p.R)this.dock();else this.jump(n.p)}hud.nav(true)},
  /* 自由飛行：速限與最近天體的距離成正比（距離比例調速），靠近自動減速、遠離自動加速 */
  fly(fd){const k=input.keys,R=rig,ax=(a,b)=>(k[a]?1:0)-(k[b]?1:0),un=this.focus?this.focus.R:1,s=1-Math.exp(-fd*6);
-  R.yaw+=((ax('arrowleft','arrowright'))*1.1+input.sx-R.yaw)*s;R.pit+=((ax('arrowup','arrowdown'))*.9+input.sy-R.pit)*s;R.roll+=(ax('q','e')*1.4-R.roll)*s;input.sx*=Math.exp(-fd*9);input.sy*=Math.exp(-fd*9);
+  R.yaw+=((ax('arrowleft','arrowright'))*1.1+input.sx-stick.x*1.4-R.yaw)*s;R.pit+=((ax('arrowup','arrowdown'))*.9+input.sy-stick.y*1.1-R.pit)*s;R.roll+=(ax('q','e')*1.4-R.roll)*s;input.sx*=Math.exp(-fd*9);input.sy*=Math.exp(-fd*9);
   camera.quaternion.multiply(rig.q1.setFromEuler(new THREE.Euler(R.pit*fd,R.yaw*fd,R.roll*fd,'YXZ'))).normalize();
   const f=new V3(0,0,-1).applyQuaternion(camera.quaternion),rt=new V3(1,0,0).applyQuaternion(camera.quaternion),n=this.near;let d=n?n.d:1e9;const to=n?n.p.pos.clone().sub(R.pos).normalize():f;const ds=R.pos.length()-info(this.star).R;if(ds<d){d=ds;to.copy(R.pos).normalize().negate()}
   if(this.nearStars[0])d=Math.min(d,Math.max(this.nearStars[0].d*LY,1e6));d=Math.min(d,4000*LY);const boost=k.shift||R.pad>1.2?(f.dot(to)>.35?1.6:5):1,G=Math.max(.45*un,d*.55)*boost*TUNE.fly;
@@ -157,7 +157,7 @@ const univ={star:HOME,planets:[],focus:null,near:null,target:null,t:0,job:null,l
   const push=(c,r)=>{const o=R.pos.clone().sub(c),l=o.length();if(l<r){o.divideScalar(l||1);R.pos.copy(c).addScaledVector(o,r);const vn=R.vel.dot(o);if(vn<0)R.vel.addScaledVector(o,-vn)}};
   if(n&&!(this.focus===n.p&&game.mode==='dead'))push(n.p.pos,n.p.R*1.24);push(new V3(),info(this.star).R*1.35)},
  update(dt,rd){const fd=game.time?rd:0,R=rig;this.t+=dt;for(const p of this.planets){p.prev.copy(p.pos);kepler(p,this.t);p.rot+=dt*p.spin}
-  if(R.mode==='orbit'){const k=input.keys,o=camera.position,a=((k.a||k.arrowleft?1:0)-(k.d||k.arrowright?1:0))*fd*.9,z=(k.w?1:0)-(k.s?1:0);if(a)o.applyAxisAngle(camera.up,-a);if(z)o.setLength(clamp(o.length()*Math.exp(-z*fd*.8),orbit.minDistance,orbit.maxDistance));orbit.update();R.pos.copy(this.focus.pos).addScaledVector(o,this.focus.R);R.speed=0;R.thr=0}
+  if(R.mode==='orbit'){const k=input.keys,o=camera.position,a=((k.a||k.arrowleft?1:0)-(k.d||k.arrowright?1:0))*fd*.9,z=(k.w?1:0)-(k.s?1:0);if(a)o.applyAxisAngle(camera.up,-a);if(z)o.setLength(clamp(o.length()*Math.exp(-z*fd*.8),orbit.minDistance,orbit.maxDistance));stick.orbit(o,fd);orbit.update();R.pos.copy(this.focus.pos).addScaledVector(o,this.focus.R);R.speed=0;R.thr=0}
   else if(R.mode==='warp')this.warp(fd);else if(R.mode==='flight')this.fly(fd);
   else{const F=this.focus,o=R.d0.clone(),l=o.length();R.t+=fd;const x=sstep(0,R.dT,R.t);o.applyQuaternion(R.q1.identity().slerp(R.dq,x)).setLength(lerp(l,fitD,sstep(0,.95,R.t)));R.pos.copy(F.pos).addScaledVector(o,F.R);camera.quaternion.slerpQuaternions(R.q0,qLook(R.q1,o.clone().negate()),x);R.speed=0;R.thr=0;
    if(x>=1){R.mode='orbit';orbit.enabled=true;camera.position.copy(o);if(game.mode==='dead')hud.end(true);hud.nav(true)}}

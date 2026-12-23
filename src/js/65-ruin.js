@@ -22,14 +22,15 @@ const novaRing=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMater
 novaRing.scale.setScalar(5);novaRing.rotation.set(-1.25,.25,0);novaRing.renderOrder=4;ember.renderOrder=4;
 [crust,cores].forEach(m=>{m.frustumCulled=false;body.add(m)});scene.add(ember,novaRing);
 const whole=on=>{globe.visible=clouds.visible=atmo.visible=on;crust.visible=cores.visible=ember.visible=novaRing.visible=!on;phys.solid=on};whole(true);
-function collapse(){if(game.mode!=='play')return;game.mode='critical';store.broke(game.planet);ruin.t=0;input.down=false;missiles.list.length=0;const s=sfx.play('collapse',{gain:1.25,prio:true});ruin.snd=s;ruin.dur=1.8/(s?.rate||1)}
+function collapse(){if(game.mode!=='play')return;game.mode='critical';store.broke(game.planet);ruin.t=0;input.down=false;missiles.list.length=0;const s=sfx.play('collapse',{gain:1.25,prio:true});ruin.snd=s;ruin.dur=1.8/(s?.rate||1);ruin.shut=0;shutter.warn()}
 function rebuild(){ // 只重建眼前這顆；換星球改用躍遷
- if(!['play','critical','dead'].includes(game.mode)||rig.mode==='warp')return;const was=game.mode;missiles.list.length=0;ruin.snd?.stop(.3);ruin.snd=null;ruin.t=0;input.down=false;hud.end(false);game.slow=1;if(!game.time)hud.time(hud.lastT);
+ if(!['play','critical','dead'].includes(game.mode)||rig.mode==='warp')return;const was=game.mode;missiles.list.length=0;shutter.cancel();ruin.snd?.stop(.3);ruin.snd=null;ruin.t=0;input.down=false;hud.end(false);game.slow=1;if(!game.time)hud.time(hud.lastT);
  if(was==='dead'){game.mode='reform';ruin.from=Math.min(ruinT.value,3.2)}else{game.mode='heal';ruin.i0=game.integrity;ruin.a0=game.alive}}
 const ruin={t:0,dur:1.8,update(dt,rd){this.t+=game.time?rd:0;const t=this.t,m=game.mode;
  if(m==='critical'){const x=Math.min(1,t/this.dur);U.uCrit.value=x*x*1.15;fx.shake=Math.max(fx.shake,.35+.75*x);body.scale.setScalar(1-.055*x*x+.006*Math.sin(t*61)*x);
   for(let k=rd*(60+500*x);k>0;k--)if(Math.random()<k){const w=rvec(),v=w.clone().multiplyScalar(rnd(.6,2.2)).add(rvec(.2));parts.emit(Math.random()<.8?K.SPARK:K.FIRE,w.x,w.y,w.z,v.x,v.y,v.z,rnd(.4,1),rnd(.005,.012),4,2.2,.8)}
-  if(x>=1)this.nova()}
+  // 快門先關死再引爆：聲音的爆點落在門關上的瞬間，畫面留到開門時才看見
+  if(!this.shut&&!CALM&&t>this.dur-.1){this.shut=1;shutter.slam();document.body.classList.add('over')}if(t>=this.dur+(CALM?0:.42)){this.shut=0;this.nova();shutter.open()}}
  else if(m==='dead'){ruinT.value+=dt;game.slow=lerp(.28,1,sstep(.25,2,t));const T=ruinT.value;ember.quaternion.copy(camera.quaternion);if(ring.visible){ringU.uFade.value=Math.max(0,1-T*.4);ring.scale.setScalar(1+T*.16)}
   if(t<2.6&&rig.mode==='orbit'){const l=camera.position.length(),g=Math.min(orbit.maxDistance,fitD*1.5);if(l<g)camera.position.setLength(l+(g-l)*(1-Math.exp(-rd*1.5)))}
   if(Math.random()<dt*26){const w=rvec(rnd(.1,.5)),v=rvec(rnd(.05,.4));parts.emit(K.MOTE,w.x,w.y,w.z,v.x,v.y,v.z,rnd(1,3),rnd(.004,.009),4,1.8,.6)}
@@ -37,7 +38,7 @@ const ruin={t:0,dur:1.8,update(dt,rd){this.t+=game.time?rd:0;const t=this.t,m=ga
  else if(m==='reform'){const x=Math.min(1,t/1.05);ruinT.value=this.from*Math.pow(1-x,2.4);ember.quaternion.copy(camera.quaternion);const l=camera.position.length();if(rig.mode==='orbit')camera.position.setLength(l+(fitD-l)*(1-Math.exp(-rd*4)));if(x>=1)this.fresh(.75)}
  else if(m==='heal'){const x=Math.min(1,t/.85);U.uHeal.value=lerp(1.06,-1.06,x);U.uCrit.value*=Math.exp(-rd*8);body.scale.setScalar(lerp(body.scale.x,1,1-Math.exp(-rd*8)));game.integrity=lerp(this.i0,100,x);game.alive=lerp(this.a0,game.total,x);if(x>=1)this.fresh(0)}
  },
- nova(){game.mode='dead';this.t=0;this.told=false;ruinT.value=0;U.uCrit.value=0;body.scale.setScalar(1);scars.flush();whole(false);fx.punch(1.7,.16,CALM?2:7,[1,.96,.9]);fx.nova=1;
+ nova(){game.mode='dead';this.t=0;this.told=false;ruinT.value=0;U.uCrit.value=0;body.scale.setScalar(1);scars.flush();whole(false);fx.punch(1.7,.16,2,[1,.96,.9]);fx.nova=1;
   const O=new V3();shell(O,3.4,2.6,[1.1,.7,.4],[1.1,.42,.55]);shell(O,2.2,1.7,[1.5,1.1,.7],[1.1,.6,.3]);
   for(let i=0;i<1500;i++){const w=rvec(rnd(.55,1.05)),s=w.length(),v=w.clone().multiplyScalar(rnd(.35,2.8)/s),q=Math.random(),k=q<.66?K.SPARK:q<.8?K.FIRE:q<.9?K.SMOKE:K.MOTE,z=k===K.FIRE?rnd(.05,.12):k===K.SMOKE?rnd(.08,.18):rnd(.004,.012);k===K.SMOKE?parts.emit(k,w.x,w.y,w.z,v.x*.4,v.y*.4,v.z*.4,rnd(2,5),z,.05,.036,.032):parts.emit(k,w.x,w.y,w.z,v.x,v.y,v.z,rnd(1,3.6),z,3.4,1.7,.6)}
   for(let i=0;i<230;i++){const w=rvec(rnd(.5,1)),v=w.clone().normalize().multiplyScalar(rnd(.12,1.1)).add(rvec(.12));rocks.emit(w,v,Math.pow(Math.random(),2.4)*.034+.004,rnd(.6,1.3))}},

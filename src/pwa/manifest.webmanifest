@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "星窯 WORLDKILN",
+  "short_name": "星窯",
+  "description": "駕駛星際艦，在程序生成的銀河中航行並轟炸星球。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#04070a",
+  "theme_color": "#04070a",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

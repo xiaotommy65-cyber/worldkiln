@@ -10,10 +10,11 @@
 - 每個功能一個 commit。未經要求不要 push 或開 PR。
 
 ## 檔案
-- `src/`：原始碼，**所有修改都在這裡做**。`src/js/` 依檔名順序串接、共用同一作用域；`src/shaders/` 是著色器；`src/style.css`（遊戲中介面）、`src/ui.css`（選單與開始畫面）、`src/index.html` 是樣式與頁面骨架；`src/vendor/` 是產生的，不要手改。
+- `src/`：原始碼，**所有修改都在這裡做**。`src/js/` 依檔名順序串接、共用同一作用域；`src/shaders/` 是著色器；`src/style.css`（遊戲中介面）、`src/ui.css`（選單與開始畫面）、`src/phone.css`（安全區與手機版面）、`src/index.html` 是樣式與頁面骨架；`src/vendor/` 是產生的，不要手改。
 - `index.html`：成品，由 `node tools/build.mjs` 產生（`--watch` 存檔自動重組）。不要直接改；沒重組就跑測試會被擋下。
 - `tools/bundle-three.mjs`：重新嵌入 Three.js。用到新的 `THREE.xxx` 或升級版本後必跑，用法在檔案開頭。
 - `tools/gallery.mjs`：自動圖鑑，替每種武器與特殊恆星拍照拼成 `.shots/gallery.png`。改了外觀就跑，例：`node tools/gallery.mjs rod hole`。
+- `node tools/build.mjs --pwa`：另外產生可安裝、可離線的網站版 `pwa/`（不進版本庫），整個資料夾放上 https 網站即可。安裝資訊與離線快取在 `src/pwa/`，圖示用 `node tools/icons.mjs` 重畫。單檔版不含這些。
 - `tests/verify.mjs`：驗收測試；`tests/harness.mjs`：測試工具。
 - `tools/bundle-fonts.py`：重新嵌入字型子集。介面用到新的字時 `build.mjs` 會警告，照檔案開頭的用法重跑。
 - `DESIGN.md`：介面的設計規則與試過不要的方向。**改介面前先讀。**
@@ -30,7 +31,8 @@
 | 崩解、重建、音效 | `collapse` |
 | 艦艇、自由飛行 | `ship` |
 | 躍遷、星圖、星系生成、損傷記憶 | `universe` |
-| 介面版面、手機操作 | `touch` |
+| 介面版面、手機操作 | `touch`（直向）、`phone`（橫向） |
+| 安裝成 App、離線快取 | `pwa` |
 | 調整面板、效能測試 | `tuner` |
 | 開始畫面、教學、選單、成就、結算 | `menu` |
 | 存檔、任何改到 `planet.st` 的事 | `save` |
@@ -47,6 +49,8 @@
 
 - 外觀配方 `LOOKS`（每型星球的大氣、亮度、對比、細節）與畫質分級 `QUALITY` 都在 `00-core.js`；改美術先調這兩張表，再動著色器。
 - 介面零件：`71-patches.js` 臂章、`72-kit.js` 艙壁與按鍵材質、`73-armory.js` 武器模型、`74-gauge.js` 儀表、`77-bay.js` 舷窗裡的展示。材質由 `ui.skin()` 畫成圖片放進 CSS 變數；舷窗位置由 `ui.port()` 算，`ui.view()` 把畫面縮進窗裡；武器列與滑軌的弧線由 `hud.arc()` 排；星圖用同一面艙壁，版面在 `map.layout()`。`ui.fit()` 決定大螢幕放大倍率 `ui.z`，凡是用 `innerWidth` 算介面位置都要先除以它。
+- `79-shutter.js` 是毀滅時的防爆快門：`ruin` 決定何時關、何時開，引爆 `nova()` 發生在開門那一刻。系統設定「減少動態效果」時不播。
+- 橫向手機（`LOW`）有自己的版面：`82-touch.js` 的左搖桿與開火鍵、`hud.fan()` 的武器弧。安全區用 CSS 變數 `--sl --sr --st --sb`，JS 用 `ui.safe()`。
 - `76-ui.js` 是所有選單。新頁面做成 `#sheet` 的分頁，不要另開視窗。選單開啟時 `ui.on` 為真，遊戲按鍵會停用。
 - 統計放 `store.s`（預設值在 `STAT0`），成就在 `FEATS` 加一列即可。武器 id、成就 id、`planet.type` 的順序都寫進存檔，不要改名或重排。
 - 測試預設 `?start=0` 跳過開始畫面。

@@ -1,7 +1,7 @@
 // 端對端驗收：真實滑鼠／鍵盤／觸控輸入，逐項斷言 SPEC.md 的驗收條件。
 // 用法：node tests/verify.mjs [分段名稱…]
 // 不給分段名稱時，各段開獨立瀏覽器平行執行，最後單獨量測效能。
-import { start, ROOT } from './harness.mjs';
+import { start, ROOT } from './harness.mjs'; import { pwa } from '../tools/build.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync, spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const SHOTS = path.join(ROOT, '.shots'); fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0; const ok = (c, name, info = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  → ' + info : ''}`); };
@@ -84,14 +84,15 @@ const PARTS = {
     const g = await open(), { p, ev, adv, shot, fire, until, snap } = g; await g.hold();
     let n = 0; while ((await snap()).mode === 'play' && n < 60) { await fire('4', 330 + (n * 97) % 340, 170 + (n * 61) % 280); await adv(1.2); n++; }
     let s = await snap(); ok(s.mode === 'critical' && s.integrity === 0 && s.alive === 0, '全程真實點擊打到 0% 觸發崩解', `${n} 枚反物質炸彈`);
-    const crit = await until("W.game.mode==='dead'"); await adv(.12); await shot('v6_nova'); await adv(5); await shot('v7_ruin'); ok((await snap()).mode === 'dead', '超新星白閃後裂成殘骸', `臨界 ${crit.toFixed(2)}s`);
+    const dr = await ev(() => { const W = WORLDKILN, o = []; for (let i = 0; i < 240; i++) { W.advance(1 / 60); o.push([W.shutter.k, W.game.mode, W.ruin.t]); if (W.game.mode === 'dead') break; } return { o, dur: W.ruin.dur }; }), shutAt = dr.o.find(v => v[0] >= 1); ok(shutAt && Math.abs(shutAt[2] - dr.dur) < .06 && dr.o.at(-2)[0] >= .99 && dr.o.at(-1)[1] === 'dead', '防爆快門在爆點關死，引爆時才打開', `關死 ${shutAt?.[2].toFixed(2)}s，爆點 ${dr.dur.toFixed(2)}s`);
+    const crit = dr.o.length / 60; await adv(.12); await shot('v6_nova'); await adv(5); ok(await ev(() => WORLDKILN.shutter.k === 0 && !WORLDKILN.shutter.busy), '快門完全收回'); await shot('v7_ruin'); ok((await snap()).mode === 'dead', '超新星白閃後裂成殘骸', `臨界 ${crit.toFixed(2)}s`);
     ok(await p.locator('#end.on').count() === 1 && (await p.textContent('#end button')).includes('R'), '顯示「按 R 重建星球」');
     await p.keyboard.press('j'); await until(ORBIT); const other = await snap(); ok(other.mode === 'play' && other.integrity === 100 && await p.locator('#end.on').count() === 0, '從殘骸躍遷離開，下一顆星球完好', await p.textContent('#pname'));
     await p.click('.world:nth-child(2)'); await until(ORBIT); await adv(.5); s = await snap(); await shot('v8_ruin_back'); ok(s.mode === 'dead' && await p.locator('#end.on').count() === 1, '回到毀滅過的星球，仍是殘骸');
     await p.keyboard.press('r'); await adv(1.6); s = await snap(); ok(s.mode === 'play' && s.integrity === 100 && s.alive === s.total && s.stamps === 0, 'R 重建後完整復原');
     for (const k of ['2', '3', '5']) await fire(k, 520, 280), await adv(1); await p.keyboard.press('1'); await p.mouse.down(); await adv(.1); await p.mouse.up(); await adv(5);
     const snd = await ev(() => ({ src: WORLDKILN.sfx.source, log: WORLDKILN.sfx.log, pk: Object.fromEntries(Object.entries(WORLDKILN.sfx.buffers).map(([k, b]) => { const d = b.getChannelData(0); let s = 0; for (const x of d) s += x * x; return [k, +Math.sqrt(s / d.length).toFixed(3)]; })) })), j = snd.log.map(l => l.jitter);
-    ok(Object.values(snd.src).length === 7 && Object.values(snd.src).every(v => v === 'synth'), '缺檔時 7 種音效全部降級為合成'); ok(new Set(snd.log.map(l => l.name)).size === 7, '7 種音效都有實際觸發');
+    ok(Object.values(snd.src).length === 8 && Object.values(snd.src).every(v => v === 'synth'), '缺檔時 8 種音效全部降級為合成'); ok(new Set(snd.log.map(l => l.name)).size === 8, '8 種音效都有實際觸發');
     ok(min(j) >= .92 && max(j) <= 1.08 && new Set(j).size === j.length && max(j) - min(j) > .08, '每次播放音高隨機且落在 ±8%', `${j.length} 次，${min(j).toFixed(3)}–${max(j).toFixed(3)}`); ok(Object.values(snd.pk).every(v => v > .01), '合成波形皆非靜音', JSON.stringify(snd.pk)); await g.close('崩解段');
   },
 
@@ -151,6 +152,32 @@ const PARTS = {
   },
 
   /* 開始畫面、教學、武器庫、成就、存檔 */
+  // 橫向手機：真實觸控事件，左右拇指同時操作
+  async phone() {
+    const g = await open({ width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), { p, ev, adv, until, snap } = g; await p.addStyleTag({ content: ':root{--sl:47px!important;--sr:47px!important;--sb:21px!important}' }); await ev(() => dispatchEvent(new Event('resize'))); await g.hold();
+    const cdp = await p.context().newCDPSession(p), tp = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) }), mid = async s => { const b = await p.locator(s).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const over = () => ev(() => { const vis = e => { const c = getComputedStyle(e); return c.display !== 'none' && c.visibility !== 'hidden' && e.getBoundingClientRect().width > 0; }, a = ['.arm', '#bArms', '.world', '#again', '#nb button', '#time button', '#stick', '#bFire', '#pad button'].flatMap(s => [...document.querySelectorAll(s)].filter(vis).map(e => [s, e.getBoundingClientRect()])), o = [], round = s => /arm|Arms|stick|Fire|world|pad/.test(s); a.forEach(([s, x], i) => { if (x.left < 47 || x.right > 844 - 47 || x.top < 0 || x.bottom > 390 - 20) o.push(s + ' 超出安全區'); if (Math.min(x.width, x.height) < 36) o.push(s + ' 太小'); for (const [t, y] of a.slice(i + 1)) { const hit = round(s) && round(t) ? Math.hypot((x.left + x.right - y.left - y.right) / 2, (x.top + x.bottom - y.top - y.bottom) / 2) < (x.width + y.width) / 2 - 3 : x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1; if (hit) o.push(s + '×' + t); } }); return o; });
+    let o = await over(); ok(o.length === 0, '橫向：按鍵全在安全區內、不重疊、至少 36 px', o.join('、'));
+    const [sx, sy] = await mid('#stick'), [fx, fy] = await mid('#bFire'), c0 = await ev(() => WORLDKILN.camera.position.toArray()); let a = await snap();
+    await tp('touchStart', [[sx, sy, 1]]); await tp('touchMove', [[sx + 40, sy, 1]]); await adv(.8); const c1 = await ev(() => WORLDKILN.camera.position.toArray()), ang = Math.acos(c0.reduce((s, v, i) => s + v * c1[i], 0) / Math.hypot(...c0) / Math.hypot(...c1)); ok(ang > .5 && (await snap()).stamps === a.stamps, '左搖桿繞行星球，不會誤開火', `${(ang * 57.3).toFixed(0)}°`);
+    await tp('touchStart', [[sx + 40, sy, 1], [fx, fy, 2]]); await adv(1); let b = await snap(); ok(b.stamps > a.stamps + 5, '搖桿不放、右拇指同時開火', `${b.stamps - a.stamps} 次燒灼`);
+    /* CDP 無法只放開一指，改對搖桿送出同一個指標的放開事件 */ await ev(() => document.querySelector('#stick').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: WORLDKILN.stick.id, pointerType: 'touch' }))); await adv(.1); a = await snap(); await adv(.6); b = await snap(); ok(await ev(() => WORLDKILN.stick.x) === 0 && b.stamps > a.stamps, '放開搖桿，火力不中斷'); await tp('touchEnd', []); await adv(.3); a = await snap(); await adv(.6); ok((await snap()).stamps === a.stamps, '放開開火鍵就停火');
+    await p.tap('.arm >> nth=2'); const n0 = await ev(() => WORLDKILN.store.s.w.asteroid || 0); await p.tap('#bFire'); ok(await ev(() => WORLDKILN.store.s.w.asteroid || 0) === n0 + 1, '點一下開火鍵只射一發'); await adv(4);
+    await p.tap('#bArms'); const fit = await ev(() => { const B = document.querySelector('#sbody').getBoundingClientRect(); return [...document.querySelectorAll('.card')].every(c => { const r = c.getBoundingClientRect(); return r.top >= B.top - 1 && r.bottom <= B.bottom + 1; }); }); ok(fit, '8 種武器一頁看完，不用捲動'); await p.tap('.card:has-text("微型黑洞")'); ok(await p.locator('#sheet').isVisible() && (await p.textContent('#side p')).length > 5, '點武器先看說明'); await p.tap('#side button'); ok(await ev(() => WORLDKILN.WEAPONS[WORLDKILN.game.weapon].name) === '微型黑洞' && !await p.locator('#sheet').isVisible(), '按「裝備」換裝');
+    await p.tap('#bFly'); await adv(.4); o = await over(); ok(o.length === 0, '自由飛行時按鍵同樣不重疊', o.join('、')); const q0 = await ev(() => WORLDKILN.camera.quaternion.toArray()), [gx, gy] = await mid('#pGo'); await tp('touchStart', [[sx, sy, 1]]); await tp('touchMove', [[sx - 40, sy, 1]]); await tp('touchStart', [[sx - 40, sy, 1], [gx, gy, 2]]); await adv(1); const q1 = await ev(() => WORLDKILN.camera.quaternion.toArray()), sp = await ev(() => WORLDKILN.rig.speed); await tp('touchEnd', []); ok(Math.abs(q0.reduce((s, v, i) => s + v * q1[i], 0)) < .97 && sp > .05, '飛行時左手轉向、右手推進', `速度 ${sp.toFixed(2)}`);
+    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); ok(await ev(() => getComputedStyle(document.querySelector('#bFire')).display === 'none' && getComputedStyle(document.querySelector('#stick')).display === 'block'), '轉成直向立刻換版面'); await g.close('橫向手機段');
+  },
+
+  async pwa() {
+    const dir = pwa(fs.mkdtempSync(path.join(os.tmpdir(), 'pwa-'))), man = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.webmanifest'), 'utf8')), size = f => { const b = fs.readFileSync(path.join(dir, f)); return b.readUInt32BE(16) + 'x' + b.readUInt32BE(20); }; ok(man.icons.length === 3 && man.icons.every(i => size(i.src) === i.sizes) && man.icons.some(i => i.purpose === 'maskable'), '安裝資訊與圖示尺寸相符');
+    ok(!fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').includes('rel="manifest"'), '單檔版不含安裝資訊'); const g = await open({ root: dir, width: 700, height: 440 }), { p, ev } = g;
+    await p.waitForFunction(() => WORLDKILN.pwa.state === 'ready' && navigator.serviceWorker.controller, null, { timeout: 20000 }); const c = await p.context().newCDPSession(p), err = (await c.send('Page.getInstallabilityErrors')).installabilityErrors.map(e => e.errorId).filter(e => e !== 'in-incognito'); ok(err.length === 0, '瀏覽器判定可以安裝', err.join('、'));
+    await p.context().setOffline(true); await p.reload(); await p.waitForFunction(() => window.WORLDKILN?.game.mode === 'play', null, { timeout: 60000 }); ok(true, '斷網後重新開啟，遊戲照常啟動'); await p.context().setOffline(false);
+    // 換一個版本：下次開啟要拿到新內容，舊快取要清掉
+    const f = path.join(dir, 'index.html'), s = path.join(dir, 'sw.js'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('<body>', '<body data-v="2">')); fs.writeFileSync(s, fs.readFileSync(s, 'utf8').replace(/'worldkiln-' \+ "\w+"/, `'worldkiln-' + "v2"`)); await ev(() => navigator.serviceWorker.getRegistration().then(r => r.update())); await p.waitForFunction(() => WORLDKILN.pwa.state === 'new', null, { timeout: 20000 }); await p.reload(); await p.waitForFunction(() => window.WORLDKILN, null, { timeout: 60000 });
+    ok(await ev(async () => document.body.dataset.v === '2' && (await caches.keys()).join() === 'worldkiln-v2'), '有新版時，下次開啟就會換上並清掉舊快取'); g.t.log.errors = g.t.log.errors.filter(e => !/sfx|ERR_INTERNET_DISCONNECTED/.test(e)); await g.close('PWA 段'); fs.rmSync(dir, { recursive: true });
+  },
+
   async menu() {
     const g = await open({ query: '?q=low&start=1' }), { p, ev, adv, fire, until, snap } = g, wait = js => p.waitForFunction(js, null, { timeout: 20000 });
     ok(await p.locator('#title').isVisible() && (await p.textContent('#go b')) === '開始' && !await p.locator('#gNew').isVisible(), '第一次開啟顯示開始畫面'); await p.mouse.click(480, 300); await p.keyboard.press('3'); ok(await ev(() => WORLDKILN.store.s.shots) === 0 && await ev(() => WORLDKILN.game.weapon) === 0, '開始畫面不會誤開火');
