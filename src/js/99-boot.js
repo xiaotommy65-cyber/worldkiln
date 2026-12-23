@@ -1,4 +1,7 @@
 /* ───────────── 啟動 ───────────── */
-resize();hud.init();univ.enter(HOME);{const p=univ.planets[1];univ.finish(p);univ.setFocus(p);camera.position.copy(niceDir(p)).multiplyScalar(fitD);univ.aim(univ.planets[0]);univ.update(0,0);skyJob.update(univ.gal,0,true)}
-window.WORLDKILN={game,scars,fx,parts,rocks,entities,perf,advance,camera,world,U,post,renderer,sfx,missiles,ruin,SoundManager,pick,toLocal,toWorld,univ,rig,ship,stars,map,laser,skyJob,TUNE,bench,WEAPONS,surf,systemOf,info,kepler,galaxy,HOME,AU,LY,comp}; // 除錯與自動驗證用
+await store.open();FEATS.find(f=>f.id==='arms').goal=WEAPONS.length;
+resize();hud.init();{const m=store.meta?.at;univ.t=store.meta?.t||0;univ.enter(m?.star||HOME);const p=univ.planets[m?m.i:1]||univ.planets[0];univ.finish(p);univ.setFocus(p);if(!m)store.arrive(p);camera.position.copy(niceDir(p)).multiplyScalar(fitD);univ.aim(univ.planets[univ.planets.indexOf(p)?0:1]);univ.update(0,0);skyJob.update(univ.gal,0,true)}
+if(Q.get('start')!=='0'){if(sessionTake('go')){if(!store.s.guide)guide.begin()}else ui.enter()}
+addEventListener('pagehide',()=>store.save());document.addEventListener('visibilitychange',()=>{if(document.hidden)store.save()});
+window.WORLDKILN={game,scars,fx,parts,rocks,entities,perf,advance,camera,world,U,post,renderer,sfx,missiles,ruin,SoundManager,pick,toLocal,toWorld,univ,rig,ship,stars,map,laser,skyJob,TUNE,bench,WEAPONS,surf,store,packScar,unpackScar,FEATS,ui,guide,hud,LOOKS,GFX,systemOf,info,kepler,galaxy,HOME,AU,LY,comp}; // 除錯與自動驗證用
 requestAnimationFrame(t=>{last=t;frame(t);$('#boot').classList.add('off')});

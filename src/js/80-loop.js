@@ -9,7 +9,7 @@ const perf={t:0,n:0,cpu:0,fps:60,wait:0,tick(rd,cpu){this.t+=rd;this.n++;this.cp
 
 let last=performance.now(),clock=0;
 function advance(rd){
- let ts=game.time*game.slow;if(fx.stop>0){fx.stop-=rd;ts*=.03}const dt=rd*ts;game.t+=dt;
+ let ts=game.time*game.slow;if(fx.stop>0){fx.stop-=rd;ts*=.03}const dt=rd*ts;game.t+=dt;store.step(dt);
 U.uTime.value=game.t;clock+=rd;ruin.update(dt,rd);univ.update(dt,rd);
  if(univ.focus)world.rotation.set(0,univ.focus.rot,univ.focus.tilt,'ZYX');U.uCloudRot.value-=dt*.0016;world.updateMatrixWorld(true);
  world.getWorldQuaternion(_q).invert();U.uSun.value.copy(SUN).applyQuaternion(_q);U.uCam.value.copy(camera.position).applyQuaternion(_q);

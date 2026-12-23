@@ -13,7 +13,7 @@ function impact(n,h,axis){ // n：星球座標法線；axis：入射方向的切
  if(la){la.addScaledVector(n,-la.dot(n)).normalize()}
  const R=scars.stamp(n,{heat:1,...h.st,r:h.st.r*TUNE.crater,axis:la,k:la?h.st.k:1});
  h.waves.forEach(o=>fx.wave(n,o));fx.light(n,h.light);burst(w,{...h.fx,axis});fx.punch(...h.punch);
- const ice=surf.iced(n)?1.7:1;if(ice>1){R.area*=ice;R.deep*=ice;burst(w,{sparks:60,debris:16,smoke:6,v:1.2,s:1,col:[.7,1.6,2.4]});fx.wave(n,{d:.9,max:h.st.r*5,w:.02,c:[.5,1.6,2.4]})}damage(R,h.base*ice)}
+ const ice=surf.iced(n)?1.7:1;if(ice>1){store.s.iced++;R.area*=ice;R.deep*=ice;burst(w,{sparks:60,debris:16,smoke:6,v:1.2,s:1,col:[.7,1.6,2.4]});fx.wave(n,{d:.9,max:h.st.r*5,w:.02,c:[.5,1.6,2.4]})}damage(R,h.base*ice)}
 class Pool{constructor(make){this.make=make;this.idle=[]}get(){const o=this.idle.pop()||this.make();o.visible=true;return o}put(o){o.visible=false;this.idle.push(o)}}
 const camAxes=()=>{const e=camera.matrixWorld.elements;return[new V3(e[0],e[1],e[2]),new V3(e[4],e[5],e[6])]};
 const metal=(c,g)=>new THREE.ShaderMaterial({uniforms:{uSunW:{value:SUN},c:{value:new V3(...c)},g:{value:new V3(...g)}},vertexShader:`varying vec3 vN,vW;void main(){mat4 M=modelMatrix;
@@ -104,7 +104,7 @@ const whoosh=()=>sfx.play('jump',{offset:.86,rate:1.9,gain:.2});
 /* 6 動能穿甲棒：不帶炸藥，純靠速度，一瞬間貫穿整顆星球 */
 const jetPuff=(w,k)=>{const o=w.clone().normalize(),d=rvec(.16*k).addScaledVector(o,rnd(.7,2.2)*(.4+k));parts.emit(K.SPARK,o.x,o.y,o.z,d.x,d.y,d.z,rnd(.5,1.4),rnd(.004,.009),4.6,2.6,.95);if(Math.random()<.35)parts.emit(K.FIRE,o.x,o.y,o.z,d.x*.45,d.y*.45,d.z*.45,rnd(.3,.7),rnd(.03,.06)*(.5+k),2.8,1.3,.4)};
 function jet(n,life,k){let t=0;entities.push(dt=>{t+=dt;if(t>life||game.mode!=='play')return false;const w=toWorld(n),a=1-t/life;for(let i=dt*260*k*a;i>0;i--)if(Math.random()<i)jetPuff(w,k*(.5+a))})}
-function pierce(n){const o=n.clone().negate();impact(o,HIT.exit);if(game.mode!=='play')return;jet(o,2.6,1.3);jet(n,1.3,.7);sfx.play('asteroid',{gain:1.1,rate:1.15,prio:true})}
+function pierce(n){store.s.pierce++;const o=n.clone().negate();impact(o,HIT.exit);if(game.mode!=='play')return;jet(o,2.6,1.3);jet(n,1.3,.7);sfx.play('asteroid',{gain:1.1,rate:1.15,prio:true})}
 const rods=new Pool(()=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.0035,.0075,.34,10),metal([.5,.5,.55],[1.6,1,.5]));scene.add(m);return m});
 function rod(n){const g=rods.get(),A=ship.bow(),D=.42,P=new V3(),L=A.clone(),d=new V3(),up=new V3(0,-1,0);let t=0,b=null,e=0;ship.kick(1);whoosh();fx.punch(.16,0,.05);
  entities.push(dt=>{if(game.mode!=='play'){if(!b)rods.put(g);return false}t+=dt;const w=toWorld(n);
@@ -133,14 +133,14 @@ function freeze(n){const D=1.7,B=beamIce.material.uniforms,f=surf.freeze(n,.52),
   for(let i=dt*110;i>0;i--)if(Math.random()<i){const q=toWorld(n.clone().addScaledVector(tangent(n),Math.tan(Math.min(1.2,f.r))*Math.sqrt(Math.random())).normalize()),v=rvec(.12).addScaledVector(q,rnd(.05,.4));parts.emit(K.MOTE,q.x*1.005,q.y*1.005,q.z*1.005,v.x,v.y,v.z,rnd(.5,1.3),rnd(.003,.007),.45,1,1.4)}
   if(Math.random()<dt*20){const v=rvec(.1);parts.emit(K.SMOKE,w.x,w.y,w.z,w.x*.15+v.x,w.y*.15+v.y,w.z*.15+v.z,rnd(1,2),rnd(.05,.1),.28,.36,.42)}})}
 
-/* 武器配方表：加新武器只要在這裡加一列。hold＝按住時的連發間隔（模擬秒），ret＝準星大小；圖示皆原創 */
+/* 武器配方表：加新武器只要在這裡加一列。hold＝按住時的連發間隔（模擬秒），ret＝準星大小；kind＝武器庫分類，desc＝說明；圖示皆原創 */
 const WEAPONS=[
- {id:'laser',name:'軌道雷射',hold:0,ret:0.045,fire:null,icon:'<ellipse cx="16" cy="6.500" rx="9" ry="3.300"/><path d="M11.500 9.500 16 27l4.500-17.500M16 11v9"/><path d="M8 27c2-1.600 4-1.600 5.500 0M18.500 27c1.500-1.600 3.500-1.600 5.500 0"/>'},
- {id:'missile',name:'洲際飛彈齊射',hold:0.34,ret:0.17,fire:n=>missiles.launch(n),icon:'<path d="M6 19V9.500C6 7 7.500 5 7.500 5S9 7 9 9.500V19zM14.500 24V12c0-3 1.700-5.500 1.700-5.500S18 9 18 12v12zM23 19V9.500C23 7 24.500 5 24.500 5S26 7 26 9.500V19z"/><path d="M7.500 21.500v3M16.200 26.500v2.500M24.500 21.500v3"/>'},
- {id:'asteroid',name:'小行星撞擊',hold:0.6,ret:0.2,fire:asteroid,icon:'<path d="m9 17 3.500-4 5.500-.5 4 3.500.5 5.500-3.500 4.500-6 .8-4.500-4z"/><path d="m13 18 3 1.500-1 3.500M19 12.500 27 4M22.500 16 29 9.500M14.500 11 21 4"/>'},
- {id:'antimatter',name:'反物質炸彈',hold:1.3,ret:0.4,fire:antimatter,icon:'<circle cx="16" cy="16" r="2.600" fill="currentColor"/><ellipse cx="16" cy="16" rx="12" ry="4.600" transform="rotate(38 16 16)"/><ellipse cx="16" cy="16" rx="12" ry="4.600" transform="rotate(-38 16 16)"/>'},
- {id:'blackhole',name:'微型黑洞',hold:1.6,ret:0.3,fire:blackhole,icon:'<circle cx="16" cy="16" r="5" fill="currentColor" stroke="none"/><path d="M10.200 18.200C5 20.500 2.500 22.800 3.300 24.300c1.200 2.200 8.800.3 16-3.700s11.500-8.700 10.300-10.800c-.8-1.500-4.200-1.200-8.800.4"/><path d="M8.500 12a8.500 8.500 0 0 1 9-4.300M23.500 20a8.500 8.500 0 0 1-9 4.300"/>'},
- {id:'rod',name:'動能穿甲棒',hold:0.8,ret:0.1,fire:rod,icon:'<path d="M27 5 13.500 18.500M24 4l4 4M16 16l-3 3"/><circle cx="11" cy="21" r="7.500"/><path d="m15 17-8.500 8.500M5 27l-2 2M8.500 28.500 7 30M3.500 23.500 2 25"/>'},
- {id:'cutter',name:'行星切割環',hold:3.4,ret:0.24,fire:cutter,icon:'<circle cx="16" cy="16" r="7"/><ellipse cx="16" cy="16" rx="13.500" ry="4.200" transform="rotate(-24 16 16)"/><path d="m27.500 9 1.500-3M28.500 11.500l2.500-.5M4.500 23 3 26M3.500 20.500 1 21"/>'},
- {id:'freeze',name:'冰凍射線',hold:1.8,ret:0.42,fire:freeze,icon:'<path d="M16 3v26M4.700 9.500l22.600 13M27.300 9.500l-22.600 13M12.500 5 16 8.500 19.500 5M12.500 27l3.500-3.500 3.500 3.500M5 14l4.700-1.300L8.500 8M27 18l-4.700 1.300 1.200 4.700M27 14l-4.700-1.300L23.500 8M5 18l4.700 1.300L8.500 24"/>'}];
+ {id:'laser',kind:'光束',desc:'按住拖曳燒出溝槽；停在一點會聚焦，打穿地核。',name:'軌道雷射',hold:0,ret:0.045,fire:null,icon:'<ellipse cx="16" cy="6.500" rx="9" ry="3.300"/><path d="M11.500 9.500 16 27l4.500-17.500M16 11v9"/><path d="M8 27c2-1.600 4-1.600 5.500 0M18.500 27c1.500-1.600 3.500-1.600 5.500 0"/>'},
+ {id:'missile',kind:'投射',desc:'七發飛彈弧線飛入，連續炸出熔岩坑。',name:'洲際飛彈齊射',hold:0.34,ret:0.17,fire:n=>missiles.launch(n),icon:'<path d="M6 19V9.500C6 7 7.500 5 7.500 5S9 7 9 9.500V19zM14.500 24V12c0-3 1.700-5.500 1.700-5.500S18 9 18 12v12zM23 19V9.500C23 7 24.500 5 24.500 5S26 7 26 9.500V19z"/><path d="M7.500 21.500v3M16.200 26.500v2.500M24.500 21.500v3"/>'},
+ {id:'asteroid',kind:'投射',desc:'斜角撞上地表，留下大片岩漿坑與碎石。',name:'小行星撞擊',hold:0.6,ret:0.2,fire:asteroid,icon:'<path d="m9 17 3.500-4 5.500-.5 4 3.500.5 5.500-3.500 4.500-6 .8-4.500-4z"/><path d="m13 18 3 1.500-1 3.500M19 12.500 27 4M22.500 16 29 9.500M14.500 11 21 4"/>'},
+ {id:'antimatter',kind:'異象',desc:'先向內吸，再撕開一大片地表。',name:'反物質炸彈',hold:1.3,ret:0.4,fire:antimatter,icon:'<circle cx="16" cy="16" r="2.600" fill="currentColor"/><ellipse cx="16" cy="16" rx="12" ry="4.600" transform="rotate(38 16 16)"/><ellipse cx="16" cy="16" rx="12" ry="4.600" transform="rotate(-38 16 16)"/>'},
+ {id:'blackhole',kind:'異象',desc:'懸浮四秒吞噬地表，最後蒸發引爆。',name:'微型黑洞',hold:1.6,ret:0.3,fire:blackhole,icon:'<circle cx="16" cy="16" r="5" fill="currentColor" stroke="none"/><path d="M10.200 18.200C5 20.500 2.500 22.800 3.300 24.300c1.200 2.200 8.800.3 16-3.700s11.500-8.700 10.300-10.800c-.8-1.500-4.200-1.200-8.800.4"/><path d="M8.500 12a8.500 8.500 0 0 1 9-4.300M23.500 20a8.500 8.500 0 0 1-9 4.300"/>'},
+ {id:'rod',kind:'投射',desc:'不帶炸藥，一瞬間貫穿整顆星球。',name:'動能穿甲棒',hold:0.8,ret:0.1,fire:rod,icon:'<path d="M27 5 13.500 18.500M24 4l4 4M16 16l-3 3"/><circle cx="11" cy="21" r="7.500"/><path d="m15 17-8.500 8.500M5 27l-2 2M8.500 28.500 7 30M3.500 23.500 2 25"/>'},
+ {id:'cutter',kind:'光束',desc:'光環套住星球，沿大圓切一整圈。',name:'行星切割環',hold:3.4,ret:0.24,fire:cutter,icon:'<circle cx="16" cy="16" r="7"/><ellipse cx="16" cy="16" rx="13.500" ry="4.200" transform="rotate(-24 16 16)"/><path d="m27.500 9 1.500-3M28.500 11.500l2.500-.5M4.500 23 3 26M3.500 20.500 1 21"/>'},
+ {id:'freeze',kind:'光束',desc:'凍結地表並停電，之後的傷害變成 1.7 倍。',name:'冰凍射線',hold:1.8,ret:0.42,fire:freeze,icon:'<path d="M16 3v26M4.700 9.500l22.600 13M27.300 9.500l-22.600 13M12.500 5 16 8.500 19.500 5M12.500 27l3.500-3.500 3.500 3.500M5 14l4.700-1.300L8.500 8M27 18l-4.700 1.300 1.200 4.700M27 14l-4.700-1.300L23.500 8M5 18l4.700 1.300L8.500 24"/>'}];
 

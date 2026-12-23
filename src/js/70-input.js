@@ -17,11 +17,11 @@ const release=e=>{if(e.pointerType==='touch'){input.fingers.delete(e.pointerId);
 addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',()=>{input.down=input.look=false;input.keys={}});
 canvas.addEventListener('pointerleave',()=>input.over=false);canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{if(rig.mode==='flight'){e.preventDefault();rig.hold=clamp(Math.round(rig.hold*10-Math.sign(e.deltaY))/10,0,.9);hud.nav(true)}},{passive:false});
-function fire(){if(game.mode!=='play'||!game.weapon||rig.mode==='warp')return;const h=pick(input.x,input.y);if(h)WEAPONS[game.weapon].fire(toLocal(h))}
+function fire(){if(game.mode!=='play'||!game.weapon||rig.mode==='warp')return;const h=pick(input.x,input.y);if(h){store.shot(WEAPONS[game.weapon].id);WEAPONS[game.weapon].fire(toLocal(h))}}
 addEventListener('keyup',e=>{delete input.keys[e.key.toLowerCase()]});
-addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(map.on){if(k==='escape'||k==='g')map.open(false);else if(k==='j')hud.jump();return}
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(ui.on){if(k==='b'&&!e.repeat)ui.close();return}if(ui.title)return;if(map.on){if(k==='escape'||k==='g')map.open(false);else if(k==='j')hud.jump();return}
  input.keys[k]=true;if(k.startsWith('arrow'))e.preventDefault();if(e.repeat)return;sfx.unlock();
- if(/^[1-9]$/.test(k)){if(WEAPONS[+k-1])hud.arm(+k-1)}else if(k==='r')rebuild();else if(k==='m')hud.mute();else if(k==='j')hud.jump();else if(k==='f')univ.toggle();else if(k==='g')map.open(true);else if(k===' '){e.preventDefault();hud.time(game.time?0:hud.lastT||1)}else if(k==='p')tuner.open();else if(k==='h')document.body.classList.toggle('bare')});
+ if(/^[1-9]$/.test(k)){if(+k<=hud.slots.length)hud.arm(hud.slots[k-1])}else if(k==='r')rebuild();else if(k==='m')hud.mute();else if(k==='j')hud.jump();else if(k==='f')univ.toggle();else if(k==='g')map.open(true);else if(k===' '){e.preventDefault();hud.time(game.time?0:hud.lastT||1)}else if(k==='p')tuner.open();else if(k==='b')ui.open('arms');else if(k==='escape'){e.preventDefault();ui.open('codex')}else if(k==='h')document.body.classList.toggle('bare')});
 
 /* 準星 */
 const reticle=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,uniforms:{uTime:U.uTime,uA:{value:0}},vertexShader:`varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,

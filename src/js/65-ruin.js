@@ -22,7 +22,7 @@ const novaRing=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMater
 novaRing.scale.setScalar(5);novaRing.rotation.set(-1.25,.25,0);novaRing.renderOrder=4;ember.renderOrder=4;
 [crust,cores].forEach(m=>{m.frustumCulled=false;body.add(m)});scene.add(ember,novaRing);
 const whole=on=>{globe.visible=clouds.visible=atmo.visible=on;crust.visible=cores.visible=ember.visible=novaRing.visible=!on;phys.solid=on};whole(true);
-function collapse(){if(game.mode!=='play')return;game.mode='critical';ruin.t=0;input.down=false;missiles.list.length=0;const s=sfx.play('collapse',{gain:1.25,prio:true});ruin.snd=s;ruin.dur=1.8/(s?.rate||1)}
+function collapse(){if(game.mode!=='play')return;game.mode='critical';store.broke(game.planet);ruin.t=0;input.down=false;missiles.list.length=0;const s=sfx.play('collapse',{gain:1.25,prio:true});ruin.snd=s;ruin.dur=1.8/(s?.rate||1)}
 function rebuild(){ // 只重建眼前這顆；換星球改用躍遷
  if(!['play','critical','dead'].includes(game.mode)||rig.mode==='warp')return;const was=game.mode;missiles.list.length=0;ruin.snd?.stop(.3);ruin.snd=null;ruin.t=0;input.down=false;hud.end(false);game.slow=1;if(!game.time)hud.time(hud.lastT);
  if(was==='dead'){game.mode='reform';ruin.from=Math.min(ruinT.value,3.2)}else{game.mode='heal';ruin.i0=game.integrity;ruin.a0=game.alive}}
@@ -41,5 +41,5 @@ const ruin={t:0,dur:1.8,update(dt,rd){this.t+=game.time?rd:0;const t=this.t,m=ga
   const O=new V3();shell(O,3.4,2.6,[1.1,.7,.4],[1.1,.42,.55]);shell(O,2.2,1.7,[1.5,1.1,.7],[1.1,.6,.3]);
   for(let i=0;i<1500;i++){const w=rvec(rnd(.55,1.05)),s=w.length(),v=w.clone().multiplyScalar(rnd(.35,2.8)/s),q=Math.random(),k=q<.66?K.SPARK:q<.8?K.FIRE:q<.9?K.SMOKE:K.MOTE,z=k===K.FIRE?rnd(.05,.12):k===K.SMOKE?rnd(.08,.18):rnd(.004,.012);k===K.SMOKE?parts.emit(k,w.x,w.y,w.z,v.x*.4,v.y*.4,v.z*.4,rnd(2,5),z,.05,.036,.032):parts.emit(k,w.x,w.y,w.z,v.x,v.y,v.z,rnd(1,3.6),z,3.4,1.7,.6)}
   for(let i=0;i<230;i++){const w=rvec(rnd(.5,1)),v=w.clone().normalize().multiplyScalar(rnd(.12,1.1)).add(rvec(.12));rocks.emit(w,v,Math.pow(Math.random(),2.4)*.034+.004,rnd(.6,1.3))}},
- fresh(glow){const p=game.planet;scars.clear();Object.assign(p.st,{integrity:100,alive:p.pop,dead:false,snap:null,bores:[],frost:[]});surf.load(p.st);game.integrity=100;game.total=game.alive=game.shown=p.pop;ring.visible=p.ring;whole(true);U.uHeal.value=2;U.uFrac.value=0;U.uCrit.value=0;body.scale.setScalar(1);ringU.uFade.value=1;ring.scale.setScalar(1);rocks.clear();parts.n=0;fx.shake=0;if(glow)fx.punch(.3,0,glow,[.6,1,.85]);game.mode='play'}};
+ fresh(glow){const p=game.planet;scars.clear();Object.assign(p.st,{integrity:100,alive:p.pop,dead:false,snap:null,bores:[],frost:[],run:null});store.s.reb++;store.put(p);surf.load(p.st);game.integrity=100;game.total=game.alive=game.shown=p.pop;ring.visible=p.ring;whole(true);U.uHeal.value=2;U.uFrac.value=0;U.uCrit.value=0;body.scale.setScalar(1);ringU.uFade.value=1;ring.scale.setScalar(1);rocks.clear();parts.n=0;fx.shake=0;if(glow)fx.punch(.3,0,glow,[.6,1,.85]);game.mode='play'}};
 

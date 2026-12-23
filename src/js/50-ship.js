@@ -53,7 +53,7 @@ const beam=mkBeam(),beamOut=mkBeam(),beamIce=mkBeam();beamIce.material.uniforms.
 const laser={beam,arc,bez,on:false,pow:0,last:null,held:0,drill:0,core:null,bore:null,sx:0,sy:0,snd:null,end:new V3(),
  update(dt,rd){
   const want=input.down&&game.weapon===0&&['play','dead','void'].includes(game.mode)&&rig.mode!=='warp'&&game.time>0;
-  if(want&&!this.on){this.on=true;this.last=null;this.held=0;this.snd=sfx.play('laser',{loop:true,gain:.62})}
+  if(want&&!this.on){store.shot('laser');this.on=true;this.last=null;this.held=0;this.snd=sfx.play('laser',{loop:true,gain:.62})}
   if(!want&&this.on){this.on=false;this.last=null;this.snd?.stop(.18);this.snd=null}
   if(!this.on){this.drill=0;this.core=this.bore=null}
   this.pow=clamp(this.pow+(this.on?rd*9:-rd*5),0,1);beam.visible=this.pow>0;beamOut.visible=false;const L=U.uLB.value[0];if(!this.pow){L.set(0,0,0);return}
