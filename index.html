@@ -5257,7 +5257,8 @@ const store=new class{
  put(p){if(this.off||!p.key)return;const s=p.st;if(s.integrity>=100&&!s.dead){if(this.pl.delete(p.key))this.tx(o=>o.delete(p.key));return}
   const a=n=>[n.x,n.y,n.z],r={integrity:s.integrity,alive:s.alive,dead:s.dead,run:s.run,snap:s.dead||!s.snap?null:s.snap.z||packScar(s.snap),bores:(s.bores||[]).map(b=>({n:a(b.n),r:b.r,d:b.d})),frost:(s.frost||[]).map(f=>({n:a(f.n),r:f.r,max:f.max})),t:Date.now()};if(r.snap)s.snap={z:r.snap}; // 記憶體裡也只留壓縮過的，否則每顆受創星球占 2 MB
   this.pl.set(p.key,r);this.tx(o=>o.put(r,p.key));const S=[...this.pl].filter(e=>e[1].snap);if(S.length>80){const[k,x]=S.sort((a,b)=>a[1].t-b[1].t)[0];x.snap=null;this.tx(o=>o.put(x,k))}} // 傷痕圖最多留 80 顆，更舊的只留完整度與人口
- tx(f){try{if(this.db)f(this.db.transaction('planets','readwrite').objectStore('planets'))}catch{}}
+ // 立刻 commit：否則要等主執行緒有空才定案，畫面卡住或馬上關閉分頁時這筆會作廢
+ tx(f){try{if(!this.db)return;const t=this.db.transaction('planets','readwrite');f(t.objectStore('planets'));t.commit?.()}catch{}}
  save(){if(this.off)return;const p=univ.focus;if(p&&['play','dead','critical'].includes(game.mode)){const d=game.mode!=='play';Object.assign(p.st,{integrity:d?0:game.integrity,alive:d?0:game.alive,dead:d});if(d)p.st.snap=null;else if(scars.stamps)p.st.snap=scars.snapshot();this.put(p)}
   const s=univ.star,at=p||(univ.near?.p.star===s?univ.near.p:univ.planets[0]);this.meta={v:1,s:this.s,t:univ.t,at:{star:s===HOME?null:{id:s.id,l:s.l,x:s.x,y:s.y,z:s.z,w:s.w,seed:s.seed},i:Math.max(0,univ.planets.indexOf(at))}};try{localStorage.setItem('worldkiln.save',JSON.stringify(this.meta))}catch{}}
  wipe(){this.off=true;try{localStorage.removeItem('worldkiln.save')}catch{}return new Promise(r=>{if(!this.db)return r();const t=this.db.transaction('planets','readwrite');t.objectStore('planets').clear();t.oncomplete=t.onerror=t.onabort=()=>r()})}
