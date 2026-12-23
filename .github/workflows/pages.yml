@@ -17,5 +17,7 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: pwa }
+      # GitHub 要幾秒才查得到剛上傳的成品，馬上發佈會失敗（No artifacts named "github-pages"）
+      - run: sleep 20
       - id: deploy
         uses: actions/deploy-pages@v4
