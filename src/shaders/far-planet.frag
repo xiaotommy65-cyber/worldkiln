@@ -1,0 +1,3 @@
+precision highp float;varying vec2 vUv;varying vec3 vN,vV,vO;uniform sampler2D tA,tB;uniform vec3 uS,uAt,uCi,uSc;uniform float uLava,uFr,uDead,uOn;${NOISE}${RAMP}void main(){vec3 n=normalize(vN);float d=dot(n,uS),l=max(d,0.);vec4 a=texture2D(tA,vUv),b=texture2D(tB,vUv);vec3 al=mix(uAt*.35,a.rgb*a.rgb,uOn);
+ vec3 c=al*uSc*l*2.6+uCi*b.r*smoothstep(.1,-.16,d)*1.6*uOn*(1.-uFr);c+=uLava*uOn*hot(b.g*.55)*.8;c+=vec3(1.5,.5,.1)*(1.-smoothstep(0.,.1,b.a))*uFr*uOn;c=mix(c,uAt*smoothstep(-.2,.5,d),pow(1.-max(dot(n,normalize(vV)),0.),2.6)*.75);
+ if(uDead>.5)c=hot(.75-abs(fbm(vO*4.,4)-.5)*3.);gl_FragColor=vec4(c,1.);}

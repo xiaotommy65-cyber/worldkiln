@@ -1,0 +1,67 @@
+/* ───────────── 音效 ─────────────
+   SoundManager.play(name)：優先使用 ./sfx/<name>.ogg，缺檔就用程序化合成；
+   兩種來源最後都是 AudioBuffer，播放時統一套用 ±8% 隨機 playbackRate。 */
+const SR=44100;
+const synth={
+ async render(d,build){const c=new OfflineAudioContext(2,Math.ceil(d*SR),SR);build(c,c.destination);return c.startRendering()},
+ noise(c,d=2){const b=c.createBuffer(2,d*SR,SR);for(let k=0;k<2;k++){const x=b.getChannelData(k);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1}const s=c.createBufferSource();s.buffer=b;s.loop=true;return s},
+ env(c,g,t,d,a){const v=c.createGain();v.gain.setValueAtTime(1e-4,0);v.gain.setValueAtTime(1e-4,t);v.gain.exponentialRampToValueAtTime(g,t+a);v.gain.exponentialRampToValueAtTime(1e-4,t+d);return v},
+ tone(c,o,{type='sine',f0,f1=f0,t=0,d,g,a=.004}){const s=c.createOscillator(),v=this.env(c,g,t,d,a);s.type=type;s.frequency.setValueAtTime(f0,t);s.frequency.exponentialRampToValueAtTime(f1,t+d);s.connect(v).connect(o);s.start(t);s.stop(t+d)},
+ hiss(c,o,{type='lowpass',f0,f1=f0,q=.7,t=0,d,g,a=.003}){const s=this.noise(c),f=c.createBiquadFilter(),v=this.env(c,g,t,d,a);f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+d);s.connect(f).connect(v).connect(o);s.start(t);s.stop(t+d)},
+ drive(c,o,k){const w=c.createWaveShaper(),x=new Float32Array(1024);for(let i=0;i<1024;i++)x[i]=Math.tanh((i/512-1)*k);w.curve=x;w.connect(o);return w},
+ crackle(c,o,{t,d,n,g}){for(let i=0;i<n;i++){const u=Math.pow(Math.random(),1.6);this.hiss(c,o,{type:'bandpass',f0:rnd(500,3800),q:4,t:t+u*d,d:rnd(.015,.07),g:g*(1-u)*rnd(.3,1)})}},
+ // 持續高熱嗡鳴：所有成分皆為 2 秒週期，取第二個週期 → 無縫循環
+ async laser(){const b=await this.render(4,(c,o)=>{const lp=c.createBiquadFilter(),am=c.createGain(),osc=(f,g,dst,type='sine')=>{const s=c.createOscillator(),v=c.createGain();s.type=type;s.frequency.value=f;v.gain.value=g;s.connect(v).connect(dst);s.start();return s};
+   lp.frequency.value=1050;lp.Q.value=2;am.gain.value=.7;osc(24,.3,am.gain);lp.connect(am).connect(o);[55,110.5,165,221.5].forEach((f,i)=>osc(f,.24/(i+1),lp,'sawtooth'));osc(55,.34,o);
+   const w=osc(1320,.03,o),l=c.createOscillator(),lg=c.createGain();l.frequency.value=3.5;lg.gain.value=26;l.connect(lg).connect(w.frequency);l.start();
+   const n=this.noise(c),bp=c.createBiquadFilter(),ng=c.createGain();bp.type='bandpass';bp.frequency.value=3900;bp.Q.value=.7;ng.gain.value=.16;osc(31,.09,ng.gain);n.connect(bp).connect(ng).connect(o);n.start()});
+  const r=new AudioBuffer({numberOfChannels:2,length:2*SR,sampleRate:SR});for(let k=0;k<2;k++)r.copyToChannel(b.getChannelData(k).subarray(2*SR,4*SR),k);return r},
+ // 0–0.85 秒蓄能 → 躍遷轟鳴
+ jump(){return this.render(3.6,(c,o)=>{const x=this.drive(c,o,2);this.tone(c,o,{type:'sawtooth',f0:48,f1:420,d:.84,g:.15,a:.55});this.tone(c,o,{f0:90,f1:900,d:.84,g:.2,a:.6});this.hiss(c,o,{type:'bandpass',f0:300,f1:4200,q:1.5,d:.84,g:.3,a:.6});
+  this.tone(c,x,{f0:120,f1:26,t:.85,d:1.6,g:.9});this.hiss(c,x,{f0:6000,f1:160,t:.85,d:2.6,g:.5,a:.02});[220,330,495].forEach(f=>this.tone(c,o,{f0:f,f1:f*.5,t:.9,d:2.5,g:.07,a:.3}))})},
+ missile(){return this.render(1.7,(c,o)=>{const x=this.drive(c,o,2.2);this.tone(c,x,{f0:135,f1:34,d:.75,g:.9});this.hiss(c,x,{f0:2600,f1:110,d:.9,g:.62});this.hiss(c,o,{type:'highpass',f0:3000,d:.05,g:.4});this.hiss(c,o,{f0:320,f1:60,t:.08,d:1.5,g:.4,a:.08})})},
+ asteroid(){return this.render(3.8,(c,o)=>{const x=this.drive(c,o,3);this.tone(c,x,{f0:88,f1:21,d:2.1,g:1});this.tone(c,x,{type:'triangle',f0:170,f1:30,d:.55,g:.7});this.hiss(c,x,{f0:3800,f1:70,d:1.5,g:.8});this.hiss(c,o,{f0:420,f1:42,t:.12,d:3.6,g:.75,a:.12});this.crackle(c,o,{t:.15,d:2.6,n:46,g:.35})})},
+ // 0–0.27 秒抽氣 → 極短真空 → 0.35 秒引爆
+ antimatter(){return this.render(4,(c,o)=>{const s=this.noise(c),f=c.createBiquadFilter(),v=c.createGain();f.type='bandpass';f.Q.value=2.4;f.frequency.setValueAtTime(240,0);f.frequency.exponentialRampToValueAtTime(5200,.27);v.gain.setValueAtTime(.002,0);v.gain.exponentialRampToValueAtTime(.75,.262);v.gain.linearRampToValueAtTime(0,.272);s.connect(f).connect(v).connect(o);s.start();s.stop(.28);
+   const w=c.createOscillator(),wv=c.createGain();w.frequency.setValueAtTime(90,0);w.frequency.exponentialRampToValueAtTime(1500,.27);wv.gain.setValueAtTime(.002,0);wv.gain.exponentialRampToValueAtTime(.3,.262);wv.gain.linearRampToValueAtTime(0,.272);w.connect(wv).connect(o);w.start();w.stop(.28);
+   const x=this.drive(c,o,2.8),t=.35;this.tone(c,x,{f0:74,f1:17,t,d:2.8,g:1});this.hiss(c,x,{f0:7000,f1:90,t,d:1.7,g:.75});[311,466,739,1108].forEach((f,i)=>this.tone(c,o,{f0:f*1.9,f1:f*.22,t:t+i*.012,d:1.5+i*.25,g:.15}));this.hiss(c,o,{type:'bandpass',f0:2600,f1:130,q:5,t:t+.05,d:3,g:.5,a:.1})})},
+ blackhole(){return this.render(4.7,(c,o)=>{const m=c.createGain();m.gain.setValueAtTime(1e-3,0);m.gain.exponentialRampToValueAtTime(.5,.6);m.gain.linearRampToValueAtTime(1,3.95);m.gain.exponentialRampToValueAtTime(1e-3,4.65);const x=this.drive(c,o,1.6);m.connect(x);
+   [[36.7,.6],[37.9,.45],[55.1,.4],[73.6,.24],[110.8,.12]].forEach(([f,g])=>{const s=c.createOscillator(),v=c.createGain();s.frequency.setValueAtTime(f,0);s.frequency.linearRampToValueAtTime(f*1.35,4.4);v.gain.value=g;s.connect(v).connect(m);s.start()});
+   const n=this.noise(c),f=c.createBiquadFilter(),l=c.createOscillator(),lg=c.createGain(),nv=c.createGain();f.type='bandpass';f.Q.value=9;f.frequency.value=260;l.frequency.setValueAtTime(1.4,0);l.frequency.linearRampToValueAtTime(8,4.4);lg.gain.value=150;nv.gain.value=1.3;l.connect(lg).connect(f.frequency);l.start();n.connect(f).connect(nv).connect(m);n.start()})},
+ // 0–1.8 秒臨界升壓 → 超新星
+ collapse(){return this.render(8,(c,o)=>{const x=this.drive(c,o,3),R=(type,f0,f1,g)=>{const s=c.createOscillator(),v=c.createGain();s.type=type;s.frequency.setValueAtTime(f0,0);s.frequency.exponentialRampToValueAtTime(f1,1.72);v.gain.setValueAtTime(.004,0);v.gain.exponentialRampToValueAtTime(g,1.7);v.gain.linearRampToValueAtTime(0,1.74);s.connect(v).connect(o);s.start();s.stop(1.76)};
+   R('sawtooth',32,196,.22);R('sine',48,392,.35);R('triangle',64,830,.12);this.crackle(c,o,{t:0,d:1.7,n:36,g:.4});const n=this.noise(c),f=c.createBiquadFilter(),v=c.createGain();f.type='bandpass';f.frequency.setValueAtTime(130,0);f.frequency.exponentialRampToValueAtTime(3600,1.72);v.gain.setValueAtTime(.01,0);v.gain.exponentialRampToValueAtTime(.6,1.7);v.gain.linearRampToValueAtTime(0,1.74);n.connect(f).connect(v).connect(o);n.start();n.stop(1.76);
+   const t=1.8;this.tone(c,x,{f0:66,f1:14,t,d:5.4,g:1});this.tone(c,x,{type:'triangle',f0:210,f1:22,t,d:1.2,g:.8});this.hiss(c,x,{f0:9000,f1:60,t,d:3.6,g:.95});this.hiss(c,o,{f0:300,f1:36,t:t+.2,d:5.9,g:.95,a:.3});this.crackle(c,o,{t:t+.3,d:4.5,n:70,g:.26});[523,784,1175].forEach((q,i)=>this.tone(c,o,{f0:q,f1:q*.48,t:t+.25+i*.1,d:4.2,g:.055,a:.5}))})}};
+class SoundManager{
+ static NAMES=['laser','missile','asteroid','antimatter','blackhole','collapse','jump'];
+ constructor(dir='./sfx/'){this.dir=dir;this.buffers={};this.source={};this.log=[];this.voices=0;this.muted=this.paused=false;this.ctx=null;this.ready=this._prepare()}
+ async _prepare(){if(!window.OfflineAudioContext)return;const files=this._files().then(got=>{for(const n in got){this.buffers[n]=got[n];this.source[n]='file'}});
+  await Promise.all(SoundManager.NAMES.map(async n=>{const b=await synth[n]();if(this.source[n]==='file')return;let m=1e-4;for(let k=0;k<b.numberOfChannels;k++)for(const x of b.getChannelData(k))m=Math.max(m,Math.abs(x));for(let k=0;k<b.numberOfChannels;k++){const d=b.getChannelData(k);for(let i=0;i<d.length;i++)d[i]*=.86/m}this.buffers[n]=b;this.source[n]='synth'}));
+  await files}
+ // 用 Worker 抓檔：缺檔的 404 不會在主控台留下錯誤。file:// 下瀏覽器禁止讀取鄰檔，會直接降級；
+ // 若要在 file:// 使用自備 ogg，網址加 ?sfx=1 改走 <audio>（缺檔時瀏覽器會自行列出找不到檔案）。
+ async _files(){const out={},url=n=>new URL(this.dir+n+'.ogg',document.baseURI).href;
+  if(location.protocol==='file:'){if(Q.get('sfx')==='1')await Promise.all(SoundManager.NAMES.map(n=>new Promise(r=>{const a=new Audio();a.oncanplaythrough=()=>{out[n]=a;r()};a.onerror=()=>r();setTimeout(r,4000);a.src=url(n)})));return out}
+  try{const src='onmessage=async e=>{const o={};await Promise.all(e.data.map(async([n,u])=>{try{const r=await fetch(u);if(r.ok)o[n]=await r.arrayBuffer()}catch{}}));postMessage(o)}',u=URL.createObjectURL(new Blob([src],{type:'text/javascript'})),w=new Worker(u);
+   const raw=await new Promise(r=>{w.onmessage=e=>r(e.data);w.onerror=e=>{e.preventDefault();r({})};w.postMessage(SoundManager.NAMES.map(n=>[n,url(n)]))});w.terminate();URL.revokeObjectURL(u);
+   const c=new OfflineAudioContext(1,1,SR);for(const n in raw)try{out[n]=await c.decodeAudioData(raw[n])}catch{}}catch{}
+  return out}
+ unlock(){if(!this.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const c=this.ctx=new A(),g=v=>{const n=c.createGain();n.gain.value=v;return n};
+   this.master=g(this.muted?0:.8);this.bus=g(1);this.prio=g(1);const cp=c.createDynamicsCompressor();cp.threshold.value=-14;cp.ratio.value=5;cp.release.value=.2;this.master.connect(cp).connect(c.destination);
+   const ir=c.createBuffer(2,c.sampleRate*2.4,c.sampleRate);for(let k=0;k<2;k++){const d=ir.getChannelData(k);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3.2)}const cv=c.createConvolver(),wet=g(.22);cv.buffer=ir;wet.connect(cv).connect(this.master);
+   for(const b of[this.bus,this.prio]){b.connect(this.master);b.connect(wet)}}
+  if(this.ctx.state==='suspended'&&!this.paused)this.ctx.resume()}
+ play(name,{gain=1,rate=1,pan=0,loop=false,offset=0,prio=false}={}){
+  gain*=TUNE.vol;const jitter=1+(Math.random()*2-1)*.08,r=rate*jitter,b=this.buffers[name];this.log.push({name,source:this.source[name]||'pending',jitter});if(this.log.length>300)this.log.shift();
+  if(!b||!this.ctx||this.voices>26)return{rate:r,stop(){}};
+  if(b instanceof HTMLAudioElement){const a=b.cloneNode();a.preservesPitch=false;a.playbackRate=r;a.loop=loop;a.volume=this.muted?0:Math.min(1,gain*.8);a.currentTime=offset;a.play().catch(()=>{});return{rate:r,stop(){a.pause()}}}
+  const c=this.ctx,s=c.createBufferSource(),g=c.createGain(),p=c.createStereoPanner(),t=c.currentTime;s.buffer=b;s.playbackRate.value=r;s.loop=loop;p.pan.value=pan;
+  if(loop){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.06)}else g.gain.value=gain;
+  s.connect(g).connect(p).connect(prio?this.prio:this.bus);s.start(0,offset);this.voices++;s.onended=()=>{this.voices--;p.disconnect()};
+  return{rate:r,set(k){s.playbackRate.value=r*k},stop(f=.1){const n=c.currentTime;g.gain.cancelScheduledValues(n);g.gain.setTargetAtTime(0,n,f/3);try{s.stop(n+f*2)}catch{}}}}
+ duck(sec){if(!this.ctx)return;const g=this.bus.gain,t=this.ctx.currentTime;g.cancelScheduledValues(t);g.setTargetAtTime(.015,t,.02);g.setTargetAtTime(1,t+sec,.07)}
+ pause(on){this.paused=on;if(this.ctx)on?this.ctx.suspend():this.ctx.resume()}
+ mute(on){this.muted=on;if(this.ctx)this.master.gain.setTargetAtTime(on?0:.8,this.ctx.currentTime,.03)}
+}
+const sfx=new SoundManager();
+

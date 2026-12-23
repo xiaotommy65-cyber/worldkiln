@@ -1,0 +1,7 @@
+void main(){vec3 v=normalize(vR),p=uO;float b=dot(p,v),q=b*b-dot(p,p)+225.;if(q<0.)discard;float s=-b-sqrt(q);if(s>0.)p+=v*s;else if(-b+sqrt(q)<0.)discard;
+ float imp=length(uO-v*b);vec3 L=cross(p,v),col=vec3(0.);float h2=dot(L,L),T=1.,y=dot(p,uAx);bool cap=false;vec3 e1=normalize(cross(uAx,vec3(0.,0.,1.))),e2=cross(uAx,e1);p+=v*.12*h31(vec3(gl_FragCoord.xy,1.));
+ for(int i=0;i<${SKYW<1000?64:110};i++){float r=length(p);if(r<1.){cap=true;break;}if(r>15.6&&dot(p,v)>0.)break;float dt=clamp((r-.8)*.13,.035,1.3);vec3 o=p;v+=-1.5*h2*p/pow(r,5.)*dt;p+=v*dt;float y1=dot(p,uAx);
+  if(y*y1<0.){vec3 c=mix(o,p,y/(y-y1));float R=length(c);if(R>2.3&&R<8.){float x=clamp((R-2.3)/5.7,0.,1.),a=atan(dot(c,e2),dot(c,e1))+uTime*5./pow(R,1.5);vec2 k=vec2(cos(a),sin(a));float n=fbm(vec3(k*R*.9,R*2.6),4)*.65+.35*vn(vec3(k*1.5,R*7.)),d=smoothstep(0.,.07,x)*(1.-x)*sqrt(1.-x)*smoothstep(.18,.75,n+.25*(1.-x));
+    float be=.62/sqrt(max(R-1.,.3)),dp=1./(1.+be*dot(normalize(cross(uAx,c)),normalize(v)));vec3 cl=mix(vec3(1.7,1.5,1.35),mix(vec3(2.,.86,.28),vec3(.8,.14,.05),smoothstep(.3,1.,x)),smoothstep(0.,.32,x));col+=T*cl*d*.5*pow(dp,3.)*sqrt(1.-1./R);T*=1.-min(d*1.15,.96);}}y=y1;}
+ float ed=smoothstep(14.6,9.,imp),al=1.;if(!cap){vec3 n=normalize(v);vec2 u=vec2(atan(n.z,-n.x)/6.2831853,1.-acos(clamp(n.y,-1.,1.))/3.14159265);col+=T*mix(texture2D(t0,u).rgb,texture2D(t1,u).rgb,uMix)*ed;al=1.-T*(1.-ed);}
+ if(!(dot(col,col)<1e6)){col=vec3(0.);}gl_FragColor=vec4(col,al);}

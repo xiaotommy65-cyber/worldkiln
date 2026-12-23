@@ -4,10 +4,14 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from '../tools/build.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.ogg': 'audio/ogg' };
+
+// 測的一定要是最新的 src/，避免改了原始碼卻測到舊檔
+if (fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') !== build()) { console.error('index.html 不是最新的，請先執行 node tools/build.mjs'); process.exit(1); }
 
 export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = false, ...ctxOpt } = {}) {
   const server = http.createServer((q, r) => {

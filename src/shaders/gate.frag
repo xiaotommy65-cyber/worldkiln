@@ -1,0 +1,2 @@
+precision highp float;varying vec2 q;uniform float uA,uTime;${NOISE}void main(){float r=length(q),a=atan(q.y,q.x);vec2 c=vec2(cos(a+uTime*3.+r*5.),sin(a+uTime*3.+r*5.));float n=fbm(vec3(c*2.2,uTime*1.5),4),x=(r-.72)/(.05+.09*n),e=exp(-x*x)+.35*exp(-abs(r-.72)*9.)*n;float in1=smoothstep(.74,.66,r);
+  vec3 k=mix(vec3(1.7,.62,.14),vec3(.35,1.3,1.1),smoothstep(.35,.7,n));gl_FragColor=vec4((k*e*1.15+vec3(.02,.09,.08)*in1*(.4+n))*uA*smoothstep(1.,.86,r),in1*.85*uA);}

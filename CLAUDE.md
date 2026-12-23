@@ -10,7 +10,8 @@
 - 每個功能一個 commit。未經要求不要 push 或開 PR。
 
 ## 檔案
-- `index.html`：遊戲全部程式。`<script id="three-bundle">` 是產生的，不要手改，搜尋時請排除（行數很多）。
+- `src/`：原始碼，**所有修改都在這裡做**。`src/js/` 依檔名順序串接、共用同一作用域；`src/shaders/` 是著色器；`src/style.css`、`src/index.html` 是樣式與頁面骨架；`src/vendor/` 是產生的，不要手改。
+- `index.html`：成品，由 `node tools/build.mjs` 產生（`--watch` 存檔自動重組）。不要直接改；沒重組就跑測試會被擋下。
 - `tools/bundle-three.mjs`：重新嵌入 Three.js。用到新的 `THREE.xxx` 或升級版本後必跑，用法在檔案開頭。
 - `tools/gallery.mjs`：自動圖鑑，替每種武器與特殊恆星拍照拼成 `.shots/gallery.png`。改了外觀就跑，例：`node tools/gallery.mjs rod hole`。
 - `tests/verify.mjs`：驗收測試；`tests/harness.mjs`：測試工具。

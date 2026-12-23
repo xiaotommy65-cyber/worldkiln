@@ -1,0 +1,3 @@
+void main(){vec3 d=normalize(vR);vec3 e1=normalize(cross(uAx,vec3(0.,0.,1.))),e2=cross(uAx,e1);float w=uTime*2.4;vec3 b=normalize(uAx*.72+(e1*cos(w)+e2*sin(w))*.7),c=vec3(0.);float ob=dot(uO,b),od=dot(uO,d),a=dot(b,d),q=max(1.-a*a,.02),t=max((a*ob-od)/q,0.),s=ob+a*t,z=length(uO+d*t-b*s),W=.34+abs(s)*.022;
+ float n=.7+.6*vn(vec3(abs(s)*.5-uTime*9.,z*2.,1.)),f=exp(-z*z/(W*W))/sqrt(q)*exp(-abs(s)/26.)*smoothstep(.6,2.,abs(s))*n;c+=vec3(.42,.72,1.5)*f*.75+vec3(.6,.8,1.2)*exp(-z*z/(W*W*.08))*exp(-abs(s)/18.)*smoothstep(.6,2.,abs(s))*1.6;
+ float im=length(uO-d*od);vec3 P=uO-d*od;float eq=abs(dot(P,uAx));c+=vec3(.25,.4,1.)*exp(-im*.42)*.4+vec3(.35,.3,1.)*exp(-pow((im-9.)/3.5,2.))*exp(-eq*.5)*.35*(.4+vn(P*.7+uTime*.6));gl_FragColor=vec4(c*smoothstep(62.,30.,im),0.);}
