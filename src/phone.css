@@ -14,6 +14,8 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none;touch-action:manip
 
 /* 兩種手機版面共用：右下武器轉輪與開火旋鈕，衝刺和斬擊夾在兩者之間；變形、視角、煞車在搖桿上方 */
 @media(max-height:480px) and (orientation:landscape),(max-width:760px) and (orientation:portrait){
+ .arm kbd,#bArms kbd,.arm small{display:none}#arms>.arm,#arms>#bArms{margin:0;padding:0;justify-content:center}.arm img{margin:0}#bArms svg{width:29px;height:29px}
+ #arms>.arm em{position:absolute;margin:0;opacity:0;color:var(--bone);text-shadow:var(--sh);pointer-events:none}#arms>.arm.say em{opacity:1}
  #arms{display:block;right:var(--sr);bottom:var(--sb);top:auto;transform:none;width:0;height:0;touch-action:none}#arms>.arm,#arms>#bArms{position:absolute;width:52px;height:52px;right:calc(var(--ax) - 26px);bottom:calc(var(--ay) - 26px);touch-action:none;transition:none}#arms .arm[aria-pressed=true]{z-index:1}.arm img{transition:transform .12s}#arms .arm[aria-pressed=true] img{transform:scale(1.18)}
  .arm::before,#bArms::before{border:0;border-image:none;inset:-1px;background:var(--kb) center/100% 100%;opacity:.9}#arms .arm[aria-pressed=true]::before{background-image:var(--kh);opacity:1;inset:-5px}.arm img{width:42px;height:42px}#bArms svg{width:25px;height:25px}
  #arms .arm:nth-child(n) em{right:66px;font-size:21px}

@@ -47,16 +47,20 @@ kbd{font:17px/1 var(--num);opacity:.62}
 #time button[aria-pressed=true]{color:var(--ink);text-shadow:none;border:0 solid;border-image:var(--kq) 26 fill/12px;height:36px;min-width:42px}#time button[aria-pressed=true] svg{filter:none}#time #mute[aria-pressed=true]{border-image:none;height:44px;color:#ff8a5c}
 #time i{width:16px}
 
-#rail{right:0;top:50%;transform:translateY(-50%)}
-/* 右側：武器。沿著星球的同心圓弧排列，--o 是每一格離右緣的距離（hud.arc 計算） */
-#arms{right:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-end}
-.arm,#bArms{--o:0px;position:relative;display:flex;flex-direction:row-reverse;align-items:center;height:54px;width:calc(86px + var(--o));padding-right:calc(34px + var(--o));transition:width .18s cubic-bezier(.2,.8,.2,1)}
-.arm img{width:56px;height:56px;margin:0 -10px;flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.7))}#bArms svg{width:34px;height:34px;flex:none}.arm kbd,#bArms kbd{position:absolute;right:calc(13px + var(--o));top:50%;margin-top:-8px}
+#rail{right:0}
+/* 右側：武器。沿著星球的同心圓弧排列：--o 是每一格離右緣的距離，--gh 是格高，--at 是整列的中心（都由 hud.arc 計算） */
+#arms{--gh:54px;right:0;top:var(--at,50%);transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-end}
+.arm,#bArms{--o:0px;position:relative;display:flex;flex-direction:row-reverse;align-items:center;height:var(--gh);width:calc(96px + var(--o));padding-right:calc(44px + var(--o));transition:width .18s cubic-bezier(.2,.8,.2,1)}
+.arm img{width:calc(var(--gh) + 2px);height:calc(var(--gh) + 2px);margin:0 -10px;flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.7))}#bArms svg{width:34px;height:34px;flex:none}.arm kbd,#bArms kbd{position:absolute;right:calc(21px + var(--o));top:50%;margin-top:-8px;text-shadow:0 0 4px #000}
 .arm em{font:19px var(--head);white-space:nowrap;margin-right:14px;opacity:0;transition:opacity .15s}
 .arm::before,#bArms::before{content:'';position:absolute;inset:1px 0;z-index:-1;border:0 solid;border-image:var(--kd) 0 88 fill/0 44px;opacity:0;transition:opacity .15s}
-.arm:hover,.arm:focus-visible,.arm[aria-pressed=true]{width:calc(236px + var(--o))}.arm:hover em,.arm:focus-visible em,.arm[aria-pressed=true] em{opacity:1}.arm:hover::before,.arm:focus-visible::before,#bArms:hover::before,.arm[aria-pressed=true]::before{opacity:1}
-.arm[aria-pressed=true]{color:var(--ink);text-shadow:none}.arm[aria-pressed=true]::before{border-image-source:var(--kw)}.arm:active img{transform:translateX(5px)}
-#bArms{margin-top:10px}
+.arm:hover,.arm:focus-visible,.arm[aria-pressed=true]{width:calc(246px + var(--o))}.arm:hover em,.arm:focus-visible em,.arm[aria-pressed=true] em{opacity:1}.arm:hover::before,.arm:focus-visible::before,#bArms:hover::before,.arm[aria-pressed=true]::before{opacity:1}
+.arm[aria-pressed=true],.arm[aria-pressed=true] kbd{color:var(--ink);text-shadow:none}.arm[aria-pressed=true]::before{border-image-source:var(--kw)}.arm:active img{transform:translateX(5px)}
+#bArms{margin-top:calc(var(--gh)*.15)}
+.arm small{position:absolute;right:calc(100% + 6px);width:max-content;max-width:300px;text-align:right;font:15px/1.4 var(--txt);color:var(--bone);text-shadow:0 0 3px #000,0 0 8px #000,0 1px 12px #000;opacity:0;pointer-events:none;transition:opacity .15s}.arm:hover small,.arm:focus-visible small{opacity:1}@media(hover:none){.arm small{display:none}}
+/* 視窗太矮：兩欄，名稱與說明改成浮在左邊 */
+#arms.two{display:grid;grid-template-columns:auto auto;padding-right:14px}.two .arm,.two #bArms,.two .arm:hover,.two .arm:focus-visible,.two .arm[aria-pressed=true]{width:calc(var(--gh) + 8px);padding:0;justify-content:center}.two .arm img{margin:0}.two .arm kbd,.two #bArms kbd{right:3px;top:auto;bottom:1px;margin:0}
+.two .arm em{position:absolute;right:calc(var(--gh) + 16px);margin:0;color:var(--bone);text-shadow:var(--sh);pointer-events:none}.two .arm:nth-child(odd) em{right:calc(var(--gh) + 16px)}.two .arm:nth-child(even) em{right:calc(var(--gh)*2 + 24px)}.two .arm[aria-pressed=true]:not(.say):not(:hover) em,#arms.two small{opacity:0}
 
 /* 右下：航行 */
 #nav{right:26px;bottom:18px;display:flex;align-items:center;gap:20px;white-space:nowrap}
@@ -117,15 +121,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
  #tele{left:10px;top:8px;gap:10px}#dialg{width:104px;height:104px}#intg{font-size:31px;padding-top:37px}#intg small{font-size:14px}#status{bottom:17px;font-size:13px;transform:scale(.85)}#pname{font-size:20px;margin-bottom:4px}#pname small{font-size:13px}.row{height:21px;gap:8px}.row b{font-size:18px}.row span{font-size:13px}
  #worlds{left:14px;bottom:12px}#worlds .set{gap:2px}.world{width:40px;height:40px;padding:4px}.world canvas{width:32px;height:32px}
  #time{top:6px}#hint{display:none}#nav{right:12px;bottom:10px;gap:10px}#ntn{font-size:18px}#nti{font-size:13px}#nb button{padding:0 11px;height:46px}#nb #bJump{padding:0 40px 0 26px}#nb span,#nb kbd{display:none}
- #arms{display:grid;grid-template-columns:auto auto}.arm,#bArms,.arm:hover,.arm:focus-visible,.arm[aria-pressed=true]{width:52px;height:52px;padding:0;justify-content:center}.arm kbd,#bArms kbd{display:none}#bArms{margin:0}.arm img{width:50px;height:50px;margin:0}#bArms svg{width:29px;height:29px}
- .arm em,.arm:hover em,.arm:focus-visible em,.arm[aria-pressed=true] em{position:absolute;right:58px;margin:0;opacity:0;color:var(--bone);text-shadow:var(--sh);pointer-events:none}.arm:nth-child(even) em{right:58px}.arm:nth-child(odd) em{right:112px}.arm:nth-child(even) em{right:58px}#arms .arm.say em{opacity:1}
- #arms .arm:nth-child(odd) em{right:58px}#arms .arm:nth-child(even) em{right:110px}
  #map h2{left:16px;top:14px;font-size:25px}#mtip{display:none}#mbtn{left:12px;bottom:10px;width:calc(var(--ml) - 26px)}#mbtn button{height:44px}#mside{left:calc(var(--ml) + 22px);top:16px;bottom:16px}#pad{right:12px;bottom:66px}#tune{width:290px}}
 @media(max-width:760px) and (orientation:portrait){#mwall{top:auto!important;bottom:0;height:var(--mh)!important}#mhud{top:auto;height:var(--mh)}#mside{left:20px;right:12px;top:58px;bottom:62px}#map h2{top:auto;bottom:calc(100% - 26px);text-shadow:var(--sh)}#mscale{left:auto;right:16px;top:auto;bottom:calc(100% - 22px);transform:none}#mbtn{left:12px;right:12px;width:auto;bottom:10px;display:flex}#mbtn button{flex:1 0 auto;padding:0 8px}}
 @media(max-width:760px) and (orientation:portrait){
  #time{padding:0 4px;top:auto;bottom:10px;left:auto;right:6px;transform:none}#time i{display:none}#worlds{bottom:62px}#again{position:absolute;left:2px;top:46px;margin:0}
  #nav{top:114px;right:8px;bottom:auto;gap:8px}#nb button{height:44px}
- #arms{grid-template-columns:auto}.arm,#bArms,.arm:hover,.arm:focus-visible,.arm[aria-pressed=true]{width:52px;height:46px}#arms .arm:nth-child(n) em{right:60px}#pad{bottom:120px}.mk small{display:none}}
+ #pad{bottom:120px}.mk small{display:none}}
 @media(max-height:480px) and (max-width:760px){#again{font-size:0;gap:0}#again kbd{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
