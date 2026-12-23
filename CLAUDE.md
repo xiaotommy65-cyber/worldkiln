@@ -12,6 +12,7 @@
 ## 檔案
 - `index.html`：遊戲全部程式。`<script id="three-bundle">` 是產生的，不要手改，搜尋時請排除（行數很多）。
 - `tools/bundle-three.mjs`：重新嵌入 Three.js。用到新的 `THREE.xxx` 或升級版本後必跑，用法在檔案開頭。
+- `tools/gallery.mjs`：自動圖鑑，替每種武器與特殊恆星拍照拼成 `.shots/gallery.png`。改了外觀就跑，例：`node tools/gallery.mjs rod hole`。
 - `tests/verify.mjs`：驗收測試；`tests/harness.mjs`：測試工具。
 - `SPEC.md` 規格、`UNIVERSE_ALGORITHMS.md` 宇宙演算法與取捨、`MORNING_REPORT.md` 現況與已知限制。
 
@@ -21,6 +22,8 @@
 | 改了什麼 | 分段 |
 |---|---|
 | 武器、傷害、破壞貼圖 | `weapons` |
+| 武器配方、光束貫穿、冰霜 | `arsenal` |
+| 太陽、脈衝星、黑洞 | `exotic` |
 | 崩解、重建、音效 | `collapse` |
 | 艦艇、自由飛行 | `ship` |
 | 躍遷、星圖、星系生成、損傷記憶 | `universe` |
@@ -35,7 +38,14 @@
 - 渲染原點會移動：有焦點星球時原點是星球中心、單位是星球半徑；否則原點是鏡頭。位置用雙精度存在 `univ.gal`（光年）與 `rig.pos`。
 - 主迴圈是 `frame()` → `advance(dt)`。測試設 `WORLDKILN.hold=true` 後自行呼叫 `advance`，結果可重現。
 - 用 `WebGLRenderer` 加自寫 GLSL 與後製，沒有 EffectComposer。不要換成 `WebGPURenderer`，它不支援 `ShaderMaterial`。
-- 每顆星球的損傷存在 `planet.st`，只在同一次開啟期間保留。
+- 每顆星球的損傷存在 `planet.st`，只在同一次開啟期間保留。貫穿孔與冰霜由 `surf` 管理（最多 8 個與 6 片），在 `planetMat` 裡畫。
+
+## 新增內容流程
+1. **武器**：在 `WEAPONS` 加一列（id、name、hold、ret、fire、icon），`fire(n)` 收到星球座標的法線。一般命中在 `HIT` 加一筆再呼叫 `impact(n, HIT.xxx)`；持續效果用 `entities.push(dt => …)`，回傳 `false` 結束，並記得處理 `game.mode !== 'play'` 的收尾。
+2. **特殊恆星**：在 `info()` 指定 `kind`、顏色、半徑與最內側行星軌道 `a0`，在 `EXO` 加一個著色器。
+3. 拍攝時間寫在 `tools/gallery.mjs` 的 `SHOT`／`STARS`。跑圖鑑，自己先看圖淘汰難看的，再把總覽圖給使用者選「留／改／丟」。
+4. 跑 `arsenal` 或 `exotic`。武器數量改變時，更新 `weapons` 分段的數量斷言，並檢查直式、橫式手機的按鈕版面。
+5. 著色器裡 `pow` 的底數要先夾在 0 以上：一個 NaN 像素會被泛光擴散成整片黑畫面。
 
 ## 手感調整流程
 1. 使用者按 P 開面板拉滑桿，貼回「星窯設定 {…}」。
