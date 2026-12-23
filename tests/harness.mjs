@@ -1,5 +1,5 @@
 // 共用測試工具：啟動靜態伺服器與 Chromium，收集所有 console / page / 網路錯誤。
-// 環境變數 THREE_DIR 指向解開的 three@0.170.0 npm 套件時，會用它回應 jsDelivr 的請求
+// 環境變數 THREE_DIR 指向解開的 three@0.188.0 npm 套件時，會用它回應 jsDelivr 的請求
 // （檔案與 CDN 相同版本）；沒設定就直接連真正的 CDN。
 import { createRequire } from 'node:module';
 import http from 'node:http';
@@ -26,8 +26,8 @@ export async function start({ query = '?q=low', width = 960, height = 600, sfxDi
   const log = { errors: [], warnings: [], cdn: 0 };
   page.on('console', m => { if (m.type() === 'error') log.errors.push(m.text()); else if (m.type() === 'warning') log.warnings.push(m.text()); });
   page.on('pageerror', e => log.errors.push('pageerror: ' + e.message + '\n' + e.stack));
-  if (process.env.THREE_DIR) await page.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', r => {
-    log.cdn++; r.fulfill({ path: path.join(process.env.THREE_DIR, r.request().url().split('three@0.170.0/')[1]), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } });
+  if (process.env.THREE_DIR) await page.route('https://cdn.jsdelivr.net/npm/three@0.188.0/**', r => {
+    log.cdn++; r.fulfill({ path: path.join(process.env.THREE_DIR, r.request().url().split('three@0.188.0/')[1]), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } });
   });
   await page.goto(file ? 'file://' + path.join(ROOT, 'index.html') + query : `http://localhost:${server.address().port}/${query}`);
   await page.waitForFunction(() => window.WORLDKILN?.game.mode === 'play', null, { timeout: 90000 }).catch(e => { log.errors.push('boot timeout'); });
