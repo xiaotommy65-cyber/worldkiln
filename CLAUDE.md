@@ -10,7 +10,7 @@
 - 每個功能一個 commit。未經要求不要 push 或開 PR。
 
 ## 檔案
-- `src/`：原始碼，**所有修改都在這裡做**。`src/js/` 依檔名順序串接、共用同一作用域；`src/shaders/` 是著色器；`src/style.css`、`src/index.html` 是樣式與頁面骨架；`src/vendor/` 是產生的，不要手改。
+- `src/`：原始碼，**所有修改都在這裡做**。`src/js/` 依檔名順序串接、共用同一作用域；`src/shaders/` 是著色器；`src/style.css`（遊戲中介面）、`src/ui.css`（選單與開始畫面）、`src/index.html` 是樣式與頁面骨架；`src/vendor/` 是產生的，不要手改。
 - `index.html`：成品，由 `node tools/build.mjs` 產生（`--watch` 存檔自動重組）。不要直接改；沒重組就跑測試會被擋下。
 - `tools/bundle-three.mjs`：重新嵌入 Three.js。用到新的 `THREE.xxx` 或升級版本後必跑，用法在檔案開頭。
 - `tools/gallery.mjs`：自動圖鑑，替每種武器與特殊恆星拍照拼成 `.shots/gallery.png`。改了外觀就跑，例：`node tools/gallery.mjs rod hole`。
@@ -18,7 +18,7 @@
 - `SPEC.md` 規格、`UNIVERSE_ALGORITHMS.md` 宇宙演算法與取捨、`MORNING_REPORT.md` 現況與已知限制。
 
 ## 測試
-`node tests/verify.mjs` 跑全部（約 2 分鐘，需要 Playwright 與 ffmpeg）。小改只跑相關分段，交付前跑全部：
+`node tests/verify.mjs` 跑全部（約 3 分鐘，需要 Playwright 與 ffmpeg）。小改只跑相關分段，交付前跑全部：
 
 | 改了什麼 | 分段 |
 |---|---|
@@ -30,6 +30,8 @@
 | 躍遷、星圖、星系生成、損傷記憶 | `universe` |
 | 介面版面、手機操作 | `touch` |
 | 調整面板、效能測試 | `tuner` |
+| 開始畫面、教學、選單、成就、結算 | `menu` |
+| 存檔、任何改到 `planet.st` 的事 | `save` |
 | 開檔方式、音檔載入 | `files` |
 | 每幀成本 | `perf`（要單獨跑） |
 
@@ -39,13 +41,18 @@
 - 渲染原點會移動：有焦點星球時原點是星球中心、單位是星球半徑；否則原點是鏡頭。位置用雙精度存在 `univ.gal`（光年）與 `rig.pos`。
 - 主迴圈是 `frame()` → `advance(dt)`。測試設 `WORLDKILN.hold=true` 後自行呼叫 `advance`，結果可重現。
 - 用 `WebGLRenderer` 加自寫 GLSL 與後製，沒有 EffectComposer。不要換成 `WebGPURenderer`，它不支援 `ShaderMaterial`。
-- 每顆星球的損傷存在 `planet.st`，只在同一次開啟期間保留。貫穿孔與冰霜由 `surf` 管理（最多 8 個與 6 片），在 `planetMat` 裡畫。
+- 每顆星球的損傷存在 `planet.st`，由 `42-store.js` 存檔。在 `st` 加新欄位時，要同時改 `store.apply`、`store.put` 與 `rebuild`，並維持舊存檔讀得回來（格式版本 `v:1`）。貫穿孔與冰霜由 `surf` 管理（最多 8 個與 6 片），在 `planetMat` 裡畫。
+
+- 外觀配方 `LOOKS`（每型星球的大氣、亮度、對比、細節）與畫質分級 `QUALITY` 都在 `00-core.js`；改美術先調這兩張表，再動著色器。
+- `76-ui.js` 是所有選單。新頁面做成 `#sheet` 的分頁，不要另開視窗。選單開啟時 `ui.on` 為真，遊戲按鍵會停用。
+- 統計放 `store.s`（預設值在 `STAT0`），成就在 `FEATS` 加一列即可。武器 id、成就 id、`planet.type` 的順序都寫進存檔，不要改名或重排。
+- 測試預設 `?start=0` 跳過開始畫面。
 
 ## 新增內容流程
-1. **武器**：在 `WEAPONS` 加一列（id、name、hold、ret、fire、icon），`fire(n)` 收到星球座標的法線。一般命中在 `HIT` 加一筆再呼叫 `impact(n, HIT.xxx)`；持續效果用 `entities.push(dt => …)`，回傳 `false` 結束，並記得處理 `game.mode !== 'play'` 的收尾。
+1. **武器**：在 `WEAPONS` 加一列（id、kind、name、desc、hold、ret、fire、icon），`fire(n)` 收到星球座標的法線。一般命中在 `HIT` 加一筆再呼叫 `impact(n, HIT.xxx)`；持續效果用 `entities.push(dt => …)`，回傳 `false` 結束，並記得處理 `game.mode !== 'play'` 的收尾。
 2. **特殊恆星**：在 `info()` 指定 `kind`、顏色、半徑與最內側行星軌道 `a0`，在 `EXO` 加一個著色器。
 3. 拍攝時間寫在 `tools/gallery.mjs` 的 `SHOT`／`STARS`。跑圖鑑，自己先看圖淘汰難看的，再把總覽圖給使用者選「留／改／丟」。
-4. 跑 `arsenal` 或 `exotic`。武器數量改變時，更新 `weapons` 分段的數量斷言，並檢查直式、橫式手機的按鈕版面。
+4. 跑 `arsenal` 或 `exotic`。武器數量改變時，更新 `weapons` 分段的數量斷言，以及 `menu` 分段的卡片數；快捷列格數固定，新武器會自動出現在武器庫。
 5. 著色器裡 `pow` 的底數要先夾在 0 以上：一個 NaN 像素會被泛光擴散成整片黑畫面。
 
 ## 手感調整流程
