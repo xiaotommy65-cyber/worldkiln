@@ -1911,7 +1911,7 @@ const foes = new (class {
     // 派兵
     if (f) {
       if (!ok) {
-        if (fort.s && !fort.s.die) fort.drop();
+        fort.away();
         if (this.list.length) this.leave();
         if (game.mode !== 'play') {
           this.wave = 0;

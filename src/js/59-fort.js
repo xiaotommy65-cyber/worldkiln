@@ -59,7 +59,10 @@ const fort = new (class {
   arrive(p) {
     this.drop();
     this.p = this.held(p) ? p : null;
-    foes.livery(this.p ? 1 : 0);
+    if (this.p) {
+      foes.clear();
+      foes.livery(1);
+    }
     this.wait = 1;
     this.i0 = game.integrity;
   }
@@ -95,7 +98,7 @@ const fort = new (class {
       k = this.st.stage;
     if (k === 0) {
       foes.deploy({ aegis: 1, jet: n > 12 ? 5 : n > 8 ? 4 : 3 });
-      for (const o of foes.list) {
+      for (const o of foes.crew()) {
         o.st = 'patrol';
         o.p.set((o.slot - 2) * 0.4 + 2.4, 0.9 + (o.slot % 2) * 0.1, -4.6);
       }
@@ -123,9 +126,9 @@ const fort = new (class {
   }
   // 星球被重建：駐軍從頭來過
   reset(p) {
+    this.drop();
     delete store.s.fort[p.key];
     this.mem.delete(p.key);
-    this.drop();
     this.p = null;
   }
   won() {
@@ -137,11 +140,10 @@ const fort = new (class {
     this.mem.delete(p.key);
     store.mark = '';
     foes.leave();
-    foes.livery(0);
     foes.next = 60;
     ship.shield = 1;
     hud.tip('攻破駐軍，行星護盾消失了');
-    hud.planet();
+    if (univ.focus) hud.planet();
   }
 
   /* ── 旗艦 ── */
@@ -213,6 +215,7 @@ const fort = new (class {
         continue;
       }
       const o = foes.add(kind, s.p, 0);
+      o.hp = this.st.hp?.[kind] || o.hp;
       Object.assign(o, { st: 'hold', j, cd: rnd(2, 4), at: new V3(...FLAG.parts[j].aim) });
       s.part[kind] = o;
     }
@@ -264,9 +267,21 @@ const fort = new (class {
     this.st.dead.add(o.kind);
     hud.tip(PARTS.find(p => p[0] === o.kind)[2]);
   }
+  // 玩家飛遠或暫時不能打：艦隊撤走，但不算清空這一波。回來時從同一波重新派
+  away() {
+    if (this.s && !this.s.die) this.drop();
+    if (!this.s) this.wait = 1;
+  }
   // 旗艦撤走或清掉
   drop() {
     if (this.s) {
+      // 核心已經爆了，只是還沒斷成兩截就離開：照樣算攻破
+      if (this.p && this.s.die && !this.s.cut) {
+        this.s.cut = true;
+        this.won();
+      }
+      // 打到一半離開：記住每個零件剩多少血，回來不會補滿
+      if (this.p && !this.s.die) this.st.hp = Object.fromEntries(Object.values(this.s.part).map(o => [o.kind, o.hp]));
       foes.list = foes.list.filter(o => !o.D.part);
       this.s = null;
     }
@@ -344,6 +359,8 @@ const fort = new (class {
   }
   update(dt, rd) {
     this.scene(dt);
+    // 等撤退的都飛走了才換回一般守軍的紅漆，不然會在眼前變色
+    if (!this.p && !foes.list.length) foes.livery(0);
     if (this.slow > 0) {
       // 最後一擊的慢動作（以真實時間計）
       this.slow = Math.max(0, this.slow - rd);

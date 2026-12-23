@@ -20,6 +20,7 @@
 - `src/js/` 用 Prettier 排版：改完跑 `npm run format`，再組裝。不要排版 `src/shaders/`。
 - 常用指令都在 `package.json` 的 `scripts`：`npm run build`、`check`、`test:smoke`（core 與 render）、`gallery`、`shots`、`cost`；參數接在 `--` 後面，例如 `npm test -- weapons touch`。
 - `tools/bundle-three.mjs`：重新嵌入 Three.js。用到新的 `THREE.xxx` 或升級版本後必跑，用法在檔案開頭。
+- `tools/slim-three.mjs`：清掉 Three.js 用不到的內建著色器（約 115 KB），`bundle-three.mjs` 會自動呼叫。要用別種內建材質時，先把它加進 `KEEP`。組裝時還會去掉我們自己著色器的註解與空白（`build.mjs` 的 `squeeze()`），`--raw` 不會。
 - `tools/gallery.mjs`：自動圖鑑，替每種武器、特殊恆星、星球、機體與敵人拍照拼成 `.shots/gallery.png`。改了外觀就跑，例：`node tools/gallery.mjs rod hole`。
 - `node tools/build.mjs --pwa`：另外產生可安裝、可離線的網站版 `pwa/`（不進版本庫），整個資料夾放上 https 網站即可。安裝資訊與離線快取在 `src/pwa/`，圖示用 `node tools/icons.mjs` 重畫。單檔版不含這些。
 - `tools/cost.mjs`：比較兩個版本的繪圖成本與畫面差異，改著色器前後都要跑（用法在檔案開頭，要單獨跑）。
@@ -42,7 +43,10 @@
 | 太陽、六種特殊恆星、小行星帶 | `exotic` |
 | 崩解、重建、音效 | `collapse` |
 | 艦艇、自由飛行 | `ship` |
-| 機甲、變形、光刃 | `mecha` |
+| 機甲、變形、光刃、八方向噴射 | `mecha` |
+| 武裝重組：換武器時的零件、架勢、槍口 | `rack` |
+| 蓄力長槍 | `lance` |
+| 聯邦駐軍、三波、旗艦、攻破紀錄 | `fort` |
 | 飛行手感、飛行中開火、第一人稱、躍遷操控 | `flight` |
 | 宇宙生成的固定結果（改到恆星、行星生成必跑） | `seed` |
 | 拖曳與轉向的方向、切換視角 | `view` |
@@ -79,7 +83,10 @@
 - 介面零件：`71-patches.js` 臂章、`72-kit.js` 艙壁與按鍵材質、`73-armory.js` 武器模型、`74-gauge.js` 儀表、`77-bay.js` 舷窗裡的展示。材質由 `ui.skin()` 畫成圖片放進 CSS 變數；舷窗位置由 `ui.port()` 算，`ui.view()` 把畫面縮進窗裡；武器列與滑軌的弧線由 `hud.arc()` 排；星圖用同一面艙壁，版面在 `map.layout()`。`ui.fit()` 決定大螢幕放大倍率 `ui.z`，凡是用 `innerWidth` 算介面位置都要先除以它。
 - 機甲和星艦是同一個網格：`49-mecha.js` 定義 32 根骨頭（0–7 艦上零件，8–19 機甲裝甲，20–24 噴口與彈艙門，25–31 腰、肩甲、手、腳）、造型與姿勢表 `P`，`50-ship.js` 的 `ship.m` 是變形進度。骨頭編號寫進網格，不要重排。
 - 恆星：`info(s).R` 是不可靠近的半徑，`R0` 是原恆星半徑，行星軌道一律由 `orbit0()` 用 `R0` 推算。`univ.suns` 列出目前恆星系的每顆恆星（位置、半徑、顏色、照明權重），照明、避障、推開都以它為準，不要假設只有一顆在原點。小行星帶在 `46-belt.js`，由 `belt.of(star)` 決定。恆星清單每次重算都產生新物件，要記住或用 `===` 比對的恆星先過 `oneStar()`（`near`、`aim`、`enter`、`systemOf` 都已處理）。改宇宙生成時只能用獨立雜湊，不可動既有亂數的取用順序，否則舊存檔會對不上。
-- 所有動作都走 `48-motion.js` 的彈簧（解析解，幀率不影響結果）。加新動作：在 `motion.w` 加一個權重、`LEN` 加長度、`P` 加姿勢，再呼叫 `motion.play(id)`；不要另外寫平滑靠近。
+- 機甲的招式在 `47-moves.js`：每招是幾個關鍵格 `[秒, 姿勢, 份量, 快慢]`，`LAG` 讓力量從骨盆傳到手腕，算出目標角度後交給 `48-motion.js` 的彈簧去追（解析解，幀率不影響結果），所以任何時候打斷都不會跳格。加新招：在招式表加一列、`motion.LEN` 加長度，再呼叫 `motion.play(id)`；不要另外寫平滑靠近。展示間的「動作台」可以放慢、逐格看。
+- `53-rack.js` 是武裝重組：`RACK` 每把武器一列，寫零件掛在哪、雙手握哪、架勢、槍口、後座力與換裝聲（欄位說明在檔案開頭）。手用兩段式手臂計算自己去握，所以只要改零件位置；`fp` 是第一人稱時另放的位置。`59-lance.js` 是第 13 把武器。
+- 按早了的操作用 `soon.put(fn, 秒)` 存起來，能動的瞬間會執行。
+- 機體材質：`48-facet.js` 在組模型時算好 `aN`（平滑法線）、`aG`（跨銳邊平均的法線）、`aE`（到最近銳邊的距離），`lib-metal.glsl` 靠它們畫倒角、磨損與接縫；新模型要經過 `facet.add`／`facet.set` 才有。`aM` 整數是材質編號（9 是拋光金屬）、小數是零件深淺。
 - `52-flight.js` 是自由飛行、躍遷游移 `weave`、掠地氣流 `gust` 與航道流光 `lane`。`step()` 一開始要先加上行星公轉位移，才算高度與方向，否則貼地飛會歪。按住衝刺超過 0.3 秒進入長程推進 `burn`：`seek()` 選目的地、`way()` 給方向、`eta()` 估時間、`arrive()` 收尾；速度正比於最近天體的距離。衝刺不要呼叫 `ship.kick`，那會讓機甲舉槍，第一人稱時擋住視線。飛行中瞄準用 `hitAt`（會補地平線上方的落點），不要直接用 `pick`。
 - `51-cockpit.js` 是第一人稱：獨立場景與鏡頭，在 `post.render` 清深度後疊畫；窗框依畫面比例重建。眼睛的位置在 `cockpit.at()`。
 - 粒子在頂點著色器裡依鏡頭距離限制大小，低空開火才不會淹沒畫面。新武器的著色器若是用 `Pool` 建立，要加進 `gpu.warm()` 的清單。武器起點一律用 `ship.bow()` 與 `ship.pod()`，才會兩種形態都對。`56-blade.js` 是衝刺斬擊，進行中（`blade.act`）不能開火。
@@ -90,13 +97,14 @@
 - 手機版面分直向（`TALL`）與橫向（`LOW`），兩者合稱 `FAN`，共用 `82-touch.js` 的搖桿、開火鍵與武器轉輪 `wheel`（`hud.fan()` 只畫滑軌）。直向時星球往上讓 `ui.lift` 像素，做法是 `camera.setViewOffset`，所以畫面中央要用 `mid()`、準心要用 `aimAt()`，不要自己寫 `innerHeight/2`。瀏覽器在多指時不送 `click`，由 `taps` 補送，所以按鈕照常寫 `onclick` 就好；遊戲中的介面一律 `touch-action:none`，可捲動的列才放行 `pan-x`。安全區用 CSS 變數 `--sl --sr --st --sb`，JS 用 `ui.safe()`。
 - `76-ui.js` 是所有選單。新頁面做成 `#sheet` 的分頁，不要另開視窗。選單開啟時 `ui.on` 為真，遊戲按鍵會停用。
 - 統計放 `store.s`（預設值在 `STAT0`），成就在 `FEATS` 加一列即可。武器 id、成就 id、`planet.type` 的順序都寫進存檔，不要改名或重排。
+- `59-fort.js` 是聯邦駐軍：`fort.of(star)` 決定哪一顆、`fort.held(p)` 問現在有沒有、`fort.st.stage` 是第幾波（0 巡邏、1、2、3 旗艦）。旗艦的模型在 `58-flagship.js`；它的每個零件都是 `foes.list` 裡的一筆（`KINDS` 的 `part`），所以鎖定、血條與所有武器都不必另外寫。凡是「清掉所有敵人」的地方都走 `foes.clear()`，它會順便收掉旗艦。敵機塗裝用 `foes.livery()` 切換。
 - 測試預設 `?start=0` 跳過開始畫面。
 
 ## 新增內容流程
-1. **武器**：在 `WEAPONS` 加一列（id、kind、name、desc、hold、ret、fire、icon），並在 `73-armory.js` 加同 id 的立體模型；`fire(n)` 收到星球座標的法線。一般命中在 `HIT` 加一筆再呼叫 `impact(n, HIT.xxx)`；持續效果用 `entities.push(dt => …)`，回傳 `false` 結束，並記得處理 `game.mode !== 'play'` 的收尾。
+1. **武器**：在 `WEAPONS` 加一列（id、kind、name、desc、hold、ret、fire、icon），並在 `73-armory.js` 加同 id 的立體模型；新成就要在 `71-patches.js` 的 `patchSet` 加同 id 的臂章，否則圖鑑打不開；`fire(n)` 收到星球座標的法線。一般命中在 `HIT` 加一筆再呼叫 `impact(n, HIT.xxx)`；持續效果用 `entities.push(dt => …)`，回傳 `false` 結束，並記得處理 `game.mode !== 'play'` 的收尾。
 2. **特殊恆星**：在 `info()` 指定 `kind`、顏色、半徑與最內側行星軌道 `a0`，在 `EXO` 加一個著色器。
 3. 武器的拍攝時間寫在 `tools/gallery.mjs` 的 `SHOT`，恆星與星球的鏡頭在 `tools/scenes.mjs`。跑圖鑑，自己先看圖淘汰難看的，再把總覽圖給使用者選「留／改／丟」。
-4. 跑 `arsenal` 或 `exotic`。武器數量改變時，更新 `weapons` 分段的數量斷言，以及 `menu` 分段的卡片數；武器列會自動掛上全部武器並重算格距，超過 12 把時要在 `hud.keys` 補快捷鍵。
+4. 跑 `arsenal` 或 `exotic`。武器數量改變時，更新 `weapons` 分段的數量斷言，以及 `menu` 分段的卡片數；武器列會自動掛上全部武器並重算格距，超過 13 把時要在 `hud.keys` 補快捷鍵；還要在 `RACK` 加一列，機甲才知道怎麼拿。
 5. 著色器裡 `pow` 的底數要先夾在 0 以上：一個 NaN 像素會被泛光擴散成整片黑畫面。
 
 ## 手感調整流程

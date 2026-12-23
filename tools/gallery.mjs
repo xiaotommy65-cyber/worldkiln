@@ -4,7 +4,7 @@
 // 武器直接讀遊戲內的 WEAPONS 配方表，新增一列就會自動出現在圖鑑裡。
 import { start, ROOT } from '../tests/harness.mjs';
 import { PLANETS, STARS, CRAFT, VIEW } from './scenes.mjs';
-import fs from 'node:fs'; import path from 'node:path'; import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const DIR = path.join(ROOT, '.shots', 'gallery'); fs.mkdirSync(DIR, { recursive: true });
 const SHOT = { // 拍攝時間（模擬秒）：出手、命中、冷卻後（近拍，再拍背面）；沒列的武器用預設值
   default: [.45, 1.3, 7], laser: [2.6, 5, 10], missile: [.7, 1.4, 7], asteroid: [.95, 1.5, 7], antimatter: [1.05, 1.4, 8], blackhole: [2.6, 4.7, 10], rod: [.36, .72, 6], cutter: [.75, 2, 7], freeze: [.6, 1.7, 5],
@@ -15,7 +15,7 @@ const SHOT = { // 拍攝時間（模擬秒）：出手、命中、冷卻後（�
 async function one(id) {
   const squad = CRAFT.find(x => x[0] === id)?.[2], foe = id === 'foe' || !!squad;
   const g = await start({ query: '?q=mid' + (foe ? '&foes=1' : ''), width: 960, height: 600 }), p = g.page, adv = s => p.evaluate(s => { for (let i = 0; i < s - 1e-6; i += 1 / 60) WORLDKILN.advance(1 / 60); }, s);
-  const snap = async n => { await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.screenshot({ path: path.join(DIR, `${id}_${n}.png`) }); };
+  const snap = async n => { await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.screenshot({ path: path.join(DIR, `${id}_${n}.png`), timeout: 9e4 }); };
   await p.evaluate(() => { WORLDKILN.hold = true; document.body.classList.add('bare'); WORLDKILN.world.parent.children.find(o => o.renderOrder === 8).material.visible = false; }); await adv(.5);
   const w = await p.evaluate(id => { const i = WORLDKILN.WEAPONS.findIndex(w => w.id === id); return i < 0 ? null : { i, name: WORLDKILN.WEAPONS[i].name }; }, id), out = { id, name: w?.name };
   if (w) {
@@ -46,7 +46,7 @@ const self = fileURLToPath(import.meta.url), args = process.argv.slice(2);
 if (args[0] === '--one') { console.log('@@' + JSON.stringify(await one(args[1]))); process.exit(0); }
 const g = await start(), all = [...await g.page.evaluate(() => WORLDKILN.WEAPONS.map(w => w.id)), ...STARS.map(s => s[0]), ...PLANETS.map(s => s[0]), ...CRAFT.filter(s => s[2] !== null).map(s => s[0])]; await g.stop();
 const ids = args.length ? args : all, res = {}; for (const i of ids) if (!all.includes(i)) { console.error(`沒有「${i}」，可用：${all.join(' ')}`); process.exit(1); }
-const q = [...ids]; await Promise.all(Array.from({ length: +process.env.JOBS || 4 }, async () => { while (q.length) { const id = q.shift(); res[id] = await new Promise(r => execFile(process.execPath, [self, '--one', id], { timeout: 240000 }, (e, so, se) => { const m = /@@(.*)/.exec(so); r(m ? JSON.parse(m[1]) : { id, name: id, ok: false, errors: [String(se || e).slice(0, 400)] }); })); const o = res[id]; console.log(`${o.ok ? 'PASS' : 'FAIL'}  ${o.name}${o.integrity != null ? `  完整度 ${o.integrity.toFixed(1)}%，最慢一幀 ${o.worst.toFixed(0)} ms` : ''}${o.errors.length ? '  ' + o.errors[0].slice(0, 400) : ''}`); } }));
+const q = [...ids]; await Promise.all(Array.from({ length: +process.env.JOBS || (os.totalmem() > 12e9 ? 4 : 2) }, async () => { while (q.length) { const id = q.shift(); res[id] = await new Promise(r => execFile(process.execPath, [self, '--one', id], { timeout: 240000 }, (e, so, se) => { const m = /@@(.*)/.exec(so); r(m ? JSON.parse(m[1]) : { id, name: id, ok: false, errors: [String(se || e).slice(0, 400)] }); })); const o = res[id]; console.log(`${o.ok ? 'PASS' : 'FAIL'}  ${o.name}${o.integrity != null ? `  完整度 ${o.integrity.toFixed(1)}%，最慢一幀 ${o.worst.toFixed(0)} ms` : ''}${o.errors.length ? '  ' + o.errors[0].slice(0, 400) : ''}`); } }));
 const s = await start({ width: 1900, height: 600 }), img = f => fs.existsSync(f) ? `data:image/png;base64,${fs.readFileSync(f).toString('base64')}` : '';
 await s.page.setContent(`<style>body{margin:0;background:#0b0f0e;color:#dfe8e2;font:20px sans-serif;width:1900px}div{display:grid;grid-template-columns:120px repeat(4,1fr);gap:6px;align-items:center;padding:3px 6px}img{width:100%;display:block}</style>` + ids.map(id => `<div><b>${res[id].name}</b>${[0, 1, 2, 3].map(k => `<img src="${img(path.join(DIR, `${id}_${k}.png`))}">`).join('')}</div>`).join(''));
 const out = path.join(ROOT, '.shots', args.length ? 'gallery_part.png' : 'gallery.png'); await s.page.screenshot({ path: out, fullPage: true }); await s.stop(); console.log(out);

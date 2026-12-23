@@ -6,7 +6,7 @@
 import { start, ROOT } from '../tests/harness.mjs';
 import fs from 'node:fs'; import path from 'node:path';
 const av = process.argv.slice(2), at = av.indexOf('--vs'), old = at >= 0 ? path.resolve(av.splice(at, 2)[1]) : null, parts = av.includes('--parts'), want = av.filter(a => !a.startsWith('--')), N = 7;
-const SCENES = { orbit: '軌道', low: '低空', night: '夜面', battle: '轟炸中', ocean: '海洋星低空', crystal: '結晶星低空', city: '都市星低空', gas: '氣態星低空', dwarf: '白矮星', belt: '小行星帶', foes: '交戰' };
+const SCENES = { orbit: '軌道', low: '低空', night: '夜面', battle: '轟炸中', ocean: '海洋星低空', crystal: '結晶星低空', city: '都市星低空', gas: '氣態星低空', dwarf: '白矮星', belt: '小行星帶', foes: '交戰', fort: '旗艦戰' };
 const names = Object.keys(SCENES).filter(n => !want.length || want.includes(n)), DIR = path.join(ROOT, '.shots', 'cost'); fs.mkdirSync(DIR, { recursive: true });
 // 亂數與時間都固定，開機後只跑固定的影格數就停住，兩個版本才會停在同一刻
 const init = () => { let s = 1234567, vt = 0, n = 0; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => raf(() => { let up = false; try { up = !!WORLDKILN; } catch { /* 還沒載入完 */ } if (up && ++n > 3) { window.parked = true; return; } f(vt += 1000 / 60); }); };
@@ -21,12 +21,13 @@ const setup = id => { const W = WORLDKILN, u = W.univ, V = W.camera.position.con
   else if (id === 'dwarf') { const x = W.stars.wonders(u.gal).find(x => W.info(x.s).kind === 'dwarf'); u.dropFocus(); u.enter(x.s); u.undock(); R.pos.copy(new V(.8, .35, .6).normalize().multiplyScalar(W.info(x.s).R * 1100)); W.camera.position.set(0, 0, 0); W.camera.lookAt(R.pos.clone().negate()); R.vel.set(0, 0, 0); R.thr = 0; adv(1 / 30); }
   else if (id === 'belt') { u.dropFocus(); u.undock(); const b = W.belt, a = b.ang + .6; R.pos.set(Math.cos(a) * b.def.R, .1 * b.def.h, -Math.sin(a) * b.def.R); W.camera.position.set(0, 0, 0); W.camera.lookAt(new V(Math.sin(a), .04, Math.cos(a))); R.vel.set(0, 0, 0); R.thr = 0; adv(1 / 30); }
   else if (id === 'foes') { cam(-.55, .2, 3.4); W.game.integrity = 50; adv(8); }
+  else if (id === 'fort') { go(4); cam(-.55, .2, 3.4); if (W.fort) { W.fort.st.stage = 3; W.foes.clear(); W.fort.wait = .01; adv(6); } else adv(6); } // 舊版沒有駐軍時，等於量「多了一場大戰」要多少
   W.shakeCam.copy(W.camera); W.ship.light?.(); W.air.update(); W.ship.shade?.(); };
 // 畫 n 次，讀一個像素逼顯示卡做完；回傳每次的毫秒數
 const draw = ([n, hide]) => { const W = WORLDKILN, R = W.renderer, gl = R.getContext(), b = new Uint8Array(4), s = W.world.parent, a = []; if (hide != null) window.hideAll[hide].visible = false; for (let i = 0; i < n; i++) { const t = performance.now(); if (hide === undefined || hide === null) W.post.render(s, W.shakeCam, 0); else W.post.render(s, W.shakeCam, 0); R.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); a.push(performance.now() - t); } if (hide != null) window.hideAll[hide].visible = true; return a; };
 const mid = a => a.sort((x, y) => x - y)[a.length >> 1], pic = () => { const W = WORLDKILN, R = W.renderer, gl = R.getContext(); W.post.fresh = true; W.post.render(W.world.parent, W.shakeCam, 0); R.setRenderTarget(null); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(b.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; x.putImageData(im, 0, 0); return c.toDataURL().split(',')[1]; };
 for (const id of names) {
-  const G = await Promise.all((old ? [ROOT, old] : [ROOT]).map(r => open(r, id === 'foes'))); for (const g of G) { await g.page.evaluate(setup, id); await g.page.evaluate(draw, [2]); }
+  const G = await Promise.all((old ? [ROOT, old] : [ROOT]).map(r => open(r, id === 'foes' || id === 'fort'))); for (const g of G) { await g.page.evaluate(setup, id); await g.page.evaluate(draw, [2]); }
   const T = G.map(() => []); for (let i = 0; i < N; i++) for (const k of i % 2 ? [...G.keys()].reverse() : G.keys()) T[k].push(...await G[k].page.evaluate(draw, [1])); const m = T.map(mid); let out = `${SCENES[id]}：${m[0].toFixed(0)} ms`;
   if (old) {
     const F = []; for (const [k, g] of G.entries()) { const b = await g.page.evaluate(pic), f = path.join(DIR, `${id}_${k ? 'old' : 'new'}.png`); fs.writeFileSync(f, Buffer.from(b, 'base64')); F.push(b); }
