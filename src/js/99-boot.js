@@ -37,6 +37,7 @@ window.WORLDKILN = {
   foes,
   fort,
   moon,
+  music,
   damage,
   motion,
   moves,

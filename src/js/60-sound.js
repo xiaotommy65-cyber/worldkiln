@@ -740,6 +740,7 @@ class SoundManager {
     return out;
   }
   unlock() {
+    music.unlock();
     if (!this.ctx) {
       const A = window.AudioContext || window.webkitAudioContext;
       if (!A) return;
@@ -850,6 +851,7 @@ class SoundManager {
   }
   // 切到別的 App 時整個靜下來：主迴圈那時是停的，持續音沒人會去關
   hide(on) {
+    music.hide(on);
     if (this.ctx) on ? this.ctx.suspend() : this.paused || this.ctx.resume();
   }
   mute(on) {

@@ -49,6 +49,7 @@ const KNOBS = [
   ['航行', 'assist', '貼地輔助', 1, 0, 2],
   ['航行', 'warp', '躍遷速度', 1, 0.5, 3],
   ['聲音', 'vol', '音效音量', 1, 0, 2],
+  ['聲音', 'music', '配樂音量', 1, 0, 2],
 ];
 const TUNE = Object.fromEntries(KNOBS.map(k => [k[1], k[3]]));
 try {

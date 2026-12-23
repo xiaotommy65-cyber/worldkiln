@@ -141,7 +141,7 @@ const ui = {
         this.pace();
       };
     this.pace();
-    $('#vols').innerHTML = ['vol', 'shake', 'flash', 'expo']
+    $('#vols').innerHTML = ['vol', 'music', 'shake', 'flash', 'expo']
       .map(id => {
         const k = KNOBS.find(k => k[1] === id);
         return `<label for="s-${id}"><span>${k[2]}</span><input id="s-${id}" type="range" min="${k[4]}" max="${k[5]}" step=".05"><output for="s-${id}"></output></label>`;

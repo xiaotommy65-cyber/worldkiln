@@ -1066,6 +1066,10 @@ const foes = new (class {
     return o.D.moon ? Math.max(0, o.c.distanceTo(w) - o.R) : o.w.distanceTo(w);
   }
   // 場上有沒有衛星以外的目標
+  // 真正的敵人（名單裡還有衛星）
+  get rivals() {
+    return this.list.filter(o => !o.D.moon);
+  }
   get busy() {
     return this.list.some(o => !o.D.moon);
   }
