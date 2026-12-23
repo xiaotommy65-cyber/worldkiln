@@ -551,7 +551,8 @@ const moon = new (class {
       L = M.m.u.uHit.value,
       n = this.z.subVectors(o.w, M.p).applyQuaternion(this.q.copy(M.q).invert()).normalize();
     M.hot = 1;
-    if (!store.s.guideMoon) {
+    // 一下就打碎時不提示，直接由 broke() 說它正在墜落
+    if (!store.s.guideMoon && o.hp > d) {
       store.s.guideMoon = 1;
       hud.tip('打碎衛星，它會砸在星球上');
     }
@@ -643,6 +644,7 @@ const moon = new (class {
     sfx.play('quake', { gain: 0.9, rate: 0.6 });
     M.snd = sfx.play('boost', { loop: true, gain: 0.05, rate: 0.5 });
     buzz([40, 30, 80]);
+    store.s.guideMoon = 1;
     hud.tip('衛星碎裂，正在墜向星球');
   }
   // 墜落：回傳 true 表示結束
@@ -661,7 +663,7 @@ const moon = new (class {
     u.uLag.value = LAG * sstep(1, M.T * 0.8, M.t);
     u.uT.value = s;
     u.uHp.value = 1;
-    u.uHeat.value = lerp(1.25, 0.8, sstep(0, 2, M.t));
+    u.uHeat.value = lerp(1.25, 0.64, sstep(0, 2, M.t));
     const l = this.y.copy(M.w);
     bez(M.w, A, B, E, Math.min(s, 1));
     u.uV.value.copy(M.w).sub(l);
