@@ -199,11 +199,11 @@ function advance(rd) {
   U.uSun.value.copy(SUN).applyQuaternion(_q);
   U.uCam.value.copy(camera.position).applyQuaternion(_q);
   foes.update(dt, rd);
+  soon.tick(rd);
   if (input.down && game.weapon && game.time) {
     input.cd -= dt;
     if (input.cd <= 0) {
-      fire();
-      input.cd = WEAPONS[game.weapon].hold / TUNE.rate;
+      if (fire() !== false) input.cd = WEAPONS[game.weapon].hold / TUNE.rate;
     }
   }
   laser.update(dt, rd);

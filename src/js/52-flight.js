@@ -127,7 +127,46 @@ const flight = {
   ok() {
     return game.time > 0 && !ship.stun && !ui.on && !map.on && !ui.title;
   },
+  /* 機甲的瞬間噴射：八個方向，三格推進，每格約一秒回滿。x 右、z 前（環繞星球時是上下）。
+     可以打斷揮刀與開火的架勢；按早了會記住 */
+  qn: 3,
+  QT: 0.36,
+  quick(x, z) {
+    if (!this.ok() || !['orbit', 'flight'].includes(rig.mode)) return false;
+    if (this.scd > 0 || this.qn < 1) {
+      soon.put(() => this.quick(x, z), 0.26);
+      return false;
+    }
+    const l = Math.hypot(x, z) || 1,
+      orb = rig.mode === 'orbit';
+    x /= l;
+    z /= l;
+    if (blade.act) blade.break();
+    this.qn -= 1;
+    this.qw = 0.3;
+    this.scd = 0.24;
+    this.inv = Math.max(this.inv, 0.25);
+    this.sd = Math.sign(x) || this.sd || 1;
+    this.slip = this.sT = this.QT;
+    this.slipV.set(x, orb ? z : 0, orb ? 0 : z);
+    motion.play('dodge', this.sd);
+    motion.act.dir = [x, orb ? z : 0, orb ? 0 : z];
+    moves.play('boost', motion.act.dir);
+    motion.leap(x, orb ? z : 0, orb ? 0 : z);
+    if (!orb && z > 0.5) {
+      this.dash = 0.62;
+      rig.hold = Math.max(rig.hold, this.CRUISE);
+      this.rest = false;
+    }
+    fx.punch(0.16, 0, 0);
+    sfx.play('boost', { gain: 0.75, rate: rnd(0.94, 1.06), pan: x * 0.35, prio: true });
+    buzz([10, 14, 8]);
+    this.jet(x, orb ? z : 0, orb ? 0 : z);
+    if (!orb) hud.nav(true);
+    return true;
+  },
   go() {
+    if (ship.mech) return this.quick(0, 1);
     if (!this.ok() || this.dcd > 0 || rig.mode !== 'flight') return false;
     this.dcd = 1.35;
     this.dash = 0.62;
@@ -143,13 +182,15 @@ const flight = {
   },
   // 側閃：s=1 往右、−1 往左。閃的那一下打不到你
   dodge(s) {
+    if (ship.mech && rig.mode !== 'warp') return this.quick(s, 0);
     if (!this.ok() || this.scd > 0 || !['orbit', 'flight', 'warp'].includes(rig.mode) || blade.act) return false;
     if (rig.mode === 'warp') {
       if (this.lane < 0.4) return false;
       this.sX.v += s * 7;
     }
     this.scd = 0.95;
-    this.slip = motion.LEN.dodge;
+    this.slip = this.sT = motion.LEN.dodge;
+    this.slipV.set(s, 0, 0);
     this.sd = s;
     this.inv = 0.5;
     motion.play('dodge', s);
@@ -158,13 +199,14 @@ const flight = {
     this.jet(s);
     return true;
   },
-  // 側閃時從機體側面噴出的推進氣流
-  jet(s) {
+  sT: 0.62,
+  // 側閃時從機體另一邊噴出的推進氣流
+  jet(s, y = 0, f = 0) {
     const g = ship.g,
       q = g.quaternion,
       k = g.scale.x,
-      o = new V3(-s * 0.05, 0, 0.02).applyQuaternion(q).multiplyScalar(k).add(g.position),
-      d = new V3(-s, 0, 0.1).applyQuaternion(q);
+      o = new V3(-s * 0.05, -y * 0.08, 0.02 + f * 0.05).applyQuaternion(q).multiplyScalar(k).add(g.position),
+      d = new V3(-s, -y, 0.1 + f).applyQuaternion(q);
     for (let i = 0; i < 26; i++) {
       const j = rvec(0.35);
       parts.emit(
@@ -271,15 +313,20 @@ const flight = {
     this.inv = Math.max(0, this.inv - rd);
     this.dash = Math.max(0, this.dash - rd);
     rig.dash = this.dash;
+    if ((this.qw = Math.max(0, (this.qw || 0) - rd)) <= 0) this.qn = Math.min(3, this.qn + rd / 0.95);
     // 軌道上側閃：沿軌道快速滑一段
     if (this.slip > 0) {
-      const T = motion.LEN.dodge,
-        x = this.slip / T;
+      const T = this.sT,
+        x = this.slip / T,
+        S = this.slipV;
       this.slip = Math.max(0, this.slip - rd);
       if (rig.mode === 'orbit') {
-        const v = x * x * 1.15;
-        camera.position.applyAxisAngle(camera.up, this.sd * v * rd);
-        rig.os = this.sd * v;
+        const v = ship.mech ? Math.pow(x, 1.6) * 2.5 : x * x * 1.15,
+          p = camera.position;
+        p.applyAxisAngle(camera.up, S.x * v * rd);
+        if (S.y && Math.abs(p.y / p.length() + S.y * v * rd) < 0.93)
+          p.applyAxisAngle(this.a.set(1, 0, 0).applyQuaternion(camera.quaternion), -S.y * v * rd);
+        rig.os = S.x * v;
       }
     } else rig.os = 0;
   },
@@ -412,8 +459,10 @@ const flight = {
     );
     if (this.goal && n && n.p === this.goal && n.d < 1.7 * Rn) this.arrive(n.p);
     if (this.goal?.belt && univ.distTo(this.goal) < 20) this.arrive(this.goal);
-    const sl =
-      this.slip > 0 ? this.sd * Math.pow(this.slip / motion.LEN.dodge, 1.5) * clamp(h, 0.22, 1.1) * un * 2.6 : 0;
+    const s0 =
+        this.slip > 0 ? Math.pow(this.slip / this.sT, 1.5) * clamp(h, 0.22, 1.1) * un * (ship.mech ? 4.6 : 2.6) : 0,
+      sl = s0 * this.slipV.x,
+      sf = s0 * Math.min(0, this.slipV.z);
     // 3. 前進，然後把鏡頭跟著星球弧度一起彎下去，飛再遠地平線都在原來的高度
     if (c && h < 0.7) {
       const vd = -R.vel.dot(this.up),
@@ -425,7 +474,10 @@ const flight = {
         if (s1 > 1e-6) R.vel.multiplyScalar(Math.min(1.6, s0 / s1));
       }
     }
-    R.pos.addScaledVector(R.vel, fd).addScaledVector(rt, sl * fd);
+    R.pos
+      .addScaledVector(R.vel, fd)
+      .addScaledVector(rt, sl * fd)
+      .addScaledVector(f, sf * fd);
     R.speed = Math.hypot(R.vel.length(), sl);
     R.nf = Math.min(3, R.vel.dot(f) / G0);
     R.ns = (R.vel.dot(rt) + sl * 0.5) / G0;

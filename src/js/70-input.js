@@ -217,8 +217,18 @@ canvas.addEventListener(
   },
   { passive: false },
 );
+/* 開火。回傳 false＝現在還不能開（換裝或揮刀到一半），呼叫的人不要開始算冷卻，按鍵也會先記住 */
 function fire() {
-  if (blade.act || rig.mode === 'warp' || ship.stun > 0) return;
+  if (rig.mode === 'warp' || ship.stun > 0) return;
+  if (blade.act) {
+    // 刀已經砍完、正在收勢：直接接開火
+    if (!blade.act.hit || blade.act.t < blade.act.in + blade.act.sw + 0.05) return false;
+    blade.break();
+  }
+  if (!rack.ready()) {
+    soon.put(() => !input.down && fire() !== false, 0.3);
+    return false;
+  }
   if (game.mode === 'void' && game.weapon && rig.mode === 'flight') {
     hud.tip('附近沒有星球，這裡只有光束打得到東西');
     return;
@@ -230,6 +240,7 @@ function fire() {
     const n = toLocal(h);
     if (f) n.foe = f;
     store.shot(WEAPONS[game.weapon].id);
+    rack.shot();
     WEAPONS[game.weapon].fire(n);
   }
 }
@@ -255,7 +266,26 @@ addEventListener('keydown', e => {
   if (k.startsWith('arrow')) e.preventDefault();
   if (e.repeat) return;
   sfx.unlock();
-  if (k === 'a' || k === 'd') {
+  if (ship.mech && ['orbit', 'flight'].includes(rig.mode) && (k === 'shift' || 'wasd'.includes(k))) {
+    // 機甲：Shift＋方向，或連按兩下方向鍵，往八個方向瞬間噴射
+    const n = e.timeStamp,
+      H = input.keys,
+      x = (H.d ? 1 : 0) - (H.a ? 1 : 0),
+      z = (H.w ? 1 : 0) - (H.s ? 1 : 0),
+      two = _tap.k === k && n - _tap.t < TAP,
+      orb = rig.mode === 'orbit';
+    if (k === 'shift') {
+      if (x || z) flight.quick(x, z);
+      else if (orb) flight.quick(flight.sd || 1, 0);
+      else flight.quick(0, 1);
+      if (!orb && (x || z < 0)) flight.gx = true;
+    } else if (two || (H.shift && !(k === 'w' && !orb))) {
+      if (k === 'w' && !orb) input.wb = true;
+      flight.quick(x, z);
+    }
+    _tap.k = two || k === 'shift' ? '' : k;
+    _tap.t = n;
+  } else if (k === 'a' || k === 'd') {
     const n = e.timeStamp;
     if (_tap.k === k && n - _tap.t < TAP) {
       flight.dodge(k === 'd' ? 1 : -1);

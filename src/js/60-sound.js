@@ -300,6 +300,34 @@ const synth = {
       this.hiss(c, o, { type: 'bandpass', f0: 600, f1: 3800, q: 1.4, d: 0.38, g: 0.4, a: 0.06 });
     });
   },
+  // 機甲瞬間噴射：極短的爆氣，尾巴收得很快
+  boost() {
+    return this.render(0.6, (c, o) => {
+      const x = this.drive(c, o, 2.4);
+      this.hiss(c, x, { type: 'highpass', f0: 2400, d: 0.05, g: 0.6 });
+      this.hiss(c, x, { f0: 6800, f1: 300, d: 0.3, g: 0.8, a: 0.004 });
+      this.tone(c, x, { f0: 210, f1: 46, d: 0.2, g: 0.9 });
+      this.hiss(c, o, { type: 'bandpass', f0: 900, f1: 3600, q: 2, t: 0.03, d: 0.28, g: 0.3, a: 0.05 });
+      this.tone(c, o, { type: 'sawtooth', f0: 520, f1: 1300, t: 0.02, d: 0.12, g: 0.06, a: 0.03 });
+    });
+  },
+  // 武裝重組：伺服馬達一聲，接著「喀、喀、鏘」三段卡榫，時間對上零件就位
+  rack() {
+    return this.render(0.75, (c, o) => {
+      const x = this.drive(c, o, 2);
+      this.tone(c, o, { type: 'sawtooth', f0: 240, f1: 760, d: 0.2, g: 0.07, a: 0.02 });
+      this.hiss(c, o, { type: 'bandpass', f0: 1400, f1: 4200, q: 3, d: 0.18, g: 0.16, a: 0.03 });
+      [
+        [0.125, 2300, 420, 0.4],
+        [0.185, 2700, 520, 0.45],
+        [0.248, 1500, 190, 0.9],
+      ].forEach(([t, f, b, g]) => {
+        this.hiss(c, x, { type: 'bandpass', f0: f, q: 2.6, t, d: 0.045, g });
+        this.tone(c, x, { f0: b, f1: b * 0.45, t, d: 0.08, g: g * 0.6 });
+      });
+      [1240, 2090, 3170].forEach((f, i) => this.tone(c, o, { f0: f, t: 0.25, d: 0.34 - i * 0.07, g: 0.06 }));
+    });
+  },
   // 光刃：劃破空氣的尖嘯加上金屬餘音
   blade() {
     return this.render(1.3, (c, o) => {
@@ -572,6 +600,8 @@ class SoundManager {
     'blade',
     'wind',
     'dash',
+    'boost',
+    'rack',
     'bolt',
     'warn',
     'shield',

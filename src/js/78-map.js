@@ -46,7 +46,11 @@ Object.assign(hud, {
       () => {
         input.touch = true;
         input.boost = true;
-        flight.go();
+        // 機甲：搖桿推著哪個方向，就往哪邊噴
+        if (ship.mech && Math.abs(stick.x) > 0.5) {
+          flight.gx = true;
+          flight.quick(stick.x, -stick.y);
+        } else flight.go();
       },
       () => {
         input.boost = false;

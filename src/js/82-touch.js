@@ -9,6 +9,7 @@ const stick = {
   y: 0,
   t0: 0,
   pk: 0,
+  pv: [0, 0], // 這一甩最遠到哪
   dx: 0,
   dy: 0,
   init() {
@@ -31,12 +32,18 @@ const stick = {
         this.x = x * k;
         this.y = y * k;
         if (Math.abs(this.x) > Math.abs(this.pk)) this.pk = this.x;
+        if (Math.hypot(this.x, this.y) > Math.hypot(...this.pv)) this.pv = [this.x, this.y];
         n.style.transform = `translate(${((x * m) / ui.z).toFixed(1)}px,${((y * m) / ui.z).toFixed(1)}px)`;
       },
       off = v => {
         if (v && v.pointerId !== this.id) return;
-        if (v && v.type === 'pointerup' && v.timeStamp - this.t0 < 230 && Math.abs(this.pk) > 0.8)
-          flight.dodge(Math.sign(this.pk));
+        if (v && v.type === 'pointerup' && v.timeStamp - this.t0 < 230) {
+          // 機甲往哪甩就往哪噴；星艦只有左右側閃
+          const [x, y] = this.pv;
+          if (ship.mech && rig.mode !== 'warp') {
+            if (Math.hypot(x, y) > 0.8) flight.quick(x, -y);
+          } else if (Math.abs(this.pk) > 0.8) flight.dodge(Math.sign(this.pk));
+        }
         this.id = null;
         this.x = this.y = 0;
         n.style.transform = e.style.transform = '';
@@ -48,6 +55,7 @@ const stick = {
         this.id = v.pointerId;
         this.t0 = v.timeStamp;
         this.pk = 0;
+        this.pv = [0, 0];
         try {
           e.setPointerCapture(v.pointerId);
         } catch {}
@@ -107,8 +115,7 @@ const stick = {
       }
       press();
       if (game.weapon) {
-        fire();
-        input.cd = WEAPONS[game.weapon].hold / TUNE.rate;
+        if (fire() !== false) input.cd = WEAPONS[game.weapon].hold / TUNE.rate;
       }
     });
     f.addEventListener('pointermove', v => {

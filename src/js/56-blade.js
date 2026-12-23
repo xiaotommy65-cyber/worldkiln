@@ -58,7 +58,7 @@ const blade = {
   },
   go() {
     if (this.act) {
-      if (this.act.c < 2) this.act.more = true;
+      if (this.act.c < 2 || this.act.foe) this.act.more = true;
       return true;
     }
     const f = foes.find(...aimAt(), 1.6);
@@ -73,7 +73,7 @@ const blade = {
     ) {
       input.down = false;
       this.hunt(f, 0);
-      entities.push(dt => this.chase(dt));
+      this.begin('chase');
       return true;
     }
     if (!this.ready()) return false;
@@ -82,8 +82,18 @@ const blade = {
     input.down = false;
     this.n = toLocal(h);
     this.stroke(0);
-    entities.push(dt => this.step(dt));
+    this.begin('step');
     return true;
+  },
+  // 被打斷後馬上又出刀時，舊的那一輪要自己停掉
+  run: 0,
+  begin(f) {
+    const n = ++this.run;
+    entities.push(dt => (n === this.run && this.act ? this[f](dt) : false));
+  },
+  // 預備多久。剛噴射完就揮刀：帶著衝勁，更快出手
+  lead(c) {
+    return c ? 0.16 : flight.slip > 0 ? 0.18 : 0.26;
   },
   stroke(c) {
     const S = this.STEP[c],
@@ -100,16 +110,14 @@ const blade = {
       E2: new V3().crossVectors(this.n, E1).normalize(),
       f: -S.h,
       R: { area: 0, deep: 0, kill: 0 },
-      in: c ? 0.24 : 0.44,
-      sw: c === 2 ? 0.19 : 0.14,
+      in: this.lead(c),
+      sw: c === 2 ? 0.17 : 0.12,
       more: false,
       hit: false,
     };
     store.shot('blade');
-    if (!c) {
-      ship.kick(0.8);
-      whoosh();
-    }
+    moves.play('cut', { c, i: this.act.in, w: this.act.sw });
+    if (!c) whoosh();
   },
   at(f, o = new V3()) {
     const A = this.act;
@@ -124,12 +132,12 @@ const blade = {
   T: new V3(),
   hunt(f, c) {
     const S = this.STEP[c];
-    this.act = { foe: f, c, S, t: 0, in: c ? 0.2 : 0.3, sw: 0.15, more: false, hit: false };
+    this.act = { foe: f, c, S, t: 0, in: this.lead(c), sw: 0.13, more: false, hit: false };
     this.far = true;
     this.T.copy(f.w);
     store.shot('blade');
     flight.inv = Math.max(flight.inv, 0.6);
-    ship.kick(0.7);
+    moves.play('cut', { c, i: this.act.in, w: 0.13 });
     if (!c) whoosh();
   },
   chase(dt) {
@@ -142,7 +150,7 @@ const blade = {
     flight.inv = Math.max(flight.inv, 0.12);
     this.k = A.c ? 1 : Math.max(this.k, Math.pow(clamp(A.t / A.in, 0, 1), 2));
     this.rush = x < -0.08 ? 1 : 0;
-    this.cut = x < -0.12 ? 0 : x < 0 ? 1 : x < A.sw + 0.16 ? 2 : 0;
+    this.cut = x < A.sw + 0.2 ? 1 : 0;
     if (x < 0) return;
     if (!A.hit) {
       A.hit = true;
@@ -172,6 +180,12 @@ const blade = {
     }
     if (x > A.sw + 0.24) return this.end();
   },
+  // 噴射或開火打斷：馬上收刀，機體快速回到鏡頭旁
+  break() {
+    this.end();
+    this.fast = true;
+    moves.stop('cut');
+  },
   end() {
     this.act = null;
     this.cut = 0;
@@ -187,8 +201,8 @@ const blade = {
     const x = A.t - A.in;
     if (!A.c) this.k = Math.max(this.k, Math.pow(clamp(A.t / A.in, 0, 1), 2.2));
     else this.k = 1;
-    this.rush = !A.c && x < -0.14 ? 1 : 0;
-    this.cut = x < -0.2 ? 0 : x < 0 ? 1 : x < A.sw + 0.2 ? 2 : 0;
+    this.rush = !A.c && x < -0.08 ? 1 : 0;
+    this.cut = x < A.sw + 0.2 ? 1 : 0;
     if (x < 0) return;
     if (!crescent.visible || A.f === -S.h) {
       crescent.visible = true;
@@ -252,8 +266,8 @@ const blade = {
     if (this.far) {
       if (!this.act) {
         this.rush = 0;
-        this.k = Math.max(0, this.k - this.dt / 0.42);
-        if (!this.k) this.far = false;
+        this.k = Math.max(0, this.k - this.dt / (this.fast ? 0.18 : 0.38));
+        if (!this.k) this.far = this.fast = false;
       }
       if (this.k <= 0) return;
       const k = this.act ? this.k : this.k * this.k * (3 - 2 * this.k),
@@ -274,7 +288,8 @@ const blade = {
     }
     if (!this.act) {
       this.rush = this.k > 0.12 ? 0.75 : 0;
-      this.k = Math.max(0, this.k - this.dt / 0.5);
+      this.k = Math.max(0, this.k - this.dt / (this.fast ? 0.2 : 0.44));
+      if (!this.k) this.fast = false;
     }
     if (this.k <= 0) return;
     const A = this.act,

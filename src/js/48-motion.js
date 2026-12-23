@@ -46,10 +46,24 @@ const motion = {
   play(id, side = 1) {
     this.act = { id, t: 0, T: this.LEN[id] };
     this.sd = side;
+    // 機甲有自己的時間軸招式；星艦只用這裡的姿勢權重
+    if (ship.mech) {
+      if (id === 'dash') moves.play('boost', [0, 0, 1]);
+      else if (id === 'dodge') moves.play('boost', [side, 0, 0]);
+      else moves.play(id, side);
+    }
     if (id === 'hit') {
       this.shake.v += side * 9;
-      mecha.jolt(0.7 * side);
+      mecha.jolt(0.7 * side, true);
     }
+  },
+  // 噴射時機體先衝出去，鏡頭慢半拍才追上；x 右 y 上 z 前
+  jump: [spring(2, 0.5), spring(2, 0.5), spring(2, 0.5)],
+  leap(x, y, z) {
+    const k = CALM ? 1 : 3.4;
+    this.jump[0].v += x * k;
+    this.jump[1].v += y * k * 0.8;
+    this.jump[2].v += z * k;
   },
   open(s) {
     this.hold[s > 0 ? 1 : 0] = 0.9;
@@ -91,6 +105,7 @@ const motion = {
     sprung(this.surge, af * 0.32, rd);
     sprung(this.side, as * 0.22 + ns * 0.35, rd);
     sprung(this.shake, 0, rd);
+    for (const s of this.jump) sprung(s, 0, rd);
     sprung(this.fork, Math.min(1, ship.ch), rd);
     sprung(this.flare, W.brake + W.turn * 0.8 + W.stun * 0.5, rd);
     sprung(this.sweep, W.dash + W.warp - W.coil * 0.7, rd);
@@ -99,7 +114,13 @@ const motion = {
       sprung(this.door[i], this.hold[i] > 0 ? 1 : 0, rd, this.hold[i] > 0.8 ? 2.2 : 1);
     }
     // 環形窯爐：出力越大轉越快；停下時順勢轉到最近的四分之一圈（造型四面對稱），看起來是慢慢卡進定位
-    const want = (ship.th > 0.2 ? ship.th * 1.6 : 0) + ship.ch * 5 + W.dash * 7 + W.coil * 9 + W.warp * 3;
+    const want =
+      (ship.th > 0.2 ? ship.th * 1.6 : 0) +
+      ship.ch * 5 +
+      W.dash * 7 +
+      W.coil * 9 +
+      W.warp * 3 +
+      (rack.R.spin && ship.m >= 1 ? rack.R.spin * Math.min(1, ship.ch * 3) : 0);
     this.spin += (want - this.spin) * go(want > this.spin ? 4 : 1.1);
     if (this.spin > 0.25) {
       this.ang = (this.ang + this.spin * rd) % (PI / 2);

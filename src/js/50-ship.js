@@ -287,8 +287,8 @@ const ship = new (class {
     return new V3(x, y, z).applyMatrix4(this.g.matrixWorld);
   } // 艦體座標 → 渲染座標
   bow() {
-    return this.on(this.m > 0.5 ? 3 : 0, this.m > 0.5 ? 0.0225 : 0, 0, -0.205);
-  } // 光束與彈體的起點：艦艏，機甲形態時是步槍口
+    return this.m > 0.5 ? mecha.muz.clone().applyMatrix4(this.g.matrixWorld) : this.on(0, 0, 0, -0.205);
+  } // 光束與彈體的起點：艦艏；機甲形態時是目前這把武器的槍口（位置在 53-rack.js）
   on(b, x, y, z) {
     return new V3(x, y, z).applyMatrix4(mecha.M[b]).applyMatrix4(this.g.matrixWorld);
   }
@@ -337,7 +337,7 @@ const ship = new (class {
       nf: fl ? R.nf || 0 : 0,
       ns: fl ? R.ns || 0 : R.os || 0,
     });
-    this.m = clamp(this.m + ((this.mech ? 1 : -1) * rd) / (CALM ? 0.2 : 1.15), 0, 1);
+    this.m = clamp(this.m + ((this.mech ? 1 : -1) * rd) / (CALM ? 0.2 : 0.8), 0, 1);
     const e = sstep(0.1, 0.95, this.m),
       spin = CALM ? 0 : Math.sin(this.m * PI),
       t = (this.u.uTime.value += rd),
@@ -370,8 +370,9 @@ const ship = new (class {
           W.turn * 0.05 +
           Math.sin(t * 1.1) * lerp(0.002, 0.004, e) +
           spin * 0.045,
-        -1.05 - this.th * 0.05 - u * 0.055 * I - W.dash * 0.05 + W.coil * 0.12,
+        -1.05 - this.th * 0.05 - u * 0.055 * I - W.dash * 0.05 + W.coil * 0.12 - X.jump[2].x * 1.6,
       )
+      .add(this._h.set(X.jump[0].x * nw, X.jump[1].x, 0))
       .multiplyScalar(this.rs);
     this.g.position.copy(camera.position).add(this.off.applyQuaternion(q));
     // 姿態：傾身（lean）比實際轉向（yaw）早到；側閃的桶滾與失控的翻滾疊在最外層。機頭一律朝前，切換第一人稱時方向才會一致
@@ -435,10 +436,10 @@ const ship = new (class {
       if (h) this._t.copy(h);
       else this._t.set(0, 0, -6).applyQuaternion(q).add(camera.position);
       this._t
-        .sub(this.on(12, 0, 0, 0))
+        .sub(this.on(9, 0, 0.066, 0))
         .applyQuaternion(this._q.copy(this.g.quaternion).invert())
         .normalize();
-      this.tgt.lerp(this._t, 1 - Math.exp(-rd * 14)).normalize();
+      this.tgt.lerp(this._t, 1 - Math.exp(-rd * 22)).normalize();
     }
     mecha.pose(rd, {
       eye: cockpit.k,
@@ -454,7 +455,7 @@ const ship = new (class {
     this.u.uCh.value = Math.max(this.ch, laser.pow);
     this.u.uTh.value = this.th * (1 + W.dash * 0.5);
     this.u.uFt.value =
-      this.m >= 1 ? Math.max(this.th * 0.8 * this.fly, W.dash * 1.2, W.turn * 1.1, W.dodge * 0.8, W.coil * 0.3) : 0;
+      this.m >= 1 ? Math.max(this.th * 0.8 * this.fly, W.dash * 1.2, W.turn * 1.1, W.dodge * 1.2, W.coil * 0.3) : 0;
   }
 })();
 // 地平線淨空：直線會穿過星球時，求出把軌跡抬離地表所需的二次貝茲控制點
@@ -541,7 +542,8 @@ const laser = {
       ['play', 'dead', 'void'].includes(game.mode) &&
       rig.mode !== 'warp' &&
       !ship.stun &&
-      game.time > 0;
+      game.time > 0 &&
+      rack.ready();
     if (want && !this.on) {
       store.shot('laser');
       this.on = true;
