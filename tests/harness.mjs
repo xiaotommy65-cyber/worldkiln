@@ -1,6 +1,4 @@
 // 共用測試工具：啟動靜態伺服器與 Chromium，收集所有 console / page / 網路錯誤。
-// 環境變數 THREE_DIR 指向解開的 three@0.188.0 npm 套件時，會用它回應 jsDelivr 的請求
-// （檔案與 CDN 相同版本）；沒設定就直接連真正的 CDN。
 import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -23,12 +21,11 @@ export async function start({ query = '?q=low', width = 960, height = 600, sfxDi
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width, height }, ...ctxOpt });
   const page = await ctx.newPage();
-  const log = { errors: [], warnings: [], cdn: 0 };
+  const log = { errors: [], warnings: [] };
   page.on('console', m => { if (m.type() === 'error') log.errors.push(m.text()); else if (m.type() === 'warning') log.warnings.push(m.text()); });
   page.on('pageerror', e => log.errors.push('pageerror: ' + e.message + '\n' + e.stack));
-  if (process.env.THREE_DIR) await page.route('https://cdn.jsdelivr.net/npm/three@0.188.0/**', r => {
-    log.cdn++; r.fulfill({ path: path.join(process.env.THREE_DIR, r.request().url().split('three@0.188.0/')[1]), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } });
-  });
+  // 遊戲必須完全離線可用：擋下所有外部請求，並記成錯誤
+  await page.route(u => /^https?:$/.test(u.protocol) && u.hostname !== 'localhost', r => { log.errors.push('外部請求：' + r.request().url()); r.abort(); });
   await page.goto(file ? 'file://' + path.join(ROOT, 'index.html') + query : `http://localhost:${server.address().port}/${query}`);
   await page.waitForFunction(() => window.WORLDKILN?.game.mode === 'play', null, { timeout: 90000 }).catch(e => { log.errors.push('boot timeout'); });
   const snap = () => page.evaluate(() => { const g = WORLDKILN.game; return { mode: g.mode, integrity: +g.integrity.toFixed(2), alive: Math.round(g.alive), total: g.total, stamps: WORLDKILN.scars.stamps, fps: +WORLDKILN.perf.fps.toFixed(1), jsMs: +(WORLDKILN.perf.ms || 0).toFixed(2) }; });

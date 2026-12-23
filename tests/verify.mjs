@@ -1,5 +1,5 @@
 // 端對端驗收：真實滑鼠／鍵盤／觸控輸入，逐項斷言 SPEC.md 的驗收條件。
-// 用法：THREE_DIR=<three@0.188.0 套件資料夾，可省略> node tests/verify.mjs [分段名稱…]
+// 用法：node tests/verify.mjs [分段名稱…]
 // 不給分段名稱時，各段開獨立瀏覽器平行執行，最後單獨量測效能。
 import { start, ROOT } from './harness.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync, spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
