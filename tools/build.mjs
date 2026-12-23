@@ -17,16 +17,18 @@ const minify = (code, loader) => {
   const opt = { loader, minify: true, target: 'esnext', charset: 'utf8', legalComments: 'inline' };
   return esbuild.transformSync(code, loader === 'js' ? { ...opt, format: 'esm' } : opt).code.trim();
 };
+// 著色器瘦身：拿掉註解與多餘空白。# 開頭的行與 ${…} 前後要保留換行；「- -」「+ +」中間的空白不能省
+const squeeze = s => s.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').split(/\n|(\$\{\w+\})/).filter(l => l && l.trim()).map(l => /^\s*#|^\$\{/.test(l) ? '\n' + l.trim() + '\n' : l.trim().replace(/\s+/g, ' ').replace(/ ?([{}()[\];,=*/<>!&|?:]) ?/g, '$1').replace(/([\w.)\]]) ([+-]) (?![+-])/g, '$1$2') + ' ').join('').replace(/ ?\n+/g, '\n').replace(/([;{},(]) /g, '$1');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), SRC = path.join(ROOT, 'src'), OUT = path.join(ROOT, 'index.html');
 const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
 // 組裝前先檢查語法，直接指出是哪個檔案哪一行；最後再整包檢查一次，抓出不同檔案重複宣告同一個名字
 const lint = (code, file) => { try { new vm.Script(`(async()=>{${code}\n})`, { filename: file }); } catch (e) { throw new Error(`語法錯誤：${e.message}\n${String(e.stack).split('\n').slice(0, 1)[0]}`); } return code; };
 // raw：不壓縮，給展示間與除錯用；sizes：傳入空物件，會填上各部分的位元組數
 export function build(head = '', { raw = false, sizes = null } = {}) {
-  const all = new Set(fs.readdirSync(path.join(SRC, 'shaders'))), used = new Set();
+  const all = new Set(fs.readdirSync(path.join(SRC, 'shaders'))), used = new Set(); let glsl = 0;
   const js = lint(fs.readdirSync(path.join(SRC, 'js')).filter(f => f.endsWith('.js')).sort().map(f => lint(read('js/' + f), 'src/js/' + f).replace(/\/\*@glsl ([\w.-]+)\*\//g, (_, n) => {
     if (!all.has(n)) throw new Error(`src/js/${f} 引用了不存在的著色器 ${n}`);
-    used.add(n); const s = read('shaders/' + n); if (s.includes('`')) throw new Error(`src/shaders/${n} 不能含有反引號`); return s;
+    used.add(n); const s = read('shaders/' + n); if (s.includes('`')) throw new Error(`src/shaders/${n} 不能含有反引號`); const t = raw ? s : squeeze(s); glsl += Buffer.byteLength(t); return t;
   })).join(''), '整包');
   const spare = [...all].filter(n => !used.has(n)); if (spare.length) throw new Error('沒有用到的著色器：' + spare.join('、'));
   // 介面用到、但內嵌字體沒有的字，會變成系統字體而顯得突兀
@@ -35,7 +37,7 @@ export function build(head = '', { raw = false, sizes = null } = {}) {
   const code = raw ? js : minify(js, 'js'), part = {}, bytes = s => Buffer.byteLength(s);
   const html = read('index.html').replace('<!--@pwa-->\n', () => head).replace(/<!--@include ([\w./-]+)-->/g, (_, f) => part[f] = !raw && f.endsWith('.css') ? minify(read(f), 'css') : read(f)).replace('<!--@scripts-->', () => code);
   if (sizes) {
-    const glsl = [...used].reduce((n, f) => n + bytes(read('shaders/' + f)), 0), three = bytes(part['vendor/three.js']), fonts = bytes(part['vendor/fonts.css']);
+    const three = bytes(part['vendor/three.js']), fonts = bytes(part['vendor/fonts.css']);
     const css = Object.entries(part).reduce((n, [f, s]) => n + (f.endsWith('.css') && !f.startsWith('vendor/') ? bytes(s) : 0), 0), game = bytes(code) - glsl;
     Object.assign(sizes, { 'Three.js': three, '遊戲程式': game, '字型': fonts, '著色器': glsl, '樣式': css, '頁面骨架': bytes(html) - three - bytes(code) - fonts - css, '合計': bytes(html) });
   }
