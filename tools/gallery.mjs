@@ -13,7 +13,8 @@ const SHOT = { // 拍攝時間（模擬秒）：出手、命中、冷卻後（�
 
 
 async function one(id) {
-  const g = await start({ query: '?q=mid' + (id === 'foe' ? '&foes=1' : ''), width: 960, height: 600 }), p = g.page, adv = s => p.evaluate(s => { for (let i = 0; i < s - 1e-6; i += 1 / 60) WORLDKILN.advance(1 / 60); }, s);
+  const squad = CRAFT.find(x => x[0] === id)?.[2], foe = id === 'foe' || !!squad;
+  const g = await start({ query: '?q=mid' + (foe ? '&foes=1' : ''), width: 960, height: 600 }), p = g.page, adv = s => p.evaluate(s => { for (let i = 0; i < s - 1e-6; i += 1 / 60) WORLDKILN.advance(1 / 60); }, s);
   const snap = async n => { await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.screenshot({ path: path.join(DIR, `${id}_${n}.png`) }); };
   await p.evaluate(() => { WORLDKILN.hold = true; document.body.classList.add('bare'); WORLDKILN.world.parent.children.find(o => o.renderOrder === 8).material.visible = false; }); await adv(.5);
   const w = await p.evaluate(id => { const i = WORLDKILN.WEAPONS.findIndex(w => w.id === id); return i < 0 ? null : { i, name: WORLDKILN.WEAPONS[i].name }; }, id), out = { id, name: w?.name };
@@ -25,8 +26,8 @@ async function one(id) {
     out.integrity = await p.evaluate(() => WORLDKILN.game.integrity); out.ok = out.integrity < 100;
   } else if (CRAFT.some(x => x[0] === id)) {
     out.name = CRAFT.find(x => x[0] === id)[1]; const run = s => p.evaluate(s => { const W = WORLDKILN; for (let i = 0; i < s; i += 1 / 60) { W.input.down = !!W.shooting; W.advance(1 / 60); } }, s);
-    await p.evaluate(id => { const W = WORLDKILN; W.store.s.guide = 1; if (id !== 'ship') W.ship.morph(true, true); W.input.touch = true; W.input.x = innerWidth / 2; W.input.y = innerHeight / 2; if (id === 'foe') { W.univ.undock(); W.game.integrity = 50; } }, id); await run(id === 'foe' ? 8 : 1); await snap(0);
-    if (id === 'foe') { for (let k = 1; k < 4; k++) { await p.evaluate(k => { WORLDKILN.shooting = k > 1; }, k); await run(1.4); await snap(k); } out.ok = await p.evaluate(() => WORLDKILN.foes.list.length > 0); }
+    await p.evaluate(([id, squad]) => { const W = WORLDKILN; W.store.s.guide = 1; if (id !== 'ship') W.ship.morph(true, true); W.input.touch = true; W.input.x = innerWidth / 2; W.input.y = innerHeight / 2; if (id === 'foe') { W.univ.undock(); W.game.integrity = 50; } if (squad) { W.game.integrity = 80; W.foes.next = 99; W.foes.deploy(squad); } }, [id, squad]); await run(squad ? 2.6 : foe ? 8 : 1); await snap(0);
+    if (foe) { for (let k = 1; k < 4; k++) { await p.evaluate(k => { WORLDKILN.shooting = k > 1; }, k); await run(1.4); await snap(k); } out.ok = await p.evaluate(() => WORLDKILN.foes.list.length > 0); }
     else { await p.evaluate(() => WORLDKILN.univ.undock()); await run(6); await snap(1); await p.evaluate(() => WORLDKILN.cockpit.toggle(true)); await run(1); await snap(2); await p.evaluate(() => { WORLDKILN.cockpit.toggle(false); WORLDKILN.shooting = true; }); await run(1.5); await snap(3); out.ok = true; }
   } else if (PLANETS.some(x => x[0] === id)) { // 正面、晨昏線、低空、受創
     const s = PLANETS.find(x => x[0] === id); out.name = s[1]; out.ok = true;

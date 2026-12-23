@@ -1,8 +1,426 @@
 /* ───────────── 敵方小隊：會反擊的對手 ─────────────
-   星球受創到 85% 派攔截機，55% 加入敵方機甲，清空後隔一段時間再來一批。離開星球或星球崩解就撤退。
+   星球受創到 85% 派出一批，55% 起加入敵方機甲，清空後隔一段時間再來一批，編隊每次不同（SQUADS）。離開星球或星球崩解就撤退。
    所有敵人與敵彈都活在「戰場座標」裡：原點是鏡頭，方向慢半拍跟著鏡頭轉，單位長度等於艦身的縮放 a。
    所以在軌道上、貼地高速飛行時用的是同一套動作，敵人永遠在玩家身邊、畫面上的大小也一致。
    敵彈不會自己拐彎；玩家轉向、平移或側閃時，彈道會往反方向錯開（ev），筆直飛才會被打中。 */
+/* 敵人種類。加一種：在這裡加一列、在建構式做網格，再到 think 寫它的動作。
+   hp 血量、size 畫出來的大小、r 鎖定用的半徑、gap 彼此保持的距離、big 大型（爆炸、獎勵都加重）、
+   back 擊落後回多少護盾、pop 爆炸大小、face 隨時盯著玩家、tail 尾焰的位置與疏密、max 同時最多畫幾架、
+   minor 不算敵機（飛彈：不計擊落數，也不影響下一批何時來） */
+const KINDS = {
+  jet: { hp: 100, size: 1, r: 0.09, gap: 0.4, back: 0.35, pop: 1, tail: [0.068, 0.016], max: 16 },
+  mech: { hp: 340, size: 1.12, r: 0.15, gap: 0.4, big: 1, back: 0.6, pop: 1.7, face: 1, max: 6 },
+  swarm: { hp: 26, size: 1.15, r: 0.06, gap: 0.13, back: 0.08, pop: 0.5, tail: [0.034, 0.034], max: 18 },
+  boat: { hp: 210, size: 1.25, r: 0.15, gap: 0.5, big: 1, back: 0.45, pop: 1.5, face: 1, max: 4 },
+  aegis: { hp: 240, size: 1.25, r: 0.17, gap: 0.5, big: 1, back: 0.5, pop: 1.6, face: 1, max: 4 },
+  seeker: { hp: 12, size: 1, r: 0.045, gap: 0, back: 0.04, pop: 0.42, tail: [0.03, 0.02], max: 12, minor: 1 },
+};
+// 正在對玩家出手的狀態：輪流進攻、警示與鎖定框都看這個
+const STRIKING = new Set(['attack', 'aim', 'rush', 'swoop', 'rack']);
+/* 編隊：n 是這一批的架數（5 以上），回傳各種各幾架，總數不能超過 n；有大型機時少放幾架攔截機。heavy 是完整度 55% 以下才會出現的 */
+const SQUADS = [
+  { tip: '敵方攔截機接近', of: n => ({ jet: n }) },
+  { tip: '敵方蜂群機接近', of: n => ({ jet: Math.max(1, n - 6), swarm: Math.min(6, n - 1) }) },
+  { tip: '敵方飛彈艇接近，飛彈可以打掉', of: n => ({ boat: n > 6 ? 2 : 1, jet: n - 3 }) },
+  { tip: '敵方護盾艦接近，先打它', of: n => ({ aegis: 1, jet: n - 2 }) },
+  { heavy: 1, tip: '敵方機甲接近', of: n => ({ mech: n > 6 ? 2 : 1, jet: n - 3 }) },
+  { heavy: 1, tip: '敵方機甲與蜂群機接近', of: n => ({ mech: 1, swarm: Math.min(6, n - 1), jet: Math.max(0, n - 7) }) },
+  { heavy: 1, tip: '敵方機甲與護盾艦接近', of: n => ({ mech: 1, aegis: 1, jet: n - 3 }) },
+  { heavy: 1, tip: '敵方機甲與飛彈艇接近', of: n => ({ mech: 1, boat: 1, jet: n - 3 }) },
+];
+/* ── 蜂群機、飛彈艇、護盾艦、飛彈的造型 ──
+   機頭朝 -Z、噴口朝 +Z。L 轉 -H 之後，每一列是 [往前, 半寬, 半高, 切角, 偏右, 偏上]。
+   材質：0 紅漆、1 裸鋼、2 噴口、3 燈與彈頭、4 骨色 */
+const HULLS = {
+  // 蜂群機：一長一短兩根往同側彎的鉤爪，像缺了一角的蟹螯；正面看是歪的鐮刀，另一側只有一片骨色短翼
+  swarm: (add, L) => {
+    const H = PI / 2;
+    // 鋼核、紅色引擎罩、噴口、單眼
+    L(
+      1,
+      [
+        [-0.018, 0.009, 0.009],
+        [0.006, 0.011, 0.01],
+        [0.024, 0.004, 0.004],
+      ],
+      0,
+      0,
+      0,
+      -H,
+    );
+    add(new THREE.CylinderGeometry(0.0125, 0.0095, 0.018, 6, 1, true), 0, 0, 0, 0.021, -H);
+    add(new THREE.CircleGeometry(0.0086, 6), 2, 0, 0, 0.025);
+    add(new THREE.OctahedronGeometry(0.0052), 3, 0, 0, -0.025);
+    // 上爪（長）與下爪（短）：根部厚，往 +x 彎，尖端往前伸
+    L(
+      0,
+      [
+        [0.004, 0.0075, 0.013, 0.3, 0, 0.006],
+        [0.024, 0.0088, 0.0135, 0.3, -0.007, 0.003],
+        [0.044, 0.007, 0.01, 0.3, -0.007, -0.01],
+        [0.062, 0.0008, 0.003, 0.3, 0.014, -0.05],
+      ],
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.1,
+    );
+    L(
+      0,
+      [
+        [0.004, 0.007, 0.012, 0.3, 0, 0.006],
+        [0.022, 0.0072, 0.011, 0.3, 0.006, 0.0],
+        [0.04, 0.0008, 0.003, 0.3, -0.01, -0.03],
+      ],
+      0,
+      0,
+      0,
+      0,
+      0,
+      2.95,
+    );
+    // 上爪外側的骨色刃條，與 -x 側的短翼
+    L(
+      4,
+      [
+        [0.025, 0.003, 0.0085, 0.3, -0.0142, 0.002],
+        [0.043, 0.003, 0.0062, 0.3, -0.0126, -0.0095],
+      ],
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.1,
+    );
+    L(
+      4,
+      [
+        [0.006, 0.0058, 0.012, 0.3, 0, 0.007],
+        [0.034, 0.002, 0.005, 0.3, 0, 0.018],
+      ],
+      0,
+      0,
+      0,
+      0,
+      0,
+      1.75,
+    );
+  },
+
+  // 飛彈艇：兩座直立的發射箱夾著一條低矮的平底船身；正面看是 U 字加兩排管口
+  boat: (add, L) => {
+    const H = PI / 2,
+      tilt = 0.1;
+    // 船身：鋼骨、平底船殼、上甲板、骨色船艏鏟板、艦橋燈縫
+    L(
+      1,
+      [
+        [-0.09, 0.024, 0.014],
+        [0.06, 0.024, 0.014],
+      ],
+      0,
+      0,
+      0,
+      -H,
+    );
+    L(
+      0,
+      [
+        [-0.074, 0.026, 0.01, 0.3, 0, -0.018],
+        [-0.01, 0.034, 0.015, 0.3, 0, -0.02],
+        [0.07, 0.03, 0.012, 0.3, 0, -0.02],
+        [0.112, 0.018, 0.004, 0.3, 0, -0.028],
+      ],
+      0,
+      0,
+      0,
+      -H,
+    );
+    L(
+      0,
+      [
+        [-0.066, 0.015, 0.006, 0.35, 0, 0.014],
+        [-0.02, 0.021, 0.013, 0.35, 0, 0.016],
+        [0.03, 0.017, 0.01, 0.35, 0, 0.013],
+      ],
+      0,
+      0,
+      0,
+      -H,
+    );
+    L(
+      4,
+      [
+        [0.064, 0.02, 0.004, 0.3, 0, -0.004],
+        [0.1, 0.013, 0.0025, 0.3, 0, -0.019],
+      ],
+      0,
+      0,
+      0,
+      -H,
+    );
+    add(new THREE.BoxGeometry(0.024, 0.0045, 0.006), 3, 0, 0.014, -0.031);
+    for (const s of [-1, 1]) {
+      const x = s * 0.066,
+        y = 0.012;
+      // 掛臂
+      L(
+        1,
+        [
+          [0.012, 0.008, 0.022],
+          [0.05, 0.01, 0.026],
+        ],
+        0,
+        0.002,
+        -0.004,
+        0,
+        0,
+        -s * H,
+      );
+      // 發射箱整座微微上仰，以下都用箱子自己的座標：[往前, 半寬, 半高, 切角, 偏右, 偏上]
+      const box = (m, S) => L(m, S, x, y, 0, -H + tilt);
+      box(0, [
+        [-0.05, 0.018, 0.03, 0.25],
+        [0.046, 0.02, 0.034, 0.2],
+      ]); // 內箱：管口板用紅漆，裸鋼會把太陽整片反射回來
+      box(0, [
+        [-0.046, 0.017, 0.027, 0.3],
+        [-0.032, 0.023, 0.036, 0.22],
+        [-0.014, 0.023, 0.037, 0.2],
+      ]); // 後段裝甲
+      box(0, [
+        [-0.006, 0.024, 0.039, 0.2],
+        [0.04, 0.024, 0.039, 0.2],
+      ]); // 前段裝甲
+      box(0, [
+        [0.028, 0.022, 0.0035, 0.4, 0, 0.04],
+        [0.064, 0.017, 0.0022, 0.4, 0, 0.0385],
+      ]); // 管口上方的遮簷
+      box(4, [
+        [-0.01, 0.0028, 0.022, 0.4, s * 0.025],
+        [0.058, 0.0022, 0.03, 0.4, s * 0.0245],
+      ]); // 外側長板，蓋過管口
+      box(0, [
+        [-0.062, 0.011, 0.008, 0.3, 0, -0.012],
+        [-0.044, 0.014, 0.011, 0.3, 0, -0.012],
+      ]); // 箱尾的排焰口
+      // 2×3 發射管：管壁與彈頭
+      for (let i = 0; i < 6; i++) {
+        const u = ((i % 2) - 0.5) * 0.0205,
+          v = ((i >> 1) - 1) * 0.0225;
+        const put = (g, m, z) =>
+          add(
+            g,
+            m,
+            x + u,
+            y + v * Math.cos(tilt) - z * Math.sin(tilt),
+            v * Math.sin(tilt) + z * Math.cos(tilt),
+            -H + tilt,
+          );
+        put(new THREE.CylinderGeometry(0.0096, 0.0096, 0.016, 8, 1, true), 1, -0.05);
+        put(new THREE.ConeGeometry(0.0058, 0.013, 6, 1, true), 3, -0.049);
+      }
+      // 短尾翼與引擎
+      L(
+        0,
+        [
+          [0.0, 0.004, 0.02, 0.3, 0, 0.05],
+          [0.048, 0.0022, 0.012, 0.3, 0, 0.068],
+        ],
+        s * 0.022,
+        -0.016,
+        0,
+        0,
+        0,
+        -s * 2.05,
+      );
+      add(new THREE.CylinderGeometry(0.0165, 0.013, 0.034, 10, 1, true), 1, s * 0.021, 0.001, 0.092, H);
+      add(new THREE.CircleGeometry(0.0138, 10), 2, s * 0.021, 0.001, 0.099);
+    }
+  },
+
+  // 護盾艦：短胖的船身用兩根粗臂撐著一圈開口朝下的裝甲板；板子內側是鋼製發射齒和小燈
+  aegis: (add, L) => {
+    const H = PI / 2,
+      R = 0.108,
+      T = -0.16,
+      step = 0.68;
+    // 環上的點：角度 a 從正上方起算，r 半徑，z 前後；整圈略往後仰
+    const at = (a, r, z = 0) => {
+      const h = Math.cos(a) * r;
+      return [-Math.sin(a) * r, h * Math.cos(T) - z * Math.sin(T), h * Math.sin(T) + z * Math.cos(T)];
+    };
+    // 底下的鋼環，板縫裡看得到
+    const arc = step * 6.2;
+    add(new THREE.TorusGeometry(R - 0.003, 0.006, 4, 14, arc), 1, 0, 0, 0, T, 0, H - arc / 2);
+    // 七塊裝甲板：頂上一塊最寬，往下漸窄，兩端收成骨色尖爪
+    for (let i = -3; i <= 3; i++) {
+      const a = i * step,
+        n = Math.abs(i),
+        k = [1.25, 0.95, 1.08, 0.8][n],
+        h = n ? 0.03 : 0.033,
+        e = i > 0 ? 1 : -1;
+      const near = [-e * h, 0.01 * k, 0.013 * k, 0.35, -0.006],
+        mid = [0, 0.015 * k, 0.018 * k, 0.3, 0.003];
+      const far = n === 3 ? [e * 0.046, 0.0015, 0.003, 0.3, -0.012] : [e * h, 0.01 * k, 0.013 * k, 0.35, -0.006];
+      L(n % 3 ? 0 : 4, [near, mid, far], ...at(a, R, n % 2 ? 0.004 : -0.003), T, 0, a + H);
+      // 朝圓心的發射齒與燈
+      L(
+        1,
+        [
+          [0.01, 0.013 * k, 0.01],
+          [0.026, 0.006, 0.005],
+        ],
+        ...at(a, R, 0),
+        T,
+        0,
+        a + PI,
+      );
+      add(new THREE.OctahedronGeometry(0.0066), 3, ...at(a, R - 0.026, 0), T);
+    }
+    // 兩根主臂（外面包一截紅漆護套）與兩根往上的細撐桿
+    for (const s of [-1, 1]) {
+      L(
+        1,
+        [
+          [0.02, 0.01, 0.016],
+          [R - 0.008, 0.006, 0.01],
+        ],
+        0,
+        0,
+        0,
+        T,
+        0,
+        s * 1.7,
+      );
+      L(
+        0,
+        [
+          [0.036, 0.013, 0.019, 0.3],
+          [0.064, 0.01, 0.015, 0.3],
+        ],
+        0,
+        0,
+        0,
+        T,
+        0,
+        s * 1.7,
+      );
+      L(
+        1,
+        [
+          [0.016, 0.0035, 0.0045],
+          [R - 0.008, 0.0028, 0.0035],
+        ],
+        0,
+        0,
+        0.012,
+        T,
+        0,
+        s * 1.02,
+      );
+    }
+    // 船身：鋼骨、紅殼、骨色背脊、燈縫
+    L(
+      1,
+      [
+        [-0.072, 0.02, 0.02],
+        [0.05, 0.022, 0.02],
+      ],
+      0,
+      0,
+      0,
+      -H,
+    );
+    L(
+      0,
+      [
+        [-0.05, 0.026, 0.02, 0.4],
+        [-0.006, 0.034, 0.028, 0.4],
+        [0.036, 0.026, 0.022, 0.4],
+        [0.09, 0.008, 0.006, 0.4, 0, -0.01],
+      ],
+      0,
+      0,
+      0,
+      -H,
+    );
+    L(
+      4,
+      [
+        [-0.04, 0.01, 0.006, 0.35, 0, 0.024],
+        [0.03, 0.013, 0.006, 0.35, 0, 0.023],
+      ],
+      0,
+      0,
+      0,
+      -H,
+    );
+    add(new THREE.BoxGeometry(0.03, 0.005, 0.008), 3, 0, 0.008, -0.052, 0.3);
+    for (const s of [-1, 1]) {
+      add(new THREE.CylinderGeometry(0.017, 0.013, 0.036, 10, 1, true), 1, s * 0.02, 0, 0.078, H);
+      add(new THREE.CircleGeometry(0.0142, 10), 2, s * 0.02, 0, 0.085);
+    }
+  },
+
+  // 飛彈：骨色彈身、紅色彈頭罩、四片尾翼
+  seeker: (add, L) => {
+    const H = PI / 2;
+    L(
+      4,
+      [
+        [-0.026, 0.0052, 0.0052, 0.3],
+        [0.012, 0.0058, 0.0058, 0.3],
+      ],
+      0,
+      0,
+      0,
+      -H,
+    );
+    L(
+      0,
+      [
+        [0.01, 0.0062, 0.0062, 0.3],
+        [0.022, 0.005, 0.005, 0.3],
+        [0.034, 0.001, 0.001, 0.3],
+      ],
+      0,
+      0,
+      0,
+      -H,
+    );
+    L(
+      1,
+      [
+        [-0.031, 0.0046, 0.0046, 0.3],
+        [-0.024, 0.006, 0.006, 0.3],
+      ],
+      0,
+      0,
+      0,
+      -H,
+    );
+    for (let i = 0; i < 4; i++)
+      L(
+        1,
+        [
+          [0.004, 0.0009, 0.008, 0.3, 0, 0.018],
+          [0.016, 0.0006, 0.004, 0.3, 0, 0.024],
+        ],
+        0,
+        0,
+        0,
+        0,
+        0,
+        i * H + H / 2,
+      );
+    add(new THREE.CircleGeometry(0.005, 6), 2, 0, 0, 0.0315);
+    add(new THREE.OctahedronGeometry(0.003), 3, 0, 0.0062, -0.012);
+  },
+};
 const foes = new (class {
   constructor() {
     this.list = [];
@@ -63,7 +481,7 @@ const foes = new (class {
         fragmentShader: `/*@glsl foe.frag*/`,
       });
     })();
-    this.jet = this.make(8, mat, (add, L, on) => {
+    this.jet = this.make(KINDS.jet.max, mat, (add, L, on) => {
       const H = PI / 2; // 攔截機：前掠的鉤爪翼夾著一根尖喙
       L(
         0,
@@ -149,7 +567,7 @@ const foes = new (class {
       add(new THREE.BoxGeometry(0.018, 0.004, 0.01), 3, 0, 0.0085, -0.048, 0.25);
       add(new THREE.OctahedronGeometry(0.0048), 3, 0, -0.004, -0.074);
     });
-    this.mech = this.make(3, mat, (add, L, on) => {
+    this.mech = this.make(KINDS.mech.max, mat, (add, L, on) => {
       // 敵方機甲：駝背、沒有頭，單眼縫開在胸口，肩上兩片角翼
       on(0);
       L(1, [
@@ -350,6 +768,7 @@ const foes = new (class {
         );
       }
     });
+    for (const k in HULLS) this[k] = this.make(KINDS[k].max, mat, HULLS[k]);
     // 敵彈：拉長的亮梭
     const bg = new THREE.OctahedronGeometry(1, 1);
     bg.scale(0.009, 0.009, 0.07);
@@ -475,16 +894,21 @@ const foes = new (class {
     );
   }
 
+  // 一批最多幾架；同時最多幾架能對玩家出手（蜂群一整群算一架）
   cap() {
-    return GFX === QUALITY.low ? 3 : GFX === QUALITY.mid ? 4 : 5;
+    return GFX === QUALITY.low ? 5 : GFX === QUALITY.mid ? 7 : 9;
   }
+  turns = 3;
+  kinds = KINDS;
+  squads = SQUADS;
   add(kind, pos, slot) {
-    const m = kind === 'mech',
+    const D = KINDS[kind],
       o = {
         id: ++this.id,
         kind,
-        hp: m ? 340 : 100,
-        max: m ? 340 : 100,
+        D,
+        hp: D.hp,
+        max: D.hp,
         p: pos.clone(),
         v: new V3(0, 0, 2),
         w: new V3(),
@@ -517,26 +941,39 @@ const foes = new (class {
     this.list.push(o);
     return o;
   }
-  call(heavy) {
+  // 還在場上的敵機（不含飛彈與正在撤退的）
+  crew() {
+    return this.list.filter(o => o.st !== 'gone' && !o.D.minor);
+  }
+  // 依編隊表放出一批；大型機從另一側進場，蜂群自成一團
+  deploy(M) {
     const s = Math.random() < 0.5 ? -1 : 1,
-      n = heavy === 'only' ? 0 : Math.min(this.cap(), 3 + (this.wave >> 1)),
       S = new V3(s * (1.6 + this.hw * 3), rnd(0.7, 1.5), -7);
-    for (let i = 0; i < n; i++)
-      this.add(
-        'jet',
-        S.clone().add(new V3((i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.36, i * 0.05, -Math.ceil(i / 2) * 0.36)),
-        i,
-      );
-    if (heavy)
-      for (let i = 0; i < (this.wave > 3 && GFX !== QUALITY.low ? 2 : 1); i++)
-        this.add('mech', new V3(-s * (1.2 + this.hw * 2) + i * 0.6, 1.4, -6.5), i);
-    if (heavy) this.heavy = true;
-    this.wave++;
+    let big = 0;
+    for (const kind in M)
+      for (let i = 0; i < M[kind]; i++) {
+        if (kind === 'jet') {
+          const k = Math.ceil(i / 2);
+          this.add(kind, S.clone().add(new V3((i % 2 ? 1 : -1) * k * 0.36, i * 0.05, -k * 0.36)), i);
+        } else if (kind === 'swarm') {
+          const o = this.add(kind, new V3(-s * (1.4 + this.hw * 2.6), 1.1, -6.2).add(rvec(0.3)), i);
+          o.flock = i ? this.list[this.list.length - 2].flock : { id: o.id, n: M[kind], ph: rnd(0, TAU), s, t: 0 };
+        } else this.add(kind, new V3(-s * (1.2 + this.hw * 2) + big * 0.6, 1.4, -6.5), big++);
+      }
     this.gap = 1.6;
     sfx.play('jump', { offset: 0.86, rate: 1.3, gain: 0.28 });
-    hud.tip(
-      this.wave === 1 && !store.s.down ? '敵方攔截機來了，對準它們開火' : heavy ? '敵方機甲接近' : '敵方攔截機接近',
-    );
+  }
+  // 第一次遇敵一定是攔截機；之後隨機挑，不連續派同一種編隊
+  call(heavy) {
+    const first = !heavy && !store.s.down,
+      L = SQUADS.filter(q => !q.heavy === !heavy && q !== this.squad),
+      q = first ? SQUADS[0] : L[(Math.random() * L.length) | 0],
+      n = heavy === 'only' ? 0 : Math.min(this.cap(), (first ? 3 : 5) + this.wave);
+    this.deploy(n ? q.of(n) : { mech: 1 });
+    this.squad = q;
+    if (heavy) this.heavy = true;
+    this.wave++;
+    hud.tip(first ? '敵方攔截機來了，對準它們開火' : n ? q.tip : '敵方機甲接近');
   }
   clear() {
     this.list.length = this.bolts.length = 0;
@@ -544,6 +981,7 @@ const foes = new (class {
     this.warn = 0;
   }
   leave() {
+    this.list = this.list.filter(o => !o.D.minor);
     for (const o of this.list)
       if (o.st !== 'gone') {
         o.st = 'gone';
@@ -606,18 +1044,32 @@ const foes = new (class {
     if (this.live(o.f)) last.copy(o.f.w);
     return last;
   }
-  hurt(o, d) {
+  // 附近有護盾艦在擋嗎？護盾艦被冰凍或失去平衡時不算
+  ward(o) {
+    if (o.D.minor || o.kind === 'aegis') return null;
+    for (const g of this.list)
+      if (g.kind === 'aegis' && g.st !== 'gone' && g.ice <= 0 && g.stag <= 0 && g.p.distanceTo(o.p) < 1.25) return g;
+    return null;
+  }
+  // thru：穿甲棒與光刃不受護盾艦影響
+  hurt(o, d, thru) {
     if (!this.live(o) || o.st === 'gone') return;
+    const g = thru ? null : this.ward(o);
+    if (g) {
+      d *= 0.35;
+      g.lit = 1;
+      if (Math.random() < 0.4) this.sparks(o.w, 2, [1.5, 2.3, 2.1]);
+    }
     d *= this.mult * TUNE.damage * (o.ice > 0 ? 1.7 : 1) * (o.stag > 0 ? 1.5 : 1);
     o.hp -= d;
     o.hit = Math.max(o.hit, Math.min(1, 0.16 + d / 60));
     o.stung = 0.5;
     if (o.hp <= 0) this.kill(o);
   }
-  boom(w, r, d, vis = 1) {
+  boom(w, r, d, vis = 1, thru) {
     for (const o of [...this.list]) {
       const l = o.w.distanceTo(w);
-      if (l < r + 0.08 * this.a) this.hurt(o, d * clamp(1.35 - l / r, 0.35, 1));
+      if (l < r + 0.08 * this.a) this.hurt(o, d * clamp(1.35 - l / r, 0.35, 1), thru);
     }
     if (vis) this.pop(w, vis);
   }
@@ -629,11 +1081,11 @@ const foes = new (class {
     if (this.list.length) this.boom(w, h.st.r * 1.5, h.base * 50 + 30, 0);
   }
   // 同上，但線段是戰場座標：飛行中射出的東西要跟著玩家的速度走，才追得上敵人
-  cross(A, B, r, d, set) {
-    return this.sweep(this.out(A), this.out(B), r * this.a, d, set);
+  cross(A, B, r, d, set, thru) {
+    return this.sweep(this.out(A), this.out(B), r * this.a, d, set, thru);
   }
   // 沿線貫穿；set 記住這一發打過誰
-  sweep(A, B, r, d, set) {
+  sweep(A, B, r, d, set, thru) {
     const X = this.x.subVectors(B, A),
       L = X.lengthSq() || 1e-9;
     for (const o of [...this.list]) {
@@ -642,7 +1094,7 @@ const foes = new (class {
       if (this.y.copy(A).addScaledVector(X, t).distanceTo(o.w) < r) {
         set.add(o);
         const w = o.w.clone();
-        this.hurt(o, d);
+        this.hurt(o, d, thru);
         this.sparks(w, 14);
       }
     }
@@ -684,7 +1136,7 @@ const foes = new (class {
   }
   kill(o) {
     const i = this.list.indexOf(o),
-      big = o.kind === 'mech';
+      big = o.D.big;
     if (i < 0) return;
     this.list.splice(i, 1);
     o.hp = 0;
@@ -692,8 +1144,14 @@ const foes = new (class {
     const w = o.w,
       a = this.a,
       v = o.v.clone().multiplyScalar(a).applyQuaternion(this.q);
-    this.pop(w, big ? 1.7 : 1);
-    for (let k = 0; k < (big ? 16 : 9); k++)
+    this.pop(w, o.D.pop);
+    if (o.D.minor) {
+      ship.shield = Math.min(1, ship.shield + o.D.back);
+      sfx.play('missile', { gain: 0.35, rate: 1.7, pan: clamp((o.sx / innerWidth) * 2 - 1, -1, 1) * 0.7 });
+      return;
+    }
+    if (big) this.cook(o, v);
+    for (let k = 0; k < (big ? 16 : o.kind === 'swarm' ? 4 : 9); k++)
       rocks.emit(w, rvec(rnd(0.3, 1.1) * a).addScaledVector(v, 0.5), rnd(0.008, 0.026) * a, 1, k < 3); // 殘骸帶著火掉下去，砸到地面也會留下傷痕
     this.chain = this.ct > 0 ? this.chain + 1 : 1;
     this.ct = 10;
@@ -701,21 +1159,44 @@ const foes = new (class {
     const s = store.s;
     s.down++;
     s.chain = Math.max(s.chain, this.chain);
-    ship.shield = Math.min(1, ship.shield + (big ? 0.6 : 0.35));
+    ship.shield = Math.min(1, ship.shield + o.D.back);
     this.calm = 9;
-    fx.punch(big ? 0.7 : 0.4, big ? 0.11 : 0.06, big ? 0.16 : 0.07, [1, 0.75, 0.5]);
+    const tiny = o.kind === 'swarm';
+    fx.punch(
+      big ? 0.7 : tiny ? 0.18 : 0.4,
+      big ? 0.11 : tiny ? 0 : 0.06,
+      big ? 0.16 : tiny ? 0.02 : 0.07,
+      [1, 0.75, 0.5],
+    );
     sfx.play('missile', {
-      gain: big ? 1.1 : 0.8,
+      gain: big ? 1.1 : tiny ? 0.5 : 0.8,
       rate: big ? 0.75 : 1.25,
       pan: clamp((o.sx / innerWidth) * 2 - 1, -1, 1) * 0.7,
       prio: true,
     });
     buzz(big ? [20, 20, 50] : [12, 14, 24]);
-    if (!this.list.some(f => f.st !== 'gone')) {
+    if (!this.crew().length) {
       ship.shield = 1;
       this.next = rnd(15, 22) / Math.sqrt(Math.max(0.2, TUNE.foe));
       if (this.wave) hud.tip('敵方小隊全滅');
     }
+  }
+
+  // 大型機不是一下就沒了：殘骸邊飛邊再炸兩次
+  cook(o, v) {
+    const p = o.w.clone();
+    let t = 0,
+      n = 0;
+    entities.push(dt => {
+      t += dt;
+      p.addScaledVector(v, dt * 0.6);
+      if (Math.random() < dt * 40) this.sparks(p, 1);
+      if (t > 0.16 + n * 0.2) {
+        n++;
+        this.pop(p.clone().add(rvec(0.09 * this.a)), 0.55 + 0.25 * n);
+      }
+      return n < 2;
+    });
   }
 
   /* ── 打到玩家 ── */
@@ -748,25 +1229,53 @@ const foes = new (class {
   }
   shoot(o, big) {
     if (this.bolts.length >= 40) return;
-    const p = o.p.clone().addScaledVector(o.fw, big ? 0.14 : 0.08),
+    const tiny = o.kind === 'swarm',
+      p = o.p.clone().addScaledVector(o.fw, big ? 0.14 : 0.08),
       v = this.ship
         .clone()
         .add(rvec(big ? 0.03 : 0.055))
         .sub(p)
         .normalize()
         .multiplyScalar(big ? 2.5 : 2.9);
-    this.bolts.push({ p, v, t: 0, big, d: big ? 0.18 : 0.09 });
-    sfx.play('bolt', { gain: big ? 0.5 : 0.32, rate: big ? 0.7 : 1.1, pan: clamp(o.p.x * 0.6, -1, 1) });
+    this.bolts.push({ p, v, t: 0, big, s: tiny ? 0.65 : big ? 1.7 : 1, d: big ? 0.18 : tiny ? 0.045 : 0.09 });
+    sfx.play('bolt', {
+      gain: big ? 0.5 : tiny ? 0.16 : 0.32,
+      rate: big ? 0.7 : tiny ? 1.5 : 1.1,
+      pan: clamp(o.p.x * 0.6, -1, 1),
+    });
+  }
+
+  // 飛彈艇放出一枚追蹤飛彈：先往外彈開，再點火轉向玩家
+  seek(o) {
+    if (this.list.filter(f => f.D.minor).length >= (GFX === QUALITY.low ? 4 : 8)) return;
+    const s = o.n % 2 ? 1 : -1,
+      m = this.add('seeker', o.p.clone().add(new V3(s * 0.07, 0.03, 0.06)), 0);
+    m.st = 'home';
+    m.v.copy(o.v).add(new V3(s * 0.85, 0.75, 0.35));
+    m.fw.copy(m.v).normalize();
+    m.chg = 0.6;
+    sfx.play('missile', { gain: 0.3, rate: 1.5, pan: clamp(o.p.x * 0.6, -1, 1) });
   }
 
   /* ── 敵人的腦 ── */
-  // 同時最多兩架進攻，而且前後錯開，玩家才看得清楚是誰要打自己
+  // 同時出手的架數有上限，而且前後錯開，玩家才看得清楚是誰要打自己
   token() {
     return (
       this.gap <= 0 &&
       ship.stun <= 0 &&
       flight.inv <= 0 &&
-      this.list.filter(o => o.st === 'attack' || o.st === 'aim' || o.st === 'rush').length < 2
+      new Set(this.list.filter(o => STRIKING.has(o.st)).map(o => o.flock || o)).size < this.turns
+    );
+  }
+  // 蜂群的位置：整群繞著共同的中心，各自在外圈打轉
+  nest(o, T) {
+    const f = o.flock,
+      c = f.ph + f.t * 0.62 * f.s,
+      a = (o.slot / f.n) * TAU + f.t * 2.1;
+    return T.set(
+      Math.cos(c) * this.hw * 0.85 + Math.cos(a) * 0.17,
+      0.2 + Math.sin(c * 1.7) * this.hh * 0.8 + Math.sin(a) * 0.12,
+      -this.dz + Math.sin(c) * 0.4 + Math.sin(a * 0.7) * 0.12,
     );
   }
   go(o, t, sp, ac, dt) {
@@ -783,7 +1292,10 @@ const foes = new (class {
       Z = this.dz,
       t = (o.t += dt),
       T = this.z,
-      mech = o.kind === 'mech';
+      mech = o.kind === 'mech',
+      swarm = o.kind === 'swarm',
+      heavy = o.D.big && !mech; // 飛彈艇與護盾艦：慢、重、待在後排
+    if (swarm && this.list.find(f => f.flock === o.flock) === o) o.flock.t += dt;
     o.cd -= dt;
     o.dc -= dt;
     o.stung = Math.max(0, (o.stung || 0) - dt);
@@ -795,7 +1307,11 @@ const foes = new (class {
           0.3 + o.slot * 0.06 + (mech ? 0.1 : 0),
           -Z - 0.5,
         );
-        this.go(o, T, 4.6, 7, dt);
+        if (swarm) this.nest(o, T);
+        else if (heavy) T.set(o.side * W * 0.6, 0.34, -Z - 0.7);
+        // 大型機煞不住，快到定位就先減速
+        if (heavy) this.go(o, T, Math.min(4.6, 0.3 + o.p.distanceTo(T) * 1.5), 11, dt);
+        else this.go(o, T, 4.6, 7, dt);
         if (o.p.distanceTo(T) < 0.45 || t > 4) {
           o.st = 'hold';
           o.t = 0;
@@ -818,6 +1334,28 @@ const foes = new (class {
             o.v.y += rnd(-0.4, 0.6);
             sfx.play('dash', { gain: 0.22, rate: 1.5 });
           }
+        } else if (swarm) {
+          this.go(o, this.nest(o, T), 2.4, 7, dt);
+          if (o.stung > 0.4 && o.dc <= 0) {
+            o.dc = 1.2;
+            o.v.addScaledVector(rvec(1), 1.4);
+          }
+        } else if (heavy) {
+          // 護盾艦靠近同伴的中心；飛彈艇待在側後方
+          const F = o.kind === 'aegis' ? this.crew().filter(f => f !== o && f.kind !== 'aegis') : [];
+          if (F.length) {
+            T.set(0, 0, 0);
+            for (const f of F) T.addScaledVector(f.p, 1 / F.length);
+            T.x = clamp(T.x, -W * 0.7, W * 0.7);
+            T.y = Math.max(0.12, T.y * 0.6 + 0.1);
+            T.z = Math.min(T.z - 0.35, -Z * 0.85);
+          } else
+            T.set(
+              o.side * W * (0.62 + 0.18 * Math.sin(t * 0.5 + o.ph)),
+              0.2 + 0.12 * Math.sin(t * 0.8 + o.ph),
+              -Z * 1.12,
+            );
+          this.go(o, T, 0.95, o.v.lengthSq() > 1.4 ? 9 : 2.2, dt);
         } else {
           const f = o.ph + t * o.sp * 1.15;
           T.set(Math.cos(f) * W * 1.05, 0.14 + Math.sin(f * 1.31 + o.slot) * this.hh, -Z + Math.sin(f) * 0.62);
@@ -832,8 +1370,29 @@ const foes = new (class {
           this.gap = 1.7 / Math.max(0.3, TUNE.foe);
           o.t = 0;
           o.n = 0;
-          o.st = mech ? (Math.random() < 0.45 ? 'rush' : 'aim') : 'attack';
           o.side = o.p.x >= 0 ? 1 : -1;
+          o.st = mech
+            ? Math.random() < 0.45
+              ? 'rush'
+              : 'aim'
+            : swarm
+              ? 'swoop'
+              : o.kind === 'boat'
+                ? 'rack'
+                : heavy
+                  ? 'aim'
+                  : 'attack';
+          // 蜂群整群一起衝，一架接一架
+          if (swarm) {
+            let i = 0;
+            for (const f of this.list)
+              if (f.flock === o.flock && f !== o && f.st === 'hold' && f.ice <= 0) {
+                f.st = 'swoop';
+                f.t = -0.13 * ++i;
+                f.n = 0;
+                f.side = o.side;
+              }
+          }
           if (o.st !== 'rush') sfx.play('warn', { gain: 0.3, pan: clamp(o.p.x, -1, 1) });
           else sfx.play('morph', { gain: 0.3, rate: 1.6 });
         }
@@ -870,12 +1429,78 @@ const foes = new (class {
           o.cd = rnd(2.4, 4.6) / Math.max(0.3, TUNE.foe);
         }
         break;
+      // 蜂群：排成一串掠過玩家身邊，每架只開一發小的
+      case 'swoop':
+        if (t < 0) this.go(o, this.nest(o, T), 2.4, 7, dt);
+        else if (t < 0.7) {
+          T.set(o.side * W * 0.5 + (o.slot - 2) * 0.05, 0.2 + (o.slot % 3) * 0.07, -1.35);
+          this.go(o, T, 2.6, 9, dt);
+          o.chg = sstep(0, 0.6, t);
+        } else {
+          if (!o.n) {
+            o.n = 1;
+            this.shoot(o);
+          }
+          T.set(o.side * (0.36 + W * 0.2) + (o.slot - 2) * 0.03, 0.2 + (o.slot % 3) * 0.06, 1.1);
+          this.go(o, T, 3.9, 11, dt);
+          if (o.p.z > 0.35 || t > 2.4) {
+            o.st = 'loop';
+            o.t = 0;
+            o.chg = 0;
+          }
+        }
+        break;
+      // 飛彈艇：打開艙門 1.1 秒，放出兩枚追蹤飛彈
+      case 'rack':
+        T.set(o.side * W * 0.6, 0.24, -Z * 1.05);
+        this.go(o, T, 0.5, 2.4, dt);
+        o.chg = sstep(0, 1, t);
+        if (t > 1.1 + o.n * 0.3 && o.n < 2) {
+          this.seek(o);
+          o.n++;
+          o.v.z -= 0.25;
+        }
+        if (t > 2) {
+          o.st = 'hold';
+          o.t = 0;
+          o.chg = 0;
+          o.cd = rnd(4.5, 7) / Math.max(0.3, TUNE.foe);
+        }
+        break;
+      // 飛彈：先滑行 0.35 秒再追。轉彎有極限，側閃或急轉就會甩開
+      case 'home': {
+        if (t > 0.35) {
+          const d = this.x.subVectors(this.ship, o.p),
+            l = d.length() || 1;
+          d.multiplyScalar(1.5 / l).sub(o.v);
+          const m = d.length(),
+            k = 2.9 * dt;
+          if (m > k) d.multiplyScalar(k / m);
+          o.v.add(d);
+          if (l < 0.15) {
+            if (this.strike(0.14, o.p)) {
+              this.pop(o.w, 0.6);
+              o.hp = 0;
+            } else o.st = 'lost';
+          }
+        }
+        o.p.addScaledVector(this.ev, dt * 0.45);
+        if (t > 6.5) {
+          o.hp = 0;
+          this.pop(o.w, 0.35);
+        }
+        break;
+      }
+      case 'lost':
+        o.chg = 0;
+        if (o.p.z > 1.2 || t > 7) o.hp = 0;
+        break;
       // 機甲：舉砲瞄準 1 秒，連開兩發重彈
       case 'aim':
         T.set(o.side * W * 0.5, 0.12, -Z * 0.9);
         this.go(o, T, 0.5, 3, dt);
         o.chg = sstep(0, 0.9, t);
-        if (t > 1 + o.n * 0.32 && o.n < 2) {
+        if (t > 1 + o.n * 0.32 && o.n < (mech ? 2 : 1)) {
           this.shoot(o, true);
           o.n++;
           o.v.z -= 0.5;
@@ -884,7 +1509,7 @@ const foes = new (class {
           o.st = 'hold';
           o.t = 0;
           o.chg = 0;
-          o.cd = rnd(2.6, 4.4) / Math.max(0.3, TUNE.foe);
+          o.cd = (rnd(2.6, 4.4) * (mech ? 1 : 1.8)) / Math.max(0.3, TUNE.foe);
         }
         break;
       // 機甲：往後一沉、亮刃，再衝上來砍。這一刀被閃掉就會露出破綻
@@ -938,7 +1563,7 @@ const foes = new (class {
       o.ice -= dt;
       o.chg = 0;
       o.v.multiplyScalar(Math.exp(-dt * 3));
-      if (o.st === 'attack' || o.st === 'aim' || o.st === 'rush') {
+      if (STRIKING.has(o.st)) {
         o.st = 'hold';
         o.t = 0;
         o.cd = 2;
@@ -953,7 +1578,7 @@ const foes = new (class {
       if (f !== o && f.st !== 'gone') {
         const d = this.x.subVectors(o.p, f.p),
           l = d.length(),
-          m = 0.4;
+          m = Math.min(o.D.gap, f.D.gap);
         if (l < m && l > 1e-4) o.v.addScaledVector(d, ((m - l) / l) * dt * 7);
       }
     // 黑洞與反物質會把敵人吸進去
@@ -977,6 +1602,13 @@ const foes = new (class {
     // 不鑽進地裡，也不擋在鏡頭正前方
     const r = o.w.length(),
       lo = lerp(1.035, 1.13, sstep(0.1, 1, this.a));
+    if (o.D.minor) {
+      if (r < 1.02 && univ.focus) {
+        o.hp = 0;
+        this.pop(o.w, 0.4);
+      }
+      return;
+    }
     if (r < lo && univ.focus) {
       o.w.multiplyScalar(Math.max(lo - 0.012, lerp(r, lo, 1 - Math.exp(-dt * 14))) / r);
       this.into(o.w, o.p);
@@ -989,25 +1621,27 @@ const foes = new (class {
   }
   pose(o, dt) {
     const mech = o.kind === 'mech',
+      face = o.D.face,
+      tail = o.D.tail,
       k = n => 1 - Math.exp(-dt * n),
       nf = rig.mode === 'flight' ? clamp(rig.nf || 0, 0, 1.6) : 0,
       f = this.x,
       T = this.y;
     // 朝向：進攻時盯著玩家，其他時候朝自己飛的方向（跟著玩家往前衝時機頭朝前）
-    if (mech || o.st === 'attack') {
+    if (face || o.st === 'attack' || (o.st === 'swoop' && o.t > 0 && !o.n)) {
       f.subVectors(this.ship, o.p).normalize();
       if (o.st === 'gone') f.copy(o.v).normalize();
     } else {
       f.copy(o.v);
-      f.z -= nf * 2.4;
+      if (!o.D.minor) f.z -= nf * 2.4;
       if (f.lengthSq() < 0.01) f.copy(o.fw);
       f.normalize();
     }
     if (o.ice <= 0 && o.stag <= 0) {
       T.copy(o.fw);
-      o.fw.lerp(f, k(mech ? 6 : 5)).normalize();
+      o.fw.lerp(f, k(mech ? 6 : face ? 2.5 : o.D.minor ? 12 : 5)).normalize();
       const lat = T.cross(o.fw).y;
-      o.ld += (clamp((-lat / Math.max(dt, 1e-3)) * 0.32 + (mech ? o.v.x * 0.18 : 0), -1.3, 1.3) - o.ld) * k(5);
+      o.ld += (clamp((-lat / Math.max(dt, 1e-3)) * 0.32 + (face ? o.v.x * 0.18 : 0), -1.3, 1.3) - o.ld) * k(5);
     } else if (o.stag > 0) {
       o.ld += dt * 1.2;
     }
@@ -1024,15 +1658,24 @@ const foes = new (class {
     if (dt > 0) {
       const w = o.w,
         A = this.a;
-      if ((!mech && o.ice <= 0) || (o.st === 'rush' && o.t > 0.75)) {
-        const b = this.z
+      // 護盾艦和被它保護的同伴之間有光點流過去，看得出該先打誰
+      if (o.kind !== 'aegis' && Math.random() < dt * 9) {
+        const g = this.ward(o);
+        if (g) {
+          const v = this.z.subVectors(o.w, g.w);
+          parts.emit(K.MOTE, g.w.x, g.w.y, g.w.z, v.x * 2.4, v.y * 2.4, v.z * 2.4, 0.4, 0.011 * A, 0.9, 1.7, 1.5);
+        }
+      }
+      if ((tail && o.ice <= 0) || (o.st === 'rush' && o.t > 0.75)) {
+        const [off, step] = tail || KINDS.jet.tail,
+          b = this.z
             .copy(o.fw)
-            .multiplyScalar(-0.068 * A)
+            .multiplyScalar(-off * A)
             .applyQuaternion(this.q)
             .add(w),
           l = o.tr || (o.tr = b.clone()),
           d = l.distanceTo(b),
-          n = d > 0.6 * A ? 1 : Math.min(5, Math.ceil(d / (0.016 * A)));
+          n = d > 0.6 * A ? 1 : Math.min(step > 0.03 ? 2 : 5, Math.ceil(d / (step * A)));
         for (let i = 1; i <= n; i++) {
           const t = i / n;
           parts.emit(
@@ -1064,11 +1707,10 @@ const foes = new (class {
     }
   }
   draw() {
-    for (const [M, kind, s] of [
-      [this.jet, 'jet', 1],
-      [this.mech, 'mech', 1.12],
-    ]) {
-      const P = M.geometry.attributes.aP,
+    for (const kind in KINDS) {
+      const M = this[kind],
+        s = KINDS[kind].size,
+        P = M.geometry.attributes.aP,
         Q3 = M.geometry.attributes.aQ;
       let n = 0;
       for (const o of this.list) {
@@ -1106,7 +1748,7 @@ const foes = new (class {
       this.out(b.p, this.x);
       this.y.copy(b.v).applyQuaternion(this.q).normalize();
       this.r.setFromUnitVectors(this.z.set(0, 0, 1), this.y);
-      this.bm.setMatrixAt(n++, this.m.compose(this.x, this.r, this.s.setScalar(this.a * (b.big ? 1.7 : 1))));
+      this.bm.setMatrixAt(n++, this.m.compose(this.x, this.r, this.s.setScalar(this.a * b.s)));
     }
     this.bm.count = n;
     this.bm.visible = n > 0;
@@ -1182,12 +1824,12 @@ const foes = new (class {
           this.next = 1.2;
         }
       } else if (game.integrity <= 85) {
-        const n = this.list.filter(o => o.st !== 'gone').length,
+        const n = this.crew().length,
           h = game.integrity <= 55;
         if (!n && (this.next -= dt) <= 0) {
           this.next = 1.2;
           this.call(h);
-        } else if (n && h && !this.heavy) this.call('only');
+        } else if (n && n < this.cap() && h && !this.heavy) this.call('only');
       }
     }
     this.gap -= dt;
@@ -1199,7 +1841,9 @@ const foes = new (class {
       for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].hp <= 0) this.list.splice(i, 1);
       this.fly(dt);
     } else for (const o of this.list) this.out(o.p, o.w);
-    this.warn = this.list.some(o => (o.st === 'attack' || o.st === 'aim' || o.st === 'rush') && o.chg > 0.05)
+    this.warn = this.list.some(
+      o => (STRIKING.has(o.st) && o.chg > 0.05) || (o.st === 'home' && o.p.distanceTo(this.ship) < 1.1),
+    )
       ? 1
       : Math.max(0, this.warn - rd * 4);
     cockpit.u.uWarn.value = this.warn;
@@ -1212,7 +1856,7 @@ const foes = new (class {
         d = o.w.distanceTo(c.position);
       o.sx = (v.x * 0.5 + 0.5) * W;
       o.sy = (0.5 - v.y * 0.5) * H;
-      o.sr = (((o.kind === 'mech' ? 0.15 : 0.09) * A) / d) * px;
+      o.sr = ((o.D.r * A) / d) * px;
       const z = v.z < 1;
       o.back = !z;
       const L = this.y.subVectors(o.w, c.position).divideScalar(d),
@@ -1394,7 +2038,7 @@ function rail(n) {
     const a = foes.a,
       s = 1.5 * t + 22 * t * t;
     P.copy(A).addScaledVector(d, s);
-    foes.cross(L, P, 0.17, 230, set);
+    foes.cross(L, P, 0.17, 230, set, true);
     foes.out(L, V);
     foes.out(P, W);
     g.position.copy(W);

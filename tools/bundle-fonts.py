@@ -26,4 +26,4 @@ def add(file, family, wght, keep):
     out.append(f"@font-face{{font-family:'{family}';font-display:block;src:url(data:font/woff2;base64,{base64.b64encode(b.getvalue()).decode()}) format('woff2')}}"); print(family, len(b.getvalue())//1024, 'KB')
 add('sans.ttf', 'WK Head', 900, chars); add('sans.ttf', 'WK Sans', 500, chars); add('num.ttf', 'WK Num', 700, {c for c in chars if ord(c) < 0x80} | set('×％—−／'))
 out.append('/*chars:' + ''.join(sorted(c for c in chars if ord(c) > 0x7f)).replace('*/', '') + '*/')
-(root/'src/vendor/fonts.css').write_text('\n'.join(out) + '\n', 'utf8')
+(root/'src/vendor/fonts.css').write_text('\n'.join(out) + '\n', 'utf8', newline='\n')

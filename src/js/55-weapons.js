@@ -915,7 +915,7 @@ function rod(n) {
         _s.lerpVectors(L, P, i / c);
         parts.emit(K.MOTE, _s.x, _s.y, _s.z, 0, 0, 0, rnd(0.12, 0.35), rnd(0.006, 0.011), 2.4, 1.7, 1.1);
       }
-      foes.sweep(L, P, 0.13 * foes.a, 230, hs);
+      foes.sweep(L, P, 0.13 * foes.a, 230, hs, true);
       L.copy(P);
       if (x >= 1) {
         rods.put(g);

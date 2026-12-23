@@ -157,7 +157,7 @@ const blade = {
       sfx.play('blade', { gain: 1, rate: [1, 1.12, 0.84][A.c], prio: true });
       buzz(A.c === 2 ? [10, 20, 45] : 18);
       fx.punch(0.45, 0.06, 0.03, [0.6, 1, 0.95]);
-      foes.boom(this.T, 0.3 * a, A.c === 2 ? 300 : 180, 0);
+      foes.boom(this.T, 0.3 * a, A.c === 2 ? 300 : 180, 0, true);
       foes.sparks(this.T, 40, [1.6, 3.4, 3.1]);
     }
     if (A.more && x > A.sw + 0.03) {

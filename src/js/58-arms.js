@@ -1135,7 +1135,7 @@ const hive = {
         }
       } else {
         if (f) {
-          const r = (f.kind === 'mech' ? 0.36 : 0.3) * a;
+          const r = (f.D.big ? 0.36 : 0.3) * a;
           P.copy(f.w)
             .addScaledVector(this.y.set(1, 0, 0).applyQuaternion(foes.q), Math.cos(ang) * r)
             .addScaledVector(this.y.set(0, 1, 0).applyQuaternion(foes.q), (0.5 + 0.35 * Math.sin(ang * 1.3)) * r)

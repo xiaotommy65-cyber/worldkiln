@@ -29,7 +29,7 @@
 - `tools/shots.mjs`：桌機、直向、橫向三種尺寸一次拍齊，拼成 `.shots/sizes.png`。改介面後先自己看過。
 - `DESIGN.md`：介面與 3D 美術的設計規則、試過不要的方向。**改介面或外觀前先讀。**
 - `RENDERING.md`：畫面管線的順序、每項做法、沒採用的方案與出處。**改著色器或後製前先讀。**
-- `FEDERATION.md`：星際聯邦玩法計畫（提案）。
+- `FEDERATION.md`：攻打聯邦駐軍的設計與進度；後半是擱置的舊提案。
 - `SPEC.md` 規格、`UNIVERSE_ALGORITHMS.md` 宇宙演算法與取捨、`MORNING_REPORT.md` 現況與已知限制。
 
 ## 測試
@@ -84,7 +84,7 @@
 - `51-cockpit.js` 是第一人稱：獨立場景與鏡頭，在 `post.render` 清深度後疊畫；窗框依畫面比例重建。眼睛的位置在 `cockpit.at()`。
 - 粒子在頂點著色器裡依鏡頭距離限制大小，低空開火才不會淹沒畫面。新武器的著色器若是用 `Pool` 建立，要加進 `gpu.warm()` 的清單。武器起點一律用 `ship.bow()` 與 `ship.pod()`，才會兩種形態都對。`56-blade.js` 是衝刺斬擊，進行中（`blade.act`）不能開火。
 - `58-arms.js` 是旋管機砲、地殼震盪樁、日冕導流錨、自律獵機群的主體；`WEAPONS` 裡只有配方。
-- `57-foes.js` 是敵方小隊與玩家護盾。敵人與敵彈的位置 `p` 存在「戰場座標」：以鏡頭為原點、單位是艦體大小 `foes.a`，用 `foes.out()`、`foes.into()` 換算；`o.w` 是當幀的世界座標。點到敵人時 `fire(n)` 的 `n.foe` 會有值，武器要用 `spot(n)` 取目標、`foes.boom()` 或 `foes.cross()` 造成傷害；一般 `impact()` 會自動波及附近敵人。測試預設 `?foes=0`，要測敵人時明寫 `foes=1`。
+- `57-foes.js` 是敵方小隊與玩家護盾。加敵人：`KINDS` 加一列、`HULLS` 加造型（機頭朝 -Z）、`think()` 寫動作，再放進 `SQUADS` 的編隊；出手的狀態要登記在 `STRIKING`，輪流進攻與警示才會算到。敵人與敵彈的位置 `p` 存在「戰場座標」：以鏡頭為原點、單位是艦體大小 `foes.a`，用 `foes.out()`、`foes.into()` 換算；`o.w` 是當幀的世界座標。點到敵人時 `fire(n)` 的 `n.foe` 會有值，武器要用 `spot(n)` 取目標、`foes.boom()` 或 `foes.cross()` 造成傷害；一般 `impact()` 會自動波及附近敵人。測試預設 `?foes=0`，要測敵人時明寫 `foes=1`。
 - 低空時艦體離鏡頭只有約 0.1：任何從艦上射出的模型、鏡頭平移都要跟著 `ship.rs` 或鏡頭距離縮放，否則會糊滿畫面。
 - `79-shutter.js` 是毀滅時的防爆快門：`ruin` 決定何時關、何時開，引爆 `nova()` 發生在開門那一刻。系統設定「減少動態效果」時不播。
 - 手機版面分直向（`TALL`）與橫向（`LOW`），兩者合稱 `FAN`，共用 `82-touch.js` 的搖桿、開火鍵與武器轉輪 `wheel`（`hud.fan()` 只畫滑軌）。直向時星球往上讓 `ui.lift` 像素，做法是 `camera.setViewOffset`，所以畫面中央要用 `mid()`、準心要用 `aimAt()`，不要自己寫 `innerHeight/2`。瀏覽器在多指時不送 `click`，由 `taps` 補送，所以按鈕照常寫 `onclick` 就好；遊戲中的介面一律 `touch-action:none`，可捲動的列才放行 `pan-x`。安全區用 CSS 變數 `--sl --sr --st --sb`，JS 用 `ui.safe()`。

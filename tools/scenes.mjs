@@ -3,7 +3,7 @@ export const PLANETS = [['p0', '類地行星', 1], ['p1', '熔岩星', 0], ['p2'
 export const STARS = [['sun', '翻騰的太陽', [[9, .25], [5, .1], [2.6, .5], [1.45, .1]]], ['pulsar', '脈衝星', [[90, .3], [45, .2], [20, .5], [8, .1]]], ['hole', '黑洞', [[60, -.3], [34, -.33], [24, .1], [16, -.36]]],
   ['binary', '雙星', [[3.4, .5], [2.6, .25], [1.7, .4], [1.1, .2]]], ['giant', '紅巨星', [[8, .25], [3.4, .1], [2.2, .4], [1.4, .1]]], ['dwarf', '白矮星', [[2200, .3], [1100, .35], [100, .35], [9, .2]]], ['magnetar', '磁星', [[80, .3, 1.6], [28, .25, 7], [26, .2, .16], [8, .2, 4]]],
   ['belt', '小行星帶', [[.72, 5], [1, 0], [1.02, .1], [.99, .2]]]]; // 前兩個數字是距離（恆星半徑的倍數）與高度；磁星第三個是週期裡的秒數；小行星帶是（帶子半徑的倍數，厚度的倍數）
-export const CRAFT = [['ship', '星艦'], ['mech', '機甲'], ['foe', '敵方小隊']];
+export const CRAFT = [['ship', '星艦'], ['mech', '機甲'], ['foe', '敵方小隊'], ['swarm', '蜂群機', { jet: 1, swarm: 6 }, '整群一起掠過，用範圍武器或旋管機砲最快'], ['boat', '飛彈艇', { boat: 2, jet: 2 }, '停在後面放追蹤飛彈；飛彈可以打掉，也可以側閃'], ['aegis', '護盾艦', { aegis: 1, jet: 4 }, '替同伴擋傷害，先打它，或用穿甲棒、光刃']]; // 第三欄是直接叫出來的編隊，第四欄是展示間的說明
 export const VIEW = {
   // 換到第 i 顆行星；far 為真時 i 是型態，到最近有這一型的恆星系
   planet: ([i, far]) => { const W = WORLDKILN, u = W.univ; if (far) { const s = W.stars.near(u.gal, 400).map(x => x.s).find(s => !W.info(s).kind && W.systemOf(s).some(p => p.type === i)); u.dropFocus(); u.enter(s); i = u.planets.findIndex(p => p.type === i); } const q = u.planets[i]; if (u.focus !== q) { u.dropFocus(); u.finish(q); u.setFocus(q); } if (W.rig.mode !== 'orbit') { W.rig.pos.copy(q.pos).addScaledVector(q.pos.clone().normalize(), -q.R * 3.4); u.dock(true); for (let k = 0; k < 240 && W.rig.mode !== 'orbit'; k++) W.advance(1 / 60); } W.rig.pos.copy(q.pos); },
