@@ -146,7 +146,7 @@ body.title .hud,body.title #guide,body.menu .hud,body.menu #guide,body.menu #tit
 #slab{position:absolute;inset:0;display:grid;grid-template-columns:216px minmax(0,1fr) calc(2.480*var(--wr) + 40px)}#wall{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #sheet[open] #slab{animation:slab .26s cubic-bezier(.2,.8,.2,1)}@keyframes slab{from{opacity:0;transform:scale(1.05)}}
 #dial{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
-#side{position:relative;padding:calc(var(--wy) + var(--wo) + 14px) 30px 0 46px}#side b{font:34px/1.15 var(--head);display:block}#side p{font-size:16px;line-height:1.65;margin-top:8px;max-width:24em}#side small{display:block;font-size:15px;color:var(--dim);margin-top:6px}
+#side{position:relative;padding:calc(var(--wy) + var(--wo) + 24px) 30px 0 46px}#side b{font:34px/1.15 var(--head);display:block}#side p{font-size:16px;line-height:1.65;margin-top:8px;max-width:24em}#side small{display:block;font-size:15px;color:var(--dim);margin-top:6px}
 #sheet header{position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:34px 0 28px 34px}
 #tabs{display:flex;flex-direction:column;align-items:flex-start}#tabs button{font:24px/1 var(--head);height:52px;color:rgba(241,245,244,.78);text-shadow:0 1px 3px rgba(0,0,0,.7);transition:font-size .15s}#tabs button:hover{color:#fff}#tabs [aria-selected=true]{font-size:52px;height:76px;color:var(--bone)}
 #sx{align-self:flex-start;height:44px}#sx:hover{color:var(--fire)}
@@ -6694,10 +6694,10 @@ const guide={i:-1,
 const bay={id:'',o:null,k:0,a:0,spin:0,
  // 武器縮圖：第一次用到時才算，之後共用
  img:new Map(),thumb(id){let s=this.img.get(id);if(!s)this.img.set(id,s=armory.thumb(id,128,renderer).toDataURL());return s},
- pick(id){if(id===this.id)return;this.id=id;if(this.o)scene.remove(this.o);this.o=armory.get(id);scene.add(this.o);this.spin=1},
+ pick(id){if(id===this.id)return;this.id=id;if(this.o)scene.remove(this.o);this.o=armory.get(id);scene.add(this.o);this.spin=1;this.a=0},
  update(cam,rd){const want=ui.on&&ui.tab==='arms'&&ui.wr>0;this.k+=((want?1:0)-this.k)*(CALM?1:1-Math.exp(-rd*9));if(this.k<.01){this.k=0;if(this.o){scene.remove(this.o);this.o=null;this.id=''}ship.g.visible=true;return}
   if(want)this.pick(WEAPONS[ui.look].id);if(!this.o)return;const k=this.k;ship.g.visible=k<.4;cam.rotateX((univ.focus?.36:0)*k);cam.updateMatrixWorld();this.a+=rd*(CALM?0:.32);this.spin*=Math.exp(-rd*5);
-  const alt=univ.focus?Math.max(.12,cam.position.length()-1.02):3,d=Math.min(1,alt*.45),T=Math.tan(cam.fov*PI/360)*Math.min(1,cam.aspect),s=.72*T*d*sstep(.1,1,k)*(1-.35*this.spin);
+  const alt=univ.focus?Math.max(.22,cam.position.length()-1.02):3,d=Math.min(1,alt*.45),T=Math.tan(cam.fov*PI/360)*Math.min(1,cam.aspect),s=.72*T*d*sstep(.1,1,k)*(1-.35*this.spin);
   this.o.position.copy(cam.position).add(new V3(0,.05*T*d,-d).applyQuaternion(cam.quaternion));this.o.quaternion.copy(cam.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.30,this.a+this.spin*2.2-.5,.12,'XYZ')));this.o.scale.setScalar(s);this.o.updateMatrixWorld(true);armory.tick(clock)}
 };
 
