@@ -1,51 +1,337 @@
 /* ───────────── 輸入 ───────────── */
-const input={x:0,y:0,nx:0,ny:0,sx:0,sy:0,lx:0,ly:0,down:false,look:false,still:false,over:false,touch:false,cd:0,fingers:new Set(),multi:false,pend:0,keys:{}};
+const input = {
+  x: 0,
+  y: 0,
+  nx: 0,
+  ny: 0,
+  sx: 0,
+  sy: 0,
+  lx: 0,
+  ly: 0,
+  down: false,
+  look: false,
+  still: false,
+  over: false,
+  touch: false,
+  cd: 0,
+  fingers: new Set(),
+  multi: false,
+  pend: 0,
+  keys: {},
+};
 // 連按、輕點、甩動都用 e.timeStamp 計時：畫面卡一下時，事件會晚點才輪到處理，用當下時間會把按鍵間隔算長
-const TAP=280,_tap={k:'',t:0};
-const _ray={o:new V3(),d:new V3()};
-function ray(x,y){const r=canvas.getBoundingClientRect();_ray.o.copy(camera.position);_ray.d.set((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2,.5).unproject(camera).sub(camera.position).normalize();return _ray}
-function pick(x,y){if(!univ.focus)return null;const{o,d}=ray(x,y),b=o.dot(d),c=o.lengthSq()-1,D=b*b-c;if(b>=0)return null;if(D<0){const q=o.clone().addScaledVector(d,-b);return q.length()<1.05?q.normalize():null}return o.clone().addScaledVector(d,-b-Math.sqrt(D)).normalize()}
+const TAP = 280,
+  _tap = { k: '', t: 0 };
+const _ray = { o: new V3(), d: new V3() };
+function ray(x, y) {
+  const r = canvas.getBoundingClientRect();
+  _ray.o.copy(camera.position);
+  _ray.d
+    .set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2, 0.5)
+    .unproject(camera)
+    .sub(camera.position)
+    .normalize();
+  return _ray;
+}
+function pick(x, y) {
+  if (!univ.focus) return null;
+  const { o, d } = ray(x, y),
+    b = o.dot(d),
+    c = o.lengthSq() - 1,
+    D = b * b - c;
+  if (b >= 0) return null;
+  if (D < 0) {
+    const q = o.clone().addScaledVector(d, -b);
+    return q.length() < 1.05 ? q.normalize() : null;
+  }
+  return o
+    .clone()
+    .addScaledVector(d, -b - Math.sqrt(D))
+    .normalize();
+}
 /* 飛行時的瞄準：低空平飛，畫面中央多半在地平線上方，直射什麼都打不到。
    所以準心落在地平線上方一小段時，改打正前方的地面；越靠近地平線打得越遠。手指比滑鼠不準，容許範圍比較大。 */
-function ground(o,d){const r=o.length(),u=o.clone().divideScalar(r),s=d.dot(u),t=d.clone().addScaledVector(u,-s),l=t.length(),lim=input.touch?.46:.2;if(r<=1||r>1.9||l<.05)return null;const H=Math.acos(1/r),e=Math.asin(clamp(s,-1,1))+H;if(e>lim)return null;const a=H*lerp(.9,.55,clamp(e/lim,0,1));return u.multiplyScalar(Math.cos(a)).addScaledVector(t.divideScalar(l),Math.sin(a)).normalize()}
-function hitAt(x,y){const h=pick(x,y);if(h||rig.mode!=='flight'||!univ.focus)return h;const{o,d}=ray(x,y);return ground(o,d)}
-function setPos(e){input.x=e.clientX;input.y=e.clientY;input.nx=e.clientX/innerWidth*2-1;input.ny=1-e.clientY/innerHeight*2}
+function ground(o, d) {
+  const r = o.length(),
+    u = o.clone().divideScalar(r),
+    s = d.dot(u),
+    t = d.clone().addScaledVector(u, -s),
+    l = t.length(),
+    lim = input.touch ? 0.46 : 0.2;
+  if (r <= 1 || r > 1.9 || l < 0.05) return null;
+  const H = Math.acos(1 / r),
+    e = Math.asin(clamp(s, -1, 1)) + H;
+  if (e > lim) return null;
+  const a = H * lerp(0.9, 0.55, clamp(e / lim, 0, 1));
+  return u.multiplyScalar(Math.cos(a)).addScaledVector(t.divideScalar(l), Math.sin(a)).normalize();
+}
+function hitAt(x, y) {
+  const h = pick(x, y);
+  if (h || rig.mode !== 'flight' || !univ.focus) return h;
+  const { o, d } = ray(x, y);
+  return ground(o, d);
+}
+function setPos(e) {
+  input.x = e.clientX;
+  input.y = e.clientY;
+  input.nx = (e.clientX / innerWidth) * 2 - 1;
+  input.ny = 1 - (e.clientY / innerHeight) * 2;
+}
 // 自由飛行的轉向：右鍵拖曳、雙指拖曳、單指拖曳。和環繞星球時一樣，景物跟著手走：往右拖，景物往右、機頭往左
-function steer(e,k=1){if(rig.mode!=='flight')return;input.sx=clamp(input.sx+(e.clientX-input.lx)*.02*k,-3,3);input.sy=clamp(input.sy+(e.clientY-input.ly)*.02*k,-3,3)}
+function steer(e, k = 1) {
+  if (rig.mode !== 'flight') return;
+  input.sx = clamp(input.sx + (e.clientX - input.lx) * 0.02 * k, -3, 3);
+  input.sy = clamp(input.sy + (e.clientY - input.ly) * 0.02 * k, -3, 3);
+}
 // 準心在哪裡：觸控時是星球中央（直向手機的星球比螢幕中央高 ui.lift），滑鼠時是游標
-const mid=()=>[innerWidth/2,innerHeight/2-ui.lift],aimAt=()=>input.touch&&(!input.down||input.aim)?mid():[input.x,input.y];
+const mid = () => [innerWidth / 2, innerHeight / 2 - ui.lift],
+  aimAt = () => (input.touch && (!input.down || input.aim) ? mid() : [input.x, input.y]);
 // 手機震動：動態效果關掉時不震
-const buzz=p=>{if(!CALM&&TUNE.shake>0&&navigator.userActivation?.hasBeenActive)navigator.vibrate?.(p)};
-function press(){input.down=true;input.cd=0;hud.quiet()}
-canvas.addEventListener('pointerdown',e=>{sfx.unlock();setPos(e);input.lx=e.clientX;input.ly=e.clientY;
- if(e.pointerType==='touch'){input.touch=true;if(!input.fingers.size&&stick.grab(e))return;input.fingers.add(e.pointerId);if(input.fingers.size>1){input.multi=true;input.lead=e.pointerId;if(!input.aim)input.down=false;clearTimeout(input.pend);input.pend=0;return}
-  if(rig.mode==='flight'){input.drag=0;input.at=e.timeStamp;return} // 飛行中單指拖曳是轉向，點一下才開火
-  if(!input.multi)input.pend=setTimeout(()=>{input.pend=0;press()},85)}
- else if(e.button===0){input.touch=false;press()}else if(e.button===2)input.look=true});
-canvas.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&!input.multi&&rig.mode==='flight'){if(!input.fingers.has(e.pointerId))return;input.drag+=Math.abs(e.clientX-input.lx)+Math.abs(e.clientY-input.ly);if(input.drag>10)steer(e);input.lx=e.clientX;input.ly=e.clientY;return}
- if(e.pointerType==='touch'&&input.multi){if(e.pointerId===input.lead){if(input.re)input.re=false;else steer(e);input.lx=e.clientX;input.ly=e.clientY}return}
- if(!input.look)input.still=false;if(input.look||(e.pointerType==='touch'&&!univ.focus))steer(e);input.lx=e.clientX;input.ly=e.clientY;const c=e.getCoalescedEvents?.();setPos(c?.length?c[c.length-1]:e);input.over=e.pointerType!=='touch'});
-const release=e=>{if(e.pointerType==='touch'){if(!input.fingers.has(e.pointerId))return;input.fingers.delete(e.pointerId);if(input.multi&&input.fingers.size===1&&input.lead===e.pointerId){input.lead=[...input.fingers][0];input.re=true} // 雙指放開一指：剩下那指接手轉向
-  if(input.pend){clearTimeout(input.pend);input.pend=0;if(e.type==='pointerup'&&!input.multi){press();fire();input.down=false}}
-  else if(rig.mode==='flight'&&!input.multi&&e.type==='pointerup'&&input.drag<=10&&e.timeStamp-input.at<350&&!input.aim){press();fire();setTimeout(()=>{if(!input.aim)input.down=false},game.weapon?0:280);return}
-  if(!input.fingers.size)input.multi=false;if(!input.aim)input.down=false}else{if(e.type!=='pointerup'||e.button===0)input.down=false;if(e.type!=='pointerup'||e.button===2){if(input.look)input.still=true;input.look=false}}}; // still：拖完放開後，滑鼠再動之前不要跟著游標轉，否則機頭會被拉回去
-addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',()=>{input.down=input.look=input.wb=false;input.keys={}});
-canvas.addEventListener('pointerleave',()=>input.over=false);canvas.addEventListener('contextmenu',e=>e.preventDefault());
-canvas.addEventListener('wheel',e=>{if(rig.mode==='flight'){e.preventDefault();rig.hold=clamp(Math.round(rig.hold*10-Math.sign(e.deltaY))/10,0,1);flight.rest=!rig.hold;hud.nav(true)}},{passive:false});
-function fire(){if(blade.act||rig.mode==='warp'||ship.stun>0)return;if(game.mode==='void'&&game.weapon&&rig.mode==='flight'){hud.tip('附近沒有星球，這裡只有光束打得到東西');return}if(game.mode!=='play'||!game.weapon)return;const f=foes.find(input.x,input.y),h=f?f.w:hitAt(input.x,input.y);if(h){const n=toLocal(h);if(f)n.foe=f;store.shot(WEAPONS[game.weapon].id);WEAPONS[game.weapon].fire(n)}}
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();delete input.keys[k];if(k==='w')input.wb=false});
-addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(ui.on){if(k==='b'&&!e.repeat)ui.close();return}if(ui.title)return;if(map.on){if(k==='escape'||k==='g')map.open(false);else if(k==='j')hud.jump();return}
- input.keys[k]=true;if(k.startsWith('arrow'))e.preventDefault();if(e.repeat)return;sfx.unlock();
- if(k==='a'||k==='d'){const n=e.timeStamp;if(_tap.k===k&&n-_tap.t<TAP){flight.dodge(k==='d'?1:-1);_tap.k=''}else{_tap.k=k;_tap.t=n}}else if(k==='w'&&rig.mode==='flight'){const n=e.timeStamp;if(_tap.k===k&&n-_tap.t<TAP){input.wb=true;flight.go();_tap.k=''}else{_tap.k=k;_tap.t=n}}else if(k==='shift')flight.go();
- const slot=k.length===1?hud.keys.indexOf(k):-1;if(slot>=0){if(slot<hud.slots.length)hud.arm(hud.slots[slot])}else if(k==='r')rebuild();else if(k==='m')hud.mute();else if(k==='j')hud.jump();else if(k==='f')univ.toggle();else if(k==='g')map.open(true);else if(k===' '){e.preventDefault();hud.time(game.time?0:hud.lastT||1)}else if(k==='p')tuner.open();else if(k==='v')ship.morph();else if(k==='c')cockpit.toggle();else if(k==='x')blade.go();else if(k==='b')ui.open('arms');else if(k==='escape'){e.preventDefault();ui.open('codex')}else if(k==='h')document.body.classList.toggle('bare')});
+const buzz = p => {
+  if (!CALM && TUNE.shake > 0 && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(p);
+};
+function press() {
+  input.down = true;
+  input.cd = 0;
+  hud.quiet();
+}
+canvas.addEventListener('pointerdown', e => {
+  sfx.unlock();
+  setPos(e);
+  input.lx = e.clientX;
+  input.ly = e.clientY;
+  if (e.pointerType === 'touch') {
+    input.touch = true;
+    if (!input.fingers.size && stick.grab(e)) return;
+    input.fingers.add(e.pointerId);
+    if (input.fingers.size > 1) {
+      input.multi = true;
+      input.lead = e.pointerId;
+      if (!input.aim) input.down = false;
+      clearTimeout(input.pend);
+      input.pend = 0;
+      return;
+    }
+    if (rig.mode === 'flight') {
+      input.drag = 0;
+      input.at = e.timeStamp;
+      return;
+    } // 飛行中單指拖曳是轉向，點一下才開火
+    if (!input.multi)
+      input.pend = setTimeout(() => {
+        input.pend = 0;
+        press();
+      }, 85);
+  } else if (e.button === 0) {
+    input.touch = false;
+    press();
+  } else if (e.button === 2) input.look = true;
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch' && !input.multi && rig.mode === 'flight') {
+    if (!input.fingers.has(e.pointerId)) return;
+    input.drag += Math.abs(e.clientX - input.lx) + Math.abs(e.clientY - input.ly);
+    if (input.drag > 10) steer(e);
+    input.lx = e.clientX;
+    input.ly = e.clientY;
+    return;
+  }
+  if (e.pointerType === 'touch' && input.multi) {
+    if (e.pointerId === input.lead) {
+      if (input.re) input.re = false;
+      else steer(e);
+      input.lx = e.clientX;
+      input.ly = e.clientY;
+    }
+    return;
+  }
+  if (!input.look) input.still = false;
+  if (input.look || (e.pointerType === 'touch' && !univ.focus)) steer(e);
+  input.lx = e.clientX;
+  input.ly = e.clientY;
+  const c = e.getCoalescedEvents?.();
+  setPos(c?.length ? c[c.length - 1] : e);
+  input.over = e.pointerType !== 'touch';
+});
+const release = e => {
+  if (e.pointerType === 'touch') {
+    if (!input.fingers.has(e.pointerId)) return;
+    input.fingers.delete(e.pointerId);
+    if (input.multi && input.fingers.size === 1 && input.lead === e.pointerId) {
+      input.lead = [...input.fingers][0];
+      input.re = true;
+    } // 雙指放開一指：剩下那指接手轉向
+    if (input.pend) {
+      clearTimeout(input.pend);
+      input.pend = 0;
+      if (e.type === 'pointerup' && !input.multi) {
+        press();
+        fire();
+        input.down = false;
+      }
+    } else if (
+      rig.mode === 'flight' &&
+      !input.multi &&
+      e.type === 'pointerup' &&
+      input.drag <= 10 &&
+      e.timeStamp - input.at < 350 &&
+      !input.aim
+    ) {
+      press();
+      fire();
+      setTimeout(
+        () => {
+          if (!input.aim) input.down = false;
+        },
+        game.weapon ? 0 : 280,
+      );
+      return;
+    }
+    if (!input.fingers.size) input.multi = false;
+    if (!input.aim) input.down = false;
+  } else {
+    if (e.type !== 'pointerup' || e.button === 0) input.down = false;
+    if (e.type !== 'pointerup' || e.button === 2) {
+      if (input.look) input.still = true;
+      input.look = false;
+    }
+  }
+}; // still：拖完放開後，滑鼠再動之前不要跟著游標轉，否則機頭會被拉回去
+addEventListener('pointerup', release);
+addEventListener('pointercancel', release);
+addEventListener('blur', () => {
+  input.down = input.look = input.wb = false;
+  input.keys = {};
+});
+canvas.addEventListener('pointerleave', () => (input.over = false));
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener(
+  'wheel',
+  e => {
+    if (rig.mode === 'flight') {
+      e.preventDefault();
+      rig.hold = clamp(Math.round(rig.hold * 10 - Math.sign(e.deltaY)) / 10, 0, 1);
+      flight.rest = !rig.hold;
+      hud.nav(true);
+    }
+  },
+  { passive: false },
+);
+function fire() {
+  if (blade.act || rig.mode === 'warp' || ship.stun > 0) return;
+  if (game.mode === 'void' && game.weapon && rig.mode === 'flight') {
+    hud.tip('附近沒有星球，這裡只有光束打得到東西');
+    return;
+  }
+  if (game.mode !== 'play' || !game.weapon) return;
+  const f = foes.find(input.x, input.y),
+    h = f ? f.w : hitAt(input.x, input.y);
+  if (h) {
+    const n = toLocal(h);
+    if (f) n.foe = f;
+    store.shot(WEAPONS[game.weapon].id);
+    WEAPONS[game.weapon].fire(n);
+  }
+}
+addEventListener('keyup', e => {
+  const k = e.key.toLowerCase();
+  delete input.keys[k];
+  if (k === 'w') input.wb = false;
+});
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (ui.on) {
+    if (k === 'b' && !e.repeat) ui.close();
+    return;
+  }
+  if (ui.title) return;
+  if (map.on) {
+    if (k === 'escape' || k === 'g') map.open(false);
+    else if (k === 'j') hud.jump();
+    return;
+  }
+  input.keys[k] = true;
+  if (k.startsWith('arrow')) e.preventDefault();
+  if (e.repeat) return;
+  sfx.unlock();
+  if (k === 'a' || k === 'd') {
+    const n = e.timeStamp;
+    if (_tap.k === k && n - _tap.t < TAP) {
+      flight.dodge(k === 'd' ? 1 : -1);
+      _tap.k = '';
+    } else {
+      _tap.k = k;
+      _tap.t = n;
+    }
+  } else if (k === 'w' && rig.mode === 'flight') {
+    const n = e.timeStamp;
+    if (_tap.k === k && n - _tap.t < TAP) {
+      input.wb = true;
+      flight.go();
+      _tap.k = '';
+    } else {
+      _tap.k = k;
+      _tap.t = n;
+    }
+  } else if (k === 'shift') flight.go();
+  const slot = k.length === 1 ? hud.keys.indexOf(k) : -1;
+  if (slot >= 0) {
+    if (slot < hud.slots.length) hud.arm(hud.slots[slot]);
+  } else if (k === 'r') rebuild();
+  else if (k === 'm') hud.mute();
+  else if (k === 'j') hud.jump();
+  else if (k === 'f') univ.toggle();
+  else if (k === 'g') map.open(true);
+  else if (k === ' ') {
+    e.preventDefault();
+    hud.time(game.time ? 0 : hud.lastT || 1);
+  } else if (k === 'p') tuner.open();
+  else if (k === 'v') ship.morph();
+  else if (k === 'c') cockpit.toggle();
+  else if (k === 'x') blade.go();
+  else if (k === 'b') ui.open('arms');
+  else if (k === 'escape') {
+    e.preventDefault();
+    ui.open('codex');
+  } else if (k === 'h') document.body.classList.toggle('bare');
+});
 
 /* 準星 */
-const reticle=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,uniforms:{uTime:U.uTime,uA:{value:0}},vertexShader:`varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 q;uniform float uA,uTime;void main(){float r=length(q),a=atan(q.y,q.x)+uTime*.5,w=fwidth(r);float c=smoothstep(w*1.6,0.,abs(r-.86))*step(.3,abs(sin(a*1.5)));c+=smoothstep(w*2.2,0.,abs(r-.02))*.9;gl_FragColor=vec4(.75,1.,.9,c*uA*.85);}`}));
-reticle.renderOrder=8;scene.add(reticle);
-
+const reticle = new THREE.Mesh(
+  new THREE.PlaneGeometry(2, 2),
+  new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    uniforms: { uTime: U.uTime, uA: { value: 0 } },
+    vertexShader: `varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 q;uniform float uA,uTime;void main(){float r=length(q),a=atan(q.y,q.x)+uTime*.5,w=fwidth(r);float c=smoothstep(w*1.6,0.,abs(r-.86))*step(.3,abs(sin(a*1.5)));c+=smoothstep(w*2.2,0.,abs(r-.02))*.9;gl_FragColor=vec4(.75,1.,.9,c*uA*.85);}`,
+  }),
+);
+reticle.renderOrder = 8;
+scene.add(reticle);
 
 /* 飛行準心：畫在螢幕上，不貼在地面，低空掃射時才看得清楚。觸控時固定在畫面中央，滑鼠時跟著游標 */
-const aim={e:$('#sight'),on:null,hot:null,k:0,
- tick(rd,fly,h){const on=fly&&(input.touch||input.over)&&!ui.on&&!ui.title;if(on!==this.on){this.on=on;this.e.style.display=on?'':'none'}if(!on)return;const[x,y]=input.touch?mid():[input.x,input.y];this.k+=((input.down?1:0)-this.k)*(1-Math.exp(-rd*18));
-  this.e.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(1+this.k*.22).toFixed(3)})`;const hot=!!h;if(hot!==this.hot){this.hot=hot;this.e.classList.toggle('hot',hot)}}};
+const aim = {
+  e: $('#sight'),
+  on: null,
+  hot: null,
+  k: 0,
+  tick(rd, fly, h) {
+    const on = fly && (input.touch || input.over) && !ui.on && !ui.title;
+    if (on !== this.on) {
+      this.on = on;
+      this.e.style.display = on ? '' : 'none';
+    }
+    if (!on) return;
+    const [x, y] = input.touch ? mid() : [input.x, input.y];
+    this.k += ((input.down ? 1 : 0) - this.k) * (1 - Math.exp(-rd * 18));
+    this.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(1 + this.k * 0.22).toFixed(3)})`;
+    const hot = !!h;
+    if (hot !== this.hot) {
+      this.hot = hot;
+      this.e.classList.toggle('hot', hot);
+    }
+  },
+};

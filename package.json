@@ -17,9 +17,10 @@
     "test:smoke": "node tests/verify.mjs core render",
     "gallery": "node tools/gallery.mjs",
     "shots": "node tools/shots.mjs",
+    "format": "prettier --write \"src/js/*.js\"",
     "cost": "node tools/cost.mjs",
     "setup:test": "playwright install chromium"
   },
   "dependencies": { "esbuild": "0.28.2" },
-  "devDependencies": { "playwright": "1.63.0", "three": "0.188.0" }
+  "devDependencies": { "playwright": "1.63.0", "prettier": "3.10.3", "three": "0.188.0" }
 }
