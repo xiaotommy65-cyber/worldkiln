@@ -107,7 +107,7 @@ const PARTS = {
     await p.keyboard.press('r'); await adv(1.6); s = await snap(); ok(s.mode === 'play' && s.integrity === 100 && s.alive === s.total && s.stamps === 0, 'R 重建後完整復原');
     for (const k of ['2', '3', '5']) await fire(k, 520, 280), await adv(1); await p.keyboard.press('1'); await p.mouse.down(); await adv(.1); await p.mouse.up(); await adv(5);
     const snd = await ev(() => ({ src: WORLDKILN.sfx.source, log: WORLDKILN.sfx.log, pk: Object.fromEntries(Object.entries(WORLDKILN.sfx.buffers).map(([k, b]) => { const d = b.getChannelData(0); let s = 0; for (const x of d) s += x * x; return [k, +Math.sqrt(s / d.length).toFixed(3)]; })) })), j = snd.log.map(l => l.jitter);
-    ok(Object.values(snd.src).length === 23 && Object.values(snd.src).every(v => v === 'synth'), '缺檔時 23 種音效全部降級為合成'); ok(new Set(snd.log.map(l => l.name)).size >= 8, "轟炸與崩解的 8 種音效都有實際觸發");
+    ok(Object.values(snd.src).length === 28 && Object.values(snd.src).every(v => v === 'synth'), '缺檔時 28 種音效全部降級為合成'); ok(new Set(snd.log.map(l => l.name)).size >= 8, "轟炸與崩解的 8 種音效都有實際觸發");
     ok(min(j) >= .92 && max(j) <= 1.08 && new Set(j).size === j.length && max(j) - min(j) > .08, '每次播放音高隨機且落在 ±8%', `${j.length} 次，${min(j).toFixed(3)}–${max(j).toFixed(3)}`); ok(Object.values(snd.pk).every(v => v > .01), '合成波形皆非靜音', JSON.stringify(snd.pk)); await g.close('崩解段');
   },
 

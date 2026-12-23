@@ -18,6 +18,8 @@ const fort = new (class {
     this.wait = 0;
     this.slow = 0;
     this.s = null; // 旗艦
+    this.far = []; // 遠處交叉飛行的聯邦機，只是背景：不會打你，也打不到
+    this.tr = []; // 它們的曳光彈
     this.q = new THREE.Quaternion();
     this.m = new THREE.Matrix4();
     this.x = new V3();
@@ -78,7 +80,7 @@ const fort = new (class {
         S.stage++;
         this.wait = 2.4;
         hud.tip(S.stage < 3 ? '第一波清空，第二波要來了' : '第二波清空，聯邦旗艦正在躍遷過來');
-        if (S.stage === 3) sfx.play('warn', { gain: 0.6, rate: 0.6 });
+        if (S.stage === 3) sfx.play('siren', { gain: 0.7, prio: true });
       }
     } else if (!this.s) this.launch();
     else if (!this.s.die && (this.more -= dt) <= 0) {
@@ -116,7 +118,7 @@ const fort = new (class {
         o.cd = rnd(0.8, 2.4);
       }
     this.launch();
-    sfx.play('warn', { gain: 0.6, rate: 0.75 });
+    sfx.play('siren', { gain: 0.6, prio: true });
     hud.tip('聯邦駐軍開戰，行星護盾擋下四分之三的傷害');
   }
   // 星球被重建：駐軍從頭來過
@@ -248,7 +250,7 @@ const fort = new (class {
     for (let k = 0; k < 14; k++) rocks.emit(w, rvec(rnd(0.3, 1.1) * foes.a), rnd(0.01, 0.03) * foes.a, 1, k < 4);
     ship.shield = Math.min(1, ship.shield + 0.3);
     fx.punch(0.8, 0.1, 0.16, [1, 0.75, 0.5]);
-    sfx.play('missile', { gain: 1.1, rate: 0.6, prio: true });
+    sfx.play('burst', { gain: 1, prio: true });
     buzz([20, 20, 60]);
     if (o.kind === 'core') {
       for (const k in s.part) foes.list.splice(foes.list.indexOf(s.part[k]), 1);
@@ -269,10 +271,79 @@ const fort = new (class {
       this.s = null;
     }
     if (this.mesh) this.mesh.visible = this.ray.visible = false;
+    this.tr.length = 0;
     if (this.slow) game.slow = 1;
     this.slow = 0;
   }
+  /* 遠處的混戰：幾架敵機來回穿梭，互相射出一串串曳光彈，末端炸成小小的防空煙團。全都不會碰到玩家 */
+  scene(dt) {
+    const F = foes,
+      want = this.on && this.st.stage > 0 && F.allow() ? [2, 4, 6][tier()] : 0,
+      L = this.far;
+    while (L.length < want)
+      L.push({
+        kind: 'swarm',
+        t: rnd(0, 99),
+        s: rnd(0.75, 1.25) * (L.length % 2 ? 1 : -1),
+        p: new V3(),
+        w: new V3(),
+        fw: new V3(0, 0, 1),
+        v: new V3(),
+        n: 0,
+        cd: rnd(0.5, 3),
+        st: 'far',
+        arm: 0,
+        ld: 0,
+        hit: 0,
+        chg: 0,
+        ice: 0,
+        stag: 0,
+        hp: 1,
+        max: 1,
+      });
+    if (L.length > want) L.length = want;
+    if (dt <= 0) return;
+    const W = F.hw,
+      Z = F.dz,
+      A = F.a;
+    L.forEach((o, i) => {
+      const f = (o.t += dt * 0.5 * o.s) + i * 1.3,
+        l = this.x.copy(o.p);
+      o.p.set(
+        Math.sin(f) * W * 2.1,
+        0.55 + 0.5 * Math.sin(f * 1.7 + i) + i * 0.08,
+        -Z * 1.7 - 0.5 * Math.cos(f * 0.8 + i),
+      );
+      const d = this.y.subVectors(o.p, l);
+      if (d.lengthSq() > 0 && d.lengthSq() < 1) o.fw.lerp(d.normalize(), 1 - Math.exp(-dt * 6)).normalize();
+      o.ld = -0.7 * Math.sin(f) * Math.sign(o.s);
+      F.out(o.p, o.w);
+      const w = this.y
+        .copy(o.fw)
+        .multiplyScalar(-0.05 * A)
+        .applyQuaternion(F.q)
+        .add(o.w);
+      if (Math.random() < dt * 40) parts.emit(K.MOTE, w.x, w.y, w.z, 0, 0, 0, rnd(0.2, 0.4), 0.011 * A, 1.5, 0.5, 0.14);
+      if ((o.cd -= dt) > 0 || this.tr.length > 44) return;
+      // 一次六發，排成一條線
+      if (!o.n) o.to = new V3(rnd(-1, 1) * W * 1.7, rnd(0.2, 1.3), -Z * rnd(1.5, 1.9));
+      const v = o.to.clone().sub(o.p).normalize().multiplyScalar(3.2);
+      this.tr.push({ p: o.p.clone(), v, t: 0, l: o.to.distanceTo(o.p) / 3.2, s: 0.45, end: o.n === 5 });
+      o.cd = ++o.n > 5 ? rnd(1.6, 4) : 0.08;
+      if (o.n > 5) o.n = 0;
+    });
+    const T = this.tr;
+    for (let i = T.length - 1; i >= 0; i--) {
+      const b = T[i];
+      b.p.addScaledVector(b.v, dt);
+      if ((b.t += dt) < b.l) continue;
+      if (b.end && want) F.pop(F.out(b.p, this.y), 0.42);
+      T[i] = T[T.length - 1];
+      T.pop();
+    }
+  }
   update(dt, rd) {
+    this.scene(dt);
     if (this.slow > 0) {
       // 最後一擊的慢動作（以真實時間計）
       this.slow = Math.max(0, this.slow - rd);
@@ -414,7 +485,7 @@ const fort = new (class {
       s.shot = s.done = false;
       s.aim.copy(F.ship);
       hud.tip('旗艦主砲蓄力，打它的砲口，或在發射前閃開');
-      sfx.play('jump', { rate: 0.4, gain: 0.5 });
+      sfx.play('charge', { gain: 0.8, rate: P.eng ? 1 : 0.8, prio: true });
     }
     o.st = s.ch > 0 && !s.shot ? 'aim' : 'hold';
     o.chg = s.ch > 0 ? sstep(0, 3.3, s.ch) : 0;
@@ -485,7 +556,7 @@ const fort = new (class {
       F.pop(hull(), 1.6);
       for (let k = 0; k < 40; k++) rocks.emit(w, rvec(rnd(0.2, 1.3) * F.a), rnd(0.012, 0.045) * F.a, 1, k < 10);
       fx.punch(CALM ? 0.4 : 1.2, 0.14, 0.3, [1, 0.8, 0.55]);
-      sfx.play('missile', { gain: 1.4, rate: 0.42, prio: true });
+      sfx.play('burst', { gain: 1.4, rate: 0.62, prio: true });
       sfx.play('shield', { gain: 0.8, rate: 0.4, prio: true });
       buzz([40, 30, 120]);
       this.won();

@@ -427,6 +427,7 @@ const HULLS = {
     add(new THREE.OctahedronGeometry(0.003), 3, 0, 0.0062, -0.012);
   },
 };
+const tier = () => (GFX === QUALITY.low ? 0 : GFX === QUALITY.mid ? 1 : 2); // 省電、標準、精緻
 const foes = new (class {
   constructor() {
     this.list = [];
@@ -449,6 +450,7 @@ const foes = new (class {
     this.calm = 9;
     this.bub = 0;
     this.id = 0;
+    this.frag = 0; // 還在飛的爆炸碎片數
     this.lastC = 0.5;
     this.i = new THREE.Quaternion();
     this.x = new V3();
@@ -788,7 +790,7 @@ const foes = new (class {
         vertexShader: `varying vec3 vN,vV;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vN=normalize(mat3(instanceMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
         fragmentShader: `varying vec3 vN,vV;void main(){float f=abs(dot(normalize(vN),vV));gl_FragColor=vec4(mix(vec3(1.6,.34,.06),vec3(4.2,2.6,1.2),f*f),1.);}`,
       }),
-      40,
+      96 + 48, // 敵彈上限加上遠處的曳光彈
     );
     this.bm.count = 0;
     this.bm.frustumCulled = false;
@@ -914,8 +916,7 @@ const foes = new (class {
 
   // 一批最多幾架；同時最多幾架能對玩家出手（蜂群一整群算一架）
   cap() {
-    const i = GFX === QUALITY.low ? 0 : GFX === QUALITY.mid ? 1 : 2;
-    return (fort.on ? [8, 12, 16] : [5, 7, 9])[i];
+    return (fort.on ? [8, 12, 16] : [5, 7, 9])[tier()];
   }
   // 塗裝：0 一般守軍的氧化紅，1 聯邦駐軍的深藍灰
   livery(v) {
@@ -1128,37 +1129,94 @@ const foes = new (class {
   sparks(w, n, c = [4.6, 2.4, 0.8]) {
     const a = this.a;
     for (let i = n * TUNE.parts; i > 0; i--) {
-      const d = rvec(rnd(0.4, 2.2) * a);
-      parts.emit(K.SPARK, w.x, w.y, w.z, d.x, d.y, d.z, rnd(0.2, 0.7), rnd(0.004, 0.009) * a, ...c);
-    }
-  }
-  pop(w, s = 1) {
-    const a = this.a * s,
-      q = TUNE.parts;
-    this.sparks(w, 46 * Math.min(1.6, s));
-    for (let i = 0; i < 14 * q; i++) {
-      const d = rvec(rnd(0.1, 0.9) * a),
-        j = rvec(0.05 * a);
+      const d = rvec(rnd(0.4, 2.2) * a),
+        k = n > 8 ? rnd(0.02, n > 50 ? 0.2 : 0.1) : 0; // 一次很多顆時先散開，全疊在同一點會變成一大團白光
       parts.emit(
-        K.FIRE,
-        w.x + j.x,
-        w.y + j.y,
-        w.z + j.z,
+        K.SPARK,
+        w.x + d.x * k,
+        w.y + d.y * k,
+        w.z + d.z * k,
         d.x,
         d.y,
         d.z,
-        rnd(0.3, 0.8),
-        rnd(0.05, 0.12) * a,
-        3.2,
-        1.5,
-        0.5,
+        rnd(0.2, 0.7),
+        rnd(0.004, 0.009) * a,
+        ...c,
       );
     }
-    for (let i = 0; i < 7 * q; i++) {
-      const d = rvec(rnd(0.05, 0.4) * a);
-      parts.emit(K.SMOKE, w.x, w.y, w.z, d.x, d.y, d.z, rnd(0.7, 1.7), rnd(0.06, 0.12) * a, 0.07, 0.06, 0.055);
-    }
-    parts.emit(K.GLOW, w.x, w.y, w.z, 0, 0, 0, 0.18, 0.36 * a, 2, 1, 0.4);
+  }
+  /* 爆炸分四段：閃光與火花 → 沿一個方向撕開的火球 → 拖著火尾的碎片 → 翻滾之後留下的煙。
+     亮的部分都很短、很小，低空時才不會把畫面蓋白 */
+  pop(w, s = 1) {
+    const a = this.a * s,
+      q = TUNE.parts,
+      at = w.clone(),
+      ax = rvec(1).normalize();
+    const puff = (k, n, sp, r, lo, hi, c) => {
+      for (let i = n * q; i > 0; i--) {
+        const d = rvec(rnd(0.1, 0.8) * sp * a).addScaledVector(ax, rnd(-0.9, 0.9) * sp * a),
+          j = rvec(0.7 * r * a);
+        parts.emit(k, at.x + j.x, at.y + j.y, at.z + j.z, d.x, d.y, d.z, rnd(lo, hi), rnd(0.6, 1.2) * r * a, ...c);
+      }
+    };
+    this.sparks(at, 44 * Math.min(1.25, s), s > 1.2 ? [3, 1.5, 0.5] : undefined);
+    parts.emit(K.GLOW, at.x, at.y, at.z, 0, 0, 0, 0.1, 0.3 * this.a * Math.min(1, s), 2, 1.1, 0.5);
+    puff(K.FIRE, 12, 1, 0.09, 0.22, 0.55, [2.2, 1.2, 0.5]);
+    puff(K.SMOKE, 3, 0.5, 0.09, 0.7, 1.5, [0.07, 0.06, 0.055]);
+    if (s < 0.5) return;
+    // 碎片：越大的爆炸越多條，遠近都看得出「炸開」的方向
+    const F = [];
+    for (let i = Math.min(8, (s * 4 * q) | 0); i > 0 && this.frag < 40; i--, this.frag++)
+      F.push({
+        p: at.clone(),
+        v: rvec(rnd(0.5, 1.5) * a).addScaledVector(ax, rnd(-0.8, 0.8) * a),
+        l: rnd(0.45, 1.1),
+        d: 0,
+      });
+    let t = 0,
+      k = 0;
+    entities.push(dt => {
+      t += dt;
+      if (k < 1 && t > 0.08) {
+        k = 1;
+        puff(K.FIRE, 8, 0.6, 0.12, 0.35, 0.8, [1.9, 0.72, 0.18]);
+      }
+      if (k < 2 && t > 0.2) {
+        k = 2;
+        puff(K.SMOKE, 6, 0.35, 0.13, 1.1, 2.4, [0.06, 0.052, 0.05]);
+      }
+      for (let i = F.length - 1; i >= 0; i--) {
+        const f = F[i],
+          h = 1 - t / f.l;
+        if (h <= 0) {
+          F.splice(i, 1);
+          this.frag--;
+          continue;
+        }
+        f.v.multiplyScalar(Math.exp(-1.6 * dt));
+        f.p.addScaledVector(f.v, dt);
+        // 依走過的距離留下火與煙，快慢都連得起來
+        for (f.d += f.v.length() * dt; f.d > 0.035 * a; f.d -= 0.035 * a) {
+          parts.emit(
+            K.FIRE,
+            f.p.x,
+            f.p.y,
+            f.p.z,
+            0,
+            0,
+            0,
+            0.26 * h + 0.08,
+            (0.012 + 0.022 * h) * a,
+            2.6,
+            0.9 + 0.5 * h,
+            0.22,
+          );
+          if (Math.random() < 0.4)
+            parts.emit(K.SMOKE, f.p.x, f.p.y, f.p.z, 0, 0, 0, rnd(0.5, 1), 0.03 * a, 0.06, 0.05, 0.05);
+        }
+      }
+      return F.length > 0 || k < 2;
+    });
   }
   kill(o) {
     const i = this.list.indexOf(o),
@@ -1189,15 +1247,10 @@ const foes = new (class {
     ship.shield = Math.min(1, ship.shield + o.D.back);
     this.calm = 9;
     const tiny = o.kind === 'swarm';
-    fx.punch(
-      big ? 0.7 : tiny ? 0.18 : 0.4,
-      big ? 0.11 : tiny ? 0 : 0.06,
-      big ? 0.16 : tiny ? 0.02 : 0.07,
-      [1, 0.75, 0.5],
-    );
-    sfx.play('missile', {
-      gain: big ? 1.1 : tiny ? 0.5 : 0.8,
-      rate: big ? 0.75 : 1.25,
+    fx.punch(big ? 0.7 : tiny ? 0.18 : 0.4, big ? 0.11 : tiny ? 0 : 0.06, big ? 0.07 : tiny ? 0 : 0.03, [1, 0.75, 0.5]);
+    sfx.play(big ? 'burst' : 'missile', {
+      gain: big ? 1 : tiny ? 0.5 : 0.8,
+      rate: big ? 1.1 : 1.25,
       pan: clamp((o.sx / innerWidth) * 2 - 1, -1, 1) * 0.7,
       prio: true,
     });
@@ -1255,7 +1308,7 @@ const foes = new (class {
     return true;
   }
   shoot(o, big) {
-    if (this.bolts.length >= 40) return;
+    if (this.bolts.length >= [40, 64, 96][tier()]) return;
     const tiny = o.kind === 'swarm',
       p = o.p.clone().addScaledVector(o.fw, big ? 0.14 : 0.08),
       v = this.ship
@@ -1751,7 +1804,7 @@ const foes = new (class {
         P = M.geometry.attributes.aP,
         Q3 = M.geometry.attributes.aQ;
       let n = 0;
-      for (const o of this.list) {
+      for (const o of fort.far.length ? [...this.list, ...fort.far] : this.list) {
         if (o.kind !== kind || n >= P.count) continue;
         const z = this.z.copy(o.fw).negate(),
           x = this.x.set(0, 1, 0).cross(z).normalize(),
@@ -1782,7 +1835,7 @@ const foes = new (class {
       }
     }
     let n = 0;
-    for (const b of this.bolts) {
+    for (const b of fort.tr.length ? [...this.bolts, ...fort.tr] : this.bolts) {
       this.out(b.p, this.x);
       this.y.copy(b.v).applyQuaternion(this.q).normalize();
       this.r.setFromUnitVectors(this.z.set(0, 0, 1), this.y);

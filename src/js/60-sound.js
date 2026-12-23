@@ -360,6 +360,47 @@ const synth = {
     });
   },
   // 護盾中彈：悶響外面裹一層玻璃般的泛音
+  // 警報：兩個音高交替，帶一點喇叭的破音
+  siren() {
+    return this.render(2.6, (c, o) => {
+      const bp = c.createBiquadFilter(),
+        v = c.createGain();
+      bp.type = 'bandpass';
+      bp.frequency.value = 900;
+      bp.Q.value = 0.8;
+      v.gain.value = 0.55;
+      bp.connect(v).connect(o);
+      const dr = this.drive(c, bp, 3);
+      for (let i = 0; i < 3; i++) {
+        this.tone(c, dr, { type: 'sawtooth', f0: 392, f1: 466, t: i * 0.8, d: 0.42, g: 0.3, a: 0.03 });
+        this.tone(c, dr, { type: 'sawtooth', f0: 311, f1: 294, t: i * 0.8 + 0.38, d: 0.42, g: 0.3, a: 0.03 });
+      }
+    });
+  },
+  // 主砲蓄力：低頻往上爬，最後 0.6 秒開始抖
+  charge() {
+    return this.render(3.5, (c, o) => {
+      this.tone(c, o, { f0: 38, f1: 150, d: 3.45, g: 0.5, a: 3 });
+      this.tone(c, this.drive(c, o, 1.5), { type: 'sawtooth', f0: 57, f1: 228, d: 3.45, g: 0.09, a: 3.2 });
+      this.hiss(c, o, { type: 'bandpass', f0: 300, f1: 5200, q: 3, d: 3.45, g: 0.22, a: 3.1 });
+      for (let i = 0; i < 9; i++) this.tone(c, o, { type: 'square', f0: 620, t: 2.75 + i * 0.075, d: 0.05, g: 0.07 });
+    });
+  },
+  // 大型機的分段爆炸：三次爆裂，一次比一次低，最後是碎片
+  burst() {
+    return this.render(2.4, (c, o) => {
+      const dr = this.drive(c, o, 2.2);
+      [
+        [0, 1700, 0.55],
+        [0.13, 1100, 0.6],
+        [0.34, 700, 0.75],
+      ].forEach(([t, f, g]) => {
+        this.hiss(c, dr, { f0: f, f1: 70, t, d: 0.7 + t, g });
+        this.tone(c, dr, { f0: 120 - t * 120, f1: 27, t, d: 0.6 + t, g: g * 0.9 });
+      });
+      this.crackle(c, o, { t: 0.3, d: 1.7, n: 34, g: 0.3 });
+    });
+  },
   shield() {
     return this.render(1.4, (c, o) => {
       const x = this.drive(c, o, 2);
@@ -613,6 +654,9 @@ class SoundManager {
     'erupt',
     'flare',
     'drone',
+    'siren',
+    'charge',
+    'burst',
   ];
   constructor(dir = './sfx/') {
     this.dir = dir;
