@@ -1051,6 +1051,7 @@ const mecha = new (class {
     // 武器架勢：沒舉槍時也看得出一點，舉槍時完全擺開
     const sw = (0.45 + 0.55 * A) * (1 - F * (0.75 - 0.4 * A)) * (1 - W.stun);
     for (const k in R.s) o[k] += R.s[k] * sw;
+    if (lance.w > 0.01) for (const k in LANCE.wind) o[k] += LANCE.wind[k] * lance.w * (fp ? 0.4 : 1);
     // 全身轉向目標：骨盆、腰、胸各分一點，頭完全看過去
     const yw = clamp(Math.atan2(-tgt.x, -tgt.z), -1.25, 1.25),
       pt = Math.asin(clamp(tgt.y, -1, 1));
@@ -1167,7 +1168,10 @@ const mecha = new (class {
     P.add(this._b.copy(wv.a).applyQuaternion(qa));
     if (fp) {
       // 第一人稱：武器固定在眼睛右下方
-      P.set(wv.a.x * 0.62 + 0.012, Math.min(-0.03, wv.a.y * 0.4 - 0.026), -0.052).applyQuaternion(qa);
+      (R.fp
+        ? P.set(...R.fp)
+        : P.set(wv.a.x * 0.62 + 0.012, Math.min(-0.03, wv.a.y * 0.4 - 0.026), -0.052)
+      ).applyQuaternion(qa);
       P.add(this._b.set(0, 0.016, -0.012).applyMatrix4(J.head.matrixWorld));
     }
     const ae = fp ? Math.max(A, 0.75) : A;
@@ -1177,7 +1181,7 @@ const mecha = new (class {
     qw.multiply(eu([r.gp - p * 0.06, r.gb + y * 0.08, r.gc - v * 0.1], T.q));
     const WM = this.F.W.compose(P, qw, T.one),
       loose = (1 - W.stun) * (1 - W.coil * 0.7) * (1 - W.warp * 0.7),
-      hl = R.L ? (1 - moves.free('L')) * loose * (cut ? 0 : 1) : 0,
+      hl = R.L ? (1 - moves.free('L')) * loose * (cut ? 0 : 1) * (1 - lance.w) : 0, // 蓄力擲槍時左手伸向目標
       hr = R.R ? (1 - moves.free('R')) * loose : 0,
       mn = R.R ? 'R' : 'L',
       hm = R.R ? hr : hl;

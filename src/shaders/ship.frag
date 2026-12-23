@@ -1,4 +1,4 @@
-precision highp float;varying float vM,vB;varying vec3 vO,vW,vS;uniform vec3 uSunW,uSunC,uFill,uFd;uniform float uCh,uTh,uTime;${NOISE}${METAL}
+precision highp float;varying float vM,vB;varying vec3 vO,vW,vS;uniform vec3 uSunW,uSunC,uFill,uFd;uniform float uCh,uTh,uTime;uniform vec2 uFk;${NOISE}${METAL}
 // 塗裝：石墨白陶瓷底、窯綠漆、石墨機件、橘色識別漆。大塊板子各有深淺，接縫是細而暗的線，邊角磨出底層金屬
 void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW))),V=-normalize(vW);if(dot(n,V)<0.)n=-n;bool mech=vB>7.5&&vB<19.5||vB>24.5;float id=floor(vM+.5);
  vec3 q=vO*(mech?vec3(26.,30.,26.):vec3(38.,38.,21.))+vB*1.7;float k=h31(floor(q)),gr=vn(vO*46.+vB*5.)*.6+vn(vO*150.)*.4,st=vn(vO*(mech?vec3(190.,26.,190.):vec3(190.,190.,22.)));
@@ -13,6 +13,6 @@ void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW))),V=-normalize(vW);if(dot(n
  float nl=max(dot(n,uSunW),0.),nv=max(dot(n,V),.02),sh=selfSh(vS,nl);vec3 h=normalize(uSunW+V),R=reflect(-V,n);float nh=max(dot(n,h),0.),a=max(ro*ro,.03),fr=F0+(1.-F0)*pow(1.-nv,5.)*(1.-ro*.6);
  vec3 dif=al*(1.-met)*(uSunC*nl*sh*2.15+uFill*(pow(max(.5+.5*dot(n,uFd),0.),2.)*1.15+.06)*ao+vec3(.062,.070,.082)*(.6+.4*ao)+vec3(.15,.155,.16)*nv*ao),tint=mix(vec3(1.),al*2.6+.25,met);
  vec3 c=dif+uSunC*min(ggx(nh,a)*fr*nl*sh*.42,7.)*tint+envLight(R,ro)*fr*tint*mix(.45,1.,ao)*(1.-ro*.35);
- if(id==2.)c=vec3(1.9,.55,.09)*(.55+.25*sin(uTime*3.+vO.z*60.)+uCh*3.2);if(id==3.)c=vec3(.7,1.5,1.7)*(.5+uTh*2.6);if(id==4.)c=mix(vec3(.02,.03,.035)+envLight(R,.05)*fr,vec3(1.7,1.15,.6),step(.35,fract(vO.x*260.)));
+ if(id==2.){float hk=abs(vB-2.)<.5?uFk.x:abs(vB-3.)<.5?uFk.y:1.;c=vec3(1.9,.55,.09)*((.55+.25*sin(uTime*3.+vO.z*60.))*(.35+.65*hk)+uCh*3.2*hk);}if(id==3.)c=vec3(.7,1.5,1.7)*(.12+uTh*(.6+uTh*2.2));if(id==4.)c=mix(vec3(.02,.03,.035)+envLight(R,.05)*fr,vec3(1.7,1.15,.6),step(.35,fract(vO.x*260.)));
  if(id==7.)c=vec3(2.9,.95,.16)*(1.+uCh);if(id>7.5)c=mix(vec3(.55,2.6,2.2),vec3(3.2,4.2,4.),pow(max(dot(n,V),0.),1.5));
  gl_FragColor=vec4(c,1.);}

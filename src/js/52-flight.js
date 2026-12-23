@@ -143,6 +143,15 @@ const flight = {
     z /= l;
     if (blade.act) blade.break();
     this.qn -= 1;
+    if (lance.on && ship.m >= 1) {
+      // 長槍蓄力中噴射：連人帶槍突刺
+      this.qw = 0.3;
+      this.scd = 0.3;
+      fx.punch(0.2, 0, 0);
+      sfx.play('boost', { gain: 0.8, rate: 0.86, prio: true });
+      this.jet(0, 0, 1);
+      return lance.rush();
+    }
     this.qw = 0.3;
     this.scd = 0.24;
     this.inv = Math.max(this.inv, 0.25);
@@ -207,18 +216,18 @@ const flight = {
       k = g.scale.x,
       o = new V3(-s * 0.05, -y * 0.08, 0.02 + f * 0.05).applyQuaternion(q).multiplyScalar(k).add(g.position),
       d = new V3(-s, -y, 0.1 + f).applyQuaternion(q);
-    for (let i = 0; i < 26; i++) {
-      const j = rvec(0.35);
+    for (let i = 0; i < 18; i++) {
+      const j = rvec(0.3);
       parts.emit(
         K.MOTE,
         o.x,
         o.y,
         o.z,
-        (d.x + j.x) * k * 1.5,
-        (d.y + j.y) * k * 1.5,
-        (d.z + j.z) * k * 1.5,
-        rnd(0.2, 0.5),
-        rnd(0.006, 0.016) * k,
+        (d.x + j.x) * k * 1.7,
+        (d.y + j.y) * k * 1.7,
+        (d.z + j.z) * k * 1.7,
+        rnd(0.1, 0.3),
+        rnd(0.003, 0.008) * k,
         1,
         1.8,
         2.1,

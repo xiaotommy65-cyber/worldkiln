@@ -988,8 +988,9 @@ function cutter(n) {
     m.quaternion.setFromRotationMatrix(bas.makeBasis(toWorld(n), toWorld(E), toWorld(X)));
     if (t < IN) {
       const x = t / IN;
-      m.position.copy(A).multiplyScalar(1 - sstep(0.15, 1, x));
-      m.scale.setScalar(lerp(0.04, 1.5, sstep(0, 0.62, x)) - 0.28 * sstep(0.6, 1, x));
+      // 先飛遠再變大，才不會貼著鏡頭掃過去
+      m.position.copy(A).multiplyScalar(1 - sstep(0.02, 0.8, x));
+      m.scale.setScalar(lerp(0.05, 1.5, Math.pow(sstep(0.05, 0.8, x), 1.6)) - 0.28 * sstep(0.72, 1, x));
       u.uA.value = sstep(0, 0.2, x) * 0.9;
       return;
     }
@@ -1230,5 +1231,15 @@ const WEAPONS = [
     ret: 0.34,
     fire: drones,
     icon: '<path d="m16 4 3 6 6 3-6 1.500-3 3.500-3-3.500L7 13l6-3zM7 19l1.800 3.500L12 24l-3.200 1L7 27.500 5.200 25 2 24l3.200-1.500zM25 19l1.800 3.500L30 24l-3.200 1-1.800 2.500-1.800-2.500-3.200-1 3.200-1.500z"/>',
+  },
+  {
+    id: 'lance',
+    kind: '特裝',
+    desc: '按住蓄力再放開，擲出後從星球內部引爆，再飛回手上；輕點是短刺，機甲蓄力中噴射會連人帶槍突刺。',
+    name: '蓄力長槍',
+    hold: 0,
+    ret: 0.12,
+    fire: () => lance.begin(),
+    icon: '<path d="M28 4 20 7.500 24.500 12z" fill="currentColor"/><path d="M22 10 5 27M19 7.500l-1 5M24.500 13l-5 1"/><path d="M9.500 17.500a7 7 0 0 0 5 5"/><path d="M4 21c-1 3-1 5-.5 7.500C6 29 8 29 11 28"/>',
   },
 ];

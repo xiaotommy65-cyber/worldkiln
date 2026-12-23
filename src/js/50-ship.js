@@ -134,6 +134,7 @@ const ship = new (class {
       uB: { value: mecha.M },
       uEdge: { value: 0 },
       uFt: { value: 0 },
+      uFk: { value: new THREE.Vector2(1, 1) },
       tS0: { value: null },
       tS1: { value: null },
       uSkyM: { value: 0 },
@@ -197,7 +198,7 @@ const ship = new (class {
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         vertexShader: `attribute vec3 aD;attribute float aT,aB,aJ;uniform float uTh,uFt;uniform mat4 uB[32];varying vec3 vO;varying float vT;void main(){vO=position;vT=aT;float h=mix(uTh,uFt,aJ);gl_Position=projectionMatrix*modelViewMatrix*uB[int(aB+.5)]*vec4(position+aD*aT*(.012+h*mix(.17,.12,aJ)),1.);if(h<.02&&aJ>.5)gl_Position=vec4(2.,2.,2.,1.);}`,
-        fragmentShader: `precision highp float;varying vec3 vO;varying float vT;uniform float uTh,uTime;${NOISE}void main(){float t=vT,n=vn(vec3(vO.xy*160.,t*7.-uTime*22.));gl_FragColor=vec4(mix(vec3(.9,1.5,1.7),vec3(.15,.42,.8),t)*(1.-t)*(1.-t)*(.35+n*.9)*(.25+uTh*1.1),1.);}`,
+        fragmentShader: `precision highp float;varying vec3 vO;varying float vT;uniform float uTh,uTime;${NOISE}void main(){float t=vT,n=vn(vec3(vO.xy*160.,t*7.-uTime*22.));gl_FragColor=vec4(mix(vec3(.9,1.5,1.7),vec3(.15,.42,.8),t)*(1.-t)*(1.-t)*(.35+n*.9)*(.05+uTh*(.5+uTh*.8)),1.);}`,
       }),
     );
     this.flame.renderOrder = 7;
@@ -480,7 +481,8 @@ const ship = new (class {
     this.g.updateMatrixWorld(true);
     swoosh.update(rd);
     this.u.uEdge.value = mecha.edge;
-    this.u.uCh.value = Math.max(this.ch, laser.pow);
+    this.u.uCh.value = Math.max(this.ch, laser.pow, lance.k * 0.8);
+    this.u.uFk.value.set(lerp(1, rack.R.hot[0], this.m), lerp(1, rack.R.hot[1], this.m));
     this.u.uTh.value = this.th * (1 + W.dash * 0.5);
     this.u.uFt.value =
       this.m >= 1 ? Math.max(this.th * 0.8 * this.fly, W.dash * 1.2, W.turn * 1.1, W.dodge * 1.2, W.coil * 0.3) : 0;

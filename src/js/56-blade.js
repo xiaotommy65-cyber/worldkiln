@@ -265,6 +265,74 @@ const blade = {
     }
     if (x > A.sw + 0.24) return this.end();
   },
+  /* 長槍突刺：整台機甲跟在槍後面衝進目標。敵人會被整個穿過去；星球則是一槍刺進地殼。n 是空的就往前衝一段 */
+  lunge(n, k) {
+    const f = n?.foe;
+    this.act = {
+      lance: k,
+      foe: f,
+      c: 0,
+      S: { a: 0, h: 0 },
+      t: 0,
+      in: 0.17,
+      sw: 0.14,
+      more: false,
+      hit: false,
+      set: new Set(),
+    };
+    if (n && !f && (rig.mode === 'orbit' || camera.position.length() < 2.2)) {
+      this.n = n;
+      this.act.E1 = new V3(0, 1, 0).cross(n).normalize();
+      this.act.E2 = new V3().crossVectors(n, this.act.E1).normalize();
+    } else {
+      this.act.air = !f;
+      this.far = true;
+      if (f) this.T.copy(f.w);
+      else {
+        const r = ray(input.x, input.y);
+        this.T.copy(r.o).addScaledVector(r.d, 2.6 * foes.a);
+      }
+    }
+    this.p0 = ship.g.position.clone();
+    flight.inv = Math.max(flight.inv, 0.55);
+    moves.play('lunge', { i: this.act.in, w: this.act.sw });
+    whoosh();
+    this.begin('thrust');
+  },
+  thrust(dt) {
+    const A = this.act,
+      k = A.lance;
+    if (game.mode !== 'play' || !['orbit', 'flight'].includes(rig.mode) || ship.stun > 0) return this.end();
+    A.t += dt;
+    const x = A.t - A.in;
+    if (A.foe && x < 0 && foes.live(A.foe)) this.T.copy(A.foe.w);
+    flight.inv = Math.max(flight.inv, 0.1);
+    this.k = Math.pow(clamp(A.t / A.in, 0, 1), 1.8);
+    this.rush = x < A.sw ? 1 : 0;
+    // 路上碰到的全部掃到
+    foes.sweep(this.p0, ship.g.position, 0.3 * foes.a, 200 + 120 * k, A.set, true);
+    this.p0.copy(ship.g.position);
+    if (x < 0) return;
+    if (!A.hit) {
+      A.hit = true;
+      sfx.play('rod', { gain: 1, rate: 0.9, prio: true });
+      buzz([10, 20, 45]);
+      if (this.far) {
+        fx.punch(0.75, A.foe ? 0.1 : 0, 0.05);
+        foes.boom(this.T, 0.42 * foes.a, 240 + 220 * k, A.foe ? 0.7 : 0, true);
+        foes.sparks(this.T, A.foe ? 60 : 0, [3.4, 2, 0.9]);
+      } else {
+        impact(this.n, lanceHit(0.35 + 0.65 * k));
+        if (game.mode !== 'play') return this.end();
+        const b = surf.bore(this.n, 0.022);
+        b.h = 1;
+        b.r = Math.max(b.r, 0.022 * TUNE.crater);
+        b.d = Math.max(b.d, 0.4 + 0.5 * k);
+        jet(this.n, 0.9, 0.7 * nearK(toWorld(this.n)));
+      }
+    }
+    if (x > A.sw + 0.2) return this.end();
+  },
   // 噴射或開火打斷：馬上收刀，機體快速回到鏡頭旁
   break() {
     this.end();
@@ -364,7 +432,14 @@ const blade = {
       o.g.quaternion.slerp(this._q, k);
       o.g.position.lerp(
         w
-          .multiplyScalar(0.17 * a)
+          .multiplyScalar(
+            // 突刺時從目標前面一路穿到後面
+            (this.dz = this.act?.lance
+              ? lerp(0.36, -0.22, sstep(-0.05, 0.13, this.act.t - this.act.in))
+              : this.act
+                ? 0.17
+                : this.dz) * a,
+          )
           .add(this.T)
           .addScaledVector(x, 0.05 * a),
         k,
@@ -397,24 +472,24 @@ const blade = {
     if (l < R * 0.96) o.g.position.setLength(R * 0.96);
     o.g.scale.setScalar(lerp(s, Math.min(1.25, alt * 0.62), k));
     if (this.rush && this.dt > 0)
-      for (let i = 0; i < 4; i++) {
-        const j = rvec(0.02),
-          g = o.g.position;
-        parts.emit(
-          K.MOTE,
-          g.x + j.x,
-          g.y + j.y,
-          g.z + j.z,
-          j.x * 3,
-          j.y * 3,
-          j.z * 3,
-          rnd(0.2, 0.45),
-          rnd(0.008, 0.018),
-          0.5,
-          2.1,
-          2,
-        );
+      // 突進時沿著路徑留下細線：速度方向就是移動方向，畫出來才是線而不是圓點
+      for (let i = 0; i < 5; i++) {
+        const z = o.g.scale.x,
+          g = this._p.copy(rvec(0.07 * z)).add(o.g.position),
+          v = this._v
+            .copy(o.g.position)
+            .sub(this.p1)
+            .multiplyScalar(0.22 / this.dt);
+        if (v.lengthSq() > 9) break;
+        g.addScaledVector(v, -Math.random() * this.dt * 4);
+        parts.emit(K.MOTE, g.x, g.y, g.z, v.x, v.y, v.z, rnd(0.1, 0.26), rnd(0.002, 0.005) * z, 0.7, 1.9, 1.8);
       }
+    this.p1.copy(o.g.position);
   },
   dt: 0,
+  dz: 0.17,
+  p0: new V3(),
+  p1: new V3(),
+  _p: new V3(),
+  _v: new V3(),
 };

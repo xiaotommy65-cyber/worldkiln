@@ -7,7 +7,7 @@ const gpu = {
   // 武器與特效的著色器先在背景編譯好，第一次開火、第一次切視角時才不會頓一下
   async warm(now) {
     if (!now && !renderer.extensions.has('KHR_parallel_shader_compile')) return; // 不支援背景編譯的裝置先編反而會卡住開始畫面
-    for (const p of [asteroids, gates, bombs, shells, holes, rods, hoops, piles, ropes])
+    for (const p of [asteroids, gates, bombs, shells, holes, rods, hoops, piles, ropes, lances])
       if (!p.idle.length) p.put(p.get());
     const g = new THREE.Group(),
       q = quad.geometry;

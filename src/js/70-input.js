@@ -229,19 +229,21 @@ function fire() {
     soon.put(() => !input.down && fire() !== false, 0.3);
     return false;
   }
+  const w = WEAPONS[game.weapon];
   if (game.mode === 'void' && game.weapon && rig.mode === 'flight') {
     hud.tip('附近沒有星球，這裡只有光束打得到東西');
     return;
   }
   if (game.mode !== 'play' || !game.weapon) return;
+  if (w.id === 'lance') return lance.begin(); // 按下只是開始蓄力，放開時才決定怎麼出手
   const f = foes.find(input.x, input.y),
     h = f ? f.w : hitAt(input.x, input.y);
   if (h) {
     const n = toLocal(h);
     if (f) n.foe = f;
-    store.shot(WEAPONS[game.weapon].id);
+    store.shot(w.id);
     rack.shot();
-    WEAPONS[game.weapon].fire(n);
+    w.fire(n);
   }
 }
 addEventListener('keyup', e => {
@@ -355,11 +357,19 @@ const thrust = {
         return `<path class="t" d="${d}"/><path class="v" pathLength="1" d="${d}"/>`;
       })
       .join('');
+    const d = `M${at(-PI / 2 - 0.5)}A47 47 0 0 1 ${at(-PI / 2 + 0.5)}`; // 長槍的蓄力：準心上方一段弧
+    this.e.innerHTML += `<g><path class="t" d="${d}"/><path class="v" pathLength="1" d="${d}"/></g>`;
     this.v = [...this.e.querySelectorAll('.v')];
+    this.g = this.e.querySelector('g');
   },
   tick(rd) {
     const q = flight.qn,
-      on = ship.mech && ship.m >= 1 && q < 2.999 && !ui.on && !ui.title && ['orbit', 'flight'].includes(rig.mode);
+      ch = lance.on && lance.t > LANCE.tap,
+      on =
+        (ch || (ship.mech && ship.m >= 1 && q < 2.999)) &&
+        !ui.on &&
+        !ui.title &&
+        ['orbit', 'flight'].includes(rig.mode);
     this.k = on ? 1 : Math.max(0, this.k - rd * 3.5);
     const vis = this.k > 0 && (input.touch || input.over);
     if (vis !== this.vis) this.e.style.display = (this.vis = vis) ? '' : 'none';
@@ -367,8 +377,9 @@ const thrust = {
     const [x, y] = aimAt();
     this.e.style.transform = `translate(${(x - 60).toFixed(1)}px,${(y - 60).toFixed(1)}px)`;
     this.e.style.opacity = (this.k * 0.85).toFixed(2);
+    this.g.style.display = ch ? '' : 'none';
     this.v.forEach((p, i) => {
-      const f = clamp(q - i, 0, 1);
+      const f = i > 2 ? lance.k : clamp(q - i, 0, 1);
       p.style.strokeDasharray = `${f.toFixed(3)} 2`;
       p.style.opacity = f < 1 ? 0.5 : 1;
     });

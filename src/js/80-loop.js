@@ -207,6 +207,7 @@ function advance(rd) {
     }
   }
   laser.update(dt, rd);
+  lance.update(dt, rd);
   for (let i = entities.length - 1; i >= 0; i--) if (entities[i](dt, rd) === false) entities.splice(i, 1);
   missiles.update(dt);
   pinch.update(rd);

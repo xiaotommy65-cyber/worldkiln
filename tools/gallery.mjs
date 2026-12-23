@@ -8,7 +8,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { execFile } from
 const DIR = path.join(ROOT, '.shots', 'gallery'); fs.mkdirSync(DIR, { recursive: true });
 const SHOT = { // 拍攝時間（模擬秒）：出手、命中、冷卻後（近拍，再拍背面）；沒列的武器用預設值
   default: [.45, 1.3, 7], laser: [2.6, 5, 10], missile: [.7, 1.4, 7], asteroid: [.95, 1.5, 7], antimatter: [1.05, 1.4, 8], blackhole: [2.6, 4.7, 10], rod: [.36, .72, 6], cutter: [.75, 2, 7], freeze: [.6, 1.7, 5],
-  gatling: [.8, 2.2, 7], quake: [1.9, 4.4, 9], flare: [1.3, 2.9, 9], drones: [1.6, 6, 14],
+  gatling: [.8, 2.2, 7], quake: [1.9, 4.4, 9], flare: [1.3, 2.9, 9], drones: [1.6, 6, 14], lance: [.9, 1.6, 6],
 };
 
 
