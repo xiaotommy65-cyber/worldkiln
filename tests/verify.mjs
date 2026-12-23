@@ -119,6 +119,17 @@ const PARTS = {
     const lay = await ev(() => { const r = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').map(e => [s, e.getBoundingClientRect()]).filter(([, b]) => b.width > 0), a = [...r('.arm'), ...r('.world'), ...r('#nb button'), ...r('#time button'), ...r('#again')], o = []; for (let i = 0; i < a.length; i++) { const x = a[i][1]; if (x.left < 0 || x.top < 0 || x.right > innerWidth || x.bottom > innerHeight) o.push(a[i][0] + ' 出界'); for (let j = i + 1; j < a.length; j++) { const y = a[j][1]; if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) o.push(a[i][0] + '×' + a[j][0]); } } return o; }); ok(lay.length === 0, '手機版按鈕不重疊、不出界', lay.join('、')); await g.close('觸控段');
   },
 
+  async tuner() {
+    const g = await open(), { p, ev, adv, fire, until, snap } = g; await g.hold();
+    await fire('3', 500, 300); await adv(3); const a = 100 - (await snap()).integrity; await p.keyboard.press('r'); await adv(1.6);
+    await p.keyboard.press('p'); ok(await p.locator('#tune').isVisible(), 'P 開啟調整面板'); await p.focus('#t-crater'); for (let i = 0; i < 10; i++) await p.keyboard.press('ArrowRight');
+    ok(await ev(() => WORLDKILN.TUNE.crater) === 1.5 && await ev(() => WORLDKILN.game.weapon) === 2, '方向鍵可拉滑桿，且不會觸發遊戲按鍵'); await p.click('#tcopy'); ok(await p.inputValue('#tout') === '星窯設定 {"crater":1.5}', '複製設定只含改過的項目'); await p.click('#tx');
+    await fire('3', 500, 300); await adv(3); const b = 100 - (await snap()).integrity; ok(b > a * 1.25, '坑洞調大 1.5 倍後傷害明顯增加（基礎傷害與落石不隨之放大）', `${a.toFixed(2)}% → ${b.toFixed(2)}%`);
+    await p.reload(); await p.waitForFunction(() => window.WORLDKILN?.game.mode === 'play', null, { timeout: 60000 }); ok(await ev(() => WORLDKILN.TUNE.crater) === 1.5, '重新整理後設定還在');
+    await p.click('#bTune'); await p.click('#treset'); ok(await ev(() => WORLDKILN.TUNE.crater) === 1, '全部還原');
+    await p.click('#tbench'); await p.waitForFunction(() => !WORLDKILN.bench.on, null, { timeout: 100000 }); const rep = await ev(() => WORLDKILN.bench.report || document.querySelector('#tmsg').textContent); ok(['靜止：', '轟炸：', '躍遷：', '抵達：', '顯示卡：'].every(s => rep.includes(s)), '效能測試產生完整報告', '\n' + rep); await g.close('調整面板段');
+  },
+
   async perf() {
     const g = await open(), { ev } = g; await g.hold(); const st = a => { a.sort((x, y) => x - y); return { avg: a.reduce((x, y) => x + y) / a.length, p95: a[a.length * .95 | 0], p99: a[a.length * .99 | 0] }; };
     await ev(() => { const u = WORLDKILN.univ; for (let i = 0; i < 400 && (u.job || u.low.length); i++) u.step(); });

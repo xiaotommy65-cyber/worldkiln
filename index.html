@@ -111,6 +111,12 @@ body.void #vinfo{display:block}body.void #intg,body.void #bar,body.void .row,bod
 @media(max-width:760px) and (orientation:portrait){#nav{left:auto;right:10px;top:12px;bottom:auto;transform:none;flex-direction:column;align-items:flex-end;padding:9px 6px 5px;max-width:190px}#nt{text-align:right;padding-right:6px;white-space:normal}#end{bottom:24%}#pad{right:10px;bottom:74px}.mk small{display:none}}
 @media(max-width:760px),(max-height:620px){.world:hover,.world:focus-visible,.world[aria-pressed=true]{width:48px}}
 @media(max-height:480px){#nt{min-width:96px}#nb span,#nb kbd{display:none}#nb button{padding:0 11px}#pad{bottom:76px;right:84px}#nav{bottom:12px}#end{bottom:24%}}
+#tune{position:fixed;z-index:6;right:100px;top:78px;width:300px;max-height:calc(100% - 180px);overflow:auto;padding:14px 16px;border-radius:18px;background:rgba(7,12,15,.88);border:1px solid var(--line)}#tune[hidden]{display:none}
+#tune header{display:flex;justify-content:space-between;align-items:center;font-size:16px}#tune header button{height:36px;color:var(--dim)}#tune h3{font-size:13px;font-weight:600;color:var(--glaze);margin:10px 0 2px}
+#tune label{display:grid;grid-template-columns:1fr auto;font-size:14px;margin-top:5px}#tune output{font:600 15px var(--num);color:var(--dim)}#tune .mod output{color:var(--ember)}#tune input{grid-column:1/3;width:100%;height:22px;accent-color:var(--glaze)}
+.tb{display:flex;gap:8px;margin-top:12px}.tb button{flex:1;height:42px;border-radius:12px;background:rgba(169,220,203,.16);font-weight:600}.tb button:hover{background:rgba(169,220,203,.28)}.tb button:disabled{opacity:.5}
+#tmsg{color:var(--dim);font-size:13px;margin-top:8px}#tout{width:100%;height:130px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:#04070a;color:var(--ink);font:13px/1.5 ui-monospace,monospace;padding:8px;user-select:text;-webkit-user-select:text}#bTune[aria-pressed=true]{color:var(--ember)}
+@media(max-width:760px),(max-height:620px){#tune{right:72px;top:12px;max-height:62%;width:min(300px,calc(100% - 84px))}}
 </style>
 </head>
 <body>
@@ -131,7 +137,11 @@ body.void #vinfo{display:block}body.void #intg,body.void #bar,body.void .row,bod
   <button data-t="0" aria-label="暫停（空白鍵）"><svg viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13" stroke-width="3"/></svg></button>
   <button data-t="1">1x</button><button data-t="2">2x</button><i></i>
   <button id="mute" aria-label="靜音（M）" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="w" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg></button>
+  <button id="bTune" aria-label="調整面板（P）" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.600"/><circle cx="9" cy="17" r="2.600"/></svg></button>
 </nav>
+<section id="tune" aria-label="調整面板" hidden><header><b>調整面板</b><button id="tx">關閉 <kbd>P</kbd></button></header><div id="tk"></div>
+  <div class="tb"><button id="tcopy">複製設定</button><button id="treset">全部還原</button></div>
+  <div class="tb"><button id="tbench">效能測試（約 25 秒）</button></div><p id="tmsg" role="status"></p><textarea id="tout" readonly hidden aria-label="可複製的文字"></textarea></section>
 <nav class="hud" id="arms" aria-label="武器"></nav>
 <div class="hud" id="marks"></div>
 <div class="hud" id="hint"></div>
@@ -4537,6 +4547,12 @@ const rnd=(a,b)=>a+Math.random()*(b-a), clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,
 const sstep=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const rvec=(s=1)=>{let x,y,z,l;do{x=rnd(-1,1);y=rnd(-1,1);z=rnd(-1,1);l=x*x+y*y+z*z}while(l>1||l<1e-4);l=s/Math.sqrt(l);return new V3(x*l,y*l,z*l)};
 const tangent=n=>{const t=rvec();return t.addScaledVector(n,-t.dot(n)).normalize()};
+/* 手感倍率（P 鍵面板可即時調整）。欄位：分組、代號、名稱、預設值、最小、最大。 */
+const KNOBS=[['手感','crater','坑洞大小',1,.3,3],['手感','damage','傷害',1,.1,5],['手感','rate','連發速度',1,.3,4],['手感','cool','岩漿冷卻速度',1,.1,4],
+ ['特效','parts','火花與碎片數量',1,0,3],['特效','shake','鏡頭震動',1,0,3],['特效','flash','爆炸閃光',1,0,2],['特效','stop','命中停格',1,0,3],['特效','bloom','光暈',1,0,3],['特效','expo','畫面亮度',1,.5,2],
+ ['航行','fly','飛行速度',1,.2,5],['航行','warp','躍遷速度',1,.5,3],['聲音','vol','音效音量',1,0,2]];
+const TUNE=Object.fromEntries(KNOBS.map(k=>[k[1],k[3]]));
+try{const s=JSON.parse(localStorage.getItem('worldkiln.tune')||'{}');for(const k of KNOBS)if(Number.isFinite(s[k[1]]))TUNE[k[1]]=Math.min(k[5],Math.max(k[4],s[k[1]]))}catch{}
 const Q=new URLSearchParams(location.search), CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ───────────── GLSL 共用 ───────────── */
@@ -4639,16 +4655,16 @@ const post=new class{
   this.up=pass(`precision highp float;varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float k;
    void main(){vec3 c=texture2D(t,vUv).rgb*4.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){if(i==0&&j==0)continue;c+=texture2D(t,vUv+vec2(i,j)*px).rgb*(i==0||j==0?2.:1.);}gl_FragColor=vec4(c/16.*k,1.);}`,
    {t:{value:null},px:{value:new THREE.Vector2()},k:{value:1}},{blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,transparent:true});
-  this.comp=pass(`precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uExpo,uCA,uAsp,uTime,uDim;uniform vec3 uFlash;uniform vec4 uLens[3],uPinch;
+  this.comp=pass(`precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloom,uExpo,uCA,uAsp,uTime,uDim;uniform vec3 uFlash;uniform vec4 uLens[3],uPinch;
    vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
    void main(){vec2 uv=vUv;vec2 A=vec2(uAsp,1.);float core=1.;
     for(int i=0;i<3;i++){vec4 L=uLens[i];if(L.w<=0.)continue;vec2 d=(uv-L.xy)*A;float r=length(d)/L.z;core*=mix(1.,smoothstep(.7,1.5,r),L.w);
       float k=smoothstep(.9,1.7,r)*exp(-r*.42)*L.w;float a=k*1.1;vec2 q=d*(1.-k*.85);q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;uv=L.xy+q/A;}
     if(uPinch.w!=0.){vec2 d=(uv-uPinch.xy)*A;float r=length(d)/uPinch.z;uv+=d/A*uPinch.w*exp(-r*r);}
-    vec2 o=(uv-.5)*uCA;vec3 c=vec3(texture2D(t,uv+o).r,texture2D(t,uv).g,texture2D(t,uv-o).b)+texture2D(b,uv).rgb*.55*core;
+    vec2 o=(uv-.5)*uCA;vec3 c=vec3(texture2D(t,uv+o).r,texture2D(t,uv).g,texture2D(t,uv-o).b)+texture2D(b,uv).rgb*uBloom*core;
     c=c*uExpo*uDim+uFlash;c=aces(c*.92);vec2 v=vUv-.5;c*=1.-dot(v,v)*.55;c=pow(c,vec3(1./2.2));
     c+=(fract(sin(dot(gl_FragCoord.xy+uTime,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;gl_FragColor=vec4(c,1.);}`,
-   {t:{value:null},b:{value:null},uExpo:{value:1},uCA:{value:0},uAsp:{value:1},uTime:{value:0},uDim:{value:1},uFlash:{value:new V3()},uLens:{value:[0,1,2].map(()=>new THREE.Vector4(0,0,1,0))},uPinch:{value:new THREE.Vector4(0,0,1,0)}});
+   {t:{value:null},b:{value:null},uBloom:{value:.55},uExpo:{value:1},uCA:{value:0},uAsp:{value:1},uTime:{value:0},uDim:{value:1},uFlash:{value:new V3()},uLens:{value:[0,1,2].map(()=>new THREE.Vector4(0,0,1,0))},uPinch:{value:new THREE.Vector4(0,0,1,0)}});
  }
  size(w,h){this.rt.setSize(w,h);this.mips.forEach((m,i)=>m.setSize(Math.max(2,w>>i+1),Math.max(2,h>>i+1)));this.comp.uniforms.uAsp.value=w/h}
  render(scene,cam){
@@ -4865,7 +4881,7 @@ const rocks=new class{
 const fx={shake:0,stop:0,flash:new V3(),expo:0,ca:0,waves:Array.from({length:NW},()=>({t:9,d:1})),lights:Array.from({length:NL},()=>({t:9,d:1})),wi:0,li:1,
  wave(n,{d=1.2,max=.6,w=.05,c=[2,1.2,.6],delay=0}){const o=this.waves[this.wi=(this.wi+1)%NW];Object.assign(o,{t:-delay,d,max,w,c});U.uWA.value[this.wi].set(n.x,n.y,n.z,0)},
  light(n,{h=.25,c=[6,3.4,1.4],d=.5,f=9}){this.li=this.li%(NL-1)+1;Object.assign(this.lights[this.li],{t:0,d,c});U.uLA.value[this.li].set(n.x*(1+h),n.y*(1+h),n.z*(1+h),f)},
- punch(shake,stop=0,flash=0,c=[1,.85,.65]){this.shake=Math.min(1.7,this.shake+shake);this.stop=Math.max(this.stop,stop);const k=flash*(CALM?.25:1);this.flash.x+=c[0]*k;this.flash.y+=c[1]*k;this.flash.z+=c[2]*k;this.ca=Math.min(.05,this.ca+shake*.012)},
+ punch(shake,stop=0,flash=0,c=[1,.85,.65]){this.shake=Math.min(1.7,this.shake+shake);this.stop=Math.max(this.stop,stop*TUNE.stop);const k=flash*(CALM?.25:1)*TUNE.flash;this.flash.x+=c[0]*k;this.flash.y+=c[1]*k;this.flash.z+=c[2]*k;this.ca=Math.min(.05,this.ca+shake*.012)},
  update(dt,rd){for(let i=0;i<NW;i++){const o=this.waves[i],b=U.uWB.value[i];o.t+=dt;if(o.t<0||o.t>=o.d){b.w=0;continue}const x=o.t/o.d,e=1-Math.pow(1-x,2.2),f=Math.pow(1-x,1.5);U.uWA.value[i].w=e*o.max;b.set(o.c[0]*f,o.c[1]*f,o.c[2]*f,o.w*(.5+x))}
   for(let i=1;i<NL;i++){const o=this.lights[i],b=U.uLB.value[i];o.t+=dt;if(o.t>=o.d){b.set(0,0,0);continue}const f=Math.pow(1-o.t/o.d,2);b.set(o.c[0]*f,o.c[1]*f,o.c[2]*f)}
   this.nova=Math.max(0,(this.nova||0)-rd*.55);this.flash.multiplyScalar(Math.exp(-rd*lerp(8.5,2.2,this.nova)));this.shake=Math.max(0,this.shake-rd*(1.1+this.shake*.9));this.ca*=Math.exp(-rd*7)}};
@@ -4873,6 +4889,7 @@ const fx={shake:0,stop:0,flash:new V3(),expo:0,ca:0,waves:Array.from({length:NW}
 const toWorld=(n,r=1)=>n.clone().applyQuaternion(world.getWorldQuaternion(_q)).multiplyScalar(r),_q=new THREE.Quaternion();
 const toLocal=p=>p.clone().applyQuaternion(world.getWorldQuaternion(_q).invert()).normalize();
 function burst(n,{sparks=0,fire=0,smoke=0,debris=0,v=1,s=1,col=[2.4,1.3,.45],glow=0,axis=null,land=0}){ // n：世界座標法線
+ const q=TUNE.parts;sparks*=q;fire*=q;smoke*=q;debris*=q;
  const p=n.clone().multiplyScalar(1.005),o=(a,b,sp)=>{const d=rvec(sp).addScaledVector(n,rnd(a,b));if(axis)d.addScaledVector(axis,rnd(0,.9)*b*.6);return d.multiplyScalar(v)};
  for(let i=0;i<sparks;i++){const d=o(.35,1.7,.75);parts.emit(K.SPARK,p.x,p.y,p.z,d.x,d.y,d.z,rnd(.5,1.7),rnd(.0035,.0085)*s,col[0]*1.7,col[1]*1.6,col[2]*1.5)}
  for(let i=0;i<fire;i++){const d=o(.1,.8,.45),j=rvec(.03*s);parts.emit(K.FIRE,p.x+j.x,p.y+j.y,p.z+j.z,d.x,d.y,d.z,rnd(.35,.95),rnd(.04,.1)*s,col[0]*1.3,col[1]*1.2,col[2]*1.1)}
@@ -4885,7 +4902,7 @@ function splash(p,s){const n=toLocal(p);damage(scars.stamp(n,{r:.008+s*.7,depth:
 const game={mode:'boot',planet:null,weapon:0,time:1,integrity:100,total:1,alive:1,shown:1,dead:0,slow:1,t:0};
 function damage(r,base=0){ // r：stamp() 回傳的受損面積／深度／死亡人口
  if(game.mode!=='play')return;
- game.integrity=Math.max(0,game.integrity-((r.area+r.deep)*62+base)/game.planet.tough);
+ game.integrity=Math.max(0,game.integrity-((r.area+r.deep)*62+base)*TUNE.damage/game.planet.tough);
  const cap=game.total*clamp(game.integrity/24,0,1);game.alive=Math.max(0,Math.min(game.alive-r.kill,cap));
  if(r.kill>game.total*2e-5)hud.hit();
  if(game.integrity<=0){game.alive=0;collapse()}}
@@ -5029,7 +5046,7 @@ const univ={star:HOME,planets:[],focus:null,near:null,target:null,t:0,job:null,l
  jump(t=this.target){if(!t||!['play','dead','void'].includes(game.mode)||rig.mode==='warp')return false;const p=t.pos?t:this.best(t);if(!game.time)hud.time(hud.lastT);if(p===this.focus){if(rig.mode==='flight')this.dock();return false}kepler(p,this.t);
   const o0=rig.pos.clone().sub(p.pos);if(p.star!==this.star)o0.add(new V3(this.star.x-p.star.x,this.star.y-p.star.y,this.star.z-p.star.z).applyMatrix3(G2W).multiplyScalar(LY));
   const od=o0.clone().normalize(),end=niceDir(p);for(let i=0;i<20&&end.dot(od)<.3;i++)end.addScaledVector(od,.25).normalize();const o1=end.multiplyScalar(fitD*p.R),dir=o1.clone().sub(o0),D=dir.length();dir.divideScalar(D);
-  const a0=.5*(this.focus?.R||1),a1=.45*p.R,La=Math.log(D/2/a0+1),Lb=Math.log(D/2/a1+1),T=clamp(1.9+.36*Math.log(D),3.2,14),k=(La+Lb)/T;
+  const a0=.5*(this.focus?.R||1),a1=.45*p.R,La=Math.log(D/2/a0+1),Lb=Math.log(D/2/a1+1),T=clamp(1.9+.36*Math.log(D),3.2,14)/TUNE.warp,k=(La+Lb)/T;
   rig.w={p,dir,D,o1,a0,a1,k,ta:La/k,T,t:0,f:this.focus,p0:this.focus?rig.pos.clone().sub(this.focus.pos):rig.pos.clone(),half:false,b0:[],b1:[]};const dodge=(c,o,r,rel)=>{const d=dir.clone().multiplyScalar(rel),x=c.clone().sub(o).dot(d),n=o.clone().addScaledVector(d,x).sub(c),l=n.length();if(x>0&&x<D/2&&l<r){if(l<r*.05)n.copy(tangent(d));n.normalize();return[{x,v:n.multiplyScalar(r-l)}]}return[]};
   const O=new V3();if(this.focus)rig.w.b0.push(...dodge(this.focus.pos,rig.pos,this.focus.R*2.1,1));rig.w.b0.push(...dodge(O,rig.pos,info(this.star).R*3,1));rig.w.b1.push(...dodge(O,p.pos.clone().add(o1),info(p.star).R*3,-1));
   rig.mode='warp';rig.t=0;rig.q0.copy(camera.quaternion);orbit.enabled=false;input.down=false;this.want=p;this.target=p;ship.kick(1);sfx.play('jump',{gain:.9,prio:true});hud.end(false);hud.planet();return true},
@@ -5047,7 +5064,7 @@ const univ={star:HOME,planets:[],focus:null,near:null,target:null,t:0,job:null,l
   R.yaw+=((ax('arrowleft','arrowright'))*1.1+input.sx-R.yaw)*s;R.pit+=((ax('arrowup','arrowdown'))*.9+input.sy-R.pit)*s;R.roll+=(ax('q','e')*1.4-R.roll)*s;input.sx*=Math.exp(-fd*9);input.sy*=Math.exp(-fd*9);
   camera.quaternion.multiply(rig.q1.setFromEuler(new THREE.Euler(R.pit*fd,R.yaw*fd,R.roll*fd,'YXZ'))).normalize();
   const f=new V3(0,0,-1).applyQuaternion(camera.quaternion),rt=new V3(1,0,0).applyQuaternion(camera.quaternion),n=this.near;let d=n?n.d:1e9;const to=n?n.p.pos.clone().sub(R.pos).normalize():f;const ds=R.pos.length()-info(this.star).R;if(ds<d){d=ds;to.copy(R.pos).normalize().negate()}
-  if(this.nearStars[0])d=Math.min(d,Math.max(this.nearStars[0].d*LY,1e6));d=Math.min(d,4000*LY);const boost=k.shift||R.pad>1.2?(f.dot(to)>.35?1.6:5):1,G=Math.max(.45*un,d*.55)*boost;
+  if(this.nearStars[0])d=Math.min(d,Math.max(this.nearStars[0].d*LY,1e6));d=Math.min(d,4000*LY);const boost=k.shift||R.pad>1.2?(f.dot(to)>.35?1.6:5):1,G=Math.max(.45*un,d*.55)*boost*TUNE.fly;
   if(k.s)R.hold=0;R.pad=R.hold>=1?(R.pad||0)+fd:0;R.thr=clamp(ax('w','s')+R.hold,-.5,1);const v=f.multiplyScalar(R.thr*G).addScaledVector(rt,ax('d','a')*G*.4);R.vel.lerp(v,1-Math.exp(-fd*3));R.pos.addScaledVector(R.vel,fd);R.speed=R.vel.length();
   if(n&&n.d<300*n.p.R)R.pos.add(n.p.pos).sub(n.p.prev); // 鎖定最近行星的參考系
   const push=(c,r)=>{const o=R.pos.clone().sub(c),l=o.length();if(l<r){o.divideScalar(l||1);R.pos.copy(c).addScaledVector(o,r);const vn=R.vel.dot(o);if(vn<0)R.vel.addScaledVector(o,-vn)}};
@@ -5145,10 +5162,10 @@ const laser={beam,arc,bez,on:false,pow:0,last:null,held:0,snd:null,end:new V3(),
   B.A.value.copy(A);B.B.value.copy(this.end);B.M.value.copy(hit?arc(A,this.end):A.clone().add(this.end).multiplyScalar(.5));B.uP.value=this.pow*(.88+.12*Math.sin(game.t*70));B.uW.value=this.pow*(hit?.085/Math.max(.4,cam.distanceTo(hit)):.022);
   parts.emit(K.GLOW,A.x,A.y,A.z,0,0,0,.05,rnd(.05,.065)*ship.rs,2.2,1,.28);
   if(!hit||dt<=0){L.set(0,0,0);this.last=null;return}
-  const n=toLocal(hit),base={r:.0255,depth:.15,heat:1,jag:.42,dark:2.1};let R={area:0,deep:0,kill:0};const add=q=>{R.area+=q.area;R.deep+=q.deep;R.kill+=q.kill};
+  const n=toLocal(hit),base={r:.0255*TUNE.crater,depth:.15,heat:1,jag:.42,dark:2.1};let R={area:0,deep:0,kill:0};const add=q=>{R.area+=q.area;R.deep+=q.deep;R.kill+=q.kill};
   const ang=this.last?this.last.angleTo(n):0;
   if(this.last&&ang>.004){const c=Math.min(90,Math.ceil(ang/.0165)),m=new V3();for(let i=1;i<=c;i++)add(scars.stamp(m.copy(this.last).lerp(n,i/c).normalize(),base));this.held=Math.max(0,this.held-dt*2)}
-  else{this.held+=dt;add(scars.stamp(n,{...base,r:.0255+Math.min(.03,this.held*.014),depth:dt*1.5}))}
+  else{this.held+=dt;add(scars.stamp(n,{...base,r:(.0255+Math.min(.03,this.held*.014))*TUNE.crater,depth:dt*1.5}))}
   this.last=n;damage(R,dt*.4);
   const w=hit;U.uLA.value[0].set(n.x*1.09,n.y*1.09,n.z*1.09,26);L.set(5,2.3,.6).multiplyScalar(.8+.4*Math.random());
   let k=dt*240;while(k>0){if(Math.random()<k){const d=rvec(.5).addScaledVector(w,rnd(.25,1.5));parts.emit(K.SPARK,w.x,w.y,w.z,d.x,d.y,d.z,rnd(.3,1.2),rnd(.003,.0065),5,2.6,.8)}k--}
@@ -5167,7 +5184,7 @@ const HIT={
 function impact(n,h,axis){ // n：星球座標法線；axis：入射方向的切線分量（世界座標）
  const w=toWorld(n),la=axis?axis.clone().applyQuaternion(world.getWorldQuaternion(_q).invert()):null;
  if(la){la.addScaledVector(n,-la.dot(n)).normalize()}
- const R=scars.stamp(n,{heat:1,...h.st,axis:la,k:la?h.st.k:1});
+ const R=scars.stamp(n,{heat:1,...h.st,r:h.st.r*TUNE.crater,axis:la,k:la?h.st.k:1});
  h.waves.forEach(o=>fx.wave(n,o));fx.light(n,h.light);burst(w,{...h.fx,axis});fx.punch(...h.punch);damage(R,h.base)}
 class Pool{constructor(make){this.make=make;this.idle=[]}get(){const o=this.idle.pop()||this.make();o.visible=true;return o}put(o){o.visible=false;this.idle.push(o)}}
 const camAxes=()=>{const e=camera.matrixWorld.elements;return[new V3(e[0],e[1],e[2]),new V3(e[4],e[5],e[6])]};
@@ -5314,7 +5331,7 @@ class SoundManager{
    for(const b of[this.bus,this.prio]){b.connect(this.master);b.connect(wet)}}
   if(this.ctx.state==='suspended'&&!this.paused)this.ctx.resume()}
  play(name,{gain=1,rate=1,pan=0,loop=false,offset=0,prio=false}={}){
-  const jitter=1+(Math.random()*2-1)*.08,r=rate*jitter,b=this.buffers[name];this.log.push({name,source:this.source[name]||'pending',jitter});if(this.log.length>300)this.log.shift();
+  gain*=TUNE.vol;const jitter=1+(Math.random()*2-1)*.08,r=rate*jitter,b=this.buffers[name];this.log.push({name,source:this.source[name]||'pending',jitter});if(this.log.length>300)this.log.shift();
   if(!b||!this.ctx||this.voices>26)return{rate:r,stop(){}};
   if(b instanceof HTMLAudioElement){const a=b.cloneNode();a.preservesPitch=false;a.playbackRate=r;a.loop=loop;a.volume=this.muted?0:Math.min(1,gain*.8);a.currentTime=offset;a.play().catch(()=>{});return{rate:r,stop(){a.pause()}}}
   const c=this.ctx,s=c.createBufferSource(),g=c.createGain(),p=c.createStereoPanner(),t=c.currentTime;s.buffer=b;s.playbackRate.value=r;s.loop=loop;p.pan.value=pan;
@@ -5407,7 +5424,7 @@ function fire(){if(game.mode!=='play'||!game.weapon||rig.mode==='warp')return;co
 addEventListener('keyup',e=>{delete input.keys[e.key.toLowerCase()]});
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(map.on){if(k==='escape'||k==='g')map.open(false);else if(k==='j')hud.jump();return}
  input.keys[k]=true;if(k.startsWith('arrow'))e.preventDefault();if(e.repeat)return;sfx.unlock();
- if(k>='1'&&k<='5')hud.arm(+k-1);else if(k==='r')rebuild();else if(k==='m')hud.mute();else if(k==='j')hud.jump();else if(k==='f')univ.toggle();else if(k==='g')map.open(true);else if(k===' '){e.preventDefault();hud.time(game.time?0:hud.lastT||1)}else if(k==='h')document.body.classList.toggle('bare')});
+ if(k>='1'&&k<='5')hud.arm(+k-1);else if(k==='r')rebuild();else if(k==='m')hud.mute();else if(k==='j')hud.jump();else if(k==='f')univ.toggle();else if(k==='g')map.open(true);else if(k===' '){e.preventDefault();hud.time(game.time?0:hud.lastT||1)}else if(k==='p')tuner.open();else if(k==='h')document.body.classList.toggle('bare')});
 
 /* 準星 */
 const reticle=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,uniforms:{uTime:U.uTime,uA:{value:0}},vertexShader:`varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -5515,20 +5532,53 @@ function advance(rd){
 U.uTime.value=game.t;clock+=rd;ruin.update(dt,rd);univ.update(dt,rd);
  if(univ.focus)world.rotation.set(0,univ.focus.rot,univ.focus.tilt,'ZYX');U.uCloudRot.value-=dt*.0016;world.updateMatrixWorld(true);
  world.getWorldQuaternion(_q).invert();U.uSun.value.copy(SUN).applyQuaternion(_q);U.uCam.value.copy(camera.position).applyQuaternion(_q);
- if(input.down&&game.weapon&&game.time){input.cd-=dt;if(input.cd<=0){fire();input.cd=HOLD[game.weapon]}}
+ if(input.down&&game.weapon&&game.time){input.cd-=dt;if(input.cd<=0){fire();input.cd=HOLD[game.weapon]/TUNE.rate}}
  laser.update(dt,rd);for(let i=entities.length-1;i>=0;i--)if(entities[i](dt,rd)===false)entities.splice(i,1);
- missiles.update(dt);pinch.update(rd);rocks.update(dt);parts.update(dt);scars.cool(dt);fx.update(dt,rd);
+ missiles.update(dt);pinch.update(rd);rocks.update(dt);parts.update(dt);scars.cool(dt*TUNE.cool);fx.update(dt,rd);
  const target=sstep(82,6,game.integrity);U.uFrac.value+=(target-U.uFrac.value)*(1-Math.exp(-rd*3));
  const h=input.over&&!input.touch&&game.mode==='play'?pick(input.x,input.y):null;reticle.visible=!!h;if(h){reticle.position.copy(h).multiplyScalar(1.02);reticle.lookAt(h.clone().multiplyScalar(3));reticle.scale.setScalar(RET[game.weapon]*(input.down?.85:1));reticle.material.uniforms.uA.value=laser.on?.25:1}
 }
 function frame(now){requestAnimationFrame(frame);const c0=performance.now(),raw=(now-last)/1000,rd=clamp(raw,0,.05);last=now;if(!WORLDKILN.hold)advance(rd);
- shakeCam.copy(camera);const a=fx.shake*fx.shake*(CALM?.008:.034),t=clock*38;if(a>1e-5){shakeCam.translateX(a*(Math.sin(t*1.1)+Math.sin(t*2.3+1)*.6));shakeCam.translateY(a*(Math.sin(t*1.3+2)+Math.sin(t*2.9)*.6));shakeCam.rotateZ(a*.35*Math.sin(t*.9+4))}shakeCam.updateMatrixWorld();
- const C=post.comp.uniforms;C.uFlash.value.copy(fx.flash);C.uCA.value=fx.ca;C.uTime.value=clock%10;
- hud.tick(rd);post.render(scene,shakeCam);perf.tick(raw,performance.now()-c0)}
+ shakeCam.copy(camera);const a=fx.shake*fx.shake*(CALM?.008:.034)*TUNE.shake,t=clock*38;if(a>1e-5){shakeCam.translateX(a*(Math.sin(t*1.1)+Math.sin(t*2.3+1)*.6));shakeCam.translateY(a*(Math.sin(t*1.3+2)+Math.sin(t*2.9)*.6));shakeCam.rotateZ(a*.35*Math.sin(t*.9+4))}shakeCam.updateMatrixWorld();
+ const C=post.comp.uniforms;C.uFlash.value.copy(fx.flash);C.uCA.value=fx.ca;C.uTime.value=clock%10;C.uBloom.value=.55*TUNE.bloom;C.uExpo.value=TUNE.expo;
+ hud.tick(rd);post.render(scene,shakeCam);perf.tick(raw,performance.now()-c0);bench.tick(raw*1000,performance.now()-c0)}
+
+/* ───────────── 調整面板與效能測試 ───────────── */
+const tuner={
+ init(){const box=$('#tk');let g='';for(const[grp,id,name,def,lo,hi]of KNOBS){if(grp!==g){g=grp;box.insertAdjacentHTML('beforeend',`<h3>${grp}</h3>`)}
+   box.insertAdjacentHTML('beforeend',`<label data-k="${id}"><span>${name}</span><output></output><input id="t-${id}" type="range" min="${lo}" max="${hi}" step=".05"></label>`);
+   $('#t-'+id).addEventListener('input',e=>{TUNE[id]=+e.target.value;this.save()})}
+  $('#tune').addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='escape'||k==='p')this.open(false);e.stopPropagation()});
+  $('#bTune').onclick=()=>this.open();$('#tx').onclick=()=>this.open(false);$('#tcopy').onclick=()=>this.copy('星窯設定 '+JSON.stringify(this.diff()),'設定');
+  $('#treset').onclick=()=>{for(const k of KNOBS)TUNE[k[1]]=k[3];this.save();this.say('已還原成預設值')};$('#tbench').onclick=()=>bench.run();this.show()},
+ open(on=$('#tune').hidden){$('#tune').hidden=!on;if(!on)canvas.focus?.()},
+ diff(){return Object.fromEntries(KNOBS.filter(k=>TUNE[k[1]]!==k[3]).map(k=>[k[1],TUNE[k[1]]]))},
+ save(){try{localStorage.setItem('worldkiln.tune',JSON.stringify(this.diff()))}catch{}this.show()},
+ show(){for(const k of KNOBS){const l=$(`[data-k="${k[1]}"]`);l.className=TUNE[k[1]]!==k[3]?'mod':'';l.querySelector('output').textContent=TUNE[k[1]].toFixed(2)+'×';l.querySelector('input').value=TUNE[k[1]]}$('#bTune').setAttribute('aria-pressed',Object.keys(this.diff()).length>0)},
+ say(s){$('#tmsg').textContent=s},
+ copy(s,what){const o=$('#tout');o.hidden=false;o.value=s;const no=()=>{o.focus();o.select();this.say(`瀏覽器不允許自動複製，請手動複製下面的${what}`)};try{navigator.clipboard.writeText(s).then(()=>this.say(`${what}已複製，可以直接貼給 Claude`),no)}catch{no()}}
+};
+// 固定流程：靜止 5 秒 → 轟炸 9 秒 → 躍遷到下一顆行星 → 抵達後 2 秒，記錄每一幀的實際間隔
+const bench={on:false,
+ run(){if(this.on)return;if(rig.mode!=='orbit'||game.mode!=='play'||game.integrity<60)return tuner.say('請先環繞一顆完整度 60% 以上的星球');
+  hud.time(1);this.on=true;this.f=[];this.ph='靜止';this.t=this.all=this.n=this.cpu=0;this.s0=scale;this.home=univ.focus;$('#tbench').disabled=true;tuner.say('測試中，請不要操作或切換分頁…')},
+ next(p){this.ph=p;this.t=0},
+ tick(ms,cpu){if(!this.on)return;const c=this.cpu;this.cpu=cpu;if(document.hidden)return this.end('分頁被切到背景，測試已取消');
+  this.t+=ms/1000;this.all+=ms/1000;this.f.push([this.ph,ms,c,this.all]);if(this.all>90)return this.end('測試超時，已取消');
+  if(this.ph==='靜止'){if(this.t>5)this.next('轟炸')}
+  else if(this.ph==='轟炸'){if(this.t>this.n*.8&&this.n<11){const w=[1,2,1,3,2,4,1,2,3,1,2][this.n],a=this.n*2.4,h=pick(innerWidth/2+Math.cos(a)*innerHeight*.2,innerHeight/2+Math.sin(a)*innerHeight*.2);this.n++;if(h&&game.mode==='play')arsenal[w](toLocal(h),h)}
+   if(this.t>9){const L=univ.planets;univ.aim(L[(L.indexOf(univ.focus)+1)%L.length]);univ.jump();this.next('躍遷')}}
+  else if(this.ph==='躍遷'){if(rig.mode==='orbit')this.next('抵達')}else if(this.t>2)this.end()},
+ end(err){this.on=false;$('#tbench').disabled=false;if(err)return tuner.say(err);const F=this.f.slice(1),gl=renderer.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info'),s=renderer.getDrawingBufferSize(new THREE.Vector2()),out=['星窯效能報告',`顯示卡：${gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER)}`,`瀏覽器：${navigator.userAgent}`,`解析度：${s.x}×${s.y}，畫質倍率 ${this.s0.toFixed(2)} → ${scale.toFixed(2)}`];
+  for(const p of['靜止','轟炸','躍遷','抵達']){const a=F.filter(f=>f[0]===p).map(f=>f[1]).sort((a,b)=>a-b);if(a.length)out.push(`${p}：平均 ${(1000*a.length/a.reduce((x,y)=>x+y)).toFixed(0)} FPS，最慢 1% ${a[Math.min(a.length-1,a.length*.99|0)].toFixed(0)} ms，最慢一幀 ${a[a.length-1].toFixed(0)} ms，超過 50 ms 共 ${a.filter(v=>v>50).length} 次`)}
+  const w=F.filter(f=>f[1]>50).sort((a,b)=>b[1]-a[1]).slice(0,6);out.push(w.length?'最大的卡頓：'+w.map(f=>`${f[0]} ${f[3].toFixed(1)} 秒處 ${f[1].toFixed(0)} ms（程式 ${f[2].toFixed(0)} ms）`).join('；'):'沒有超過 50 ms 的卡頓');
+  const d=tuner.diff();if(Object.keys(d).length)out.push('調整值：'+JSON.stringify(d));this.report=out.join('\n');$('#tune').hidden=false;tuner.copy(this.report,'報告')}
+};
+tuner.init();
 
 /* ───────────── 啟動 ───────────── */
 resize();hud.init();univ.enter(HOME);{const p=univ.planets[1];univ.finish(p);univ.setFocus(p);camera.position.copy(niceDir(p)).multiplyScalar(fitD);univ.aim(univ.planets[0]);univ.update(0,0);skyJob.update(univ.gal,0,true)}
-window.WORLDKILN={game,scars,fx,parts,rocks,entities,perf,advance,camera,world,U,post,renderer,sfx,missiles,ruin,SoundManager,pick,toLocal,univ,rig,ship,stars,map,laser,skyJob,systemOf,info,kepler,galaxy,HOME,AU,LY,comp}; // 除錯與自動驗證用
+window.WORLDKILN={game,scars,fx,parts,rocks,entities,perf,advance,camera,world,U,post,renderer,sfx,missiles,ruin,SoundManager,pick,toLocal,univ,rig,ship,stars,map,laser,skyJob,TUNE,bench,systemOf,info,kepler,galaxy,HOME,AU,LY,comp}; // 除錯與自動驗證用
 requestAnimationFrame(t=>{last=t;frame(t);$('#boot').classList.add('off')});
 </script>
 </body>
