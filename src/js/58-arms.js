@@ -33,7 +33,7 @@ const tracers={MAX:90,list:[],m:new THREE.Matrix4(),q:new THREE.Quaternion(),up:
  step(dt){const L=this.list,M=this.mesh;if(deny()){L.length=0;M.count=0;return false}let k=0;
   for(let i=L.length-1;i>=0;i--){const o=L[i];o.t+=dt;if(o.f)foes.chase(o,o.w);else o.w.copy(toWorld(o.n));const x=Math.min(1,o.t/o.D);
    if(x>=1){L[i]=L[L.length-1];L.pop();o.hit(o.w,o);if(deny()){L.length=0;M.count=0;return false}continue}
-   const d=this.d.subVectors(o.w,o.A),l=d.length()||1e-6;d.divideScalar(l);if(o.bow){const b=4*x*(1-x)*o.bow;o.p.copy(o.A).lerp(o.w,x).addScaledVector(o.b,b)}else o.p.copy(o.A).lerp(o.w,x);const c=o.p.distanceTo(camera.position),r=(o.sz||1)*clamp(c*.0032,.0002,.010),len=Math.min(l*x,Math.min(.34,l*.26)*(o.sz||1));this.m.compose(o.p,this.q.setFromUnitVectors(this.up,d),this.s.set(r,Math.max(.001,len),r));M.setMatrixAt(k++,this.m)}
+   const d=this.d.subVectors(o.w,o.A),l=d.length()||1e-6;d.divideScalar(l);if(o.bow){const b=4*x*(1-x)*o.bow;o.p.copy(o.A).lerp(o.w,x).addScaledVector(o.b,b)}else o.p.copy(o.A).lerp(o.w,x);const c=o.p.distanceTo(camera.position),r=(o.sz||1)*clamp(c*(.003+.0008*Math.min(2,c)),.0002,.012),len=Math.min(l*x,Math.min(.34,l*.26)*(o.sz||1));this.m.compose(o.p,this.q.setFromUnitVectors(this.up,d),this.s.set(r,Math.max(.001,len),r));M.setMatrixAt(k++,this.m)}
   M.count=k;M.instanceMatrix.needsUpdate=true;if(!L.length)return false}};
 tracers.mesh.count=0;tracers.mesh.frustumCulled=false;tracers.mesh.renderOrder=5.5;scene.add(tracers.mesh);
 
@@ -145,7 +145,7 @@ const hive={MAX:12,LIFE:10,list:[],site:new V3(0,1,0),m:new THREE.Matrix4(),x:ne
     this.y.subVectors(P,o.p);const l=this.y.length();o.v.sub(o.tv).addScaledVector(this.y,dt*(f?30:22)).multiplyScalar(Math.exp(-dt*5.2)).add(o.tv);o.p.addScaledVector(o.v,dt);const r=o.p.length();if(r<1.02)o.p.multiplyScalar(1.02/r);
     // 不貼到鏡頭前面
     this.y.subVectors(o.p,C);const n=this.y.length(),mn=Math.min(.30,alt*.75);if(n<mn&&o.t>.6)o.p.addScaledVector(this.y,(mn-n)/Math.max(n,1e-4)*Math.min(1,dt*7));
-    o.cd-=dt;if(o.cd<=0&&o.t>.7&&l<(f?1.2*a:.9*Z)){o.sh=(o.sh||0)+1;o.cd=o.sh%4?.085:rnd(.5,.85);if(f){tracers.add({A:o.p.clone(),f,sz:.7,hit:(w,q)=>{if(foes.live(q.f)){foes.hurt(q.f,9);foes.sparks(w,2)}}})}else{const n=o.n.clone().addScaledVector(tangent(o.n),rnd(0,.028)*Z).normalize();tracers.add({A:o.p.clone(),n,sz:.7,hit:(w,q)=>{nick(q.n,.0105,.055)}})}
+    o.cd-=dt;if(o.cd<=0&&o.t>.7&&l<(f?1.2*a:.9*Z)){o.sh=(o.sh||0)+1;o.cd=o.sh%4?.085:rnd(.5,.85);if(f){tracers.add({A:o.p.clone(),f,sz:.7,hit:(w,q)=>{if(foes.live(q.f)){foes.hurt(q.f,9);foes.sparks(w,2)}}})}else{const n=o.n.clone().addScaledVector(tangent(o.n),rnd(0,.028)*Z).normalize();tracers.add({A:o.p.clone(),n,sz:.7,hit:(w,q)=>{nick(q.n,.0105,.038)}})}
      o.fl=1;if(clock-this.snd>.10){this.snd=clock;sfx.play('bolt',{gain:.13,rate:rnd(1.7,2.1),pan:clamp(o.p.x*.5,-1,1)})}}}
    // 朝向：看著目標，轉彎時往內側傾
    this.y.subVectors(T,o.p).normalize();const sp=o.v.length();this.z.copy(o.v).multiplyScalar(sp>1e-4?1/sp:0).lerp(this.y,die?1:o.fl>.05?.8:.35).normalize();if(this.z.lengthSq()<.5)this.z.copy(this.y);o.fl=Math.max(0,(o.fl||0)-dt*2.5);o.fw.lerp(this.z,1-Math.exp(-dt*11)).normalize()}
