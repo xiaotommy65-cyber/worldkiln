@@ -1,5 +1,7 @@
 # 星窯 WORLDKILN
 
+**新對話先讀 `HANDOFF.md`**：目前做到哪、使用者的偏好、下一步。做完一段工作就更新它。
+
 原創的 3D 星球轟炸沙盒：駕駛星際艦在程序生成的銀河中航行並轟炸星球。成品是單一 `index.html`，雙擊即玩、完全離線。
 
 ## 原則
@@ -7,7 +9,9 @@
 - 玩法類型可參考同類遊戲，但名稱、造型、圖示、美術、音效一律原創。
 - 不使用外部圖片、音檔或網路資源；畫面靠著色器，聲音靠 Web Audio 合成。
 - 沒指定的細節由你挑最爽快的做法，不必停下來問。沒驗證過的事要明說。
-- 每個功能一個 commit。未經要求不要 push 或開 PR。
+- 每個功能一個 commit。不要開 PR，除非使用者要求。
+- 推到 `main` 會自動更新公開網站，所以相關測試沒過就不要推；使用者這次有沒有要上線，不確定就先問。
+- 這個專案是公開的：不要把使用者的信箱、學校或其他個人資料寫進任何檔案或 commit。
 
 ## 檔案
 - `src/`：原始碼，**所有修改都在這裡做**。`src/js/` 依檔名順序串接、共用同一作用域；`src/shaders/` 是著色器；`src/style.css`（遊戲中介面）、`src/ui.css`（選單與開始畫面）、`src/phone.css`（安全區與手機版面）、`src/index.html` 是樣式與頁面骨架；`src/vendor/` 是產生的，不要手改。
@@ -16,7 +20,8 @@
 - `tools/gallery.mjs`：自動圖鑑，替每種武器與特殊恆星拍照拼成 `.shots/gallery.png`。改了外觀就跑，例：`node tools/gallery.mjs rod hole`。
 - `node tools/build.mjs --pwa`：另外產生可安裝、可離線的網站版 `pwa/`（不進版本庫），整個資料夾放上 https 網站即可。安裝資訊與離線快取在 `src/pwa/`，圖示用 `node tools/icons.mjs` 重畫。單檔版不含這些。
 - `tests/verify.mjs`：驗收測試；`tests/harness.mjs`：測試工具。
-- `tools/bundle-fonts.py`：重新嵌入字型子集。介面用到新的字時 `build.mjs` 會警告，照檔案開頭的用法重跑。
+- `tools/bundle-fonts.py`：重新嵌入字型子集。介面用到新的字時 `build.mjs` 會警告，直接重跑就好（原始字型會自動下載）。
+- `tools/shots.mjs`：桌機、直向、橫向三種尺寸一次拍齊，拼成 `.shots/sizes.png`。改介面後先自己看過。
 - `DESIGN.md`：介面的設計規則與試過不要的方向。**改介面前先讀。**
 - `SPEC.md` 規格、`UNIVERSE_ALGORITHMS.md` 宇宙演算法與取捨、`MORNING_REPORT.md` 現況與已知限制。
 

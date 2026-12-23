@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
 """把字體裁切成只含遊戲用到的字，內嵌成 src/vendor/fonts.css。
-需要：pip install fonttools brotli，以及兩個原始字體檔（皆為 SIL OFL 授權，可內嵌與裁切）：
-  google/fonts 的 ofl/notosanstc、ofl/sofiasansextracondensed
-用法：python3 tools/bundle-fonts.py <放字體的資料夾>（檔名 sans.ttf、num.ttf）
+需要：pip install fonttools brotli
+用法：python3 tools/bundle-fonts.py [放字體的資料夾]
+  不給資料夾時，第一次會從 google/fonts 下載兩個原始字體（皆為 SIL OFL 授權，可內嵌與裁切）到 .cache/fonts，之後重用。
+  自備的話檔名是 sans.ttf（Noto Sans TC）與 num.ttf（Sofia Sans Extra Condensed）。
 介面新增了沒用過的字時，build.mjs 會提醒重跑。"""
-import base64, io, pathlib, sys
+import base64, io, pathlib, sys, urllib.request
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
-root = pathlib.Path(__file__).resolve().parent.parent; src = pathlib.Path(sys.argv[1])
+root = pathlib.Path(__file__).resolve().parent.parent; src = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root/'.cache/fonts'
+if len(sys.argv) < 2:
+    src.mkdir(parents=True, exist_ok=True)
+    for name, path in {'sans.ttf': 'notosanstc/NotoSansTC%5Bwght%5D.ttf', 'num.ttf': 'sofiasansextracondensed/SofiaSansExtraCondensed%5Bwght%5D.ttf'}.items():
+        if not (src/name).exists():
+            print('下載', name); data = urllib.request.urlopen('https://raw.githubusercontent.com/google/fonts/main/ofl/' + path).read(); (src/name).write_bytes(data)
 text = ''.join(p.read_text('utf8') for p in [*sorted((root/'src/js').glob('*.js')), root/'src/index.html'])
 import re
 text = re.sub(r'/\*[\s\S]*?\*/|// .*', '', text)  # 註解裡的字不會出現在畫面上，與 build.mjs 的檢查一致
