@@ -42,6 +42,7 @@
 | 敵人、護盾、武器對敵、鎖敵斬擊 | `foes` |
 | 躍遷、星圖、星系生成、損傷記憶 | `universe` |
 | 介面版面、手機操作 | `touch`（直向）、`phone`（橫向） |
+| 多指同時操作、浮動搖桿、開火鍵拖曳瞄準 | `fingers` |
 | 安裝成 App、離線快取 | `pwa` |
 | 調整面板、效能測試 | `tuner` |
 | 開始畫面、教學、選單、成就、結算 | `menu` |
@@ -74,7 +75,7 @@
 - `57-foes.js` 是敵方小隊與玩家護盾。敵人與敵彈的位置 `p` 存在「戰場座標」：以鏡頭為原點、單位是艦體大小 `foes.a`，用 `foes.out()`、`foes.into()` 換算；`o.w` 是當幀的世界座標。點到敵人時 `fire(n)` 的 `n.foe` 會有值，武器要用 `spot(n)` 取目標、`foes.boom()` 或 `foes.cross()` 造成傷害；一般 `impact()` 會自動波及附近敵人。測試預設 `?foes=0`，要測敵人時明寫 `foes=1`。
 - 低空時艦體離鏡頭只有約 0.1：任何從艦上射出的模型、鏡頭平移都要跟著 `ship.rs` 或鏡頭距離縮放，否則會糊滿畫面。
 - `79-shutter.js` 是毀滅時的防爆快門：`ruin` 決定何時關、何時開，引爆 `nova()` 發生在開門那一刻。系統設定「減少動態效果」時不播。
-- 手機版面分直向（`TALL`）與橫向（`LOW`），兩者合稱 `FAN`，共用 `82-touch.js` 的搖桿、開火鍵與武器轉輪 `wheel`（`hud.fan()` 只畫滑軌）。直向時星球往上讓 `ui.lift` 像素，做法是 `camera.setViewOffset`，所以畫面中央要用 `mid()`、準心要用 `aimAt()`，不要自己寫 `innerHeight/2`。安全區用 CSS 變數 `--sl --sr --st --sb`，JS 用 `ui.safe()`。
+- 手機版面分直向（`TALL`）與橫向（`LOW`），兩者合稱 `FAN`，共用 `82-touch.js` 的搖桿、開火鍵與武器轉輪 `wheel`（`hud.fan()` 只畫滑軌）。直向時星球往上讓 `ui.lift` 像素，做法是 `camera.setViewOffset`，所以畫面中央要用 `mid()`、準心要用 `aimAt()`，不要自己寫 `innerHeight/2`。瀏覽器在多指時不送 `click`，由 `taps` 補送，所以按鈕照常寫 `onclick` 就好；遊戲中的介面一律 `touch-action:none`，可捲動的列才放行 `pan-x`。安全區用 CSS 變數 `--sl --sr --st --sb`，JS 用 `ui.safe()`。
 - `76-ui.js` 是所有選單。新頁面做成 `#sheet` 的分頁，不要另開視窗。選單開啟時 `ui.on` 為真，遊戲按鍵會停用。
 - 統計放 `store.s`（預設值在 `STAT0`），成就在 `FEATS` 加一列即可。武器 id、成就 id、`planet.type` 的順序都寫進存檔，不要改名或重排。
 - 測試預設 `?start=0` 跳過開始畫面。

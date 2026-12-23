@@ -1,16 +1,30 @@
 /* ───────────── 觸控操控：左拇指搖桿、右拇指開火 ─────────────
    環繞時搖桿繞著星球轉、開火鍵朝畫面中央射擊；自由飛行時搖桿轉向、開火鍵不變，旁邊多出衝刺鍵。
    在搖桿上往左右輕甩一下（碰到就放）是側閃。
+   搖桿會跟著拇指的落點走：按在搖桿旁邊的空白處也算。按住開火鍵拖曳可以修正瞄準，一根拇指就能瞄準兼射擊。
    手指直接點星球開火、雙指縮放照舊，兩種玩法可以混用。 */
-const stick={id:null,x:0,y:0,t0:0,pk:0,
+const stick={id:null,x:0,y:0,t0:0,pk:0,dx:0,dy:0,
  init(){const e=$('#stick'),n=e.querySelector('i'),R=()=>e.getBoundingClientRect(),set=v=>{const b=R(),r=b.width/2,m=r*.52;let x=(v.clientX-b.left-r)/m,y=(v.clientY-b.top-r)/m;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}const d=Math.min(1,l),k=d<.12?0:(d-.12)/.88/(d||1);this.x=x*k;this.y=y*k;if(Math.abs(this.x)>Math.abs(this.pk))this.pk=this.x;n.style.transform=`translate(${(x*m/ui.z).toFixed(1)}px,${(y*m/ui.z).toFixed(1)}px)`},
-   off=v=>{if(v&&v.pointerId!==this.id)return;if(v&&v.type==='pointerup'&&v.timeStamp-this.t0<230&&Math.abs(this.pk)>.8)flight.dodge(Math.sign(this.pk));this.id=null;this.x=this.y=0;n.style.transform='';e.classList.remove('on')};
-  e.addEventListener('pointerdown',v=>{if(this.id!==null)return;v.preventDefault();sfx.unlock();input.touch=true;this.id=v.pointerId;this.t0=v.timeStamp;this.pk=0;try{e.setPointerCapture(v.pointerId)}catch{}e.classList.add('on');set(v)});e.addEventListener('pointermove',v=>{if(v.pointerId===this.id)set(v)});for(const t of['pointerup','pointercancel','lostpointercapture'])e.addEventListener(t,off);addEventListener('blur',()=>off());
-  const f=$('#bFire');let fid=null;const up=v=>{if(v&&v.pointerId!==fid)return;fid=null;input.aim=false;input.down=false};
-  f.addEventListener('pointerdown',v=>{if(fid!==null)return;v.preventDefault();sfx.unlock();fid=v.pointerId;try{f.setPointerCapture(v.pointerId)}catch{}input.touch=true;input.aim=true;this.sight=1.6;{const[x,y]=mid();setPos({clientX:x,clientY:y})};press();if(game.weapon){fire();input.cd=WEAPONS[game.weapon].hold/TUNE.rate}});for(const t of['pointerup','pointercancel','lostpointercapture'])f.addEventListener(t,up);addEventListener('blur',()=>up())},
+   off=v=>{if(v&&v.pointerId!==this.id)return;if(v&&v.type==='pointerup'&&v.timeStamp-this.t0<230&&Math.abs(this.pk)>.8)flight.dodge(Math.sign(this.pk));this.id=null;this.x=this.y=0;n.style.transform=e.style.transform='';e.classList.remove('on')},
+   take=v=>{sfx.unlock();input.touch=true;this.id=v.pointerId;this.t0=v.timeStamp;this.pk=0;try{e.setPointerCapture(v.pointerId)}catch{}e.classList.add('on');set(v)};
+  // 按在搖桿外圍的空白處：把搖桿移到手指底下再開始（星球上的點擊仍然是開火）
+  this.grab=v=>{if(this.id!==null||!FAN.matches||rig.mode==='orbit'&&pick(v.clientX,v.clientY))return false;const b=R();if(!b.width||getComputedStyle(e).visibility==='hidden')return false;const x=v.clientX-b.left-b.width/2,y=v.clientY-b.top-b.height/2;if(Math.hypot(x,y)>b.width/2+68*ui.z)return false;e.style.transform=`translate(${(x/ui.z).toFixed(1)}px,${(y/ui.z).toFixed(1)}px)`;take(v);return true};
+  e.addEventListener('pointerdown',v=>{if(this.id!==null)return;v.preventDefault();take(v)});e.addEventListener('pointermove',v=>{if(v.pointerId===this.id)set(v)});for(const t of['pointerup','pointercancel','lostpointercapture'])e.addEventListener(t,off);addEventListener('blur',()=>off());
+  const f=$('#bFire');let fid=null,fx0=0,fy0=0,fm=false;const up=v=>{if(v&&v.pointerId!==fid)return;fid=null;input.aim=false;input.down=false};
+  f.addEventListener('pointerdown',v=>{if(fid!==null)return;v.preventDefault();sfx.unlock();fid=v.pointerId;fx0=v.clientX;fy0=v.clientY;fm=false;try{f.setPointerCapture(v.pointerId)}catch{}input.touch=true;input.aim=true;this.sight=1.6;{const[x,y]=mid();setPos({clientX:x,clientY:y})};press();if(game.weapon){fire();input.cd=WEAPONS[game.weapon].hold/TUNE.rate}});
+  f.addEventListener('pointermove',v=>{if(v.pointerId!==fid)return;const x=v.clientX-fx0,y=v.clientY-fy0;if(!fm&&Math.hypot(x,y)<8)return;fx0=v.clientX;fy0=v.clientY;if(!fm){fm=true;return}if(rig.mode==='flight'){input.sx=clamp(input.sx-x*.016,-3,3);input.sy=clamp(input.sy-y*.016,-3,3)}else{this.dx+=x;this.dy+=y}});for(const t of['pointerup','pointercancel','lostpointercapture'])f.addEventListener(t,up);addEventListener('blur',()=>up())},
  sight:0,
  // 環繞：左右繞圈、上下繞過兩極附近為止
- orbit(o,rd){if(input.aim||this.id!==null)this.sight=1.6;else this.sight=Math.max(0,this.sight-rd);if(!this.x&&!this.y)return;o.applyAxisAngle(camera.up,this.x*rd*1.5);const r=_ray.d.crossVectors(camera.up,o).normalize(),p=o.angleTo(camera.up),q=clamp(p+this.y*rd*1.2,.18,PI-.18);o.applyAxisAngle(r,q-p)}};
+ orbit(o,rd){if(input.aim||this.id!==null)this.sight=1.6;else this.sight=Math.max(0,this.sight-rd);const dx=this.dx*.0045,dy=this.dy*.0045;this.dx=this.dy=0;if(!this.x&&!this.y&&!dx&&!dy)return;o.applyAxisAngle(camera.up,this.x*rd*1.5+dx);const r=_ray.d.crossVectors(camera.up,o).normalize(),p=o.angleTo(camera.up),q=clamp(p+this.y*rd*1.2+dy,.18,PI-.18);o.applyAxisAngle(r,q-p)}};
+
+/* ───────────── 多指點按 ─────────────
+   瀏覽器只在「全程只有一根手指」時才送出 click：左手按著搖桿時，右手點什麼按鈕都沒反應。
+   所以自己記住每根手指按在哪個按鈕上，過程中只要出現過第二根手指，放開時就由這裡補送 click。 */
+const taps={m:new Map(),last:null,t:0,
+ init(){const on=(t,f)=>addEventListener(t,f,true);on('pointerdown',e=>{if(e.pointerType!=='touch')return;if(e.isPrimary)this.m.clear();const b=e.target.closest?.('button');this.m.set(e.pointerId,{b,x:e.clientX,y:e.clientY,n:false});if(this.m.size>1)for(const o of this.m.values())o.n=true});
+  on('pointercancel',e=>this.m.delete(e.pointerId));
+  addEventListener('pointerup',e=>{const o=this.m.get(e.pointerId);this.m.delete(e.pointerId);if(!o?.n||!o.b||o.b.disabled||Math.hypot(e.clientX-o.x,e.clientY-o.y)>14)return;this.last=o.b;this.t=e.timeStamp;o.b.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1,clientX:e.clientX,clientY:e.clientY}))});
+  on('click',e=>{if(e.isTrusted&&this.last&&e.timeStamp-this.t<400&&this.last.contains(e.target)){e.stopImmediatePropagation();e.preventDefault()}});addEventListener('blur',()=>this.m.clear())}};
 
 /* ───────────── 武器轉輪 ─────────────
    手機：手指沿著右下的弧滑動，武器跟著轉，每過一格就換一把並輕震一下；放手會順著慣性再滑一段、停在格子上。

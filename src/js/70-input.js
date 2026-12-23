@@ -18,14 +18,15 @@ const mid=()=>[innerWidth/2,innerHeight/2-ui.lift],aimAt=()=>input.touch&&(!inpu
 const buzz=p=>{if(!CALM&&TUNE.shake>0&&navigator.userActivation?.hasBeenActive)navigator.vibrate?.(p)};
 function press(){input.down=true;input.cd=0;hud.quiet()}
 canvas.addEventListener('pointerdown',e=>{sfx.unlock();setPos(e);input.lx=e.clientX;input.ly=e.clientY;
- if(e.pointerType==='touch'){input.touch=true;input.fingers.add(e.pointerId);if(input.fingers.size>1){input.multi=true;input.lead=e.pointerId;if(!input.aim)input.down=false;clearTimeout(input.pend);input.pend=0;return}
+ if(e.pointerType==='touch'){input.touch=true;if(!input.fingers.size&&stick.grab(e))return;input.fingers.add(e.pointerId);if(input.fingers.size>1){input.multi=true;input.lead=e.pointerId;if(!input.aim)input.down=false;clearTimeout(input.pend);input.pend=0;return}
   if(rig.mode==='flight'){input.drag=0;input.at=e.timeStamp;return} // 飛行中單指拖曳是轉向，點一下才開火
   if(!input.multi)input.pend=setTimeout(()=>{input.pend=0;press()},85)}
  else if(e.button===0){input.touch=false;press()}else if(e.button===2)input.look=true});
 canvas.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&!input.multi&&rig.mode==='flight'){if(!input.fingers.has(e.pointerId))return;input.drag+=Math.abs(e.clientX-input.lx)+Math.abs(e.clientY-input.ly);if(input.drag>10)steer(e);input.lx=e.clientX;input.ly=e.clientY;return}
- if(e.pointerType==='touch'&&input.multi){if(e.pointerId===input.lead){steer(e);input.lx=e.clientX;input.ly=e.clientY}return}
+ if(e.pointerType==='touch'&&input.multi){if(e.pointerId===input.lead){if(input.re)input.re=false;else steer(e);input.lx=e.clientX;input.ly=e.clientY}return}
  if(input.look||(e.pointerType==='touch'&&!univ.focus))steer(e);input.lx=e.clientX;input.ly=e.clientY;const c=e.getCoalescedEvents?.();setPos(c?.length?c[c.length-1]:e);input.over=e.pointerType!=='touch'});
-const release=e=>{if(e.pointerType==='touch'){if(!input.fingers.has(e.pointerId))return;input.fingers.delete(e.pointerId);if(input.pend){clearTimeout(input.pend);input.pend=0;if(e.type==='pointerup'&&!input.multi){press();fire();input.down=false}}
+const release=e=>{if(e.pointerType==='touch'){if(!input.fingers.has(e.pointerId))return;input.fingers.delete(e.pointerId);if(input.multi&&input.fingers.size===1&&input.lead===e.pointerId){input.lead=[...input.fingers][0];input.re=true} // 雙指放開一指：剩下那指接手轉向
+  if(input.pend){clearTimeout(input.pend);input.pend=0;if(e.type==='pointerup'&&!input.multi){press();fire();input.down=false}}
   else if(rig.mode==='flight'&&!input.multi&&e.type==='pointerup'&&input.drag<=10&&e.timeStamp-input.at<350&&!input.aim){press();fire();setTimeout(()=>{if(!input.aim)input.down=false},game.weapon?0:280);return}
   if(!input.fingers.size)input.multi=false;if(!input.aim)input.down=false}else{if(e.type!=='pointerup'||e.button===0)input.down=false;if(e.type!=='pointerup'||e.button===2)input.look=false}};
 addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',()=>{input.down=input.look=input.wb=false;input.keys={}});
