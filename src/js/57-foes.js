@@ -58,7 +58,7 @@ const foes=new class{
  live(o){return o&&o.hp>0&&this.list.includes(o)}
  // 追蹤中的目標沒了就換下一架，都沒有就飛往最後的位置
  chase(o,last){if(!this.live(o.f)){const n=this.list.filter(f=>f.vis&&f.st!=='gone').sort((a,b)=>a.w.distanceTo(last)-b.w.distanceTo(last))[0];if(n&&n.w.distanceTo(last)<this.a*1.6)o.f=n}if(this.live(o.f))last.copy(o.f.w);return last}
- hurt(o,d){if(!this.live(o)||o.st==='gone')return;d*=this.mult*TUNE.damage*(o.ice>0?1.7:1)*(o.stag>0?1.5:1);o.hp-=d;o.hit=Math.min(1,o.hit+.25+d/60);o.stung=.5;if(o.hp<=0)this.kill(o)}
+ hurt(o,d){if(!this.live(o)||o.st==='gone')return;d*=this.mult*TUNE.damage*(o.ice>0?1.7:1)*(o.stag>0?1.5:1);o.hp-=d;o.hit=Math.max(o.hit,Math.min(1,.16+d/60));o.stung=.5;if(o.hp<=0)this.kill(o)}
  boom(w,r,d,vis=1){for(const o of[...this.list]){const l=o.w.distanceTo(w);if(l<r+.08*this.a)this.hurt(o,d*clamp(1.35-l/r,.35,1))}if(vis)this.pop(w,vis)}
  targets(f){return this.list.filter(o=>o.vis&&o.st!=='gone').sort((a,b)=>(b===f)-(a===f))}
  // 打在地面的爆炸也會掃到低空的敵人
@@ -167,12 +167,12 @@ const spot=n=>n.foe?foes.chase(n.f0||(n.f0={f:n.foe}),n.at||(n.at=n.foe.w.clone(
 // 穿甲棒：一直線穿過整排敵人，前面是星球就照樣貫穿下去
 function rail(n){const g=rods.get(),A=foes.into(ship.bow()),d=foes.into(spot(n)).sub(A).normalize(),P=A.clone(),L=A.clone(),D=new V3(),W=new V3(),V=new V3(),up=new V3(0,-1,0),set=new Set();let t=0;ship.kick(1);whoosh();fx.punch(.16,0,.05);
  entities.push(dt=>{t+=dt;const a=foes.a,s=1.5*t+22*t*t;P.copy(A).addScaledVector(d,s);foes.cross(L,P,.17,230,set);foes.out(L,V);foes.out(P,W);g.position.copy(W);g.quaternion.setFromUnitVectors(up,D.copy(d).applyQuaternion(foes.q));g.scale.setScalar(Math.max(.12,a)*.8);const k=Math.min(16,Math.ceil(P.distanceTo(L)/.03));for(let i=0;i<k;i++){_s.lerpVectors(V,W,i/k);parts.emit(K.MOTE,_s.x,_s.y,_s.z,0,0,0,rnd(.12,.4),rnd(.008,.014)*a,2.4,1.7,1.1)}L.copy(P);
-  const on=game.mode==='play',hit=on&&W.lengthSq()<1;if(hit||s>10||!on){rods.put(g);if(hit){impact(toLocal(W),HIT.rod);sfx.play('missile',{gain:1.1,rate:.72})}return false}})}
+  const on=game.mode==='play',hit=on&&W.lengthSq()<1;if(hit||s>10||!on){rods.put(g);if(hit){impact(toLocal(W),HIT.rod);sfx.play('rod',{gain:1.1,prio:true})}return false}})}
 // 切割環：縮小成一輪飛鋸，沿路切過去
-function saw(n){const m=hoops.get(),u=m.material.uniforms,P=foes.into(ship.bow()),d=foes.into(spot(n)).sub(P).normalize(),L=P.clone(),W=new V3(),set=new Set(),snd=sfx.play('laser',{loop:true,gain:.35,rate:1.9});let t=0;ship.kick(1);whoosh();u.uH.value=0;
+function saw(n){const m=hoops.get(),u=m.material.uniforms,P=foes.into(ship.bow()),d=foes.into(spot(n)).sub(P).normalize(),L=P.clone(),W=new V3(),set=new Set(),snd=sfx.play('cutter',{loop:true,gain:.5,rate:1.25});let t=0;ship.kick(1);whoosh();u.uH.value=0;
  entities.push(dt=>{t+=dt;const a=foes.a,w=foes.into(spot(n)).sub(P);if(t<.7&&w.lengthSq()>.02)d.lerp(w.normalize(),1-Math.exp(-dt*5)).normalize();P.addScaledVector(d,dt*(1.6+t*2.6));foes.out(P,W);if(W.length()<1.06){W.setLength(1.06);foes.into(W,P)}m.position.copy(W);m.quaternion.setFromUnitVectors(_s.set(0,0,1),d).premultiply(foes.q);m.rotateZ(t*16);const R=lerp(.06,.34,sstep(0,.45,t));m.scale.setScalar(R*a);u.uH.value=(t*9)%PI;u.uA.value=1.4*(1-sstep(1.3,1.6,t));foes.cross(L,P,R+.07,250,set);L.copy(P);
   if(t>1.6||game.mode!=='play'){hoops.put(m);snd?.stop(.2);return false}})}
 // 冰凍射線：凍住目標和旁邊的敵人，動不了也開不了火，之後受到的傷害變成 1.7 倍
-function chill(n){const D=1.1,B=beamIce.material.uniforms,snd=sfx.play('laser',{loop:true,gain:.42,rate:2.1});let t=0;ship.kick(1);freeze.n=(freeze.n||0)+1;const id=freeze.n;
+function chill(n){const D=1.1,B=beamIce.material.uniforms,snd=sfx.play('freeze',{loop:true,gain:.6,rate:1.1});let t=0;ship.kick(1);freeze.n=(freeze.n||0)+1;const id=freeze.n;
  entities.push(dt=>{t+=dt;if(t>=D||game.mode!=='play'){if(freeze.n===id)beamIce.visible=false;snd?.stop(.25);return false}const w=spot(n),A=ship.bow(),x=t/D,a=foes.a;B.A.value.copy(A);B.B.value.copy(w);B.M.value.copy(A).add(w).multiplyScalar(.5);B.uP.value=sstep(0,.1,x)*sstep(1,.8,x);B.uW.value=.05*a/Math.max(.3*a,camera.position.distanceTo(w));beamIce.visible=true;
   for(const o of foes.list)if(o.w.distanceTo(w)<.5*a){if(o.ice<=0)foes.sparks(o.w,16,[.8,1.7,2.4]);o.ice=Math.max(o.ice,4.5);foes.hurt(o,dt*26)}})}
