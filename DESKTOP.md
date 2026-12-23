@@ -53,4 +53,5 @@
 - 測試預設用軟體渲染，結果每台電腦一致。設環境變數 `GPU=1` 會打開視窗、改用真的顯示卡，拍圖鑑和量 `cost.mjs` 時用。PowerShell 寫法：`$env:GPU=1; node tools/cost.mjs low`。這個模式只在雲端的虛擬螢幕確認過能啟動，還沒在有顯示卡的電腦上跑過。
 - Windows 的 Python 指令是 `python` 或 `py`，不是 `python3`；重做字型前先 `python -m pip install fonttools brotli`。
 - `.gitattributes` 規定全部用 LF 換行。若 `build.mjs --check` 說不一致，先看是不是編輯器改了換行。
+- 若一開始複製到沒有 `.gitattributes` 的版本再切分支，沒變動的檔案會留著 CRLF。確認 `git status` 沒有未提交的修改後，執行 `git rm -r -q --cached .` 再 `git reset --hard`，全部重新寫成 LF。
 - 雲端環境已經內建 Playwright，**不要**在雲端跑 `npm install`，版本不同會找不到瀏覽器。
