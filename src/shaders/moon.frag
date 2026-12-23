@@ -8,7 +8,7 @@ void main(){if(uFade<1.&&h31(floor(gl_FragCoord.xyx))>uFade)discard;vec3 p=norma
  float a1=vn(p*2.1+uC0*9.),a2=vn(p*5.3+4.),sea=smoothstep(.46,.62,a1*.7+a2*.3); // 暗色的熔岩平原與亮色高地
  vec2 g=(m.rg-.5)*2.;vec3 N=p-(E*g.x+No*g.y)*(1.-.35*sea);
  float al=mix(1.,.56,sea)*(.62+.76*m.b);vec3 c=mix(uC0,uC1,clamp(a2*1.5-.35,0.,1.));
- if(uNear>.01){float mm,m2;vec4 t=tri(p,p,3.1,mm),t2=tri(p,p.zxy,17.,m2);vec3 b=t.xyz*.05+t2.xyz.yzx*.035;N-=(b-p*dot(b,p))*uNear;al*=1.+uNear*((mm-.5)*.5+(m2-.5)*.7);}
+ if(uNear>.01){float mm,m2;vec4 t=tri(p,p,3.1,mm),t2=tri(p.zxy,p.zxy,17.,m2);vec3 b=t.xyz*.05+t2.xyz.yzx*.035;N-=(b-p*dot(b,p))*uNear;al*=1.+uNear*((mm-.5)*.5+(m2-.5)*.7);}
  N=normalize(N);float sd=dot(p,S),nl=max(dot(N,S),0.),nv=max(dot(N,V),0.);
  nl=nl*mix(1.,1.75/(1.+nv/max(nl,.06)),.55)*smoothstep(-.03,.10,sd); // 月壤：滿月時邊緣幾乎和中央一樣亮
  float sc=0.,ht=0.;for(int i=0;i<6;i++){vec4 h=uHit[i];if(h.w<=0.)continue;float x=distance(p,h.xyz)+(a2-.5)*.10+(vn(p*17.)-.5)*.05;sc=max(sc,smoothstep(.34,.10,x));ht=max(ht,smoothstep(.17*min(h.w,1.)+.02,0.,x)*h.w*.8);}

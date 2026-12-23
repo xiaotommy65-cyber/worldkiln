@@ -1,5 +1,7 @@
 precision highp float;varying vec2 vUv;uniform int uType,uPass;uniform vec3 uSeed,uTint;uniform float uVar;
 ${NOISE}
+// 格線是正的雜訊，切出門檻後會有方方的邊；每一層多疊一份轉過角度的就看不出來。只給雲和城市用，地形不能動（會對不上舊的傷痕）
+float fbr(vec3 p,int o){const mat3 R=mat3(.36,.48,-.80,-.80,.60,0.,.48,.64,.60);float a=.5,s=0.,n=0.;for(int i=0;i<9;i++){if(i>=o)break;vec3 q=R*p+vec3(5.3,1.7,8.9);float v=vn(p);if(i<3)v=.5+(v+vn(q)-1.)*.707;s+=a*v;n+=a;a*=.5;p=q*2.03;}return s/n;}
 vec3 dirOf(vec2 u){float t=3.14159265*(1.-u.y),p=u.x*6.2831853;return vec3(-cos(p)*sin(t),cos(t),sin(p)*sin(t));}
 float edge(vec3 p){vec3 i=floor(p),f=fract(p);float a=9.,b=9.;
  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z),r=g+h33(i+g)-f;float d=dot(r,r);if(d<a){b=a;a=d;}else if(d<b)b=d;}
@@ -20,7 +22,7 @@ void main(){
  vec3 p=dirOf(vUv),q=p*1.55+uSeed;float lat=abs(p.y);
  vec3 w=vec3(fbm(q*1.3,4),fbm(q*1.3+7.7,4),fbm(q*1.3-5.1,4))-.5;
  if(uPass==2&&uType==5){ // 海洋星的雲：五個橫跨數千公里的螺旋風暴，中間有清楚的風眼
-  vec3 u=vec3(p.x,p.y*2.,p.z)*2.3+uSeed*2.,k=vec3(fbm(u,4),fbm(u+5.,4),fbm(u-5.,4))-.5;float v=smoothstep(.55,.82,fbm(u*1.5+k*2.4,8)+(fbm(p*1.7+uSeed,3)-.5)*.5)*.8,ey=1.;
+  vec3 u=vec3(p.x,p.y*2.,p.z)*2.3+uSeed*2.,k=vec3(fbm(u,4),fbm(u+5.,4),fbm(u-5.,4))-.5;float v=smoothstep(.55,.82,fbr(u*1.5+k*2.4,8)+(fbm(p*1.7+uSeed,3)-.5)*.5)*.8,ey=1.;
   for(int i=0;i<5;i++){vec3 h=h33(uSeed+float(i)*3.7);float sg=i%2==0?1.:-1.,lo=float(i)*1.2566+h.x*.7,la=sg*(.16+.42*h.y),R=i==0?.50:.20+.24*h.z;vec3 a=vec3(cos(lo)*cos(la),sin(la),sin(lo)*cos(la)),X=normalize(cross(a,vec3(0.,1.,0.))),Y=cross(X,a);
    float r=acos(clamp(dot(p,a),-1.,1.))/R;if(r>1.7)continue;r*=1.+(fbm(p*9.+k*2.,4)-.5)*.35;float th=atan(dot(p,Y),dot(p,X))*sg,sp=th*2.+log(r+.03)*5.2+(fbm(p*16.+k*3.,5)-.5)*2.6,arm=.5+.5*cos(sp),fine=fbm(vec3(cos(th+log(r+.03)*2.6)*3.,sin(th+log(r+.03)*2.6)*3.,r*16.),5);
    float den=exp(-r*r*2.1)*mix(1.,smoothstep(.15,.95,arm),smoothstep(.10,.55,r))*(.55+.8*fine);v=max(v*smoothstep(.5,1.4,r),smoothstep(.10,.62,den));ey=min(ey,smoothstep(.035,.075,r));}
@@ -29,10 +31,10 @@ void main(){
   vec3 c=p;for(int i=0;i<6;i++){vec3 a=normalize(h33(uSeed+float(i)*3.7)-.5);float d=1.-dot(c,a);
    float t=(i%2==0?1.:-1.)*2.6*exp(-d*70.);c=c*cos(t)+cross(a,c)*sin(t)+a*dot(a,c)*(1.-cos(t));}
   vec3 u=vec3(c.x,c.y*1.9,c.z)*2.1+uSeed*2.;vec3 k=vec3(fbm(u,4),fbm(u+5.,4),fbm(u-5.,4))-.5;
-  float v=fbm(u*1.4+k*2.2,8),m=fbm(c*1.7+uSeed,3);
+  float v=fbr(u*1.4+k*2.2,8),m=fbr(c*1.7+uSeed,3);
   gl_FragColor=vec4(smoothstep(.49,.8,v+(m-.5)*.5),fbm(u*6.+k,5),0.,1.);return;}
  float c=fbm(q+w*1.5,8)+(uType==0?uVar*.05:0.),ck=crackle(p+uSeed);vec3 al;float h,wat=0.,pop=0.,city=0.;
- float clus=smoothstep(.5,.68,fbm(p*5.5+uSeed*2.,4)),pts=pow(vn(p*170.),5.)*2.4+pow(vn(p*90.+5.),7.)*2.;
+ float clus=smoothstep(.5,.68,fbr(p*5.5+uSeed*2.,4)),pts=pow(vn(p*170.),5.)*2.4+pow(vn(p*90.+5.),7.)*2.;
  float road=smoothstep(.72,.95,rdg(p*13.+w*2.,3));
  if(uType==0){
   float land=smoothstep(.498,.508,c),e=max(c-.5,0.)*4.,mt=rdg(q*2.6+w,7),mo=fbm(q*2.3+30.,5);
