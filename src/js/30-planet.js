@@ -6,7 +6,8 @@ const U={tA:{value:texA.texture},tB:{value:texB.texture},tC:{value:texC.texture}
  uSun:{value:SUN.clone()},uCam:{value:new V3()},uAtm:{value:new V3()},uCity:{value:new V3()},uTime:{value:0},uCloudRot:{value:0},uFrac:{value:0},uCrit:{value:0},uHeal:{value:2},uLava:{value:0},uCloud:{value:1},uIce:{value:0},
  uWA:{value:vec4s(NW)},uWB:{value:vec4s(NW)},uLA:{value:vec4s(NL)},uLB:{value:Array.from({length:NL},()=>new V3())},uBH:{value:vec4s(3)},uBore:{value:vec4s(8)},uBoreD:{value:Array.from({length:8},()=>new THREE.Vector2())},uFz:{value:vec4s(6)},uSunC:{value:new V3(1,1,1)},uAir:{value:1},uLook:{value:new THREE.Vector4(1,1,1,0)}};
 const UNI=`uniform sampler2D tA,tB,tC,tD,tH;uniform vec3 uSun,uCam,uAtm,uCity,uSunC;uniform float uTime,uCloudRot,uFrac,uCrit,uHeal,uLava,uCloud,uIce,uAir;uniform vec4 uLook;
-uniform vec4 uWA[${NW}],uWB[${NW}],uLA[${NL}],uBH[3],uBore[8],uFz[6];uniform vec2 uBoreD[8];uniform vec3 uLB[${NL}];`;
+uniform vec4 uWA[${NW}],uWB[${NW}],uLA[${NL}],uBH[3],uBore[8],uFz[6];uniform vec2 uBoreD[8];uniform vec3 uLB[${NL}];
+vec2 fy(vec2 u){return vec2(u.x,1.-u.y);}`; // fy：破壞場貼圖的第 0 列是北極，取樣時上下對調
 // 每顆星球的貫穿孔與冰霜（存在 planet.st，離開再回來仍在）
 const surf={bores:[],frost:[],
  load(s){this.bores=s.bores||=[];this.frost=s.frost||=[];this.sync(0)},

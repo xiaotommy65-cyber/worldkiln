@@ -24,7 +24,7 @@ const PARTS = {
     const dia = await ev(() => { const c = WORLDKILN.camera, d = c.position.length(); return 1 / Math.sqrt(d * d - 1) / Math.tan(c.fov * Math.PI / 360); });
     ok(dia >= .8, '星球直徑佔畫面高度 ≥ 80%', (dia * 100).toFixed(1) + '%');
     ok(await p.locator('.arm').count() === 8 && await ev(() => WORLDKILN.WEAPONS.length) === 8 && await p.locator('.world').count() === 5, '8 個武器鈕、母星系 5 顆行星');
-    ok(await ev(() => WORLDKILN.scars.scar.c !== WORLDKILN.scars.heat.c && WORLDKILN.scars.scar.c instanceof HTMLCanvasElement), '破壞遮罩與熱度圖是兩張獨立 Canvas');
+    ok(await ev(() => { const { scar: a, heat: b } = WORLDKILN.scars; return a.t !== b.t && a.d.length === 2048 * 1024 * 4 && b.d.length === 1024 * 512 * 4; }), '破壞遮罩與熱度圖是兩張獨立貼圖');
     { const g0 = await ev(() => WORLDKILN.game.t); await p.keyboard.press('1'); await p.mouse.move(420, 300); await p.mouse.down(); for (let i = 0; i < 10; i++) { await p.mouse.move(420 + i * 12, 300 + i * 3); await p.waitForTimeout(150); } await p.mouse.up(); await p.waitForTimeout(500);
       const r = await snap(), g1 = await ev(() => WORLDKILN.game.t); ok(g1 > g0 && r.stamps > 8 && r.integrity < 100, '真實主迴圈（不凍結、不快轉）下光束正常燒灼', `模擬前進 ${(g1 - g0).toFixed(2)}s，${r.stamps} 次燒灼，${r.integrity}%`);
       await p.keyboard.press('r'); await p.waitForFunction(() => WORLDKILN.game.mode === 'play' && WORLDKILN.game.integrity === 100, null, { timeout: 60000 }); await g.hold(); }

@@ -1,6 +1,6 @@
 precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;${NOISE}${RAMP}
 void main(){vec3 p=normalize(vP);vec2 cu=vUv+vec2(uCloudRot,0.);vec4 t=texture2D(tC,cu);float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);
- vec3 d=texture2D(tD,vUv).rgb*keep;float h=texture2D(tH,vUv).r*keep;
+ vec3 d=texture2D(tD,fy(vUv)).rgb*keep;float h=texture2D(tH,fy(vUv)).r*keep;
  float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);float cov=t.r*(.62+.6*t.g),nr=uLook.z*smoothstep(2.7,1.5,length(uCam));if(nr>.01){float f=fbm(p*85.+vec3(uTime*.02),4);cov*=mix(1.,smoothstep(.2,.62,f*.75+cov*.55),nr);}for(int i=0;i<8;i++){vec4 o=uBore[i];if(o.w<=0.)continue;float c=dot(p,o.xyz);if(uBoreD[i].x>=1.)c=abs(c);cov*=smoothstep(o.w*1.4,o.w*4.,acos(clamp(c,-1.,1.))+(t.g-.5)*.03);}cov*=1.-.8*smoothstep(.15,.8,d.b);
  float ash=smoothstep(.45,.75,t.g+.15*vn(p*9.+uTime*.05))*smoothstep(.2,.9,d.b)*.55*(1.-smoothstep(.05,.35,h));
  float push=0.;for(int i=0;i<${NW};i++){if(uWB[i].w<=0.)continue;float x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/uWB[i].w,I=min(length(uWB[i].rgb),1.);cov*=1.-I*smoothstep(1.,-1.,x);push+=I*exp(-x*x);}

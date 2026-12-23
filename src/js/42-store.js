@@ -16,7 +16,7 @@ const store=new class{
  // 生成行星系時套用存檔
  apply(p,key){p.key=key;const r=this.pl.get(key);if(!r)return;const v=a=>new V3(...a);Object.assign(p.st,{integrity:r.integrity,alive:r.alive,dead:r.dead,run:r.run,snap:r.snap?{z:r.snap}:null,bores:r.bores.map(b=>({n:v(b.n),r:b.r,d:b.d,h:0})),frost:r.frost.map(f=>({n:v(f.n),r:f.r,max:f.max}))})}
  put(p){if(this.off||!p.key)return;const s=p.st;if(s.integrity>=100&&!s.dead){if(this.pl.delete(p.key))this.tx(o=>o.delete(p.key));return}
-  const a=n=>[n.x,n.y,n.z],r={integrity:s.integrity,alive:s.alive,dead:s.dead,run:s.run,snap:s.dead||!s.snap?null:s.snap.z||packScar(s.snap),bores:(s.bores||[]).map(b=>({n:a(b.n),r:b.r,d:b.d})),frost:(s.frost||[]).map(f=>({n:a(f.n),r:f.r,max:f.max})),t:Date.now()};
+  const a=n=>[n.x,n.y,n.z],r={integrity:s.integrity,alive:s.alive,dead:s.dead,run:s.run,snap:s.dead||!s.snap?null:s.snap.z||packScar(s.snap),bores:(s.bores||[]).map(b=>({n:a(b.n),r:b.r,d:b.d})),frost:(s.frost||[]).map(f=>({n:a(f.n),r:f.r,max:f.max})),t:Date.now()};if(r.snap)s.snap={z:r.snap}; // 記憶體裡也只留壓縮過的，否則每顆受創星球占 2 MB
   this.pl.set(p.key,r);this.tx(o=>o.put(r,p.key));const S=[...this.pl].filter(e=>e[1].snap);if(S.length>80){const[k,x]=S.sort((a,b)=>a[1].t-b[1].t)[0];x.snap=null;this.tx(o=>o.put(x,k))}} // 傷痕圖最多留 80 顆，更舊的只留完整度與人口
  tx(f){try{if(this.db)f(this.db.transaction('planets','readwrite').objectStore('planets'))}catch{}}
  save(){if(this.off)return;const p=univ.focus;if(p&&['play','dead','critical'].includes(game.mode)){const d=game.mode!=='play';Object.assign(p.st,{integrity:d?0:game.integrity,alive:d?0:game.alive,dead:d});if(d)p.st.snap=null;else if(scars.stamps)p.st.snap=scars.snapshot();this.put(p)}

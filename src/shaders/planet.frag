@@ -2,7 +2,7 @@ precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;${NOISE}${RAMP}
 // 近看細節的高度場：依星球型態換一種質地
 float dh(vec3 p,float water){float k=uLook.w;if(k<.5)return mix(fbm(p*230.,3)*.0015,fbm(p*vec3(420.)+vec3(uTime*.5,0.,-uTime*.4),2)*.0005,water);
  if(k<1.5)return rdg(p*170.,3)*.0026;if(k<2.5)return fbm(p*190.,3)*.0008+rdg(p*52.,2)*.0014;if(k<3.5)return fbm(p*150.,3)*.0006*(.3+1.2*vn(p*11.));return 0.;}
-float hh(vec2 u){return texture2D(tA,u).a*.034-texture2D(tD,u).g*.055;}
+float hh(vec2 u){return texture2D(tA,u).a*.034-texture2D(tD,fy(u)).g*.055;}
 void main(){
  vec3 p=normalize(vP);float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);
  float n1=vn(p*62.),n2=vn(p*62.+19.),n3=vn(p*150.);
@@ -16,7 +16,7 @@ void main(){
  float fz=0.;for(int i=0;i<6;i++){vec4 o=uFz[i];if(o.w<=0.)continue;float x=acos(clamp(dot(p,o.xyz),-1.,1.))+(vn(p*13.)-.5)*.13+(n1-.5)*.035;fz=max(fz,smoothstep(o.w,o.w-.07,x));}if(p.y>uHeal)fz=0.;
  vec2 uv=vUv,du=uv+(vec2(n1,n2)-.5)*vec2(.0021/s,.0042);
  if(uLook.w>3.5){vec3 q=p*vec3(5.,16.,5.);uv.x+=(vn(q+vec3(uTime*.05,0.,0.))-.5)*.012+(vn(q*3.1-vec3(uTime*.09,0.,0.))-.5)*.004;uv.y+=(vn(q*1.7+vec3(0.,uTime*.04,9.))-.5)*.003;} // 氣態星：雲帶緩緩流動
- vec4 a=texture2D(tA,uv),b=texture2D(tB,uv);vec3 d=texture2D(tD,du).rgb;vec2 ht=texture2D(tH,du).rg;
+ vec4 a=texture2D(tA,uv),b=texture2D(tB,uv);vec3 d=texture2D(tD,fy(du)).rgb;vec2 ht=texture2D(tH,fy(du)).rg;
  float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);d*=keep;ht*=keep;
  float dl=.0032,h0=hh(uv);vec2 g=vec2(hh(uv+vec2(dl/(6.2831853*s),0.))-h0,hh(uv+vec2(0.,dl/3.14159265))-h0)/dl;
  g+=(vec2(n3,vn(p*150.+7.))-.5)*(.10+.5*d.r)*(1.-b.g*(1.-d.r)*(1.-uLava));
