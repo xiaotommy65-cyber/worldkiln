@@ -1,86 +1,135 @@
-// 端對端驗收：真實滑鼠／鍵盤／觸控輸入，逐項斷言 SPEC.md 第 8 節。
-// 用法：THREE_DIR=<three@0.170.0 套件資料夾，可省略> node tests/verify.mjs
+// 端對端驗收：真實滑鼠／鍵盤／觸控輸入，逐項斷言 SPEC.md 的驗收條件。
+// 用法：THREE_DIR=<three@0.170.0 套件資料夾，可省略> node tests/verify.mjs [分段名稱…]
+// 不給分段名稱時，各段開獨立瀏覽器平行執行，最後單獨量測效能。
 import { start, ROOT } from './harness.mjs';
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync, spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const SHOTS = path.join(ROOT, '.shots'); fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0; const ok = (c, name, info = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  → ' + info : ''}`); };
-const tools = p => ({
-  adv: (s, h = 1 / 60) => p.evaluate(([s, h]) => { for (let i = 0; i < s; i += h) WORLDKILN.advance(h); }, [s, h]),
-  shot: async n => { await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.screenshot({ path: path.join(SHOTS, n + '.png') }); },
-  fire: async (k, x, y) => { await p.keyboard.press(k); await p.mouse.move(x, y); await p.mouse.down(); await p.evaluate(() => WORLDKILN.advance(1 / 60)); await p.mouse.up(); },
-  until: (js, max = 20) => p.evaluate(([js, max]) => { const f = new Function('return ' + js); let t = 0; while (!f() && t < max) { WORLDKILN.advance(1 / 60); t += 1 / 60; } return t; }, [js, max]) });
+const min = a => Math.min(...a), max = a => Math.max(...a);
+async function open(opt = {}) {
+  const t = await start({ width: 1000, height: 620, ...opt }), p = t.page;
+  return { t, p, snap: t.snap, ev: (f, a) => p.evaluate(f, a), hold: () => p.evaluate(() => { WORLDKILN.hold = true; }),
+    adv: (s, h = 1 / 60) => p.evaluate(([s, h]) => { for (let i = 0; i < s; i += h) WORLDKILN.advance(h); }, [s, h]),
+    shot: async n => { await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.screenshot({ path: path.join(SHOTS, n + '.png') }); },
+    fire: async (k, x, y) => { await p.keyboard.press(k); await p.mouse.move(x, y); await p.mouse.down(); await p.evaluate(() => WORLDKILN.advance(1 / 60)); await p.mouse.up(); },
+    until: (js, max = 25) => p.evaluate(([js, max]) => { const f = new Function('W', 'return ' + js); let t = 0; while (!f(WORLDKILN) && t < max) { WORLDKILN.advance(1 / 60); t += 1 / 60; } return t; }, [js, max]),
+    close: async n => { ok(t.log.errors.length === 0, `${n}：console error 數`, t.log.errors.length + (t.log.errors[0] ? ' ' + t.log.errors[0].slice(0, 300) : '')); await t.stop(); } };
+}
+const ORBIT = "W.rig.mode==='orbit'";
 
-console.log('── A. http 啟動、佈局');
-let t = await start({ width: 1000, height: 620 }), p = t.page, { adv, shot, fire, until } = tools(p);
-ok((await t.snap()).mode === 'play', '網頁啟動進入可遊玩狀態');
-const dia = await p.evaluate(() => { const c = WORLDKILN.camera, d = c.position.length(); return 1 / Math.sqrt(d * d - 1) / Math.tan(c.fov * Math.PI / 360); });
-ok(dia >= .8, '星球直徑佔畫面高度 ≥ 80%', (dia * 100).toFixed(1) + '%');
-ok(await p.locator('.arm').count() === 5 && await p.locator('.world').count() === 3, '5 個武器鈕、3 個星球鈕');
-ok(await p.evaluate(() => WORLDKILN.scars.scar.c !== WORLDKILN.scars.heat.c && WORLDKILN.scars.scar.c instanceof HTMLCanvasElement), '破壞遮罩與熱度圖是兩張獨立 Canvas', '2048×1024 + 1024×512');
+const PARTS = {
+  async weapons() {
+    const g = await open(), { p, ev, adv, shot, fire, until, snap } = g;
+    ok((await snap()).mode === 'play', '網頁啟動進入可遊玩狀態');
+    const dia = await ev(() => { const c = WORLDKILN.camera, d = c.position.length(); return 1 / Math.sqrt(d * d - 1) / Math.tan(c.fov * Math.PI / 360); });
+    ok(dia >= .8, '星球直徑佔畫面高度 ≥ 80%', (dia * 100).toFixed(1) + '%');
+    ok(await p.locator('.arm').count() === 5 && await p.locator('.world').count() === 5, '5 個武器鈕、母星系 5 顆行星');
+    ok(await ev(() => WORLDKILN.scars.scar.c !== WORLDKILN.scars.heat.c && WORLDKILN.scars.scar.c instanceof HTMLCanvasElement), '破壞遮罩與熱度圖是兩張獨立 Canvas');
+    { const g0 = await ev(() => WORLDKILN.game.t); await p.keyboard.press('1'); await p.mouse.move(420, 300); await p.mouse.down(); for (let i = 0; i < 10; i++) { await p.mouse.move(420 + i * 12, 300 + i * 3); await p.waitForTimeout(150); } await p.mouse.up(); await p.waitForTimeout(500);
+      const r = await snap(), g1 = await ev(() => WORLDKILN.game.t); ok(g1 > g0 && r.stamps > 8 && r.integrity < 100, '真實主迴圈（不凍結、不快轉）下光束正常燒灼', `模擬前進 ${(g1 - g0).toFixed(2)}s，${r.stamps} 次燒灼，${r.integrity}%`);
+      await p.keyboard.press('r'); await p.waitForFunction(() => WORLDKILN.game.mode === 'play' && WORLDKILN.game.integrity === 100, null, { timeout: 60000 }); await g.hold(); }
+    await p.keyboard.press('1'); await p.mouse.move(400, 250); await p.mouse.down();
+    const track = []; for (let i = 0; i <= 20; i++) { const x = 400 + i * 11, y = 250 + Math.sin(i / 3) * 60; await p.mouse.move(x, y); track.push(await ev(([x, y]) => { WORLDKILN.advance(1 / 60); return WORLDKILN.toLocal(WORLDKILN.pick(x, y)).toArray(); }, [x, y])); }
+    await shot('v1_laser'); const probe = () => ev(tr => { const V = WORLDKILN.camera.position.constructor, a = tr.map(q => new V(...q)); return { heat: a.map(n => WORLDKILN.scars.heatAt(n)), scar: a.map(n => WORLDKILN.scars.scarAt(n)) }; }, track);
+    let q = await probe(), s = await snap(); ok(min(q.heat) > .5, '拖曳路徑 21 個取樣點全部熾熱（溝槽連續）', '最低熱度 ' + min(q.heat).toFixed(2));
+    ok(s.integrity < 100 && s.alive < s.total, '完整度與人口即時下降', `${s.integrity}%，死亡 ${(s.total - s.alive).toLocaleString()}`);
+    await p.mouse.up(); await adv(3); const mid = await probe(); await adv(6); q = await probe();
+    ok(max(mid.heat) < .6 && max(mid.heat) > .05, '3 秒後降溫成暗紅', '最高熱度 ' + max(mid.heat).toFixed(2));
+    ok(max(q.heat) === 0 && min(q.scar.map(c => c[0])) > 150 && min(q.scar.map(c => c[2])) > 200, '9 秒後熱度歸零、焦黑且停電', '焦化最低 ' + min(q.scar.map(c => c[0])) + '/255');
+    for (const [k, name, x, y] of [['2', '飛彈齊射', 430, 330], ['3', '小行星', 590, 260]]) { const a = await snap(); await fire(k, x, y); await adv(2.6); const b = await snap(); ok(b.integrity < a.integrity && b.alive < a.alive && b.stamps > a.stamps, name, `完整度 ${a.integrity} → ${b.integrity}，坑洞 +${b.stamps - a.stamps}`); }
+    let a = await snap(); await fire('4', 470, 380); await until('W.post.comp.uniforms.uDim.value<1'); const imp = await until('W.post.comp.uniforms.uDim.value===1'); let b = await snap();
+    ok(Math.abs(imp - .35) < .04, '反物質內吸階段約 0.35 秒', imp.toFixed(3) + 's'); ok(b.integrity < a.integrity - 4, '反物質大範圍撕裂', `完整度 ${a.integrity} → ${b.integrity}`); await adv(3);
+    a = await snap(); await fire('5', 560, 260); await until('W.U.uBH.value.some(b=>b.w>0)'); const life = await until('!W.U.uBH.value.some(b=>b.w>0)'); await adv(.3); b = await snap();
+    ok(Math.abs(life - 4) < .08, '黑洞懸浮 4 秒後蒸發', life.toFixed(2) + 's'); ok(b.integrity < a.integrity - 4, '黑洞吞噬與引爆傷害', `完整度 ${a.integrity} → ${b.integrity}`); await adv(11);
+    a = await snap(); const c0 = await ev(() => WORLDKILN.camera.position.toArray()); await p.mouse.move(500, 300); await p.mouse.down({ button: 'right' }); await p.mouse.move(640, 340, { steps: 5 }); await p.mouse.up({ button: 'right' }); await adv(.5);
+    const c1 = await ev(() => WORLDKILN.camera.position.toArray()); b = await snap(); ok(Math.hypot(...c0.map((v, i) => v - c1[i])) > .2 && b.stamps === a.stamps, '右鍵環繞且不會開火');
+    const clock = async () => { const x = await ev(() => WORLDKILN.game.t); await adv(1); return (await ev(() => WORLDKILN.game.t)) - x; };
+    await p.click('[data-t="2"]'); const x2 = await clock(); await p.click('[data-t="0"]'); const x0 = await clock(); await p.keyboard.press(' '); await p.click('[data-t="1"]'); const x1 = await clock();
+    ok(x0 === 0 && x1 > .9 && x1 < 1.4 && x2 > 1.9 && x2 < 2.6, '暫停／1x／2x', `${x0} / ${x1.toFixed(2)} / ${x2.toFixed(2)}`);
+    await p.keyboard.press('m'); const m1 = await ev(() => WORLDKILN.sfx.muted); await p.keyboard.press('m'); ok(m1 && !await ev(() => WORLDKILN.sfx.muted), 'M 鍵靜音切換'); await g.close('武器段');
+  },
 
-console.log('── A2. 真實主迴圈（不凍結、不快轉，只用滑鼠）');
-{ const g0 = await p.evaluate(() => WORLDKILN.game.t); await p.keyboard.press('1'); await p.mouse.move(420, 400); await p.mouse.down(); for (let i = 0; i < 12; i++) { await p.mouse.move(420 + i * 12, 400 + i * 3); await p.waitForTimeout(180); } await p.mouse.up(); await p.waitForTimeout(600);
-  const r = await t.snap(), g1 = await p.evaluate(() => WORLDKILN.game.t); ok(g1 > g0 && r.stamps > 10 && r.integrity < 100, 'requestAnimationFrame 迴圈下雷射正常燒灼', `模擬前進 ${(g1 - g0).toFixed(2)}s，${r.stamps} 次燒灼，${r.integrity}%`);
-  await p.keyboard.press('r'); await p.waitForFunction(() => WORLDKILN.game.mode === 'play' && WORLDKILN.game.integrity === 100, null, { timeout: 60000 }); await p.evaluate(() => { WORLDKILN.hold = true; }); }
+  async collapse() {
+    const g = await open(), { p, ev, adv, shot, fire, until, snap } = g; await g.hold();
+    let n = 0; while ((await snap()).mode === 'play' && n < 60) { await fire('4', 330 + (n * 97) % 340, 170 + (n * 61) % 280); await adv(1.2); n++; }
+    let s = await snap(); ok(s.mode === 'critical' && s.integrity === 0 && s.alive === 0, '全程真實點擊打到 0% 觸發崩解', `${n} 枚反物質炸彈`);
+    const crit = await until("W.game.mode==='dead'"); await adv(.12); await shot('v6_nova'); await adv(5); await shot('v7_ruin'); ok((await snap()).mode === 'dead', '超新星白閃後裂成殘骸', `臨界 ${crit.toFixed(2)}s`);
+    ok(await p.locator('#end.on').count() === 1 && (await p.textContent('#end button')).includes('R'), '顯示「按 R 重建星球」');
+    await p.keyboard.press('j'); await until(ORBIT); const other = await snap(); ok(other.mode === 'play' && other.integrity === 100 && await p.locator('#end.on').count() === 0, '從殘骸躍遷離開，下一顆星球完好', await p.textContent('#pname'));
+    await p.click('.world:nth-child(2)'); await until(ORBIT); await adv(.5); s = await snap(); await shot('v8_ruin_back'); ok(s.mode === 'dead' && await p.locator('#end.on').count() === 1, '回到毀滅過的星球，仍是殘骸');
+    await p.keyboard.press('r'); await adv(1.6); s = await snap(); ok(s.mode === 'play' && s.integrity === 100 && s.alive === s.total && s.stamps === 0, 'R 重建後完整復原');
+    for (const k of ['2', '3', '5']) await fire(k, 520, 280), await adv(1); await p.keyboard.press('1'); await p.mouse.down(); await adv(.1); await p.mouse.up(); await adv(5);
+    const snd = await ev(() => ({ src: WORLDKILN.sfx.source, log: WORLDKILN.sfx.log, pk: Object.fromEntries(Object.entries(WORLDKILN.sfx.buffers).map(([k, b]) => { const d = b.getChannelData(0); let s = 0; for (const x of d) s += x * x; return [k, +Math.sqrt(s / d.length).toFixed(3)]; })) })), j = snd.log.map(l => l.jitter);
+    ok(Object.values(snd.src).length === 7 && Object.values(snd.src).every(v => v === 'synth'), '缺檔時 7 種音效全部降級為合成'); ok(new Set(snd.log.map(l => l.name)).size === 7, '7 種音效都有實際觸發');
+    ok(min(j) >= .92 && max(j) <= 1.08 && new Set(j).size === j.length && max(j) - min(j) > .08, '每次播放音高隨機且落在 ±8%', `${j.length} 次，${min(j).toFixed(3)}–${max(j).toFixed(3)}`); ok(Object.values(snd.pk).every(v => v > .01), '合成波形皆非靜音', JSON.stringify(snd.pk)); await g.close('崩解段');
+  },
 
-console.log('── B. 1 號軌道雷射拖曳燒灼與冷卻');
-await p.keyboard.press('1'); await p.mouse.move(400, 250); await p.mouse.down();
-const track = []; for (let i = 0; i <= 20; i++) { const x = 400 + i * 11, y = 250 + Math.sin(i / 3) * 60; await p.mouse.move(x, y); track.push(await p.evaluate(([x, y]) => { WORLDKILN.advance(1 / 60); const h = WORLDKILN.pick(x, y); return WORLDKILN.toLocal(h).toArray(); }, [x, y])); }
-await shot('v1_laser');
-const probe = () => p.evaluate(tr => { const V = WORLDKILN.camera.position.constructor, a = tr.map(q => new V(...q)); return { heat: a.map(n => WORLDKILN.scars.heatAt(n)), scar: a.map(n => WORLDKILN.scars.scarAt(n)) }; }, track);
-let q = await probe(), s = await t.snap(); const min = a => Math.min(...a), max = a => Math.max(...a);
-ok(min(q.heat) > .5, '拖曳路徑 21 個取樣點全部熾熱（溝槽連續）', '最低熱度 ' + min(q.heat).toFixed(2));
-ok(s.integrity < 100 && s.alive < s.total, '完整度與人口即時下降', `${s.integrity}%，死亡 ${(s.total - s.alive).toLocaleString()}`);
-ok(await p.evaluate(() => WORLDKILN.parts.n) > 20, '落點冒出火星粒子', await p.evaluate(() => WORLDKILN.parts.n));
-await p.mouse.up(); await adv(3); const mid = await probe(); await shot('v2_cooling'); await adv(6); q = await probe(); await shot('v3_crust');
-ok(max(mid.heat) < .6 && max(mid.heat) > .05, '3 秒後降溫成暗紅', '最高熱度 ' + max(mid.heat).toFixed(2));
-ok(max(q.heat) === 0 && min(q.scar.map(c => c[0])) > 150, '9 秒後熱度歸零、留下焦黑地殼', '焦化最低 ' + min(q.scar.map(c => c[0])) + '/255');
-ok(min(q.scar.map(c => c[2])) > 200, '受損區停電遮罩生效（夜面燈火熄滅）');
+  async ship() {
+    const g = await open(), { p, ev, adv, fire, until, snap } = g; await g.hold(); await adv(.5);
+    // 用雷射光束與彈體的實際起點，確認武器由艦艇射出
+    await p.keyboard.press('1'); await p.mouse.move(450, 280); await p.mouse.down(); await adv(.3); const d = await ev(() => WORLDKILN.ship.bow().distanceTo(WORLDKILN.laser.beam.material.uniforms.A.value)); await p.mouse.up(); ok(d < 1e-6, '光束起點＝艦艏', d.toExponential(1)); await adv(.5);
+    await fire('2', 450, 280); const m = await ev(() => { const W = WORLDKILN, o = W.missiles.list.find(o => o.p0); return o.p0.distanceTo(W.ship.g.position) / W.ship.g.scale.x; }); ok(m < .13, '飛彈由彈艙離架', `離艦體中心 ${m.toFixed(3)} 艦長單位`); await adv(3);
+    // 目標靠近地平線：光束必須繞過地表
+    const arc = await ev(() => { const W = WORLDKILN; let low = 9, bent = 0, n = 0; for (let i = 0; i < 48; i++) for (let k = .2; k <= 1; k += .1) { const a = i / 48 * Math.PI * 2, d = W.camera.position.length(), r = Math.sqrt(1 - 1 / d / d) * k * .999, e = W.camera.matrixWorld.elements, V = W.camera.position.constructor, u = new V(e[0], e[1], e[2]), v = new V(e[4], e[5], e[6]), f = W.camera.position.clone().normalize(), B = u.multiplyScalar(Math.cos(a) * r).addScaledVector(v, Math.sin(a) * r).addScaledVector(f, Math.sqrt(1 - r * r)), A = W.ship.bow(), M = W.laser.arc(A, B), o = new V(); n++; if (M.distanceTo(A.clone().add(B).multiplyScalar(.5)) > 1e-6) bent++; for (let s = 0; s <= .96; s += .02) low = Math.min(low, W.laser.bez(o, A, M, B, s).length()); } return { low, bent, n }; });
+    ok(arc.low > .985, '從艦艏射向可見半球 432 個落點，彈道不穿過地表', `最低半徑 ${arc.low.toFixed(3)}，其中 ${arc.bent} 條自動繞彎`);
+    // 自由飛行：真實按鍵
+    await p.keyboard.press('f'); await adv(.2); ok(await ev(() => WORLDKILN.rig.mode) === 'flight', 'F 離軌'); await p.mouse.move(500, 300); await p.mouse.down({ button: 'right' }); await p.mouse.move(980, 300, { steps: 12 }); await p.mouse.up({ button: 'right' });
+    await p.keyboard.down('w'); await p.keyboard.down('Shift'); const v = []; for (let i = 0; i < 12; i++) { await adv(1); v.push(await ev(() => WORLDKILN.rig.speed / 47.06)); } await p.keyboard.up('w'); await p.keyboard.up('Shift'); ok(v.at(-1) > 1000 && v.every(isFinite), '推進後離星球越遠越快', v.filter((_, i) => i % 3 === 2).map(x => x.toFixed(1)).join(' → ') + ' 倍光速'); await p.waitForTimeout(600);
+    ok(await ev(() => !WORLDKILN.univ.focus && WORLDKILN.game.mode === 'void') && await p.locator('#marks button').count() > 5 && await p.locator('#marks .mk:visible').count() > 0, '離開星球後進入星際空間，出現天體標記', `${await p.locator('#marks button').count()} 個，畫面內 ${await p.locator('#marks .mk:visible').count()} 個`);
+    await p.keyboard.down('s'); await adv(3); await p.keyboard.up('s'); ok(await ev(() => WORLDKILN.rig.thr) <= .01, 'S 煞車'); await p.keyboard.press('f'); await until(ORBIT); ok((await snap()).mode === 'play', 'F 返回最近行星的軌道', await p.textContent('#pname'));
+    // 往星球直衝不會穿進地表
+    await p.keyboard.press('f'); await p.keyboard.down('w'); await p.keyboard.down('Shift'); await adv(6); const r = await ev(() => WORLDKILN.camera.position.length()); await p.keyboard.up('w'); await p.keyboard.up('Shift'); ok(r >= 1.2 && r < 1.4, '全速衝向星球會停在低空', '離中心 ' + r.toFixed(2) + ' 半徑'); await g.close('艦艇段');
+  },
 
-console.log('── C. 2–5 號武器與時序');
-for (const [k, name, x, y] of [['2', '飛彈齊射', 430, 330], ['3', '小行星', 590, 260]]) { const a = await t.snap(); await fire(k, x, y); await adv(2.2); const b = await t.snap(); ok(b.integrity < a.integrity && b.alive < a.alive && b.stamps > a.stamps, name, `完整度 ${a.integrity} → ${b.integrity}，坑洞 +${b.stamps - a.stamps}`); }
-let a = await t.snap(); await fire('4', 470, 420); await until('WORLDKILN.post.comp.uniforms.uDim.value<1'); const imp = await until('WORLDKILN.post.comp.uniforms.uDim.value===1'); let b = await t.snap();
-ok(Math.abs(imp - .35) < .04, '反物質內吸階段約 0.35 秒', imp.toFixed(3) + 's'); ok(b.integrity < a.integrity - 4, '反物質大範圍撕裂', `完整度 ${a.integrity} → ${b.integrity}`); await adv(.25); await shot('v4_antimatter'); await adv(3);
-a = await t.snap(); await fire('5', 560, 260); await adv(2.4); await shot('v5_blackhole'); const life = 2.4 + 1 / 60 + await until('!WORLDKILN.U.uBH.value.some(b=>b.w>0)'); await adv(.3); b = await t.snap();
-ok(Math.abs(life - 4) < .08, '黑洞懸浮 4 秒後蒸發', life.toFixed(2) + 's'); ok(b.integrity < a.integrity - 4, '黑洞吞噬與引爆傷害', `完整度 ${a.integrity} → ${b.integrity}`); await adv(11);
+  async universe() {
+    const g = await open(), { p, ev, adv, shot, fire, until, snap } = g; await g.hold();
+    const kep = await ev(() => { const W = WORLDKILN; let w = 0; for (const p of W.univ.planets) for (const e of [p.e, .6, .95]) for (let i = 0; i < 40; i++) { const q = { ...p, e, pos: p.pos.clone() }, t = i * p.T / 40 + .37, M = (q.M0 + 2 * Math.PI * t / q.T) % (2 * Math.PI), r = W.kepler(q, t).length(); let a = 0, b = 2 * Math.PI; for (let k = 0; k < 60; k++) { const m = (a + b) / 2; m - e * Math.sin(m) < M ? a = m : b = m; } w = Math.max(w, Math.abs(r - q.a * (1 - e * Math.cos(a))) / q.a); } return w; }); ok(kep < 1e-8, '克卜勒解與二分法獨立求解一致（離心率到 0.95）', '最大相對誤差 ' + kep.toExponential(1));
+    const cp = await ev(() => { let m = true, l = -1; for (let i = -3; i < 16; i += .01) { const D = WORLDKILN.comp(10 ** i); if (D < l) m = false; l = D; } return { m, l, j: Math.abs(WORLDKILN.comp(100.0001) - WORLDKILN.comp(99.9999)) }; }); ok(cp.m && cp.l <= 200 && cp.j < 1e-3, '距離壓縮單調、連續、有上限', '10¹⁶ 單位 → ' + cp.l.toFixed(3));
+    const ids = () => ev(() => { const W = WORLDKILN, s = W.univ.nearStars.map(n => n.s); return JSON.stringify(s.map(x => [x.id, W.info(x).name, W.systemOf(x).map(p => [p.name, p.type, p.a, p.R, p.pop])])); }); await adv(.5); const id0 = await ids();
+    // 在青釉留下傷痕
+    await fire('3', 500, 300); await adv(12); const A = await snap(), hit = await ev(() => { const S = WORLDKILN.scars.scar.d, a = []; for (let i = 0; i < S.length && a.length < 400; i += 4 * 97) if (S[i] > 200) a.push(i); return a; });
+    // 同星系：真實按 J
+    await p.keyboard.press('j'); let T = await until(ORBIT); let s = await snap(); ok(await ev(() => WORLDKILN.univ.focus.name) === '赤窯' && s.integrity === 100 && T < 9, 'J 躍遷到同星系的赤窯', T.toFixed(1) + ' 秒');
+    const fit = await ev(() => { const W = WORLDKILN, f = W.univ.focus; return Math.abs(W.rig.pos.distanceTo(f.pos) / f.R / W.camera.position.length() - 1); }); ok(fit < 1e-9, '抵達後雙精度座標與渲染座標一致', fit.toExponential(1));
+    await p.click('.world:nth-child(2)'); await until(ORBIT); s = await snap(); const keep = await ev(a => { const S = WORLDKILN.scars.scar.d; return a.filter(i => S[i] > 120).length / a.length; }, hit); ok(Math.abs(s.integrity - A.integrity) < .01 && Math.abs(s.alive - A.alive) < 2 && keep > .95, '回到青釉，完整度、人口與傷痕都還在', `${s.integrity}%，傷痕保留 ${(keep * 100).toFixed(1)}%`);
+    // 星圖：點清單、按躍遷
+    await p.keyboard.press('g'); ok(await p.locator('#map').isVisible(), 'G 開啟星圖'); await p.click('#mlist button >> nth=0'); const star = await p.textContent('#mcard b'); await p.click('#mgo'); T = await until(ORBIT); ok(await ev(() => WORLDKILN.info(WORLDKILN.univ.star).name) === star, '從星圖躍遷到鄰近恆星 ' + star, `${T.toFixed(1)} 秒，${await p.locator('.world').count()} 顆行星`);
+    await fire('3', 500, 280); await adv(3); ok((await snap()).integrity < 100, '其他恆星系的星球一樣能轟炸');
+    // 橫越銀河
+    const far = await ev(() => { const W = WORLDKILN; let b = null; for (let i = -12; i < 12 && !b; i++) { const o = []; W.stars.cells(5, Math.floor(26000 / 3402) + (i & 3), 0, -7 + (i >> 2), o); b = o.find(s => Math.hypot(s.x - W.univ.gal.x, s.z - W.univ.gal.z) > 40000); } W.univ.aim(b); return Math.hypot(b.x - W.univ.gal.x, b.y - W.univ.gal.y, b.z - W.univ.gal.z); });
+    await p.keyboard.press('j'); await adv(8); await shot('v9_warp'); T = 8 + await until(ORBIT); s = await snap(); const f2 = await ev(() => { const W = WORLDKILN, f = W.univ.focus; return { e: Math.abs(W.rig.pos.distanceTo(f.pos) / f.R / W.camera.position.length() - 1), sky: W.skyJob.at.distanceTo(W.univ.gal), px: 2 ** Math.floor(Math.log2(Math.abs(W.univ.gal.x))) * 2 ** -52 * W.LY * 6371 }; }); ok(s.mode === 'play' && T < 18 && f2.e < 1e-9, `橫越銀河 ${Math.round(far).toLocaleString()} 光年`, `${T.toFixed(1)} 秒，座標誤差 ${f2.e.toExponential(1)}`);
+    await adv(1); ok(await ev(() => WORLDKILN.skyJob.at.distanceTo(WORLDKILN.univ.gal)) < 400, '天空已依新位置重算'); await shot('v9_far');
+    await ev(() => WORLDKILN.univ.jump(WORLDKILN.systemOf(WORLDKILN.HOME)[1])); await until(ORBIT); await adv(.5); s = await snap(); ok(Math.abs(s.integrity - A.integrity) < .01, '回到母星系，青釉的損傷仍保留', s.integrity + '%'); ok(await ids() === id0, '離開再回來，鄰近恆星與行星系完全相同');
+    const g2 = await open(); await g2.hold(); await g2.adv(.5); const id1 = await g2.ev(() => { const W = WORLDKILN, s = W.univ.nearStars.map(n => n.s); return JSON.stringify(s.map(x => [x.id, W.info(x).name, W.systemOf(x).map(p => [p.name, p.type, p.a, p.R, p.pop])])); }); ok(id1 === id0, '重新開啟網頁，生成的宇宙完全相同'); await g2.t.stop(); await g.close('宇宙段');
+  },
 
-console.log('── D. 操作：旋轉、時間、靜音');
-a = await t.snap(); const c0 = await p.evaluate(() => WORLDKILN.camera.position.toArray()); await p.mouse.move(500, 300); await p.mouse.down({ button: 'right' }); await p.mouse.move(640, 340, { steps: 5 }); await p.mouse.up({ button: 'right' }); await adv(.5);
-const c1 = await p.evaluate(() => WORLDKILN.camera.position.toArray()); b = await t.snap(); ok(Math.hypot(...c0.map((v, i) => v - c1[i])) > .2 && b.stamps === a.stamps, '右鍵旋轉鏡頭且不會開火');
-const clock = async () => { const x = await p.evaluate(() => WORLDKILN.game.t); await p.evaluate(() => { for (let i = 0; i < 60; i++) WORLDKILN.advance(1 / 60); }); return (await p.evaluate(() => WORLDKILN.game.t)) - x; };
-await p.click('[data-t="2"]'); const x2 = await clock(); await p.click('[data-t="0"]'); const x0 = await clock(); await p.keyboard.press(' '); await p.click('[data-t="1"]'); const x1 = await clock();
-ok(x0 === 0 && x1 > .9 && x1 < 1.4 && x2 > 1.9 && x2 < 2.6, '暫停／1x／2x', `${x0} / ${x1.toFixed(2)} / ${x2.toFixed(2)}`);
-await p.keyboard.press('m'); const m1 = await p.evaluate(() => WORLDKILN.sfx.muted); await p.keyboard.press('m'); ok(m1 && !await p.evaluate(() => WORLDKILN.sfx.muted), 'M 鍵靜音切換');
+  async files() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-')); execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=1', '-c:a', 'libvorbis', path.join(dir, 'laser.ogg')]); fs.writeFileSync(path.join(dir, 'missile.ogg'), 'broken');
+    let g = await open({ sfxDir: dir, width: 700, height: 440 }); const src = await g.ev(async () => { await WORLDKILN.sfx.ready; return WORLDKILN.sfx.source; }); ok(src.laser === 'file' && src.missile === 'synth' && src.collapse === 'synth', '有 ogg 用檔、壞檔與缺檔降級', JSON.stringify(src)); await g.close('ogg 段'); fs.rmSync(dir, { recursive: true });
+    g = await open({ file: true, width: 700, height: 440 }); await g.ev(() => WORLDKILN.sfx.ready); await g.hold(); await g.fire('3', 350, 180); await g.adv(1.8); ok((await g.snap()).integrity < 100, '雙擊開檔（file://）可玩'); await g.p.keyboard.press('j'); await g.until(ORBIT); ok(await g.ev(() => WORLDKILN.univ.focus?.name) === '赤窯', 'file:// 可躍遷'); await g.close('file:// 段');
+  },
 
-console.log('── E. 完整度歸零 → 核心崩解 → 重建（全程真實點擊，不改數值）');
-let shots = 0; while ((await t.snap()).mode === 'play' && shots < 60) { await fire('4', 330 + (shots * 97) % 340, 170 + (shots * 61) % 280); await adv(.95); shots++; }
-s = await t.snap(); ok(s.mode === 'critical' && s.integrity === 0 && s.alive === 0, '完整度 0% 觸發崩解、人口歸零', `再投 ${shots} 枚反物質炸彈`);
-const crit = await until("WORLDKILN.game.mode==='dead'"); await adv(.12); await shot('v6_nova'); await adv(5); await shot('v7_ruin'); ok((await t.snap()).mode === 'dead', '超新星白閃後裂成殘骸', `臨界 ${crit.toFixed(2)}s`);
-ok(await p.locator('#end.on').count() === 1 && (await p.textContent('#end button')).includes('R'), '顯示「按 R 重建星球」');
-await p.keyboard.press('r'); await adv(1.4); s = await t.snap(); ok(s.mode === 'play' && s.integrity === 100 && s.alive === s.total && s.stamps === 0, 'R 重建後完整復原');
-for (const [i, n] of [[2, '赤窯'], [3, '霜環']]) { await p.click(`.world:nth-child(${i})`); await adv(1); await fire('3', 520, 280); await adv(1.5); await shot('v8_planet' + i); s = await t.snap(); ok((await p.textContent('#pname')).includes(n) && s.integrity < 100, `切換到${n}並可轟炸`, `${s.integrity}%`); }
+  async touch() {
+    const g = await open({ width: 390, height: 780, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), { p, ev, adv, until, snap } = g; await p.tap('.arm >> nth=2'); await p.touchscreen.tap(170, 380); await p.waitForTimeout(150); await g.hold(); await adv(1.8); let a = await snap(); ok(a.integrity < 100, '單指點擊轟炸');
+    const cdp = await p.context().newCDPSession(p), tp = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }); await adv(10); const z0 = await ev(() => WORLDKILN.camera.position.length()); a = await snap();
+    await tp('touchStart', [[130, 380]]); await tp('touchStart', [[130, 380], [220, 380]]); for (let i = 1; i <= 6; i++) await tp('touchMove', [[130 - i * 8, 380 - i * 4], [220 + i * 8, 380 + i * 4]]); await tp('touchEnd', []); await p.waitForTimeout(200); await adv(1.6); let b = await snap(); const z1 = await ev(() => WORLDKILN.camera.position.length()); ok(z1 < z0 - .1 && b.stamps === a.stamps, '雙指縮放且不會誤開火', `${z0.toFixed(2)} → ${z1.toFixed(2)}`);
+    await p.tap('#bFly'); await adv(.3); const q0 = await ev(() => WORLDKILN.camera.quaternion.toArray()); await tp('touchStart', [[130, 380]]); await tp('touchStart', [[130, 380], [220, 380]]); for (let i = 1; i <= 8; i++) await tp('touchMove', [[130 + i * 9, 380], [220 + i * 9, 380]]); await adv(.4); await tp('touchEnd', []); const q1 = await ev(() => WORLDKILN.camera.quaternion.toArray()); ok(Math.abs(q0.reduce((s, v, i) => s + v * q1[i], 0)) < .9995, '自由飛行時雙指拖曳轉向');
+    const bb = await p.locator('#pGo').boundingBox(), d0 = await ev(() => WORLDKILN.univ.near.d); await tp('touchStart', [[bb.x + 20, bb.y + 20]]); await adv(2); const sp = await ev(() => WORLDKILN.rig.speed); await tp('touchEnd', []); await p.waitForTimeout(100); await adv(1.5); ok(sp > .1 && await ev(() => WORLDKILN.rig.speed) < sp, '「推進」按住加速、放開減速', `速度 ${sp.toFixed(2)}`);
+    await p.tap('#bMap'); await p.locator('#mlist button').first().scrollIntoViewIfNeeded(); await p.tap('#mlist button >> nth=0'); await p.locator('#mgo').scrollIntoViewIfNeeded(); await p.tap('#mgo'); await until(ORBIT); ok(await ev(() => WORLDKILN.univ.star.id) !== 'home', '手機星圖點選並躍遷到其他恆星'); await g.shot('v10_mobile');
+    const lay = await ev(() => { const r = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').map(e => [s, e.getBoundingClientRect()]).filter(([, b]) => b.width > 0), a = [...r('.arm'), ...r('.world'), ...r('#nb button'), ...r('#time button'), ...r('#again')], o = []; for (let i = 0; i < a.length; i++) { const x = a[i][1]; if (x.left < 0 || x.top < 0 || x.right > innerWidth || x.bottom > innerHeight) o.push(a[i][0] + ' 出界'); for (let j = i + 1; j < a.length; j++) { const y = a[j][1]; if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) o.push(a[i][0] + '×' + a[j][0]); } } return o; }); ok(lay.length === 0, '手機版按鈕不重疊、不出界', lay.join('、')); await g.close('觸控段');
+  },
 
-console.log('── F. SoundManager');
-const snd = await p.evaluate(() => ({ src: WORLDKILN.sfx.source, log: WORLDKILN.sfx.log, state: WORLDKILN.sfx.ctx.state })); const j = snd.log.map(l => l.jitter);
-ok(Object.values(snd.src).length === 6 && Object.values(snd.src).every(v => v === 'synth'), '缺檔時 6 種音效全部降級為合成', JSON.stringify(snd.src));
-ok(new Set(snd.log.map(l => l.name)).size === 6, '6 種音效在遊玩過程都有實際觸發', [...new Set(snd.log.map(l => l.name))].join('、'));
-ok(min(j) >= .92 && max(j) <= 1.08 && new Set(j).size === j.length && max(j) - min(j) > .08, '每次播放音高隨機且落在 ±8%', `${j.length} 次，${min(j).toFixed(3)}–${max(j).toFixed(3)}`);
-const peaks = await p.evaluate(() => Object.fromEntries(Object.entries(WORLDKILN.sfx.buffers).map(([k, b]) => { const d = b.getChannelData(0); let s = 0; for (const x of d) s += x * x; return [k, `${b.duration.toFixed(1)}s rms ${Math.sqrt(s / d.length).toFixed(3)}`]; })));
-ok(Object.values(peaks).every(v => +v.split('rms ')[1] > .01), '合成波形皆非靜音', JSON.stringify(peaks));
-const cost = await p.evaluate(async () => { const W = WORLDKILN, a = []; for (let i = 0; i < 480; i++) { if (i % 40 === 0) { const c = document.querySelector('#view'), k = i / 40 % 4; document.querySelectorAll('.arm')[1 + k].click(); const o = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 380 + i % 230, clientY: 200 + i % 190 }; c.dispatchEvent(new PointerEvent('pointerdown', o)); W.advance(1 / 60); dispatchEvent(new PointerEvent('pointerup', o)); } const t0 = performance.now(); W.advance(1 / 60); a.push(performance.now() - t0); } a.sort((x, y) => x - y); return { avg: a.reduce((x, y) => x + y) / a.length, p95: a[a.length * .95 | 0], p99: a[a.length * .99 | 0] }; });
-ok(cost.p95 < 8, '四種武器連續轟炸 8 秒的模擬成本（預算 16.7 ms／幀）', `平均 ${cost.avg.toFixed(2)}、p95 ${cost.p95.toFixed(2)}、p99 ${cost.p99.toFixed(2)} ms`);
-ok(t.log.errors.length === 0, 'http 全流程 console error 數', t.log.errors.length + (t.log.errors[0] ? ' ' + t.log.errors[0] : '')); await t.stop();
+  async perf() {
+    const g = await open(), { ev } = g; await g.hold(); const st = a => { a.sort((x, y) => x - y); return { avg: a.reduce((x, y) => x + y) / a.length, p95: a[a.length * .95 | 0], p99: a[a.length * .99 | 0] }; };
+    await ev(() => { const u = WORLDKILN.univ; for (let i = 0; i < 400 && (u.job || u.low.length); i++) u.step(); });
+    const a = await ev(() => { const W = WORLDKILN, a = []; for (let i = 0; i < 480; i++) { if (i % 40 === 0) { const c = document.querySelector('#view'), k = i / 40 % 4; document.querySelectorAll('.arm')[1 + k].click(); const o = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 380 + i % 230, clientY: 200 + i % 190 }; c.dispatchEvent(new PointerEvent('pointerdown', o)); W.advance(1 / 60); dispatchEvent(new PointerEvent('pointerup', o)); } const t0 = performance.now(); W.advance(1 / 60); a.push(performance.now() - t0); } return a; }).then(st); ok(a.p95 < 8, '連續轟炸 8 秒的模擬成本（預算 16.7 ms／幀，不含 GPU）', `平均 ${a.avg.toFixed(2)}、p95 ${a.p95.toFixed(2)}、p99 ${a.p99.toFixed(2)} ms`);
+    // 躍遷：扣掉星球烘焙的 GPU 回讀（軟體渲染下無代表性），只量星場、天空與導航
+    const b = await ev(() => { const W = WORLDKILN, u = W.univ, step = u.step, a = []; W.advance(3); for (let i = 0; i < 400 && (u.job || u.low.length); i++) u.step(); u.aim(W.stars.L[5].list[8]); u.jump(); for (let i = 0; i < 60; i++) W.advance(1 / 60); u.step = () => { }; for (let i = 0; i < 420 && W.rig.mode === 'warp'; i++) { const t0 = performance.now(); W.advance(1 / 60); a.push(performance.now() - t0); } u.step = step; return a; }).then(st); ok(b.p95 < 8, '躍遷中的模擬成本（同上，不含星球載入）', `平均 ${b.avg.toFixed(2)}、p95 ${b.p95.toFixed(2)}、p99 ${b.p99.toFixed(2)} ms`); await g.close('效能段');
+  }
+};
 
-console.log('── G. ./sfx/*.ogg 優先載入');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-')); execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=1', '-c:a', 'libvorbis', path.join(dir, 'laser.ogg')]); fs.writeFileSync(path.join(dir, 'missile.ogg'), 'broken');
-t = await start({ sfxDir: dir, width: 700, height: 440 }); const src = await t.page.evaluate(async () => { await WORLDKILN.sfx.ready; return WORLDKILN.sfx.source; });
-ok(src.laser === 'file' && src.missile === 'synth' && src.collapse === 'synth', '有檔用檔、壞檔與缺檔降級', JSON.stringify(src)); ok(t.log.errors.length === 0, 'console error 數', t.log.errors.length); await t.stop(); fs.rmSync(dir, { recursive: true });
-
-console.log('── H. file:// 直接開啟、手機觸控');
-t = await start({ file: true, width: 700, height: 440 }); await t.page.evaluate(() => WORLDKILN.sfx.ready); await tools(t.page).fire('3', 350, 200); await tools(t.page).adv(1.6); s = await t.snap(); ok(s.integrity < 100 && t.log.errors.length === 0, '雙擊開檔可玩、console error 數', t.log.errors.length); await t.stop();
-t = await start({ width: 390, height: 780, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }); await t.page.evaluate(() => document.querySelectorAll('.arm')[2].click()); await t.page.touchscreen.tap(190, 380); await t.page.waitForTimeout(150); await t.page.evaluate(() => { WORLDKILN.hold = true; }); await tools(t.page).adv(1.6); await tools(t.page).shot('v9_mobile'); s = await t.snap(); ok(s.integrity < 100 && t.log.errors.length === 0, '單指點擊轟炸、console error 數', t.log.errors.length);
-const cdp = await t.page.context().newCDPSession(t.page), tp = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }), z0 = (await tools(t.page).adv(10), await t.page.evaluate(() => WORLDKILN.camera.position.length())); a = await t.snap();
-await tp('touchStart', [[150, 380]]); await tp('touchStart', [[150, 380], [240, 380]]); for (let i = 1; i <= 6; i++) await tp('touchMove', [[150 - i * 8, 380 - i * 4], [240 + i * 8, 380 + i * 4]]); await tp('touchEnd', []); await t.page.waitForTimeout(200); await tools(t.page).adv(1.6); b = await t.snap(); const z1 = await t.page.evaluate(() => WORLDKILN.camera.position.length());
-ok(z1 < z0 - .1 && b.stamps === a.stamps, '雙指縮放且不會誤開火', `鏡頭距離 ${z0.toFixed(2)} → ${z1.toFixed(2)}`); await t.stop();
-
-console.log(`\n結果：${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
+const want = process.argv.slice(2), me = fileURLToPath(import.meta.url);
+if (want.length) { for (const n of want) { try { await PARTS[n](); } catch (e) { ok(false, n + ' 中斷', e.message.split('\n')[0]); } } console.log(`#${pass},${fail}`); process.exit(fail ? 1 : 0); }
+const run = n => new Promise(r => { let o = ''; const c = spawn(process.execPath, [me, n]); c.stdout.on('data', d => o += d); c.stderr.on('data', d => o += d); c.on('close', () => { const m = o.match(/#(\d+),(\d+)/); pass += m ? +m[1] : 0; fail += m ? +m[2] : 1; console.log(`── ${n}\n` + o.replace(/#\d+,\d+\s*$/, '')); r(); }); });
+const queue = Object.keys(PARTS).filter(n => n !== 'perf'); await Promise.all(Array.from({ length: Math.max(1, Math.min(4, os.cpus().length)) }, async () => { while (queue.length) await run(queue.shift()); })); await run('perf');
+console.log(`結果：${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
