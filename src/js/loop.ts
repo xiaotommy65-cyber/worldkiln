@@ -67,6 +67,7 @@ addEventListener('resize', () => {
 });
 /* 幀率：量出螢幕每秒更新幾次，再決定每隔幾次畫一張（只用整數倍，間隔才會平均）。
    - 「跟著螢幕」時，高更新率的螢幕若連續 3 秒撐不住，就固定降到約 60；穩定的 60 比忽快忽慢順，也比把畫面弄糊好。
+     降了不是永久的：60 順順跑上 30 秒就再試一次，試失敗的話下次多等一倍（最久 8 分鐘），免得一直忽快忽慢。
    - 開選單、暫停又沒在操作時降到約 30，省電也不發燙。 */
 export const pace = {
   pref: (() => {
@@ -133,10 +134,10 @@ for (const t of ['pointerdown', 'pointermove', 'wheel', 'keydown'])
   addEventListener(t, () => (pace.act = performance.now()), { passive: true, capture: true });
 /* 自動解析度：慢就降、順了再升。標準是「目標幀率」的八成；目標超過 60 時，畫面已經降到七成清晰度就不再為了高幀率繼續犧牲。
    - 切走再回來、換裝置方向時，會有單獨一幀隔很久，那不是跑不動，不列入計算。
-   - 降到底還是一樣慢，代表瓶頸不在解析度（例如省電模式鎖在 30 FPS），就還給玩家清楚的畫面，除非之後又明顯變慢。
+   - 降到底還是一樣慢，代表瓶頸不在解析度（例如省電模式鎖在 30 FPS），就還給玩家清楚的畫面，除非之後又明顯變慢；一旦又跑得順，這個判斷就作廢。
+   - 剛升回來沒多久又降，代表真的撐不住，下次要順得更久才再升（5 秒起，最久 160 秒）；撐得住就恢復成 5 秒。永遠不會鎖死在模糊的畫面。
    畫布固定在螢幕解析度，調整的只有 3D 的內部解析度；一樣記下 due，等下一幀開畫前才套用。 */
 export const perf = {
-  locked: undefined as any,
   ms: undefined as any,
   t: 0,
   n: 0,
@@ -148,6 +149,10 @@ export const perf = {
   gap: false,
   due: false,
   miss: 0,
+  hold: 5, // 要順幾秒才升解析度
+  calm: 0, // 已經連續順了幾秒
+  held: 99, // 上次升解析度到現在幾秒
+  back: 30, // 降到 60 之後，順幾秒才再試高幀率
   relax() {
     this.t = this.n = this.cpu = 0;
     this.wait = Math.max(this.wait, 1);
@@ -168,9 +173,11 @@ export const perf = {
     this.fps = this.n / this.t;
     this.ms = this.cpu / this.n;
     this.t = this.n = this.cpu = 0;
+    this.held++;
     const G = pace.goal(),
       low = Math.min(this.low, G > 66 && scale > GFX.scale * 0.7 ? G * 0.8 : 48, G * 0.8);
     if (document.hidden || --this.wait > 0) return;
+    this.calm = this.fps > G * 0.975 ? this.calm + 1 : 0;
     if (G >= 110 && pace.pref === 'auto') {
       if (this.fps < G * 0.8) {
         if (++this.miss > 2) {
@@ -181,13 +188,25 @@ export const perf = {
         return;
       }
       this.miss = 0;
+      if (this.calm > 60) this.back = 30;
+    }
+    if (pace.lock && this.calm >= this.back && scale >= GFX.scale) {
+      pace.lock = false;
+      this.back = Math.min(480, this.back * 2);
+      this.calm = 0;
+      this.wait = 2;
+      return;
     }
     if (forced) return;
+    if (this.calm > 10) this.low = 48;
+    if (this.calm > 60) this.hold = 5;
     if (this.fps < low && scale > 0.45) {
       this.from ||= { s: scale, f: this.fps };
       scale *= 0.82;
       this.due = true;
       this.wait = 2;
+      if (this.held < 20) this.hold = Math.min(160, this.hold * 2);
+      this.held = 99;
     } else if (this.fps < low && this.from) {
       if (this.fps < this.from.f * 1.15) {
         scale = this.from.s;
@@ -196,15 +215,14 @@ export const perf = {
         this.wait = 2;
       }
       this.from = null;
-    } else if (this.fps > G * 0.975 && scale < GFX.scale && !this.locked) {
+    } else if (this.calm >= this.hold && scale < GFX.scale) {
       this.from = null;
       scale = Math.min(GFX.scale, scale * 1.12);
       this.due = true;
-      this.wait = 5;
-      if (++this.ups > 4) this.locked = true;
+      this.wait = 2;
+      this.calm = this.held = 0;
     }
   },
-  ups: 0,
 };
 
 let last = performance.now();
