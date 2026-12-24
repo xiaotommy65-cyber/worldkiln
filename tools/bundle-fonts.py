@@ -15,7 +15,7 @@ if len(sys.argv) < 2:
     for name, path in {'sans.ttf': 'notosanstc/NotoSansTC%5Bwght%5D.ttf', 'num.ttf': 'sofiasansextracondensed/SofiaSansExtraCondensed%5Bwght%5D.ttf'}.items():
         if not (src/name).exists():
             print('下載', name); data = urllib.request.urlopen('https://raw.githubusercontent.com/google/fonts/main/ofl/' + path).read(); (src/name).write_bytes(data)
-text = ''.join(p.read_text('utf8') for p in [*sorted((root/'src/js').glob('*.js')), root/'src/index.html'])
+text = ''.join(p.read_text('utf8') for p in [*(f for d in ('data', 'sim', 'js') for f in sorted((root/'src'/d).glob('*.ts'))), root/'src/index.html'])
 import re
 text = re.sub(r'/\*[\s\S]*?\*/|// .*', '', text)  # 註解裡的字不會出現在畫面上，與 build.mjs 的檢查一致
 chars = {c for c in text if ord(c) >= 0x20} | {chr(c) for c in range(0x20, 0x7f)}
