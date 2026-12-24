@@ -1173,7 +1173,7 @@ const foes = new (class extends Sim.Squad {
     if (o.stag > 0 && Math.random() < dt * 22) this.sparks(w, 2);
   }
   draw() {
-    for (const kind in HULLS) {
+    for (const kind of ['jet', 'mech', ...Object.keys(HULLS)]) {
       const M = this[kind],
         s = KINDS[kind].size,
         P = M.geometry.attributes.aP,
