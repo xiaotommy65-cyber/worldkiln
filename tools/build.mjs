@@ -9,7 +9,7 @@
 // 成品用 esbuild 壓縮 JS 與 CSS，需要先 npm ci。著色器在樣板字串裡，esbuild 不會動它的換行與 #define。
 // esbuild 的版本要鎖死：版本不同，壓縮結果可能不同，--check 就會說不一致。
 import crypto from 'node:crypto'; import vm from 'node:vm'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
-const LIMIT = 1_500_000; // 單檔體積門檻（位元組），超過就警告
+const LIMIT = 2_000_000; // 單檔體積門檻（位元組），超過就警告
 export const esbuild = (() => { try { return createRequire(import.meta.url)('esbuild'); } catch { return null; } })();
 const minify = (code, loader) => {
   if (!esbuild) throw new Error('缺少 esbuild，無法壓縮成品。請先在專案資料夾執行 npm ci');

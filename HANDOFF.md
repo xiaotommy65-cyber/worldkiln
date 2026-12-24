@@ -98,7 +98,7 @@
 
 ## 維護時要注意
 1. **順序固定**：改 `src/` → `npm run build` → 跑相關分段 → 一起提交 `src/` 與 `index.html`。
-2. **體積**：門檻 1.5 MB，目前 1414 KB。Three.js 已清掉用不到的著色器（470 KB），字型 301 KB。
+2. **體積**：門檻 2 MB（使用者 2026-12-24 放寬），目前 1464 KB。Three.js 已清掉用不到的著色器（470 KB），字型 301 KB。
 3. **字型**：介面用到新的字時要重跑 `bundle-fonts.py`，需要 Python；使用者的桌機可以用 `PYTHONUTF8=1 uv run --no-project --with fonttools --with brotli python tools/bundle-fonts.py`，約 2 分鐘。
 4. **舊存檔**：武器、成就、星球型態的代號與順序，以及宇宙生成的亂數順序，都不能動。宇宙生成由 `seed` 分段守著：74 個恆星系和 `tests/universe.json` 逐項比對，答案取自改動前的版本。
 5. **測試**：8 GB 的電腦最多同時跑兩個瀏覽器，第三個就會逾時；`save` 與 `tuner` 要單獨跑。`core`、`pwa` 出現「goto／waitForFunction 逾時」也是機器太忙，單獨重跑就會過。失敗先單獨重跑，還是失敗就拿上線版跑同一段對照。
