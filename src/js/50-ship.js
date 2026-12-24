@@ -566,6 +566,8 @@ const laser = {
   drill: 0,
   core: null,
   bore: null,
+  ran: 0, // 拖曳了多遠、離上一次埋下噴發點多久
+  vt: 0,
   sx: 0,
   sy: 0,
   snd: null,
@@ -700,10 +702,17 @@ const laser = {
           ),
         );
       this.held = Math.max(0, this.held - dt * 2);
+      this.ran += ang;
+      if (this.ran > 0.07 && this.vt <= 0) {
+        this.ran = 0;
+        this.vt = 0.13;
+        vein(n);
+      }
     } else {
       this.held += dt;
       add(scars.stamp(n, { ...base, r: (0.0255 + Math.min(0.03, this.held * 0.014)) * TUNE.crater, depth: dt * 1.5 }));
     }
+    this.vt -= dt;
     this.last = n;
     const thru = this.bore?.d >= 1;
     damage(R, dt * (thru ? 3.2 : 0.4 + 1.7 * foc));

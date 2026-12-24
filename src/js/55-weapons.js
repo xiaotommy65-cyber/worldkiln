@@ -69,6 +69,14 @@ const HIT = {
     light: { h: 0.5, c: [17, 13, 18], d: 1.1, f: 3 },
     punch: [1.6, 0.13, 0.6, [1, 0.86, 1]],
   },
+  vein: {
+    st: { r: 0.038, depth: 0.6, jag: 0.62, dark: 2 },
+    base: 0.55,
+    fx: { sparks: 34, fire: 11, smoke: 5, debris: 10, v: 1.35, s: 0.85, glow: 0.3 },
+    waves: [{ d: 0.8, max: 0.26, w: 0.014, c: [1.8, 0.85, 0.3] }],
+    light: { h: 0.12, c: [9, 4.2, 1.3], d: 0.45, f: 14 },
+    punch: [0.16, 0, 0.03],
+  },
   round: { st: { r: 0.02 }, base: 0 },
   vent: { st: { r: 0.05 }, base: 0.6 }, // 只給 foes.blast 用：機砲與裂縫噴發掃到低空敵人的範圍
   quake: {
@@ -862,10 +870,26 @@ function jet(n, life, k) {
     for (let i = dt * 260 * k * a; i > 0; i--) if (Math.random() < i) jetPuff(w, k * (0.5 + a));
   });
 }
-function pierce(n) {
+// 雷射拖過的地方：溝槽先發亮，不到一秒後沿線依序炸開
+let veinSnd = 0;
+function vein(n) {
+  let t = 0.85;
+  entities.push(dt => {
+    if (deny()) return false;
+    if ((t -= dt) > 0) return;
+    impact(n, HIT.vein);
+    if (game.t - veinSnd > 0.1 || game.t < veinSnd) {
+      veinSnd = game.t;
+      sfx.play('missile', { gain: rnd(0.4, 0.55), rate: rnd(0.8, 1), pan: clamp(toWorld(n).x * 0.6, -1, 1) });
+    }
+    return false;
+  });
+}
+// k：背面炸出多少威力
+function pierce(n, k = 1) {
   store.s.pierce++;
   const o = n.clone().negate();
-  impact(o, HIT.exit);
+  impact(o, k === 1 ? HIT.exit : { ...HIT.exit, base: HIT.exit.base * k });
   if (game.mode !== 'play') return;
   jet(o, 2.6, 1.3);
   jet(n, 1.3, 0.7);
@@ -930,7 +954,7 @@ function rod(n) {
     b.h = 1;
     b.d = Math.max(b.d, Math.min(1, e + (t - D) / 0.2));
     if (b.d >= 1 && t > D + 0.2) {
-      pierce(n);
+      pierce(n, 0.45);
       return false;
     }
   });
