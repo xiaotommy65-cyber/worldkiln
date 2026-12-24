@@ -11,17 +11,52 @@ const G2W = new THREE.Matrix3().set(GA.x, GN.x, GB.x, GA.y, GN.y, GB.y, GA.z, GN
   W2G = G2W.clone().transpose();
 
 // 恆星清單每次重算都會產生新物件；凡是要記住或互相比對的恆星都先過這裡，同一編號永遠是同一個物件
-const known = new Map(),
-  oneStar = s => {
-    const k = known.get(s.id);
-    if (k) return k;
-    known.set(s.id, s);
-    return s;
-  };
-const systems = new Map();
+// 這裡只記得、不佔住：沒有人在用的恆星會被瀏覽器收走，飛再遠記憶體也不會一直長
+const known = {
+  m: new Map<string, WeakRef<any>>(),
+  max: 512, // 超過就清一次已經被收走的
+  sweep() {
+    for (const [k, r] of this.m) if (!r.deref()) this.m.delete(k);
+    this.max = Math.max(512, this.m.size * 2);
+  },
+};
+const oneStar = s => {
+  const k = known.m.get(s.id)?.deref();
+  if (k) return k;
+  known.m.set(s.id, new WeakRef(s));
+  if (known.m.size > known.max) known.sweep();
+  return s;
+};
+/* 行星系：最近用過的 64 個一定留著；更舊的，有動過手腳的（打傷、打掉衛星）也留著，其餘放掉，之後照種子重算會一模一樣 */
+const touched = t => t.integrity < 100 || t.dead || t.moon || t.snap || t.run || t.bores?.length || t.frost?.length;
+const systems = {
+  y: new WeakMap<any, any>(),
+  recent: new Set<any>(), // 由舊到新
+  kept: new Set<any>(),
+  last: null,
+  get(s) {
+    const y = this.y.get(s);
+    if (y && s !== this.last) this.use(s);
+    return y;
+  },
+  set(s, y) {
+    this.y.set(s, y);
+    this.use(s);
+  },
+  use(s) {
+    this.last = s;
+    this.recent.delete(s);
+    this.recent.add(s);
+    if (this.recent.size <= 64) return;
+    const [o] = this.recent;
+    this.recent.delete(o);
+    if (this.y.get(o).some(p => touched(p.st))) this.kept.add(o);
+    else this.kept.delete(o);
+  },
+};
 function systemOf(s) {
   s = oneStar(s);
-  let y = systems.get(s.id);
+  let y = systems.get(s);
   if (y) return y;
   y = Sim.planetsOf(s, i => {
     const old = store.pl.get(s.id + '/' + i);
@@ -32,7 +67,7 @@ function systemOf(s) {
     p.prev = new V3();
     store.apply(p, s.id + '/' + i);
   });
-  systems.set(s.id, y);
+  systems.set(s, y);
   return y;
 }
 const kepler = (p, t) => p.pos.copy(orbitAt(p, t));
@@ -67,7 +102,7 @@ const stars = new (class {
     let n = 1;
     this.L = LV.map((v, l) => {
       const cap = (v.flat ? 49 : 343) * v.m,
-        o = { l, S: v.S, flat: v.flat, at: n, cap, key: '', c: [0, 0, 0], list: [], al: 0 };
+        o = { l, S: v.S, flat: v.flat, at: n, cap, key: '', c: [0, 0, 0], list: [], al: 0, cells: [] };
       n += cap;
       return o;
     });
@@ -96,14 +131,25 @@ const stars = new (class {
     );
     setStage(this.mesh, -2);
   }
-  put(i, s, c, l) {
-    const k = tint(s.home ? 5750 : info(s).T),
-      q = i * 4;
+  put(i, s, c, l, k = tint(s.home ? 5750 : info(s).T)) {
+    const q = i * 4;
     this.A[q] = s.x - c[0];
     this.A[q + 1] = s.y - c[1];
     this.A[q + 2] = s.z - c[2];
     this.A[q + 3] = s === univ.star || s.id === univ.star?.id ? 0 : LV[s.l].S ** 2 * (1.2 + 11 * s.w ** 6);
-    this.C.set([k[0], k[1], k[2], l], q);
+    this.C[q] = k[0];
+    this.C[q + 1] = k[1];
+    this.C[q + 2] = k[2];
+    this.C[q + 3] = l;
+  }
+  // 一格的恆星與顏色。每層只記得眼前這 7×7×7 格：往前一格只要生成新露出來的 49 格，走遠了位子自然被蓋掉
+  cell(o, x, y, z) {
+    const w = v => ((v % 7) + 7) % 7,
+      i = (w(x) * 7 + w(y)) * 7 + w(z);
+    let e = o.cells[i];
+    if (e?.x === x && e.y === y && e.z === z) return e;
+    const s = cellStars(o.l, x, y, z, []);
+    return (o.cells[i] = e = { x, y, z, s, k: s.map(s => tint(info(s).T)) });
   }
   fill(o, g) {
     const { S, flat, l } = o,
@@ -112,12 +158,17 @@ const stars = new (class {
     o.key = I.join();
     o.c = [(I[0] + 0.5) * S, flat ? 0 : (I[1] + 0.5) * S, (I[2] + 0.5) * S];
     const out = (o.list = []);
+    let i = 0;
     for (let x = -3; x < 4; x++)
       for (let y = flat ? 0 : -3; y < (flat ? 1 : 4); y++)
-        for (let z = -3; z < 4; z++) cellStars(l, I[0] + x, flat ? 0 : I[1] + y, I[2] + z, out);
-    for (let i = 0; i < o.cap; i++)
-      if (i < out.length) this.put(o.at + i, out[i], o.c, l);
-      else this.A[(o.at + i) * 4 + 3] = 0;
+        for (let z = -3; z < 4; z++) {
+          const e = this.cell(o, I[0] + x, flat ? 0 : I[1] + y, I[2] + z);
+          for (let j = 0; j < e.s.length; j++) {
+            this.put(o.at + i++, e.s[j], o.c, l, e.k[j]);
+            out.push(e.s[j]);
+          }
+        }
+    for (; i < o.cap; i++) this.A[(o.at + i) * 4 + 3] = 0;
     for (const a of [this.aA, this.aC]) {
       a.addUpdateRange(o.at * 4, o.cap * 4);
       a.needsUpdate = true;
@@ -158,16 +209,25 @@ const stars = new (class {
         }
     return Object.values(b).sort((x, y) => (x as any).d - (y as any).d);
   } // 每一種奇特恆星各找最近的一顆
+  // 最近的 n 顆，由近到遠。掃一遍，只留目前最近的 n 顆；大多數恆星比一次距離就跳過
   near(g, n) {
-    const a = [];
-    const t = s => {
-      const d = Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z);
-      if (s.id !== univ.star.id) a.push({ s, d });
-    };
-    t(HOME);
-    for (const o of this.L) if (o.l < 6 && o.al > 0.5) for (const s of o.list) t(s);
-    a.sort((x, y) => x.d - y.d);
-    return a.slice(0, n).map(o => ({ s: oneStar(o.s), d: o.d }));
+    const a = [],
+      t = s => {
+        const x = s.x - g.x,
+          y = s.y - g.y,
+          z = s.z - g.z,
+          q = x * x + y * y + z * z;
+        if ((a.length === n && q >= a[n - 1].q) || s.id === univ.star.id) return;
+        if (a.length === n) a.pop();
+        let i = a.length;
+        while (i && a[i - 1].q > q) i--;
+        a.splice(i, 0, { s, q });
+      };
+    if (n > 0) {
+      t(HOME);
+      for (const o of this.L) if (o.l < 6 && o.al > 0.5) for (const s of o.list) t(s);
+    }
+    return a.map(({ s }) => ({ s: oneStar(s), d: Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z) }));
   }
 })();
 /* 無尺度太空塵：兩層單位方盒依速度的對數接力淡入淡出，任何速度都有掠過感 */
@@ -654,6 +714,7 @@ const univ: UnivShape = {
   },
   enter(s) {
     if (this.job && !this.job.big) this.job = null;
+    systemOf(this.star); // 剛離開的算「最近用過」
     s = this.star = oneStar(s);
     this.planets = systemOf(s);
     this.suns = sunsOf(s, this.t);

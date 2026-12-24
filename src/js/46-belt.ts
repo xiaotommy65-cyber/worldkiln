@@ -122,7 +122,7 @@ const belt = new (class {
   enter(s) {
     this.def = this.of(s);
     this.gone.clear();
-    this.key = '';
+    this.clear();
     this.k = 0;
     this.in = false;
     const b = this.def;
@@ -178,6 +178,8 @@ const belt = new (class {
     { S: 2.6, n: 2, lo: 0.012, hi: 0.17, f: 0.55, q: 2.2 },
     { S: 27, n: 2, lo: 1.4, hi: 7, f: 0.8, q: 1.9 },
   ];
+  // 眼前每一格的內容 { i, j, k, o }，o 是石頭，null 是空的。每層的位子數剛好等於看得到的格數，走遠了自然被蓋掉
+  slots = this.LAY.map(() => []);
   // 每一格的石頭：格子座標貼在旋轉的帶子上（往外、往上、沿軌道）
   cell(l, i, j, k) {
     const L = this.LAY[l],
@@ -218,23 +220,42 @@ const belt = new (class {
     this.lx = x;
     this.lz = z;
     this.ly = p.y;
-    const keys = this.LAY.map((L, l) => [Math.floor(x / L.S), Math.floor(p.y / L.S), Math.floor(z / L.S)]),
-      key = keys.join('|');
-    if (key === this.key) return;
-    this.key = key;
-    const old = new Map(this.list.map(o => [o.id, o]));
-    this.list = [];
+    let same = !!this.key;
+    this.key ||= this.LAY.map(() => [0, 0, 0]);
     this.LAY.forEach((L, l) => {
-      const n = L.n === 3 && this.low ? 2 : L.n;
-      for (let i = -n; i <= n; i++)
-        for (let j = -n; j <= n; j++)
-          for (let k = -n; k <= n; k++) {
-            const K = keys[l],
-              id = l + ':' + (K[0] + i) + ':' + (K[1] + j) + ':' + (K[2] + k),
-              o = old.get(id) || this.cell(l, K[0] + i, K[1] + j, K[2] + k);
-            if (o) this.list.push(o);
+      const K = this.key[l],
+        a = Math.floor(x / L.S),
+        c = Math.floor(p.y / L.S),
+        d = Math.floor(z / L.S);
+      if (K[0] === a && K[1] === c && K[2] === d) return;
+      same = false;
+      K[0] = a;
+      K[1] = c;
+      K[2] = d;
+    });
+    if (same) return;
+    this.list.length = 0;
+    this.LAY.forEach((L, l) => {
+      const n = L.n === 3 && this.low ? 2 : L.n,
+        N = 2 * n + 1,
+        w = v => ((v % N) + N) % N,
+        [a, c, d] = this.key[l],
+        S = this.slots[l];
+      for (let i = a - n; i <= a + n; i++)
+        for (let j = c - n; j <= c + n; j++)
+          for (let k = d - n; k <= d + n; k++) {
+            const q = (w(i) * N + w(j)) * N + w(k);
+            let e = S[q];
+            if (!e || e.i !== i || e.j !== j || e.k !== k) e = S[q] = { i, j, k, o: this.cell(l, i, j, k) };
+            if (e.o) this.list.push(e.o);
           }
     });
+  }
+  // 離開小行星帶：全部忘掉
+  clear() {
+    this.list.length = 0;
+    this.key = null;
+    for (const S of this.slots) S.length = 0;
   }
   update(dt, rd) {
     const b = this.def,
@@ -246,8 +267,7 @@ const belt = new (class {
     } else if (!on || this.k < 0.05) this.in = false;
     if (!on) {
       for (const m of this.lod) m.visible = false;
-      this.list.length = 0;
-      this.key = '';
+      if (this.key) this.clear();
       return;
     }
     this.fill();
@@ -328,6 +348,7 @@ const belt = new (class {
       R = o.R;
     this.gone.add(o.id);
     this.list = this.list.filter(x => x !== o);
+    for (const e of this.slots[o.l]) if (e?.o === o) e.o = null;
     const E = (k, n, v, s, l, col) => {
       for (let i = 0; i < n; i++) {
         const j = rvec(R * 0.7),
