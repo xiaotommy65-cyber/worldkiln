@@ -447,7 +447,8 @@ const music = {
       const cp = c.createDynamicsCompressor();
       cp.threshold.value = -12;
       cp.ratio.value = 4;
-      this.master.connect(this.door).connect(cp).connect(c.destination);
+      this.bed = g(1);
+      this.master.connect(this.door).connect(cp).connect(this.bed).connect(c.destination);
       if (GFX !== QUALITY.low) {
         const ir = c.createBuffer(2, c.sampleRate * 3, c.sampleRate);
         for (let k = 0; k < 2; k++) {
@@ -465,6 +466,15 @@ const music = {
       this.make();
     }
     if (this.c.state !== 'running' && !document.hidden) this.c.resume();
+  },
+  // 大爆炸時退到一半以下，兩秒內慢慢回來
+  dip() {
+    if (!this.c) return;
+    const g = this.bed.gain,
+      t = this.c.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(0.4, t, 0.04);
+    g.setTargetAtTime(1, t + 0.6, 0.5);
   },
   hide(on) {
     if (this.c) on ? this.c.suspend() : this.c.resume();
@@ -499,7 +509,8 @@ const music = {
     const c = this.c;
     if (!c || !this.inst) return;
     const t = c.currentTime,
-      v = sfx.muted ? 0 : (TUNE.music as any) * 0.9,
+      // 配樂是合成的，疊在真實錄音底下要小聲一點才不搶
+      v = sfx.muted ? 0 : (TUNE.music as any) * (sfx.source.laser === 'file' ? 0.5 : 0.9),
       shut = ui.on && !ui.title;
     if (v !== this.vol) this.master.gain.setTargetAtTime((this.vol = v), t, 0.08);
     if (shut !== this.shut) this.door.frequency.setTargetAtTime((this.shut = shut) ? 480 : 18000, t, 0.12);

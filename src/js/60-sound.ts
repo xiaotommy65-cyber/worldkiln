@@ -631,29 +631,36 @@ const synth = {
 const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
   // 按住才響的循環音，錄音檔一律剛好 2 秒
   LOOPS = ['laser', 'wind', 'cutter', 'freeze', 'gatling'],
-  // 錄音檔做得一樣響，但遊戲裡的音量是照合成音調的（大爆炸響、警報輕）。這裡補回一半的差距，沒列的不用補
+  // 錄音檔做得一樣響，但遊戲裡的音量是照合成音調的（大爆炸響、警報輕）。這裡拉開一半的差距。
+  // 大爆炸頂多 1.1 倍左右，層次靠把小聲音往下放，否則疊起來會破音。沒列的一律 0.7
   BALANCE = {
-    blackhole: 1.6,
-    collapse: 1.65,
-    erupt: 1.64,
-    asteroid: 1.35,
-    flare: 1.33,
-    cutter: 1.3,
-    jump: 1.23,
-    charge: 1.22,
-    antimatter: 1.2,
-    dash: 1.2,
-    laser: 1.17,
-    burst: 1.17,
-    shield: 0.84,
-    bolt: 0.82,
-    shutter: 0.8,
-    blade: 0.79,
-    drone: 0.79,
-    morph: 0.79,
-    warn: 0.78,
-    siren: 0.63,
+    blackhole: 1.12,
+    collapse: 1.15,
+    erupt: 1.15,
+    asteroid: 0.94,
+    flare: 0.93,
+    cutter: 0.91,
+    jump: 0.86,
+    charge: 0.85,
+    antimatter: 0.84,
+    dash: 0.84,
+    laser: 0.82,
+    burst: 0.82,
+    shield: 0.59,
+    bolt: 0.57,
+    shutter: 0.56,
+    blade: 0.55,
+    drone: 0.55,
+    morph: 0.55,
+    warn: 0.55,
+    siren: 0.44,
   };
+// 錄音檔變速太多會像塑膠玩具：0.7–1.42 倍照原樣，再遠就慢慢收住，最多到 0.58 與 1.73 倍
+const tame = r => {
+  const x = Math.log(r),
+    a = Math.abs(x);
+  return a <= 0.35 ? r : Math.exp(Math.sign(x) * (0.35 + 0.2 * Math.tanh((a - 0.35) / 0.2)));
+};
 class SoundManager {
   declare dir: string;
   declare buffers: any;
@@ -665,8 +672,8 @@ class SoundManager {
   declare ctx: any;
   declare ready: Promise<void>;
   declare master: any;
-  declare bus: any;
-  declare prio: any;
+  declare clean: any;
+  declare lines: any;
   static NAMES = [
     'laser',
     'missile',
@@ -816,9 +823,9 @@ class SoundManager {
           return n;
         };
       this.master = g(this.muted ? 0 : 0.8);
-      this.bus = g(1);
-      this.prio = g(1);
-      const cp = c.createDynamicsCompressor();
+      const cp = c.createDynamicsCompressor(),
+        cap = c.createDynamicsCompressor(),
+        soft = c.createWaveShaper();
       cp.threshold.value = -14;
       cp.ratio.value = 5;
       cp.release.value = 0.2;
@@ -832,19 +839,41 @@ class SoundManager {
         wet = g(0.22);
       cv.buffer = ir;
       wet.connect(cv).connect(this.master);
-      for (const b of [this.bus, this.prio]) {
-        b.connect(this.master);
-        b.connect(wet);
-      }
+      // 錄音檔另走一條：本身就有空間感，不加殘響；只擋住疊太多聲時的破音，平常不碰它的起伏
+      this.clean = g(this.muted ? 0 : 0.8);
+      cap.threshold.value = -4;
+      cap.knee.value = 0;
+      cap.ratio.value = 20;
+      cap.attack.value = 0.001;
+      cap.release.value = 0.12;
+      // 限幅器來不及反應的那一瞬間，用圓滑的曲線收在 0.95 以內
+      soft.curve = Float32Array.from({ length: 4097 }, (_, i) => {
+        const x = i / 2048 - 1,
+          a = Math.abs(x) * 2;
+        return Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.25 * Math.tanh((a - 0.7) / 0.25));
+      });
+      this.clean.connect(cap).connect(g(0.5)).connect(soft).connect(c.destination);
+      // 每條各分一般與優先；優先的不會被 duck 壓下去
+      const line = (...to) => {
+        const n = g(1);
+        to.forEach(x => n.connect(x));
+        return n;
+      };
+      this.lines = {
+        synth: { bus: line(this.master, wet), prio: line(this.master, wet) },
+        file: { bus: line(this.clean), prio: line(this.clean) },
+      };
     }
     if (this.ctx.state !== 'running' && !this.paused) this.ctx.resume();
   }
-  play(name, { gain = 1, rate = 1, pan = 0, loop = false, offset = 0, prio = false } = {}) {
+  play(name, { gain = 1, rate = 1, pan = 0, loop = false, offset = 0, prio = false, exact = false } = {}) {
     gain *= TUNE.vol as any;
-    const level = this.source[name] === 'file' ? (BALANCE[name] ?? 1) : 1;
+    const file = this.source[name] === 'file',
+      level = file ? (BALANCE[name] ?? 0.7) : 1,
+      fit = v => (file && !exact ? tame(v) : v); // exact：要和畫面同步的慢動作，照給的倍速放
     gain *= level;
     const jitter = 1 + (Math.random() * 2 - 1) * 0.08,
-      r = rate * jitter,
+      r = fit(rate * jitter),
       b = this.buffers[name];
     this.log.push({ name, source: this.source[name] || 'pending', jitter });
     if (this.log.length > 300) this.log.shift();
@@ -879,8 +908,10 @@ class SoundManager {
     } else g.gain.value = gain;
     s.connect(g)
       .connect(p)
-      .connect(prio ? this.prio : this.bus);
+      .connect(this.lines[file ? 'file' : 'synth'][prio ? 'prio' : 'bus']);
     s.start(0, offset);
+    // 重頭戲的爆炸讓配樂先退一步
+    if (file && prio && !loop && gain > 0.7) music.dip();
     this.voices++;
     s.onended = () => {
       this.voices--;
@@ -892,7 +923,7 @@ class SoundManager {
         g.gain.setTargetAtTime(v * level * (TUNE.vol as any), c.currentTime, 0.12);
       },
       set(k) {
-        s.playbackRate.value = r * k;
+        s.playbackRate.value = fit(rate * jitter * k);
       },
       stop(f = 0.1) {
         const n = c.currentTime;
@@ -906,11 +937,13 @@ class SoundManager {
   }
   duck(sec) {
     if (!this.ctx) return;
-    const g = this.bus.gain,
-      t = this.ctx.currentTime;
-    g.cancelScheduledValues(t);
-    g.setTargetAtTime(0.015, t, 0.02);
-    g.setTargetAtTime(1, t + sec, 0.07);
+    const t = this.ctx.currentTime;
+    for (const k in this.lines) {
+      const g = this.lines[k].bus.gain;
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(0.015, t, 0.02);
+      g.setTargetAtTime(1, t + sec, 0.07);
+    }
   }
   pause(on) {
     this.paused = on;
@@ -923,7 +956,8 @@ class SoundManager {
   }
   mute(on) {
     this.muted = on;
-    if (this.ctx) this.master.gain.setTargetAtTime(on ? 0 : 0.8, this.ctx.currentTime, 0.03);
+    if (this.ctx)
+      for (const g of [this.master, this.clean]) g.gain.setTargetAtTime(on ? 0 : 0.8, this.ctx.currentTime, 0.03);
   }
 }
 const sfx = new SoundManager();

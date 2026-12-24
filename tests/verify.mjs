@@ -160,6 +160,14 @@ const PARTS = {
   async files() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-')); execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=1', '-c:a', 'libvorbis', path.join(dir, 'laser.ogg')]); fs.writeFileSync(path.join(dir, 'missile.ogg'), 'broken');
     let g = await open({ sfxDir: dir, width: 700, height: 440 }); const src = await g.ev(async () => { await WORLDKILN.sfx.ready; return WORLDKILN.sfx.source; }); ok(src.laser === 'file' && src.missile === 'synth' && src.collapse === 'synth', '有 ogg 用檔、壞檔與缺檔降級', JSON.stringify(src)); await g.close('ogg 段');
+    // 真正的錄音檔疊到最滿：走遊戲自己的混音線路，算成聲音來量
+    g = await open({ sfxDir: path.join(ROOT, 'sfx'), width: 700, height: 440 }); const mix = await g.ev(async () => {
+      const W = WORLDKILN, S = W.sfx, M = W.music; await S.ready; const c = new OfflineAudioContext(2, 44100 * 6, 44100), A = window.AudioContext, keep = [M.unlock, M.dip], go = c.resume.bind(c);
+      M.unlock = M.dip = () => {}; c.resume = () => {}; window.AudioContext = function () { return c; }; S.ctx = null; S.unlock(); window.AudioContext = A;
+      S.play('laser', { gain: .62 }); S.play('collapse', { gain: 1.25, prio: true }); S.play('asteroid', { gain: 1.3, prio: true }); S.play('erupt', { gain: 1.1 }); S.play('burst', { gain: 1.4 });
+      const slow = S.play('missile', { gain: 0, rate: 2.7 }).rate, same = S.play('missile', { gain: 0, rate: .3, exact: true }).rate; c.suspend(1.9).then(() => { S.play('antimatter', { gain: 1.15 }); go(); });
+      const d = (await c.startRendering()).getChannelData(0); [M.unlock, M.dip] = keep; let k = 0; for (const v of d) k = Math.max(k, Math.abs(v)); return { all: Object.values(S.source).every(v => v === 'file'), k, slow, same }; });
+    ok(mix.all && mix.k > .4 && mix.k < .96, '真實錄音疊到最滿也不破音', '峰值 ' + mix.k.toFixed(2)); ok(mix.slow < 1.75 && mix.same < .33, '錄音變速有上限，要對畫面的慢動作不受限', `${mix.slow.toFixed(2)}、${mix.same.toFixed(2)}`); await g.close('混音段');
     // 循環音：m4a 解開後頭尾多出來的空白要去掉，剛好剩 2 秒；iPhone 先抓 m4a；ogg 壞掉就換 m4a
     const ff = (n, f, d, c) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', `sine=frequency=${f}:duration=${d}:sample_rate=44100`, '-af', 'volume=6', '-ac', '2', '-c:a', c, path.join(dir, n)]); ff('wind.m4a', 100, 2, 'aac'); ff('missile.m4a', 200, 1, 'aac'); ff('wind.ogg', 100, 2, 'libvorbis');
     const heard = async init => { const g = await open({ sfxDir: dir, width: 700, height: 440, init }), r = await g.ev(async () => { const S = WORLDKILN.sfx; await S.ready; const b = S.buffers.wind, d = b.getChannelData(0), N = d.length; let m = 0; for (let i = 1; i < N; i++) m = Math.max(m, Math.abs(d[i] - d[i - 1])); return { src: S.source, N, seam: Math.abs(d[0] - d[N - 1]), m }; }); await g.close('音檔格式段'); return r; };
