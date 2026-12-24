@@ -212,7 +212,7 @@ class ScarField {
     while (this.jobs.length) this._step(this.jobs[0]);
   }
   *_work(n, o, parts) {
-    this.last.copy(n); // 剛被打中的地方，撤離船會從附近起飛
+    if (!o.drop) this.last.copy(n); // 剛被打中的地方，撤離船會從附近起飛；濺出去的碎石落地（drop）不算
     const {
         r,
         depth = 0.6,

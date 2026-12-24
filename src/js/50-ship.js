@@ -204,7 +204,7 @@ const ship = new (class {
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         vertexShader: `attribute vec3 aD;attribute float aT,aB,aJ;uniform float uTh,uFt;uniform mat4 uB[32];varying vec3 vO;varying float vT;void main(){vO=position;vT=aT;float h=mix(uTh,uFt,aJ);gl_Position=projectionMatrix*modelViewMatrix*uB[int(aB+.5)]*vec4(position+aD*aT*(.012+h*mix(.17,.12,aJ)),1.);if(h<.02&&aJ>.5)gl_Position=vec4(2.,2.,2.,1.);}`,
-        fragmentShader: `precision highp float;varying vec3 vO;varying float vT;uniform float uTh,uTime;${NOISE}void main(){float t=vT,n=vn(vec3(vO.xy*160.,t*7.-uTime*22.));gl_FragColor=vec4(mix(vec3(.9,1.5,1.7),vec3(.15,.42,.8),t)*(1.-t)*(1.-t)*(.35+n*.9)*(.05+uTh*(.5+uTh*.8)),1.);}`,
+        fragmentShader: `precision highp float;varying vec3 vO;varying float vT;uniform float uTh,uTime;${NOISE}void main(){float t=clamp(vT,0.,1.),n=vn(vec3(vO.xy*160.,t*7.-uTime*22.));gl_FragColor=vec4(mix(vec3(.9,1.5,1.7),vec3(.15,.42,.8),t)*(1.-t)*(1.-t)*(.35+n*.9)*(.05+uTh*(.5+uTh*.8)),1.);}`,
       }),
     );
     this.flame.renderOrder = 7;

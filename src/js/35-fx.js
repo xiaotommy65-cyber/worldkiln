@@ -396,7 +396,7 @@ function burst(
 }
 function splash(p, s) {
   const n = toLocal(p);
-  damage(scars.stamp(n, { r: 0.008 + s * 0.7, depth: 0.18, heat: 0.9, dark: 1.5 }), 0.004);
+  damage(scars.stamp(n, { r: 0.008 + s * 0.7, depth: 0.18, heat: 0.9, dark: 1.5, drop: true }), 0.004);
   const w = p.clone().normalize();
   burst(w, { sparks: 3, smoke: 1, s: 0.5, v: 0.5 });
 }
