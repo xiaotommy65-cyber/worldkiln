@@ -2,7 +2,7 @@
    按住：側身蓄力，分三段、共約三秒；放開：擲出，貫穿敵人後插進星球，一秒後從內部引爆，再飛回手上。
    第一段光點從四周被吸過來；第二段光流繞著槍身往前捲；第三段遠處的光也匯進槍尖，擲出去會貫穿整顆星球。
    顏色一律照「窯火升溫」：暗紅 → 橘金 → 白金，由 hotC() 依溫度算，白色只留給槍尖。
-   輕點：短刺。蓄力中噴射（機甲）：連人帶槍突刺，動作在 56-blade.ts 的 thrust。
+   輕點：短刺。蓄力中噴射（機甲）：連人帶槍突刺，動作在 blade.ts 的 thrust。
    擲出去的槍不在手上，要等它飛回來才能再用。 */
 import { emit } from './bus';
 import * as THREE from './three';
@@ -129,7 +129,7 @@ const hotC = (t: number, k = 1) => {
     c = sstep(0.72, 1.08, t) * 3.4;
   return [(a + 1.15 * b + c) * k, (0.075 * a + 0.42 * b + 0.85 * c) * k, (0.008 * a + 0.05 * b + 0.5 * c) * k];
 };
-/* 飛在外面的那支槍：和手上的是同一支（52-pike.ts），槍尖朝 -Z */
+/* 飛在外面的那支槍：和手上的是同一支（pike.ts），槍尖朝 -Z */
 export const lances = new Pool(() => pike.loose());
 
 /* 蓄力的光流：幾條連續的光帶，每幀沿曲線重算位置、永遠面向鏡頭，著色器在上面推著一節一節的光往槍尖跑。
@@ -528,11 +528,11 @@ export const lance = new (class extends Sim.Charge {
           {
             land(_, w) {
               size = nearK(w);
-              sfx.play('rod', { gain: 0.9, prio: true });
+              sfx.play('rod', { gain: 0.9, prio: true, at: w });
             },
             burst(j) {
-              sfx.own('lance_blast', { gain: 1.1, prio: true }, () =>
-                sfx.play('erupt', { gain: 1, rate: 1.12, prio: true }),
+              sfx.own('lance_blast', { gain: 1.1, prio: true, at: toWorld(j.hit) }, () =>
+                sfx.play('erupt', { gain: 1, rate: 1.12, prio: true, at: toWorld(j.hit) }),
               );
               jet(j.hit, 1.1 + 0.7 * k, 0.8 * size);
             },

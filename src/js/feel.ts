@@ -5,7 +5,6 @@ import { CALM } from './core';
 import { bus } from './bus';
 import { fx } from './fx';
 import { cockpit } from './cockpit';
-import { pan } from './foes';
 import { sfx } from './sound';
 import { hud } from './hud';
 
@@ -36,7 +35,7 @@ bus.table({
     sfx.play(big ? 'burst' : 'missile', {
       gain: big ? 1 : tiny ? 0.5 : 0.8,
       rate: big ? 1.1 : 1.25,
-      pan: pan(foe),
+      at: foe.w,
       prio: true,
     });
   },
@@ -72,17 +71,17 @@ bus.table({
       sfx.play('shield', { gain: 0.8, rate: 0.4, prio: true });
     });
   },
-  'moon.break'() {
+  'moon.break'({ at }) {
     fx.punch(0.9, 0.12, 0.12, [1, 0.8, 0.55]);
-    sfx.own('moon_break', { gain: 1.2, prio: true }, () => {
-      sfx.play('burst', { gain: 1.1, rate: 0.55, prio: true });
+    sfx.own('moon_break', { gain: 1.2, prio: true, at }, () => {
+      sfx.play('burst', { gain: 1.1, rate: 0.55, prio: true, at });
       sfx.play('quake', { gain: 0.9, rate: 0.6 });
     });
   },
-  'moon.crash'() {
+  'moon.crash'({ at }) {
     back(0.7);
-    sfx.own('moon_impact', { gain: 1.4, prio: true }, () => {
-      sfx.play('asteroid', { gain: 1.3, rate: 0.5, prio: true });
+    sfx.own('moon_impact', { gain: 1.4, prio: true, at }, () => {
+      sfx.play('asteroid', { gain: 1.3, rate: 0.5, prio: true, at });
       sfx.play('antimatter', { offset: 0.35, gain: 0.9, rate: 0.55 });
     });
   },

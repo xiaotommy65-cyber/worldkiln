@@ -44,6 +44,7 @@ export const STAT0 = {
   guideFolk: 0, // 看過「撤離船」的提示
   fpv: 0,
   foes: 1,
+  space: 1, // 立體音效
   radio: 1, // 截聽無線電
   buzz: 1, // 手機震動
   inv: 0, // 手機拖曳方向：0 景物跟著手指、1 鏡頭跟著手指

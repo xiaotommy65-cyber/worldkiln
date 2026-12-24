@@ -67,8 +67,9 @@ export interface GameEvents {
   'flag.split': Nothing;
   /** 衛星：第一次看見、碎裂、砸在星球上 */
   'moon.seen': Nothing;
-  'moon.break': Nothing;
-  'moon.crash': Nothing;
+  /** at：在哪裡（渲染座標） */
+  'moon.break': { at: P3 };
+  'moon.crash': { at: P3 };
   /** 躍遷：出發（ly 是距離，光年）、抵達 */
   'warp.start': { to: Planet; ly: number };
   'warp.end': { at: Planet };

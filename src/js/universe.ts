@@ -1081,7 +1081,7 @@ export const univ: UnivShape = {
     }
     hud.nav(true);
   },
-  // 離開軌道，開始自由飛行（怎麼飛在 52-flight.ts）
+  // 離開軌道，開始自由飛行（怎麼飛在 flight.ts）
   undock() {
     rig.mode = 'flight';
     orbit.enabled = false;

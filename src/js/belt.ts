@@ -404,7 +404,7 @@ export const belt = new (class {
     parts.emit(K.GLOW, c.x, c.y, c.z, 0, 0, 0, 0.2, R * 2.2, 1.8, 1, 0.4);
     const d = c.length();
     fx.shake = Math.max(fx.shake, clamp((R * 3) / d, 0.04, 0.4));
-    sfx.play('missile', { gain: clamp((R * 2) / d + 0.25, 0.2, 0.8), rate: clamp(1.3 - R * 0.25, 0.7, 1.4) });
+    sfx.play('missile', { gain: clamp((R * 2) / d + 0.25, 0.2, 0.8), rate: clamp(1.3 - R * 0.25, 0.7, 1.4), at: c });
   }
   // 雷射打到石頭時停在石頭上
   stop(r: any) {

@@ -427,7 +427,6 @@ const HULLS = {
 };
 export const DRAWN = ['jet', 'mech', ...Object.keys(HULLS)]; // 要畫的每一種敵機
 export const tier = () => (GFX === QUALITY.low ? 0 : GFX === QUALITY.mid ? 1 : 2); // 省電、標準、精緻
-export const pan = (o: any) => clamp((o.sx / innerWidth) * 2 - 1, -1, 1) * 0.7; // 聲音的左右，跟著螢幕位置
 export const whereIs = (o: any) => new V3().copy(o.w); // 敵人現在的渲染座標
 export const foes = new (class extends Sim.Squad {
   declare jet: any;
@@ -1078,7 +1077,7 @@ export const foes = new (class extends Sim.Squad {
       big = o.D.big,
       tiny = o.kind === 'swarm';
     this.pop(w, o.D.pop);
-    if (o.D.minor) return sfx.play('missile', { gain: 0.35, rate: 1.7, pan: pan(o) });
+    if (o.D.minor) return sfx.play('missile', { gain: 0.35, rate: 1.7, at: o.w });
     if (big) this.cook(o, v);
     for (let k = 0; k < (big ? 16 : tiny ? 4 : 9); k++)
       rocks.emit(w, rvec(rnd(0.3, 1.1) * a).addScaledVector(v, 0.5), rnd(0.008, 0.026) * a, 1, k < 3); // 殘骸帶著火掉下去，砸到地面也會留下傷痕

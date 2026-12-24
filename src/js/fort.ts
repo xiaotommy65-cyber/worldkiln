@@ -135,7 +135,7 @@ export const fort = new (class extends Sim.Garrison {
     if (what === 'ember') return F.pop(hull(), rnd(0.4, 0.8));
     if (what === 'chain') {
       F.pop(hull(), rnd(0.6, 1.1));
-      return sfx.play('missile', { gain: 0.6, rate: rnd(0.7, 1.2) });
+      return sfx.play('missile', { gain: 0.6, rate: rnd(0.7, 1.2), at: hull() });
     }
     F.pop(hull(), 1.6);
     const w = this.spot(0, -0.05, FLAG.split);

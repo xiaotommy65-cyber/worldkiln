@@ -13,7 +13,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 // 測的一定是最新的 src/：每次執行都重新組裝到暫存資料夾。verify.mjs 一次開很多個行程，由它組裝一次，其餘共用（WK_DIST）
 export const DIST = process.env.WK_DIST || path.join(ROOT, '.cache', 'test');
 if (!process.env.WK_DIST) await build(DIST, { raw: !!process.env.RAW }).catch(e => { console.error(e.message); process.exit(1); });
-export const singleFile = async () => { const f = path.join(ROOT, '.cache', 'single.html'); fs.writeFileSync(f, await single()); return f; };
+export const singleFile = async () => { const f = path.join(ROOT, '.cache', 'single.html'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, await single()); return f; };
 
 // 關掉繪圖：遊戲照常計算，只是不把 3D 畫出來，軟體渲染的電腦會快很多。window.DRAW = 1 時恢復。
 // 這時去讀畫面只會讀到空白或舊的內容，結論不可信，所以記成錯誤，讓那一段失敗

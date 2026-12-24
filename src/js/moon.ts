@@ -472,8 +472,8 @@ export const moon = new (class {
       const d = rvec(1);
       rocks.emit(d.clone().multiplyScalar(R).add(m), d.multiplyScalar(rnd(0.1, 0.5)), rnd(0.012, 0.04), 1);
     }
-    emit('moon.break', {});
-    M.snd = sfx.play('boost', { loop: true, gain: 0.05, rate: 0.5 });
+    emit('moon.break', { at: M.w });
+    M.snd = sfx.play('boost', { loop: true, gain: 0.05, rate: 0.5, at: M.w });
     store.s.guideMoon = 1;
   }
   // 墜落：回傳 true 表示結束
@@ -492,6 +492,7 @@ export const moon = new (class {
     u.uV.value.copy(M.w).sub(l);
     if (u.uV.value.lengthSq() > 1e-12) u.uV.value.normalize();
     else u.uV.value.set(0, 0, 0);
+    M.snd?.move?.(M.w);
     M.snd?.set?.(0.8 + 0.9 * x);
     M.snd?.vol?.(Math.min(0.9, 0.08 + x * x));
     if (game.mode !== 'play') return !['critical', 'dead'].includes(game.mode) || s > M.s1;
@@ -502,7 +503,7 @@ export const moon = new (class {
       crash: (w: any) => this.crash(toLocal(this.x.copy(w))),
       shard: (c: any) => {
         impact(toLocal(this.x.copy(c)), HIT.shard);
-        sfx.play('asteroid', { gain: rnd(0.4, 0.7), rate: rnd(0.8, 1.2) });
+        sfx.play('asteroid', { gain: rnd(0.4, 0.7), rate: rnd(0.8, 1.2), at: c });
       },
       trail: (c: any, r: any) => this.trail(M, c, r, dt),
     });
@@ -576,6 +577,6 @@ export const moon = new (class {
         i < 14,
       );
     if (!CALM && game.mode === 'play' && !fort.slow) this.slow = 1.1;
-    emit('moon.crash', {});
+    emit('moon.crash', { at: w });
   }
 })();

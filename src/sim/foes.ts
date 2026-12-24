@@ -110,6 +110,8 @@ export interface SoundOpt {
   gain?: number;
   rate?: number;
   pan?: number;
+  /** 聲音在哪裡（渲染座標）；有它就不用 pan */
+  at?: P3;
   offset?: number;
   prio?: boolean;
 }
@@ -471,7 +473,7 @@ export class Squad {
     this.port.sound('bolt', {
       gain: big ? 0.5 : tiny ? 0.16 : 0.32,
       rate: big ? 0.7 : tiny ? 1.5 : 1.1,
-      pan: clamp(o.p.x * 0.6, -1, 1),
+      at: o.w,
     });
   }
   /** 飛彈艇放出一枚追蹤飛彈：先往外彈開，再點火轉向玩家 */
@@ -483,7 +485,7 @@ export class Squad {
     m.v.copy(o.v).add(new Vec3(s * 0.85, 0.75, 0.35));
     m.fw.copy(m.v).normalize();
     m.chg = 0.6;
-    this.port.sound('missile', { gain: 0.3, rate: 1.5, pan: clamp(o.p.x * 0.6, -1, 1) });
+    this.port.sound('missile', { gain: 0.3, rate: 1.5, at: o.w });
   }
 
   /* ── 敵人的腦 ── */
@@ -668,11 +670,11 @@ export class Squad {
           if (o.p.distanceTo(this.ship) < 0.3) {
             if (P.pilot.inv > 0 || P.blade) {
               o.stag = 1.7;
-              P.sound('blade', { gain: 0.4, rate: 1.3 });
+              P.sound('blade', { gain: 0.4, rate: 1.3, at: o.w });
               P.emit('foe.whiff', { foe: o });
             } else {
               this.strike(0.3, o.p);
-              P.sound('blade', { gain: 0.8, rate: 0.8 });
+              P.sound('blade', { gain: 0.8, rate: 0.8, at: o.w });
             }
             this.to(o, 'back');
             o.v.set(o.side * 1.2, 0.7, -2.2);
@@ -711,7 +713,7 @@ export class Squad {
         o.dc = 2.6;
         o.v.x += (o.p.x > 0 ? -1 : 1) * 2.5;
         o.v.y += rnd(-0.4, 0.6);
-        P.sound('dash', { gain: 0.22, rate: 1.5 });
+        P.sound('dash', { gain: 0.22, rate: 1.5, at: o.w });
       }
     } else if (swarm) {
       this.go(o, this.nest(o, T), 2.4, 7, dt);
@@ -767,8 +769,8 @@ export class Squad {
           f.side = o.side;
         }
     }
-    if (o.st !== 'rush') P.sound('warn', { gain: 0.3, pan: clamp(o.p.x, -1, 1) });
-    else P.sound('morph', { gain: 0.3, rate: 1.6 });
+    if (o.st !== 'rush') P.sound('warn', { gain: 0.3, at: o.w });
+    else P.sound('morph', { gain: 0.3, rate: 1.6, at: o.w });
   }
   private move(o: Foe, dt: number) {
     if (o.ice > 0) {

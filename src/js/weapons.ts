@@ -145,7 +145,7 @@ export const missiles = {
     trail: o => missiles.trail(o),
     hit(o, w) {
       if (missiles.thump > 0) return;
-      sfx.play('missile', { gain: rnd(0.55, 0.8), pan: clamp(w.x * 0.6, -1, 1) });
+      sfx.play('missile', { gain: rnd(0.55, 0.8), at: w });
       missiles.thump = 0.07;
     },
   }),
@@ -333,7 +333,7 @@ function asteroid(n: any) {
     gates.put(gate);
     if (o.done !== 'hit') return;
     if (F) fx.punch(0.7, 0.09, 0.14);
-    sfx.play('asteroid', { gain: 1, pan: F ? 0 : clamp(o.w.x * 0.5, -1, 1) });
+    sfx.play('asteroid', { gain: 1, at: o.w });
   });
 }
 
@@ -434,7 +434,7 @@ function antimatter(n: any) {
     if (!sucked) {
       sucked = true;
       sfx.duck(I / (game.time || 1));
-      sfx.play('antimatter', { exact: true, rate: game.time || 1, gain: 1.1, prio: true });
+      sfx.play('antimatter', { exact: true, rate: game.time || 1, gain: 1.1, prio: true, at: P });
     }
     g.scale.setScalar((1 - x * 0.7) * z);
     post.comp.uniforms.uDim.value = 1 - 0.68 * sstep(0, 0.8, x);
@@ -523,7 +523,7 @@ function blackhole(n: any) {
     LIFE = ARMS.blackhole.life;
   let snd: any = null;
   const o = new Sim.BlackHole(range, n, () => {
-    snd = sfx.play('blackhole', { exact: true, gain: 1, rate: game.time || 1 });
+    snd = sfx.play('blackhole', { exact: true, gain: 1, rate: game.time || 1, at: o.w });
     g.disk.visible = true;
   });
   ship.kick(1);
@@ -615,7 +615,7 @@ function blackhole(n: any) {
       const v = rvec(rnd(1.2, 3));
       parts.emit(K.MOTE, p.x, p.y, p.z, v.x, v.y, v.z, rnd(0.4, 1.1), rnd(0.004, 0.009), 3, 2.3, 3.4);
     }
-    sfx.play('antimatter', { offset: 0.35, rate: 0.82, gain: 1.15 });
+    sfx.play('antimatter', { offset: 0.35, rate: 0.82, gain: 1.15, at: o.w });
   });
 }
 /* 6 動能穿甲棒 */
@@ -656,7 +656,7 @@ export function vein(n: any) {
   run(o, null, () => {
     if (o.done !== 'hit' || (game.t - veinSnd <= 0.1 && game.t >= veinSnd)) return;
     veinSnd = game.t;
-    sfx.play('missile', { gain: rnd(0.4, 0.55), rate: rnd(0.8, 1), pan: clamp(toWorld(n).x * 0.6, -1, 1) });
+    sfx.play('missile', { gain: rnd(0.4, 0.55), rate: rnd(0.8, 1), at: toWorld(n) });
   });
 }
 export const rods = new Pool(() => {
@@ -682,7 +682,7 @@ function rod(n: any) {
       if (!put) rods.put(g);
       put = true;
     },
-    clang = () => sfx.play('rod', { gain: 1.1, prio: true });
+    clang = () => sfx.play('rod', { gain: 1.1, prio: true, at: g.position });
   ship.kick(1);
   whoosh();
   fx.punch(0.16, 0, 0.05);
@@ -775,13 +775,14 @@ function saw(n: any) {
   const m = hoops.get(),
     u = m.material.uniforms,
     o = new Sim.Saw(range, n),
-    snd = sfx.play('cutter', { loop: true, gain: 0.5, rate: 1.25 });
+    snd = sfx.play('cutter', { loop: true, gain: 0.5, rate: 1.25, at: n.foe.w });
   ship.kick(1);
   whoosh();
   u.uH.value = 0;
   const draw = () => {
     const t = o.t;
     m.position.copy(o.w);
+    snd?.move?.(o.w);
     m.quaternion.setFromUnitVectors(_s.set(0, 0, 1), o.d).premultiply(foes.Q);
     m.rotateZ(t * 16);
     m.scale.setScalar(o.r * foes.a);
@@ -798,13 +799,14 @@ function saw(n: any) {
 let iceRay: any = null;
 function icy(o: any, rate: number, draw: any) {
   const B = beamIce.material.uniforms,
-    snd = sfx.play('freeze', { loop: true, gain: 0.6, rate });
+    snd = sfx.play('freeze', { loop: true, gain: 0.6, rate, at: o.w });
   ship.kick(1);
   iceRay = o;
   const each = (dt: any) => {
     const A = ship.bow();
     B.A.value.copy(A);
     B.B.value.copy(o.w);
+    snd?.move?.(o.w);
     draw(dt, B, A);
     beamIce.visible = true;
   };

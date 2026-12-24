@@ -21,6 +21,7 @@ import { react } from './react';
 import { radio } from './radio';
 import { models } from './models';
 import { music } from './music';
+import { sfx } from './sound';
 import { ruin } from './ruin';
 import { aim, fire, hitAt, input, mid, pause, reticle, thrust } from './input';
 import { hud } from './hud';
@@ -274,6 +275,7 @@ export function advance(rd: number) {
   surf.sync(dt);
   fx.update(dt, rd);
   radio.tick(rd);
+  sfx.listen(camera, !!store.s.space);
   const target = Sim.cracked(game.integrity);
   U.uFrac.value += (target - U.uFrac.value) * (1 - Math.exp(-rd * 3));
   const fly = rig.mode === 'flight',

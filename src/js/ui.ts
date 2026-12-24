@@ -263,6 +263,7 @@ export const ui: UiShape = {
       this.drag();
     };
     for (const [id, k] of [
+      ['#bSpace', 'space'],
       ['#bRadio', 'radio'],
       ['#bBuzz', 'buzz'],
     ] as const)
@@ -583,6 +584,7 @@ export const ui: UiShape = {
     $('#bDrag').setAttribute('aria-pressed', on);
     $('#bDrag').textContent = on ? '拖曳時：鏡頭跟著手指' : '拖曳時：景物跟著手指';
     for (const [id, k, t] of [
+      ['#bSpace', 'space', '立體音效（耳機）'],
       ['#bRadio', 'radio', '截聽無線電'],
       ['#bBuzz', 'buzz', '震動回饋'],
     ] as const) {

@@ -676,6 +676,45 @@ assets.kind<AudioBuffer>('sound', {
     return fix ? fix(b) : b;
   },
 });
+/* 立體音效：聲音放在鏡頭座標的某個方向（耳機聽得出左右、前後、上下），鏡頭轉動時跟著移。
+   低音不走立體、只稍微偏左右，錄音才不會變薄；HRTF 比較耗處理器，同時最多 8 個，其餘只分左右。 */
+interface P3 {
+  x: number;
+  y: number;
+  z: number;
+}
+interface Ear {
+  position: P3;
+  quaternion: { x: number; y: number; z: number; w: number };
+}
+/** 正在播的一聲。沒播成的（還沒解鎖、讓位）只有前三項 */
+interface Voice {
+  rate: number;
+  idle?: boolean;
+  stop(f?: number): void;
+  move?(w: P3): void;
+  vol?(v: number): void;
+  set?(k: number): void;
+}
+const HRTF_MAX = 8,
+  CROSS = 180, // 低於這個頻率只分左右（Hz）
+  LIFT = 1.12; // 定位後會小聲一點，補回來
+/** 渲染座標的一點 → 鏡頭座標的方向。畫面上的左右拉開一些，否則鏡頭前的東西全擠在正中間 */
+export function heading(ear: Ear, at: P3): [number, number, number] {
+  const { x: a, y: b, z: c, w } = ear.quaternion,
+    x = at.x - ear.position.x,
+    y = at.y - ear.position.y,
+    z = at.z - ear.position.z,
+    // 用相反的旋轉轉回鏡頭座標
+    p = 2 * (c * y - b * z),
+    q = 2 * (a * z - c * x),
+    r = 2 * (b * x - a * y),
+    X = (x + w * p + c * q - b * r) * 1.7,
+    Y = y + w * q + a * r - c * p,
+    Z = z + w * r + b * p - a * q,
+    l = Math.hypot(X, Y, Z);
+  return l > 1e-6 ? [X / l, Y / l, Z / l] : [0, 0, -1];
+}
 export class SoundManager {
   declare dir: string;
   declare buffers: any;
@@ -689,6 +728,8 @@ export class SoundManager {
   declare master: any;
   declare clean: any;
   declare lines: any;
+  declare ear: Ear | null;
+  space = true; // 設定裡的「立體音效」
   static NAMES = [
     'laser',
     'missile',
@@ -756,7 +797,7 @@ export class SoundManager {
     this.log = [];
     this.live = [];
     this.muted = this.paused = false;
-    this.ctx = null;
+    this.ctx = this.ear = null;
     this.ready = this._prepare();
   }
   async _prepare() {
@@ -929,7 +970,64 @@ export class SoundManager {
   hold(h: any, name: string, o: any) {
     return h && !(h.idle && this._can(name)) ? h : this.play(name, o);
   }
-  play(name: string, { gain = 1, rate = 1, pan = 0, loop = false, offset = 0, prio = false, exact = false } = {}) {
+  // 把聲音接到輸出。有位置的走立體，其他只分左右；回傳跟著鏡頭轉的函式與拆線的函式
+  _place(g: any, out: any, at: P3 | null, pan: number) {
+    const c = this.ctx,
+      wide = at && this.space && this.live.filter(v => v.hrtf).length < HRTF_MAX;
+    if (!wide) {
+      const p = c.createStereoPanner(),
+        aim = () => at && this.ear && (p.pan.value = Math.max(-1, Math.min(1, heading(this.ear, at)[0])) * 0.7);
+      p.pan.value = pan;
+      aim();
+      g.connect(p).connect(out);
+      return { hrtf: false, aim, off: () => p.disconnect() };
+    }
+    const lo = c.createBiquadFilter(),
+      hi = c.createBiquadFilter(),
+      p = c.createPanner(),
+      side = c.createStereoPanner(),
+      up = c.createGain(),
+      aim = () => {
+        if (!this.ear) return;
+        const [x, y, z] = heading(this.ear, at);
+        side.pan.value = x * 0.45;
+        if (p.positionX) {
+          p.positionX.value = x;
+          p.positionY.value = y;
+          p.positionZ.value = z;
+        } else p.setPosition(x, y, z);
+      };
+    lo.type = 'lowpass';
+    hi.type = 'highpass';
+    lo.frequency.value = hi.frequency.value = CROSS;
+    lo.Q.value = hi.Q.value = -3.01; // 這裡的 Q 是分貝：-3 就是最平的那一種
+    p.panningModel = 'HRTF';
+    p.distanceModel = 'linear';
+    p.rolloffFactor = 0; // 遠近由呼叫的人用 gain 決定
+    up.gain.value = -LIFT; // 兩段濾波在交界處相位相反，反過來接才不會抵消
+    aim();
+    g.connect(lo).connect(side).connect(out);
+    g.connect(hi).connect(p).connect(up).connect(out);
+    return {
+      hrtf: true,
+      aim,
+      off() {
+        side.disconnect();
+        up.disconnect();
+      },
+    };
+  }
+  /** 每幀一次：鏡頭轉了，還在響的聲音跟著換方向 */
+  listen(ear: Ear, space: boolean) {
+    this.ear = ear;
+    this.space = space;
+    for (const v of this.live) v.aim();
+  }
+  /** at：聲音在哪裡（渲染座標）；會動的聲音之後改回傳值的 at。沒有位置的才用 pan */
+  play(
+    name: string,
+    { gain = 1, rate = 1, pan = 0, at = null as P3 | null, loop = false, offset = 0, prio = false, exact = false } = {},
+  ): Voice {
     gain *= TUNE.vol as any;
     const file = this.source[name] === 'file',
       level = file ? ((BALANCE as any)[name] ?? 0.7) : 1,
@@ -960,19 +1058,17 @@ export class SoundManager {
     if (!loop && !this._room(name, gain, prio, c.currentTime)) return { rate: r, stop() {} };
     const s = c.createBufferSource(),
       g = c.createGain(),
-      p = c.createStereoPanner(),
+      spot = at && { x: at.x, y: at.y, z: at.z },
       t = c.currentTime;
     s.buffer = b;
     s.playbackRate.value = r;
     s.loop = loop;
-    p.pan.value = pan;
     if (loop) {
       g.gain.setValueAtTime(0, t);
       g.gain.linearRampToValueAtTime(gain, t + 0.06);
     } else g.gain.value = gain;
-    s.connect(g)
-      .connect(p)
-      .connect(this.lines[file ? 'file' : 'synth'][prio ? 'prio' : 'bus']);
+    s.connect(g);
+    const p = this._place(g, this.lines[file ? 'file' : 'synth'][prio ? 'prio' : 'bus'], spot, pan);
     s.start(0, offset);
     // 重頭戲的爆炸讓配樂先退一步
     if (file && prio && !loop && gain > 0.7) music.dip();
@@ -983,6 +1079,12 @@ export class SoundManager {
       prio,
       t,
       rate: r,
+      hrtf: p.hrtf,
+      aim: p.aim,
+      /** 會動的聲音：搬到新位置 */
+      move(w: P3) {
+        if (spot) ((spot.x = w.x), (spot.y = w.y), (spot.z = w.z));
+      },
       vol(v: number) {
         g.gain.setTargetAtTime(v * level * (TUNE.vol as any), c.currentTime, 0.12);
       },
@@ -1002,7 +1104,7 @@ export class SoundManager {
     s.onended = () => {
       const i = this.live.indexOf(v);
       if (i >= 0) this.live.splice(i, 1);
-      p.disconnect();
+      p.off();
     };
     return v;
   }

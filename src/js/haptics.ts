@@ -8,9 +8,12 @@ import { store } from './store';
 type Beat = number | number[];
 // 設定裡關掉、動態效果關掉、或畫面晃動調成 0 時不震；沒碰過畫面前瀏覽器也不允許
 export const buzz = (p: Beat) => {
-  if (store.s.buzz && !CALM && TUNE.shake > 0 && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(p);
+  if (p && store.s.buzz && !CALM && TUNE.shake > 0 && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(p);
 };
 const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = {
+  // 命中：越重的震越久，飛彈那種小爆炸輕輕一下；連續的小傷不震
+  'planet.hit': e => (e.h.punch && e.h.punch[0] >= 0.15 ? Math.round(6 + e.h.punch[0] * 45) : 0),
+  'planet.dead': [80, 40, 60, 40, 240],
   'weapon.swap': [6, 40, 6, 40, 16],
   'blade.hit': e => (e.step === 2 ? [10, 20, 45] : 18),
   'blade.thrust': [10, 20, 45],

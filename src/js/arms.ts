@@ -168,7 +168,7 @@ const gun = {
     }
     if (clock - gun.tk <= 0.09) return;
     gun.tk = clock;
-    sfx.play('missile', { gain: big ? 0.22 : 0.12, rate: rnd(2.1, 2.7), pan: clamp(w.x * 0.5, -1, 1) });
+    sfx.play('missile', { gain: big ? 0.22 : 0.12, rate: rnd(2.1, 2.7), at: w });
   },
 };
 export function gatling(n: any) {
@@ -278,14 +278,13 @@ export function quake(n: any) {
   let last = 0,
     put = false;
   const stow = () => {
-      if (!put) piles.put(g);
-      put = true;
-    },
-    pan = (w: any) => clamp(w.x * 0.5, -1, 1);
+    if (!put) piles.put(g);
+    put = true;
+  };
   const o = new Sim.Quake(range, n, {
     beat(b, w) {
       const s = nearK(w);
-      sfx.play('quake', { gain: 0.8 + 0.15 * b, rate: 1.1 - 0.08 * b, prio: true, pan: pan(w) });
+      sfx.play('quake', { gain: 0.8 + 0.15 * b, rate: 1.1 - 0.08 * b, prio: true, at: w });
       fx.punch(0.42 + 0.12 * b, 0.03, 0.03);
       fx.wave(n, { d: 1.1, max: 0.45 + 0.25 * b, w: 0.018, c: [1.9, 0.95, 0.35] });
       fx.light(n, { h: 0.14, c: [7, 3.2, 1], d: 0.4, f: 14 });
@@ -293,7 +292,7 @@ export function quake(n: any) {
     },
     erupt(w) {
       stow();
-      sfx.play('erupt', { gain: 1.1, prio: true, pan: pan(w) });
+      sfx.play('erupt', { gain: 1.1, prio: true, at: w });
     },
     vent(v, c, k) {
       const s = nearK(c) * (o.run ? 0.7 : 1);
@@ -305,7 +304,7 @@ export function quake(n: any) {
       }
       if (clock - last <= 0.13) return;
       last = clock;
-      sfx.play('missile', { gain: 0.34, rate: rnd(0.8, 1.15), pan: clamp(c.x * 0.6, -1, 1) });
+      sfx.play('missile', { gain: 0.34, rate: rnd(0.8, 1.15), at: c });
     },
   });
   ship.kick(1);
@@ -445,7 +444,7 @@ export function flare(n: any) {
     IN = ARMS.flare.rise,
     OUT = ARMS.flare.out,
     A = ship.bow(),
-    snd = sfx.play('flare', { gain: F ? 0.8 : 1.05, prio: true }),
+    snd = sfx.play('flare', { gain: F ? 0.8 : 1.05, prio: true, at: F ? F.w : toWorld(n) }),
     end = new V3(),
     bow = Math.random() < 0.5 ? -1 : 1;
   let acc = 0;
@@ -494,6 +493,7 @@ export function flare(n: any) {
     const t = o.t,
       x = t / IN,
       w = end.copy(o.w as any);
+    snd?.move?.(w);
     lay(end);
     const k = F ? clamp(foes.a, 0.1, 1) * 0.75 : lerp(0.05, 1, sstep(0.05, 1.3, camera.position.distanceTo(end)));
     u.uZ.value = k * (1 + 0.12 * Math.sin(t * 19));
@@ -663,7 +663,7 @@ const hive = {
       hive.snd = clock;
       sfx.play('bolt', { gain: 0.13, rate: rnd(1.7, 2.1), pan: clamp(o.p.x * 0.5, -1, 1) });
     },
-    crash: (_, w) => sfx.play('missile', { gain: 0.5, rate: rnd(1.1, 1.4), pan: clamp(w.x * 0.5, -1, 1) }),
+    crash: (_, w) => sfx.play('missile', { gain: 0.5, rate: rnd(1.1, 1.4), at: w }),
     hit: w => spit(w, ARMS.drones.round.r),
     hitFoe(w, o) {
       if (o.live) foes.sparks(w, 2);
