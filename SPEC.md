@@ -98,7 +98,7 @@
 - 超新星白閃 → 星球裂成向外飄散的熾熱殘骸與發光核心碎片 → 提示按 R 重建。
 
 ## 6. 音效 `SoundManager`
-- `play(name)`，共 28 種，清單在 `SoundManager.NAMES`
+- `play(name)`，共 28 種，清單在 `SoundManager.NAMES`；只有錄音的專屬音效在 `SoundManager.EXTRA`，用 `own(name, 選項, 頂替)` 播，沒載到就走頂替
 - 優先載入 `./sfx/<name>.ogg`，讀不了 ogg 的瀏覽器先抓 `.m4a`；缺檔、壞檔自動降級為 Web Audio 程序化合成。
 - 錄音檔放在專案根目錄的 `sfx/`，只有網站版帶著走，並存進離線快取；單檔版一律用合成音。五顆循環音（`laser`、`wind`、`cutter`、`freeze`、`gatling`）剛好 2 秒。
 - 每次播放統一套用 ±8% 隨機 `playbackRate`。

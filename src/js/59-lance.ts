@@ -312,9 +312,13 @@ const lance = new (class extends Sim.Charge {
     }
     this.add(dt);
     if (dt > 0 && this.t > ARMS.lance.tap) {
-      this.snd = sfx.hold(this.snd, 'laser', { loop: true, gain: 0.26, rate: 0.5 });
-      this.snd?.set?.(0.5 + this.e * 0.42);
-      if (this.e > 2) this.low = sfx.hold(this.low, 'laser', { loop: true, gain: 0.34, rate: 0.2 });
+      const own = sfx.source.lance_charge === 'file';
+      this.snd = own
+        ? sfx.hold(this.snd, 'lance_charge', { loop: true, gain: 0.35, exact: true })
+        : sfx.hold(this.snd, 'laser', { loop: true, gain: 0.26, rate: 0.5 });
+      this.snd?.set?.(own ? 1 + this.e * 0.25 : 0.5 + this.e * 0.42);
+      if (own) this.snd?.vol?.(0.35 + this.e * 0.1);
+      else if (this.e > 2) this.low = sfx.hold(this.low, 'laser', { loop: true, gain: 0.34, rate: 0.2 });
       else if (this.low) this.low = this.low.stop(0.2) || null;
       this.charge(dt);
     }
@@ -449,9 +453,11 @@ const lance = new (class extends Sim.Charge {
     if (!this.rise()) return;
     const lv = this.lv;
     if (lv < 2) foes.sparks(A, 12, hotC(0.6, 0.7));
-    sfx.play('rack', { gain: 0.5 + 0.12 * lv, rate: [1.5, 1.5, 1.2, 0.72][lv] });
+    sfx.own('lance_lock_' + lv, { gain: 0.6 + 0.12 * lv }, () => {
+      sfx.play('rack', { gain: 0.5 + 0.12 * lv, rate: [1.5, 1.5, 1.2, 0.72][lv] });
+      if (lv === 3) sfx.play('quake', { gain: 0.3, rate: 0.7 });
+    });
     if (lv > 1) this.ring(A, ax, 34, 1.5, 0, 0.26, hotC(0.5 + 0.05 * lv, 0.6));
-    if (lv === 3) sfx.play('quake', { gain: 0.3, rate: 0.7 });
     fx.punch(0.14 + 0.08 * lv, lv > 1 ? 0.035 : 0, 0);
     buzz([10, 30, 14 + lv * 9]);
   }
@@ -496,7 +502,10 @@ const lance = new (class extends Sim.Charge {
     store.shot('lance');
     if (ship.m >= 1) moves.play('fire', LANCE.hurl);
     ship.kick(1);
-    whoosh();
+    sfx.own('lance_throw', { gain: 0.7 + 0.12 * lv }, () => {
+      whoosh();
+      if (lv > 1) sfx.play('missile', { gain: 0.3 + 0.12 * lv, rate: 1.5 - 0.25 * lv });
+    });
     fx.punch(0.24 + 0.2 * k + 0.16 * Math.max(0, lv - 1), 0, 0.04);
     if (lv > 1) {
       // 爆發：槍尖張開錐形震波，鏡頭一推，機體被後座力往後帶
@@ -506,7 +515,6 @@ const lance = new (class extends Sim.Charge {
       this.ring(A, d, 10 * lv, 1.1, 2, 0.26, hotC(0.5, 0.7));
       motion.surge.v -= 1.6 * lv;
       if (!CALM) flight.fov += 3.5 * lv;
-      sfx.play('missile', { gain: 0.3 + 0.12 * lv, rate: 1.5 - 0.25 * lv });
     }
     const g = (this.mesh = lances.get()),
       o0 = Math.max(1, pike.o.x), // 飛出去時槍頭維持展開
@@ -534,7 +542,9 @@ const lance = new (class extends Sim.Charge {
           sfx.play('rod', { gain: 0.9, prio: true });
         },
         burst(j) {
-          sfx.play('erupt', { gain: 1, rate: 1.12, prio: true });
+          sfx.own('lance_blast', { gain: 1.1, prio: true }, () =>
+            sfx.play('erupt', { gain: 1, rate: 1.12, prio: true }),
+          );
           jet(j.hit, 1.1 + 0.7 * k, 0.8 * size);
         },
         crack: p => jetPuff(toWorld(p), 0.4),
