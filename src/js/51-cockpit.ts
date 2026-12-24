@@ -21,7 +21,7 @@ const cockpit = new (class {
   declare mat: ShaderMat;
   declare bu: any;
   declare body: Mesh3;
-  declare faceM: ShaderMat;
+  declare mask: any;
   pm = Array.from({ length: 6 }, () => new THREE.Matrix4()); // 會動的零件各自的位置：0 不動的，1–3 指針，4–5 兩根桿
   declare nd: any;
   declare nm: any[];
@@ -52,13 +52,30 @@ const cockpit = new (class {
       uTime: S.uTime,
       uWarn: { value: 0 },
       uPm: { value: this.pm },
+      t0: { value: this.face(0) },
+      t1: { value: this.face(1) },
+      t2: { value: this.face(2) },
+      uV: { value: [1, 1, 1] }, // 三個錶的讀數
     };
+    const vert = `attribute float aM,aP;attribute vec2 aQ;uniform mat4 uPm[6];varying float vM;varying vec2 vQ;varying vec3 vO,vV;invariant gl_Position;void main(){vM=aM;vQ=aQ;vO=position;vec4 p=modelViewMatrix*(uPm[int(aP+.5)]*vec4(position,1.));vV=p.xyz;gl_Position=projectionMatrix*p;}`;
     this.mat = new THREE.ShaderMaterial({
       uniforms: this.u,
       side: THREE.DoubleSide,
-      vertexShader: `attribute float aM,aP;uniform mat4 uPm[6];varying float vM;varying vec3 vO,vV;void main(){vM=aM;vO=position;vec4 p=modelViewMatrix*(uPm[int(aP+.5)]*vec4(position,1.));vV=p.xyz;gl_Position=projectionMatrix*p;}`,
+      vertexShader: vert,
       fragmentShader: COCKPIT_F,
     });
+    // 同一個形狀，只寫深度：先畫它，被窗框和操控台擋住的地方就不必畫外面的世界
+    this.mask = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      new THREE.ShaderMaterial({
+        uniforms: this.u,
+        side: THREE.DoubleSide,
+        colorWrite: false,
+        vertexShader: vert,
+        fragmentShader: `void main(){gl_FragColor=vec4(0.);}`,
+      }),
+    );
+    this.mask.frustumCulled = this.mask.matrixAutoUpdate = false;
     // 機體：同一份頂點與骨頭，陽光改用鏡頭座標；看不到的骨頭收到裁切範圍外
     const src = ship.hull.material;
     this.bu = {
@@ -89,18 +106,6 @@ const cockpit = new (class {
     this.body.frustumCulled = false;
     this.body.matrixAutoUpdate = false;
     this.scene.add(this.body);
-    // 三個錶面一次畫完：aP 是第幾個
-    this.faceM = new THREE.ShaderMaterial({
-      uniforms: {
-        t0: { value: this.face(0) },
-        t1: { value: this.face(1) },
-        t2: { value: this.face(2) },
-        uV: { value: [1, 1, 1] },
-      },
-      vertexShader: `attribute float aP;varying vec2 q;flat varying int vK;void main(){q=uv;vK=int(aP+.5);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec2 q;flat varying int vK;uniform sampler2D t0,t1,t2;uniform float uV[3];void main(){vec2 p=q*2.-1.;float r=length(p);vec3 c=pow((vK==0?texture2D(t0,q):vK==1?texture2D(t1,q):texture2D(t2,q)).rgb,vec3(2.2));float a=atan(p.x,p.y),k=(a/3.14159265+.75)/1.5;float on=step(k,uV[vK])*step(0.,k)*step(.74,r)*step(r,.86);c+=vec3(1.25,.36,.06)*on;
-    float g=smoothstep(.02,.0,abs(p.y-p.x*.5-.42)-.10)*.035*step(r,.95);gl_FragColor=vec4(c*1.02+g,1.);}`,
-    });
     this.nd = [0, 1, 2].map(() => spring(2.2, 0.42));
   }
   // 錶面：只畫一次，指針是另外的立體零件
@@ -172,8 +177,12 @@ const cockpit = new (class {
       P = [],
       M = [],
       A = [], // 每個頂點屬於哪個會動的零件
+      Q = [], // 錶面上的位置，其他零件用不到
       seal = k => {
-        while (A.length < M.length) A.push(k);
+        while (A.length < M.length) {
+          A.push(k);
+          Q.push(0, 0);
+        }
       },
       v = new V3(),
       m4 = new THREE.Matrix4(),
@@ -377,15 +386,14 @@ const cockpit = new (class {
       n.position.copy(at0(i, 0.008));
       return n;
     });
-    const dial = new THREE.Mesh(
-      fuse(
-        X.map((_, i) => {
-          const p = at0(i, 0.001);
-          return new THREE.CircleGeometry(r * 1.02, 36).translate(p.x, p.y, p.z);
-        }),
-      ),
-      this.faceM,
-    );
+    // 錶面：材質 7–9 是第幾個錶
+    X.forEach((_, i) => {
+      const d = new THREE.CircleGeometry(r * 1.02, 36).toNonIndexed(),
+        p = at0(i, 0.001);
+      push(d, 7 + i, m4.makeTranslation(p.x, p.y, p.z));
+      seal(0);
+      Q.splice(-d.attributes.uv.array.length, Infinity, ...d.attributes.uv.array);
+    });
     // 星艦：左手油門桿、右手操縱桿會跟著動
     this.lev = null;
     if (!kind && !tall) {
@@ -421,9 +429,11 @@ const cockpit = new (class {
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
     g.setAttribute('aP', new THREE.Float32BufferAttribute(A, 1));
+    g.setAttribute('aQ', new THREE.Float32BufferAttribute(Q, 2));
     const f = new THREE.Mesh(g, this.mat);
-    f.frustumCulled = dial.frustumCulled = false;
-    this.rig.add(f, dial);
+    f.frustumCulled = false;
+    this.rig.add(f);
+    this.mask.geometry = g;
     this.cam.aspect = asp;
     if (lf) this.cam.setViewOffset(innerWidth, innerHeight, 0, ui.lift, innerWidth, innerHeight);
     else this.cam.clearViewOffset();
@@ -458,8 +468,10 @@ const cockpit = new (class {
     this.fd.copy(ship.u.uFd.value).applyQuaternion(this.q);
     this.bu.uE.value.setFromMatrix4(camera.matrixWorld);
   }
-  // 疊在主畫面上。視角切換時整個座艙從畫面外滑進來
-  draw(cam) {
+  // 畫世界之前先擺好座艙，並把它擋住的地方佔起來。視角切換時整個座艙從畫面外滑進來
+  ready = false;
+  prep(cam) {
+    this.ready = false;
     const e = sstep(0.35, 1, this.k);
     if (e <= 0 || ship.g.visible === false) return;
     this.build(ship.m > 0.5 ? 1 : 0);
@@ -489,7 +501,7 @@ const cockpit = new (class {
     this.nm.forEach((n, i) => {
       const v = sprung(this.nd[i], V[i], rd);
       n.rotation.z = (0.75 - clamp(v, -0.03, 1.03) * 1.5) * PI;
-      this.faceM.uniforms.uV.value[i] = v;
+      this.u.uV.value[i] = v;
     });
     if (this.lev) {
       this.lev[0].rotation.set(0.55 - ship.th * 1.05, 0, 0.05);
@@ -520,6 +532,18 @@ const cockpit = new (class {
     );
     this.body.matrixWorldNeedsUpdate = true;
     this.body.visible = this.k > 0.9;
+    this.ready = true;
+    g.updateMatrixWorld();
+    this.mask.matrixWorld.copy(g.matrixWorld);
+    this.mask.matrixWorldAutoUpdate = false;
+    const gl = renderer.getContext();
+    gl.depthRange(0, 0); // 全部壓在最前面
+    renderer.render(this.mask, this.cam);
+    gl.depthRange(0, 1);
+  }
+  // 疊在主畫面上
+  draw() {
+    if (!this.ready) return;
     renderer.clearDepth();
     renderer.render(this.scene, this.cam);
   }

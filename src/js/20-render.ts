@@ -164,8 +164,9 @@ const post = new (class {
     gpu.mark('場景');
     renderer.setRenderTarget(this.rt);
     renderer.clear();
+    if (cockpit.k > 0) cockpit.prep(cam);
     renderer.render(scene, cam);
-    if (cockpit.k > 0) cockpit.draw(cam); // 座艙疊在世界前面
+    if (cockpit.k > 0) cockpit.draw(); // 座艙疊在世界前面
     gpu.mark('光暈');
     let src = this.rt;
     const D = this.down.uniforms,

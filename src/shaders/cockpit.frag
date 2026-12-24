@@ -1,6 +1,8 @@
-precision highp float;varying float vM;varying vec3 vO,vV;uniform vec3 uSunV,uSunC,uFill,uFd;uniform float uCh,uTh,uTime,uWarn;${NOISE}
+precision highp float;varying float vM;varying vec3 vO,vV;uniform vec3 uSunV,uSunC,uFill,uFd;uniform float uCh,uTh,uTime,uWarn;varying vec2 vQ;uniform sampler2D t0,t1,t2;uniform float uV[3];${NOISE}
+// 錶面
+vec3 dial(int k,vec2 q){vec2 p=q*2.-1.;float r=length(p);vec3 c=pow((k==0?texture2D(t0,q):k==1?texture2D(t1,q):texture2D(t2,q)).rgb,vec3(2.2));float a=atan(p.x,p.y),x=(a/3.14159265+.75)/1.5,on=step(x,uV[k])*step(0.,x)*step(.74,r)*step(r,.86);c+=vec3(1.25,.36,.06)*on;float g=smoothstep(.02,.0,abs(p.y-p.x*.5-.42)-.10)*.035*step(r,.95);return c*1.02+g;}
 // 座艙內裝：磨損的石墨漆、橡膠、裸金屬。陽光從窗外斜射進來，窗外星球的顏色染在朝外的面上，儀表的小燈照亮附近
-void main(){vec3 n=normalize(cross(dFdx(vV),dFdy(vV))),V=-normalize(vV);if(dot(n,V)<0.)n=-n;float id=floor(vM+.5);
+void main(){vec3 n=normalize(cross(dFdx(vV),dFdy(vV))),V=-normalize(vV);if(dot(n,V)<0.)n=-n;float id=floor(vM+.5);if(id>6.5){gl_FragColor=vec4(dial(int(id)-7,vQ),1.);return;}
  float w=fbm(vO*vec3(9.,9.,5.),4),s=vn(vO*vec3(160.,14.,90.)),chip=smoothstep(.74,.80,w*.72+s*.38)*(id<.5?.22:1.);vec3 al;float gl,m=0.;
  if(id<.5){al=mix(vec3(.066,.078,.083),vec3(.080,.092,.096),w)*(.86+.28*s);al=mix(al,vec3(.26,.27,.265),chip*.55);gl=.55+chip*.8;}
  else if(id<1.5){al=vec3(.014,.016,.017)*(.7+.6*w);gl=.18;}

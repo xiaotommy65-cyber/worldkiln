@@ -88,7 +88,7 @@ const gpu = {
     renderer.setRenderTarget(post.rt);
     const w = [renderer.compileAsync(scene, camera), renderer.compileAsync(g, camera, scene)];
     cockpit.build(ship.mech ? 1 : 0);
-    w.push(renderer.compileAsync(cockpit.scene, cockpit.cam));
+    w.push(renderer.compileAsync(cockpit.scene, cockpit.cam), renderer.compileAsync(cockpit.mask, cockpit.cam));
     renderer.setRenderTarget(rt);
     await Promise.all(w);
     if (!now) this.stock();
