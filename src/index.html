@@ -66,6 +66,7 @@
     <h3>聲音與畫面</h3><div id="vols" class="vols"></div>
     <div id="hands"><h3>手機操作</h3><div class="vols"></div><div class="acts"><button id="bDrag" aria-pressed="false"></button></div></div>
     <h3>對手</h3><div class="acts"><button id="bFoes" aria-pressed="true">敵方小隊會反擊</button></div><p class="note">關掉就能不受打擾地轟炸。護盾耗盡只會失控幾秒，不會輸。</p>
+    <h3>備份</h3><div class="acts"><button id="bExp">匯出備份</button><button id="bImp">匯入備份</button><input type="file" id="fImp" accept=".json,application/json" hidden></div><p class="note" id="bmsg" role="status"></p>
     <h3>其他</h3><div class="acts"><button id="bFull" hidden>全螢幕</button><button id="bInst" hidden>安裝成 App</button><button id="bGuide">重看教學</button><button id="bTune" aria-pressed="false">進階調整與效能測試</button><button id="bWipe">清除所有進度</button></div><p class="note" id="sstat"></p></div></div><aside id="side" aria-live="polite"></aside></div></dialog>
 <canvas id="shut" aria-hidden="true"></canvas><i id="safe"></i>
 <div id="boot"><div><h1>星窯</h1><p id="bootmsg">引擎點火，正在生成星球…</p></div></div>

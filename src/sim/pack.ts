@@ -50,3 +50,23 @@ export function unpackScar(z: Uint8Array, w = DW / 2, h = DH / 2): Shot {
   }
   return im;
 }
+/** 這份壓縮資料解開後是不是剛好一張圖。壞掉的資料直接解會跑出界，甚至停不下來 */
+export function scarFits(z: Uint8Array, w = DW / 2, h = DH / 2) {
+  let k = 0;
+  for (let c = 0; c < 3; c++) {
+    let i = 0;
+    while (i < w * h) {
+      if (k >= z.length) return false;
+      const t = z[k++];
+      if (t > 127) {
+        i += t - 125;
+        k++;
+      } else {
+        i += t + 1;
+        k += t + 1;
+      }
+    }
+    if (i !== w * h) return false;
+  }
+  return k === z.length;
+}

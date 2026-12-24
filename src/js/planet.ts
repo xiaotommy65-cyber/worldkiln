@@ -4,6 +4,7 @@ import * as THREE from './three';
 import { PI, V3 } from './core';
 import { SUN, blit, camera, mapRT, pass, renderer, scene } from './render';
 import { ScarField } from './scars';
+import { BORES, FROST } from '../sim/index';
 import AIR_BAKE_FRAG from '../shaders/air-bake.frag';
 import ATMOSPHERE_FRAG from '../shaders/atmosphere.frag';
 import CLOUDS_FRAG from '../shaders/clouds.frag';
@@ -113,7 +114,7 @@ export const surf = {
     if (!b) {
       b = { n: n.clone(), r, d: 0, h: 1 };
       this.bores.push(b);
-      if (this.bores.length > 8) this.bores.shift();
+      if (this.bores.length > BORES) this.bores.shift();
     }
     b.h = 1;
     return b;
@@ -124,7 +125,7 @@ export const surf = {
     else {
       f = { n: n.clone(), r: 0.02, max: r };
       this.frost.push(f);
-      if (this.frost.length > 6) this.frost.shift();
+      if (this.frost.length > FROST) this.frost.shift();
     }
     return f;
   },

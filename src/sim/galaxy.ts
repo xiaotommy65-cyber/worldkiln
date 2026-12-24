@@ -1,5 +1,5 @@
 /* 銀河、恆星、行星系的生成：種子進、資料出，沒有任何畫面。
-   舊存檔靠固定的亂數順序對得上：改這裡時不能動既有 r() 的取用順序，新東西一律用獨立的雜湊（mix32）。 */
+   存檔靠固定的亂數順序對得上：改這裡時不能動既有 r() 的取用順序，新東西一律用獨立的雜湊（mix32）。 */
 import { type P3, type Rand, TAU, clamp, lerp, mix32, prng, sstep, unit } from './math';
 import { dressPlanets, dressSun } from './landmark';
 import type { PlanetType, RGB } from './planet-type';
@@ -126,6 +126,10 @@ export const tint = (T: number): RGB => {
 /* 奇特的恆星。脈衝星與黑洞沿用舊的抽籤；其餘四種另外用獨立的雜湊決定，不動原本的亂數順序，所以舊存檔的星球與軌道都不變。
    R 是「不能靠近的半徑」（雙星取兩顆都包住的大小），R0 是原本那顆恆星的半徑，行星軌道一律由 R0 推算 */
 export const ODD = ['脈衝星', '黑洞', '雙星', '紅巨星', '白矮星', '磁星'];
+/** 恆星型態在存檔裡的代號，順序與 CLS、ODD 相同。顯示的名字可以改，代號不能改 */
+export const CLASS_IDS = ['red', 'orange', 'yellow', 'white', 'blue', 'orange-giant', 'blue-giant', 'supergiant'];
+export const ODD_IDS = ['pulsar', 'hole', 'binary', 'giant', 'dwarf', 'magnetar'];
+export const classId = (i: Sun) => i.kind || CLASS_IDS[CLS.indexOf(i.cls)];
 export const orbit0 = (S: Sun) => S.a0 || Math.max(0.34 * AU * Math.sqrt((S.R0 || S.R) / 109), (S.R0 || S.R) * 11);
 function odd(s: Star, i: Sun) {
   const l = s.l;
@@ -230,18 +234,19 @@ export const HOME: Star = {
 export const TYPES: PlanetType[] = [];
 export const typeOf = (p: { type: number }) => TYPES[p.type];
 const at = (id: string) => TYPES.findIndex(t => t.id === id);
-/** 前五種直接生成，抽籤時各占一格 */
-const BASE = 5;
+/** 直接生成的五種，抽籤時各占一格。這裡的順序是亂數的一部分，不能動；PLANETS 的順序則可以隨意排 */
+export const BASES = ['terra', 'lava', 'ice', 'rock', 'gas'];
 
-function make(star: Star, type: number, name: string, a: number, r: Rand, o: Partial<Planet> = {}): Planet {
-  const D = TYPES[type],
+function make(star: Star, id: string, name: string, a: number, r: Rand, o: Partial<Planet> = {}): Planet {
+  const type = at(id),
+    D = TYPES[type],
     j = () => 0.82 + r() * 0.36,
     R = D.R[0] + r() * D.R[1],
     seed: RGB = [r() * 40, r() * 40, r() * 40],
     atm = D.atm.map(c => c * j()),
-    tint = type === 0 ? [j(), 1, j()] : [j() * 1.05, j(), j()],
+    tint = id === 'terra' ? [j(), 1, j()] : [j() * 1.05, j(), j()],
     ring = !!D.ring && r() < D.ring,
-    crowd = Array.from({ length: BASE }, r)[type]; // 每種都抽、只用一個：舊存檔的亂數順序就是這樣
+    crowd = BASES.map(() => r())[BASES.indexOf(id)]; // 每種都抽、只用一個：亂數順序就是這樣
   const p: Planet = {
     star,
     key: '',
@@ -275,30 +280,34 @@ function make(star: Star, type: number, name: string, a: number, r: Rand, o: Par
   p.st.alive = p.pop;
   return p;
 }
-/* 從 base 型改型的抽籤表。最早的三種（編號 5–7）機率固定；之後加的分剩下的機會，加再多也不會擠掉它們 */
-const OLD = 8;
-export function odds(base: number): [type: number, chance: number][] {
-  const id = TYPES[base].id,
-    L = TYPES.map((t, i): [number, number] => [i, t.from?.[id] || 0]).filter(x => x[1] > 0),
-    sum = (f: (i: number) => boolean) => L.reduce((n, x) => n + (f(x[0]) ? x[1] : 0), 0),
-    k = Math.min(1, (1 - sum(i => i < OLD)) / (sum(i => i >= OLD) || 1));
-  return L.map(([i, w]) => [i, i < OLD ? w : w * k]);
+/* 從 base 型改型的抽籤表。最早的三種機率固定、排在最前面；之後加的分剩下的機會，加再多也不會擠掉它們。
+   其餘照 id 排序，所以結果和 PLANETS 的順序無關 */
+const OLD = ['ocean', 'crystal', 'metro'];
+export function odds(base: string): [id: string, chance: number][] {
+  const L = TYPES.map((t): [string, number] => [t.id, t.from?.[base] || 0]).filter(x => x[1] > 0),
+    old = OLD.flatMap(id => L.filter(x => x[0] === id)),
+    rest = L.filter(x => !OLD.includes(x[0])).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+    sum = (l: [string, number][]) => l.reduce((n, x) => n + x[1], 0),
+    k = Math.min(1, (1 - sum(old)) / (sum(rest) || 1));
+  return [...old, ...rest.map(([id, w]): [string, number] => [id, w * k])];
 }
 /* 行星照舊生成完，再用獨立的雜湊挑幾顆改型，所以既有亂數順序、其他星球都不受影響。
    old：這顆在存檔裡的型態，沒打過就是 undefined。打過的星球永遠維持當時的型態 */
-function turn(p: Planet, s: Star, i: number, old?: number) {
-  const r = prng(mix32(s.seed, i, p.type, 5021, 3));
+function turn(p: Planet, s: Star, i: number, old?: string) {
+  const base = TYPES[p.type].id,
+    r = prng(mix32(s.seed, i, BASES.indexOf(base), 5021, 3));
   let x = r(),
-    T = 0;
-  for (const [t, w] of odds(p.type)) {
+    T = '';
+  for (const [t, w] of odds(base)) {
     if (x < w) {
       T = t;
       break;
     }
     x -= w;
   }
-  if (old !== undefined) T = old >= BASE && TYPES[old] ? old : 0;
-  if (T) become(p, T, r);
+  // 存檔裡的型態如果已經從資料裡拿掉，就當作沒存過
+  if (old !== undefined && at(old) >= 0) T = BASES.includes(old) ? '' : old;
+  if (T) become(p, at(T), r);
 }
 /** 換成另一型 */
 function become(p: Planet, T: number, r: Rand) {
@@ -317,8 +326,8 @@ function become(p: Planet, T: number, r: Rand) {
   p.tough = D.tough || 1;
   p.st.alive = p.pop;
 }
-/** 一顆恆星的所有行星。saved(第幾顆) 回傳存檔裡的型態編號 */
-export function planetsOf(s: Star, saved: (i: number) => number | undefined = () => undefined): Planet[] {
+/** 一顆恆星的所有行星。saved(第幾顆) 回傳存檔裡的型態 id */
+export function planetsOf(s: Star, saved: (i: number) => string | undefined = () => undefined): Planet[] {
   const r = prng(s.seed ^ 0x5bd1e995),
     S = info(s);
   if (s.home) return homeSystem(s, r);
@@ -329,21 +338,34 @@ export function planetsOf(s: Star, saved: (i: number) => number | undefined = ()
     if (k) a *= 1.42 + r() * 0.7;
     const t = k / (n - 1),
       q = r(),
-      type = t < 0.28 ? (q < 0.6 ? 1 : 3) : t < 0.62 ? (q < 0.68 ? 0 : q < 0.85 ? 3 : 1) : q < 0.52 ? 4 : 2;
-    y.push(make(s, type, N1[(r() * 18) | 0] + N2[(r() * 16) | 0], a, r));
+      id =
+        t < 0.28
+          ? q < 0.6
+            ? 'lava'
+            : 'rock'
+          : t < 0.62
+            ? q < 0.68
+              ? 'terra'
+              : q < 0.85
+                ? 'rock'
+                : 'lava'
+            : q < 0.52
+              ? 'gas'
+              : 'ice';
+    y.push(make(s, id, N1[(r() * 18) | 0] + N2[(r() * 16) | 0], a, r));
   }
   y.forEach((p, i) => turn(p, s, i, saved(i)));
   dressPlanets(
     s,
     y,
     (p, i, id) => become(p, at(id), prng(mix32(s.seed, i, 5021, 97, 13))),
-    (i, id) => saved(i) !== undefined && saved(i) !== at(id),
+    (i, id) => saved(i) !== undefined && saved(i) !== id,
   );
   return y;
 }
 function homeSystem(s: Star, r: Rand): Planet[] {
   return [
-    make(s, at('lava'), '赤窯', 0.42 * AU, r, {
+    make(s, 'lava', '赤窯', 0.42 * AU, r, {
       R: 0.92,
       v: 0,
       seed: [11.3, 2.4, 8.8],
@@ -353,7 +375,7 @@ function homeSystem(s: Star, r: Rand): Planet[] {
       spin: 0.028,
       ring: false,
     }),
-    make(s, at('terra'), '青釉', AU, r, {
+    make(s, 'terra', '青釉', AU, r, {
       R: 1,
       v: 0,
       seed: [3.1, 7.7, 1.9],
@@ -367,9 +389,9 @@ function homeSystem(s: Star, r: Rand): Planet[] {
       M0: 2.2,
       e: 0.017,
     }),
-    make(s, at('rock'), '灰胎', 1.55 * AU, r),
-    make(s, at('gas'), '大甕', 4.8 * AU, r, { ring: false, R: 10.4 }),
-    make(s, at('ice'), '霜環', 9.2 * AU, r, {
+    make(s, 'rock', '灰胎', 1.55 * AU, r),
+    make(s, 'gas', '大甕', 4.8 * AU, r, { ring: false, R: 10.4 }),
+    make(s, 'ice', '霜環', 9.2 * AU, r, {
       R: 1.3,
       v: 0,
       seed: [5.6, 14.2, 6.1],

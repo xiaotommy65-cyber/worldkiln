@@ -1,6 +1,7 @@
 /* ───────────── 統計 ─────────────
    所有累計數字都在這裡加；成就由 store.tick() 看這些數字判定。 */
 import { bus } from './bus';
+import { PLANETS } from './core';
 import { store } from './store';
 import { univ } from './universe';
 
@@ -21,7 +22,7 @@ bus.table({
       r = store.run();
     r.at = Date.now();
     s.dead++;
-    add(s.broke, planet.type);
+    add(s.broke, PLANETS[planet.type].id);
     if (!s.best || r.t < s.best) s.best = r.t;
     if (Object.keys(r.w).length === 1) s.solo++;
   },

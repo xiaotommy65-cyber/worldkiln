@@ -12,6 +12,7 @@ export { landmarkOf } from './landmark';
 export { LANDMARKS } from '../data/landmarks';
 export * from './crater';
 export * from './pack';
+export * from './save';
 export * from './damage';
 export * from './events';
 export * from './vec';
