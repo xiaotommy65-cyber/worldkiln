@@ -101,6 +101,8 @@ export interface View {
   pit: number;
   strafe: number;
   dive: number;
+  /** 軟鎖定中：戰場不再跟著視線轉，改由滑步帶著繞（弧度／秒）；沒鎖定是 null */
+  sweep?: number | null;
   /** 視角一半的正切與畫面長寬比 */
   tan: number;
   aspect: number;
@@ -943,7 +945,9 @@ export class Squad {
     this.a = V.a;
     if (V.flight && V.focus && this.pc.lengthSq() > 0.5)
       this.q.premultiply(this.r.setFromUnitVectors(this.y.copy(this.pc).normalize(), this.z.copy(V.cam).normalize())); // 貼地飛時跟著星球弧度一起轉，敵人才不會越落越高
-    this.q.slerp(V.look, V.focus && this.busy ? 1 - Math.exp(-rd * (V.flight ? 1.5 : 2.4)) : 1);
+    if (V.sweep != null)
+      this.q.premultiply(this.r.setFromAxisAngle(this.y.set(0, 1, 0).applyQuaternion(V.look), V.sweep * rd));
+    else this.q.slerp(V.look, V.focus && this.busy ? 1 - Math.exp(-rd * (V.flight ? 1.5 : 2.4)) : 1);
     this.i.copy(this.q).invert();
     const D = this.x.subVectors(V.cam, this.pc);
     this.pc.copy(V.cam);

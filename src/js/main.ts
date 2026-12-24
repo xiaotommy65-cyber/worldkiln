@@ -72,6 +72,7 @@ import { models } from './models';
 import { bgm } from './stream';
 import { back } from './back';
 import { course } from './course';
+import { latch } from './latch';
 
 ship.init();
 cockpit.init();
@@ -121,6 +122,7 @@ document.addEventListener('visibilitychange', () => {
 window.WORLDKILN = {
   bus,
   course,
+  latch,
   gpu,
   air,
   detail,

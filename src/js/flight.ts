@@ -31,6 +31,7 @@ import { hud } from './hud';
 import { FAN, ui } from './ui';
 import { map } from './map';
 import { hand, stick } from './touch';
+import { latch } from './latch';
 import { course } from './course';
 
 const glider = new Sim.Glider(),
@@ -109,6 +110,7 @@ interface FlightShape {
   eye: any;
   et: number;
   nest: number;
+  sb: number;
   spent: boolean;
   gy: number;
   gp: number;
@@ -165,6 +167,7 @@ export const flight: FlightShape = {
   eye: null,
   et: 0,
   nest: 0,
+  sb: 0, // S 按住多久
   spent: false, // 這一次按住已經用完（抵達或煞停了），放開重按才會再加速
   gy: 0,
   gp: 0,
@@ -351,7 +354,7 @@ export const flight: FlightShape = {
   // 滑鼠離畫面中央越遠轉越快；中間留一塊不動的區域，方便瞄準
   mouse() {
     if (input.look || input.still) this.k = 0;
-    if (input.touch || !input.over || input.look || input.still) return [0, 0];
+    if (input.touch || !input.over || input.look || input.still || latch.o) return [0, 0];
     const d = (v: number, z: number) => (Math.abs(v) < z ? 0 : ((Math.abs(v) - z) / (1 - z)) * Math.sign(v));
     return [-d(input.nx, 0.16) * this.k, d(input.ny, 0.18) * this.k * 0.8];
   },
@@ -634,6 +637,7 @@ export const flight: FlightShape = {
     this.drive(rd);
     this.ignite(rd);
     this.settle(rd);
+    latch.tick(rd);
     if (rig.mode !== 'flight' && (this.gy || this.gp)) this.turnHead([0, 0], rd);
     this.dcd = Math.max(0, this.dcd - rd);
     this.scd = Math.max(0, this.scd - rd);
@@ -703,11 +707,20 @@ export const flight: FlightShape = {
     if (this.goal && !this.goal.pos && this.goal.id === U.star.id) U.aim((this.goal = U.best(U.star)));
     if (k.s && on && !this.rest) this.stop();
     if (!k.s && k.w) this.rest = false;
+    // S 先煞車，一直按著就往後退
+    this.sb = k.s && on ? this.sb + fd : 0;
+    if (this.sb > 0.8) this.mv.y = Math.max(-1, this.mv.y - fd * 5);
     G.pos.copy(R.pos);
     G.vel.copy(R.vel);
     G.q.copy(this.nose(camera.quaternion));
-    const look = this.turnHead(hand.take(fd), fd),
-      ahead = this.gt > 0; // 正在轉頭：右鍵拖曳也不轉機頭
+    const lock = latch.aim();
+    let drag = hand.take(fd);
+    if (lock) {
+      latch.tug += Math.abs(drag[0]) + Math.abs(drag[1]) + (Math.abs(input.sx) + Math.abs(input.sy)) * fd * 0.5;
+      drag = [0, 0]; // 咬著目標時手指不轉視角，用力拖才放開
+    }
+    const look = this.turnHead(drag, fd),
+      ahead = this.gt > 0 || !!lock; // 正在轉頭：右鍵拖曳也不轉機頭
     for (const e of GLIDE) (G as any)[e] = (R as any)[e] || 0;
     const there = G.step(
       fd,
@@ -721,6 +734,9 @@ export const flight: FlightShape = {
         back: !!k.s,
         fwd: !!k.w,
         side: ax('d', 'a'),
+        lift: ax(' ', 'z'),
+        lock: !!lock,
+        drift: !!k.t && !this.goal,
         move: this.mv,
         run: this.run,
         boost: !input.boost && this.boost(),
@@ -763,12 +779,13 @@ export const flight: FlightShape = {
       {
         fly: TUNE.fly as any,
         heavy: TUNE.heavy as any,
-        assist: TUNE.assist as any,
+        assist: lock ? 0 : (TUNE.assist as any),
         calm: CALM,
         slow: lance.slow,
         brake: motion.w.brake,
       },
     );
+    if (lock) G.track(fd, lock.dir, lock.from, P ? G.up : this.a.copy(camera.up));
     input.sx *= Math.exp(-fd * 9);
     input.sy *= Math.exp(-fd * 9);
     R.pos.copy(G.pos);

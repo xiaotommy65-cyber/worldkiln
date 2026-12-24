@@ -26,6 +26,7 @@ import { sfx } from './sound';
 import { clock } from './loop';
 import { dirt } from './weapons';
 import { aimAt, input, mid } from './input';
+import { latch } from './latch';
 import { hud } from './hud';
 import { TALL, guide, ui } from './ui';
 import { map } from './map';
@@ -971,6 +972,7 @@ export const foes = new (class extends Sim.Squad {
   /* 準心附近有沒有敵人：用上一幀算好的螢幕位置。滑鼠最準；手機的開火鍵只能打畫面中央，所以範圍放大，
     軌道上幾乎整個畫面都吸得到（那時轉不了頭）。已經鎖定的那架優先，才不會跳來跳去 */
   find(x: number, y: any, k = 1) {
+    if (latch.o) return latch.o;
     const btn = !input.down || input.aim,
       R =
         (input.touch
@@ -1273,6 +1275,7 @@ export const foes = new (class extends Sim.Squad {
       pit: R.pit || 0,
       strafe: R.ns || 0,
       dive: R.nf || 0,
+      sweep: latch.o ? latch.sweep() : null,
       tan: tV,
       aspect: c.aspect,
       tall: TALL.matches,

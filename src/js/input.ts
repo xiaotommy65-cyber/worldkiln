@@ -23,6 +23,7 @@ import { hud } from './hud';
 import { ui } from './ui';
 import { map } from './map';
 import { hand } from './touch';
+import { latch } from './latch';
 import { gpu } from './gpu';
 import { openTuner } from './late';
 
@@ -148,6 +149,9 @@ canvas.addEventListener('pointerdown', (e: any) => {
   if (e.button === 0) {
     input.touch = false;
     press();
+  } else if (e.button === 1) {
+    e.preventDefault();
+    latch.toggle();
   } else if (e.button === 2) input.look = true;
 });
 canvas.addEventListener('pointermove', (e: any) => {
@@ -287,14 +291,16 @@ addEventListener('keydown', e => {
   const slot = k.length === 1 ? hud.keys.indexOf(k) : -1;
   if (slot >= 0) {
     if (slot < hud.slots.length) hud.arm(hud.slots[slot]);
-  } else if (k === 'r') askRebuild();
+  } else if (k === 'l') latch.toggle();
+  else if (k === 'o') hud.time(game.time ? 0 : hud.lastT || 1);
+  else if (k === 'r') askRebuild();
   else if (k === 'm') hud.mute();
   else if (k === 'j') hud.jump();
   else if (k === 'f') univ.toggle();
   else if (k === 'g') map.open(true);
   else if (k === ' ') {
     e.preventDefault();
-    hud.time(game.time ? 0 : hud.lastT || 1);
+    if (rig.mode !== 'flight') hud.time(game.time ? 0 : hud.lastT || 1); // 飛行中是上升，暫停按 O
   } else if (k === 'p') openTuner();
   else if (k === 'v') ship.morph();
   else if (k === 'c') cockpit.toggle();

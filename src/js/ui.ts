@@ -268,6 +268,7 @@ export const ui: UiShape = {
       ['#bSpace', 'space'],
       ['#bRadio', 'radio'],
       ['#bBuzz', 'buzz'],
+      ['#bPoke', 'poke'],
     ] as const)
       $(id).onclick = () => {
         store.s[k] = store.s[k] ? 0 : 1;
@@ -589,6 +590,7 @@ export const ui: UiShape = {
       ['#bSpace', 'space', '立體音效（耳機）'],
       ['#bRadio', 'radio', '截聽無線電'],
       ['#bBuzz', 'buzz', '震動回饋'],
+      ['#bPoke', 'poke', '點空白處開火'],
     ] as const) {
       $(id).setAttribute('aria-pressed', !!store.s[k]);
       $(id).textContent = t + (store.s[k] ? '：開' : '：關');

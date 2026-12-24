@@ -3,7 +3,7 @@
    衝刺鍵點一下往搖桿方向噴射，按住越來越快；「飛往」鍵才會自動飛去準心旁的星球（flight.pilot）。
    按住開火鍵或衝刺鍵拖曳也能轉視角，方向和空白處一樣，一根拇指就能瞄準兼射擊、加速兼轉彎。
    在搖桿上輕甩一下（碰到就放）等於點衝刺鍵。搖桿會跟著拇指的落點走，左邊的空白處都算。 */
-import { $, PI, TUNE, clamp, lerp } from './core';
+import { $, PI, TUNE, clamp, lerp, sstep } from './core';
 import { game } from './state';
 import { camera, canvas, orbit, roam } from './render';
 import { store } from './store';
@@ -16,11 +16,15 @@ import { buzz } from './haptics';
 import { fire, hitAt, input, mid, pause, press, setPos } from './input';
 import { hud } from './hud';
 import { FAN, LOW, chime, ui } from './ui';
+import { latch } from './latch';
 
-/* 空白處的手指：拖曳轉視角、點一下打那裡、按住不動約 0.3 秒改成直接用手指燒；兩指縮放。
+/* 空白處的手指：拖曳轉視角；點到敵人就鎖定它。兩指縮放。右手只管看，開火都交給開火鍵。
+   設定裡打開「點空白處開火」才會：點一下打那裡、按住不動約 0.3 秒改成直接用手指燒。
    沒有搖桿的平板，環繞時單指仍然一按就燒。 */
 export const hand = {
   m: new Map(),
+  tt: 0, // 上一次拖曳的時刻與速度（像素／毫秒）
+  vv: 0,
   mode: '', // ''＝還沒決定、look＝轉視角、fire＝用手指燒
   ax: 0, // 還沒轉完的角度（弧度），右與下為正
   ay: 0,
@@ -30,6 +34,8 @@ export const hand = {
   y0: 0,
   tm: 0,
   wait: 300, // 按住多久算「用手指燒」（毫秒）
+  /** 點空白處會不會開火：沒有開火鍵的平板一定會 */
+  poke: () => !!store.s.poke || !FAN.matches,
   direct: () => !FAN.matches && rig.mode === 'orbit',
   down(e: any) {
     input.touch = true;
@@ -56,7 +62,7 @@ export const hand = {
   press() {
     const o = [...this.m.values()][0],
       d = this.direct();
-    if (this.mode || this.m.size !== 1 || input.aim || ui.on) return;
+    if (this.mode || this.m.size !== 1 || input.aim || ui.on || !this.poke()) return;
     if (!d && (stick.id !== null || !(foes.find(o.x, o.y) || hitAt(o.x, o.y)))) return;
     this.mode = 'fire';
     setPos({ clientX: o.x, clientY: o.y });
@@ -103,6 +109,11 @@ export const hand = {
   // 點一下：打手指點到的地方。雷射至少燒一小段才看得到
   tap(e: any) {
     if (input.aim) return;
+    if (!this.poke()) {
+      const o = latch.o ? null : foes.find(e.clientX, e.clientY);
+      if (o) latch.toggle(o);
+      return;
+    }
     setPos(e);
     press();
     fire();
@@ -119,7 +130,14 @@ export const hand = {
   // 手指移動換成角度。預設景物跟著手指走，設定裡可以反過來；環繞時離地越近轉越慢，地表才會黏著手指
   turn(x: number, y: number) {
     if (!['orbit', 'flight'].includes(rig.mode)) return;
+    // 慢慢拖是微調，甩得快就多轉一點；直向手機的畫面窄，手指走不遠，基礎也高一些
+    const t = performance.now(),
+      v = Math.hypot(x, y) / clamp(t - this.tt, 8, 40);
+    this.tt = t;
+    this.vv = lerp(this.vv, v, 0.4);
     const k =
+      (1 + 0.9 * sstep(0.7, 2.6, this.vv)) *
+      (innerHeight > innerWidth ? 1.15 : 1) *
       (TUNE.look as any) *
       (store.s.inv ? 1 : -1) *
       (rig.mode === 'orbit' ? 0.0049 * clamp((camera.position.length() - 1) / 2.3, 0.3, 1.1) : 0.0042);
@@ -158,7 +176,7 @@ export const hand = {
   },
   // 這一幀該轉多少：分兩三幀轉完，濾掉手指的抖動又不覺得慢
   take(rd: number) {
-    const k = rd > 0 ? 1 - Math.exp(-rd * 26) : 1,
+    const k = rd > 0 ? 1 - Math.exp(-rd * 34) : 1,
       x = this.ax * k,
       y = this.ay * k;
     this.ax -= x;

@@ -31,6 +31,11 @@ export interface Controls {
   back: boolean;
   fwd: boolean;
   side: number;
+  /** 鍵盤升降；drift 是甩尾：機頭隨便轉，機體照原來的方向滑 */
+  lift: number;
+  drift: boolean;
+  /** 軟鎖定中：速度不隨高度變快，也不會越繞越高、飛出戰場 */
+  lock: boolean;
   /** 手機的左手移動：x 右、y 前；run 是衝刺加速到幾成 */
   move: { x: number; y: number };
   run: number;
@@ -163,7 +168,8 @@ export class Glider {
     d = Math.min(d, S.far);
     const d0 = goal?.belt ? Math.min(d, goal.D) : C.go ? d : S.slow(d);
     d = S.slow(d);
-    const G0 = Math.max(1.15 * un, d * lerp(1.25, 0.6, sstep(1.5, 20, d / un))) * F.fly * F.slow,
+    const G0 =
+        (C.lock && c ? 1.5 * un : Math.max(1.15 * un, d * lerp(1.25, 0.6, sstep(1.5, 20, d / un)))) * F.fly * F.slow,
       top = lerp(f.dot(to) > 0.35 ? 1.6 : 4.5, 1.7, sstep(0.8, 0.2, h)),
       want = C.back ? 0 : off ? clamp(Math.max(C.fwd ? 1 : 0, this.hold, C.boost || C.auto ? 1 : 0), 0, 1) : 0.15;
     this.thr += (want - this.thr) * e(want > this.thr ? 4 : 9);
@@ -188,7 +194,12 @@ export class Glider {
           .normalize(),
         mv.y * G1,
       );
+    if (C.lift) v.addScaledVector(new Vec3().copy(UP).applyQuaternion(q), off * C.lift * G0 * 0.42);
     v.addScaledVector(rt, off * C.side * (this.burn > 0.5 ? sp * 0.16 : G0 * 0.42) + mv.x * G1);
+    if (C.lock && c) {
+      const rise = v.dot(this.up);
+      if (rise > 0) v.addScaledVector(this.up, -rise * sstep(0.6, 1.6, h));
+    }
     const grip =
       this.burn > 0.3
         ? sp < this.vel.length()
@@ -203,7 +214,7 @@ export class Glider {
               : C.still
                 ? 3.6
                 : 2.7;
-    this.vel.lerp(v, e(grip));
+    this.vel.lerp(v, e(C.drift ? 0.12 : grip));
     const arrived = !!goal && !!n && ((goal.near && n.d < 1.7 * Rn) || (goal.belt && goal.D < 20)),
       s0 = C.slip * clamp(h, 0.22, 1.1) * un,
       sl = s0 * C.slipV.x;
@@ -220,6 +231,19 @@ export class Glider {
     this.low = c ? sstep(0.75, 0.12, h) : 0;
     if (c && h < 1.2) this.hug(dt, c, h, gk, F.assist, !C.roll);
     return arrived;
+  }
+  /** 軟鎖定：把鏡頭裡 from 的方向平順轉到 dir，並把地平線擺平（up 是上方），鏡頭不會跟著打滾 */
+  track(dt: number, dir: P3, from: P3, up: P3) {
+    const q = this.q,
+      f = new Vec3().copy(from).applyQuaternion(q),
+      all = new Quat().setFromUnitVectors(f, dir),
+      k = Math.min(1 - Math.exp(-dt * 14), (6 * dt) / Math.max(f.angleTo(dir), 0.01));
+    q.premultiply(this.t.set(0, 0, 0, 1).slerp(all, k));
+    const X = new Vec3().copy(RIGHT).applyQuaternion(q).dot(up),
+      Y = new Vec3().copy(UP).applyQuaternion(q).dot(up),
+      a = -Math.atan2(X, Y) * Math.min(1, Math.hypot(X, Y) * 2) * (1 - Math.exp(-dt * 4));
+    q.multiply(this.t.setFromAxisAngle({ x: 0, y: 0, z: 1 }, a)).normalize();
+    this.bank = 0;
   }
   private turn(dt: number, C: Controls, F: Feel, ms: number) {
     const e = (r: number) => 1 - Math.exp(-dt * r),

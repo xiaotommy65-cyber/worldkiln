@@ -13,13 +13,14 @@ import { hud } from './hud';
 import { LOW, guide, ui } from './ui';
 import { map } from './map';
 import { course } from './course';
+import { latch } from './latch';
 import { clock } from './loop';
 
 const HINT = {
   orbit:
     '完整度打到 <b>0%</b> 就能毀掉星球　<b>左鍵</b> 開火　<b>右鍵</b> 環繞　<b>按住 Shift</b> 直飛亮框的星球　<b>J</b> 躍遷　<b>F</b> 離軌　<b>G</b> 星圖',
   flight:
-    '<b>滑鼠</b> 轉向　<b>左鍵</b> 開火　<b>按住 Shift</b> 飛往準心旁的星球　<b>S</b> 煞車　<b>A／D 連按</b> 側閃　<b>C</b> 視角　<b>F</b> 入軌',
+    '<b>滑鼠</b> 轉向　<b>左鍵</b> 開火　<b>按住 Shift</b> 飛往準心旁的星球　<b>WASD</b> 移動　<b>空白鍵／Z</b> 升降　<b>L</b> 鎖定　<b>T</b> 甩尾　<b>C</b> 視角　<b>F</b> 入軌',
   warp: '<b>滑鼠</b> 在航道裡游移　<b>Q／E</b> 翻滾　<b>A／D 連按兩下</b> 側閃',
 };
 const NAV: Record<string, any> & ThisType<typeof hud> = {
@@ -77,6 +78,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
       if (!e.detail) flight.brake();
     };
     $('#pFar').onclick = () => flight.pilot();
+    $('#pLock').onclick = () => latch.toggle();
   },
   // 一行提示，兩秒後消失；同一句不會連續出現
   tip(s: any, now?: boolean) {
