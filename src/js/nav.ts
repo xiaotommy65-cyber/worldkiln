@@ -141,7 +141,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
       m = R.mode,
       warp = m === 'warp',
       own = T && T === univ.target, // 玩家自己選的；不然就是建議的下一站
-      left = own || !T ? 0 : course.left(univ.star);
+      left = own || !T?.pos ? 0 : course.left(univ.star);
     document.body.classList.toggle('fly', m === 'flight');
     document.body.classList.toggle('warp', warp || m === 'dock');
     this.set('#ntn', warp ? `躍遷：${this.name(R.w.p)}` : T ? this.name(T) : '未選擇目的地');

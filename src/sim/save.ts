@@ -74,6 +74,8 @@ export interface Meta {
   t: number;
   /** 停在哪：母星系的 star 是 null，i 是第幾顆行星 */
   at: { star: Star | null; i: number };
+  /** 手上的武器 id；舊存檔沒有 */
+  gun?: string;
 }
 export interface PlanetSave {
   v: number;
@@ -175,7 +177,8 @@ export function readMeta(raw: unknown, steps = STEPS.meta, to = SAVE_V): Read<Me
   const star = isObj(o.at) ? readStar(o.at.star) : undefined;
   if (star !== undefined && isObj(o.at) && num(o.at.i, 0, 31) && Number.isInteger(o.at.i)) at = { star, i: o.at.i };
   else bad.push('at');
-  return { value: { v: to, s, t, at }, bad };
+  const gun = typeof o.gun === 'string' && /^\w{1,20}$/.test(o.gun) ? { gun: o.gun } : {};
+  return { value: { v: to, s, t, at, ...gun }, bad };
 }
 
 const dir = (n: unknown): n is [number, number, number] =>

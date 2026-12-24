@@ -97,7 +97,13 @@ export const hud: HudShape = {
       sfx.unlock();
       if (e.detail) (e.target as any).closest('button')?.blur();
     });
-    this.arm(0, true);
+    this.arm(
+      Math.max(
+        0,
+        WEAPONS.findIndex(w => w.id === store.meta?.gun),
+      ),
+      true,
+    ); // 接著用上次那把
     this.time(1);
   },
   // 剛烤完就呼叫：讀的是最後畫進去的那一層。不等顯示卡，資料到了才畫

@@ -260,6 +260,7 @@ export const store = new (class {
       v: SAVE_V,
       s: this.s,
       t: univ.t,
+      gun: WEAPONS[game.weapon].id,
       at: {
         star: s === HOME ? null : { id: s.id, l: s.l, x: s.x, y: s.y, z: s.z, w: s.w, seed: s.seed },
         i: Math.max(0, univ.planets.indexOf(at)),

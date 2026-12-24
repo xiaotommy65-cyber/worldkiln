@@ -579,7 +579,7 @@ export const ui: UiShape = {
     const b = $('#bFoes'),
       on = !!store.s.foes;
     b.setAttribute('aria-pressed', on);
-    b.textContent = on ? '敵方小隊會反擊' : '敵方小隊已關閉';
+    b.textContent = '敵方小隊會反擊' + (on ? '：開' : '：關');
   },
   drag() {
     const on = !!store.s.inv;
