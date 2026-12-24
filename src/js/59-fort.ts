@@ -18,7 +18,7 @@ const fort = new (class extends Sim.Garrison {
   declare mesh: Mesh3;
   declare ray: Mesh3;
   constructor() {
-    super(foes, {
+    super({
       get on() {
         return foes.on;
       },

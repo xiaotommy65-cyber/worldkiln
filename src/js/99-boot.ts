@@ -1,5 +1,8 @@
 export {}; // 這個檔用到最上層的 await，要讓 TypeScript 當成模組；組裝時會拿掉這一行
 /* ───────────── 啟動 ───────────── */
+ship.init();
+cockpit.init();
+fort.join(foes);
 await store.open();
 FEATS.find(f => f.id === 'arms').goal = WEAPONS.length;
 resize();

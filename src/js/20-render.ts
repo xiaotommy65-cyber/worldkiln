@@ -77,6 +77,9 @@ const post = new (class {
   declare m3: M4;
   declare fresh: boolean;
   declare big: boolean;
+  // 上層接進來的：疊在世界前面的一層（座艙），以及記下畫到哪一步、花多少時間
+  over: { k: number; prep(cam: any): void; draw(): void } = { k: 0, prep() {}, draw() {} };
+  mark: (name?: string) => void = () => {};
   constructor() {
     const hf = { type: THREE.HalfFloatType, depthBuffer: false };
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: GFX.msaa });
@@ -141,7 +144,7 @@ const post = new (class {
     const u = this.comp.uniforms,
       q = cam.quaternion,
       d = Math.abs(q.dot(this.pq)),
-      on = GFX.blur && !CALM && (TUNE.blur as any) > 0 && !cockpit.k && rd > 0 && d > 0.97;
+      on = GFX.blur && !CALM && (TUNE.blur as any) > 0 && !this.over.k && rd > 0 && d > 0.97;
     u.uMB.value = on && (d < 0.9999995 || rush > 0.02) ? (TUNE.blur as any) * Math.min(1, 0.0167 / rd) : 0;
     if (u.uMB.value) {
       const R = this.m3.makeRotationFromQuaternion(_mq.copy(this.pq).invert().multiply(q));
@@ -161,13 +164,13 @@ const post = new (class {
     this.comp.uniforms.uPx.value.set(1 / w, 1 / h);
   }
   render(scene, cam, rd = 0) {
-    gpu.mark('場景');
+    this.mark('場景');
     renderer.setRenderTarget(this.rt);
     renderer.clear();
-    if (cockpit.k > 0) cockpit.prep(cam);
+    if (this.over.k > 0) this.over.prep(cam);
     renderer.render(scene, cam);
-    if (cockpit.k > 0) cockpit.draw(); // 座艙疊在世界前面
-    gpu.mark('光暈');
+    if (this.over.k > 0) this.over.draw(); // 座艙疊在世界前面
+    this.mark('光暈');
     let src = this.rt;
     const D = this.down.uniforms,
       U = this.up.uniforms;
@@ -185,7 +188,7 @@ const post = new (class {
       U.k.value = 0.82;
       blit(this.up, this.mips[i - 1]);
     }
-    gpu.mark('調色與放大');
+    this.mark('調色與放大');
     const C = this.comp.uniforms;
     C.t.value = this.rt.texture;
     C.b.value = this.mips[0].texture;
@@ -197,16 +200,16 @@ const post = new (class {
     this.ei = 1 - this.ei;
     blit(this.meter, this.eye[this.ei]);
     C.tE.value = this.eye[this.ei].texture;
-    C.uAd.value = (TUNE.adapt as any) * (1 - 0.7 * cockpit.k);
+    C.uAd.value = (TUNE.adapt as any) * (1 - 0.7 * this.over.k);
     C.uOut.value = this.big ? 1 : 0;
     if (!this.big) {
       blit(this.comp, null);
-      return gpu.mark();
+      return this.mark();
     }
     blit(this.comp, this.ldr);
     this.upx.uniforms.t.value = this.ldr.texture;
     blit(this.upx, null);
-    gpu.mark();
+    this.mark();
   }
 })();
 

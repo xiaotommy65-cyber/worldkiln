@@ -143,6 +143,7 @@ const rocks = new (class {
   declare ah: any;
   declare mesh: any;
   declare free: any;
+  fell: (p: V3, s: number) => void = () => {}; // 落地時叫誰：由 damage 接上
   declare m: M4;
   declare sc: V3;
   declare dq: Quat;
@@ -239,7 +240,7 @@ const rocks = new (class {
         );
       if (!die && r2 < 0.99 && game.mode === 'play') {
         die = true;
-        if (o.land) splash(o.p, o.s);
+        if (o.land) this.fell(o.p, o.s);
       } else if (!die && phys.solid && r2 < 0.9) die = true;
       if (die) {
         this.free.push(o);
@@ -425,10 +426,4 @@ function burst(
       col[1] * 1.15,
       col[2] * 1.15,
     );
-}
-function splash(p, s) {
-  const n = toLocal(p);
-  damage(scars.stamp(n, { r: 0.008 + s * 0.7, depth: 0.18, heat: 0.9, dark: 1.5, drop: true }), 0.004);
-  const w = p.clone().normalize();
-  burst(w, { sparks: 3, smoke: 1, s: 0.5, v: 0.5 });
 }

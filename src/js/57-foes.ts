@@ -463,22 +463,9 @@ const foes = new (class extends Sim.Squad {
       moonBroke: o => moon.broke(o),
     });
     const mat = (() => {
-      const S = ship.u;
       return new THREE.ShaderMaterial({
         uniforms: {
-          uSunW: S.uSunW,
-          uSunC: S.uSunC,
-          uFill: S.uFill,
-          uFd: S.uFd,
-          uTime: S.uTime,
-          tS0: S.tS0,
-          tS1: S.tS1,
-          uSkyM: S.uSkyM,
-          uC0: S.uC0,
-          uGnd: S.uGnd,
-          uGlow: S.uGlow,
-          uAirC: S.uAirC,
-          uE: S.uE,
+          ...lightU,
           tSh: { value: null },
           uShOn: { value: 0 },
           uLiv: { value: 0 },
@@ -807,7 +794,6 @@ const foes = new (class extends Sim.Squad {
     this.shell.visible = false;
     this.shell.renderOrder = 7;
     this.shell.scale.set(0.15, 0.12, 0.24);
-    ship.g.add(this.shell);
     // 光刃砍中敵人時的刀光
     this.cut = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
@@ -1292,6 +1278,7 @@ const foes = new (class extends Sim.Squad {
 
   /* ── 畫面上的標示：鎖定框、畫面外的方向、護盾弧、連殺倍率 ── */
   init() {
+    ship.g.add(this.shell);
     const e = $('#foe');
     e.innerHTML =
       `<svg id="flk" viewBox="-50 -50 100 100"><path class="b" d="M-40 -26V-40H-26M26 -40H40V-26M40 26V40H26M-26 40H-40V26"/><path class="h" d="M-26 47H26" pathLength="1"/><circle r="40" class="w" pathLength="1"/></svg>` +

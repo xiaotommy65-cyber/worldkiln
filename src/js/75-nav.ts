@@ -1,0 +1,255 @@
+/* ───────────── 導航介面：目的地、標記 ─────────────
+   併進 hud 使用，所以裡面的 this 就是 hud */
+const HINT = {
+  orbit:
+    '完整度打到 <b>0%</b> 就能毀掉星球　<b>左鍵</b> 開火　<b>右鍵</b> 環繞　<b>J</b> 躍遷　<b>F</b> 離軌　<b>G</b> 星圖',
+  flight:
+    '<b>滑鼠</b> 轉向　<b>左鍵</b> 開火　<b>按住 Shift</b> 飛往準心旁的星球　<b>S</b> 煞車　<b>A／D 連按</b> 側閃　<b>C</b> 視角　<b>F</b> 入軌',
+  warp: '<b>滑鼠</b> 在航道裡游移　<b>Q／E</b> 翻滾　<b>A／D 連按兩下</b> 側閃',
+};
+Object.assign(hud, {
+  nt: 0,
+  mk: new Map(),
+  v: new V3(),
+  dist(u) {
+    const km = u * 6371,
+      f = (x, d) => x.toLocaleString('zh-TW', { maximumFractionDigits: d });
+    if (km < 1e4) return f(km, 0) + ' 公里';
+    if (u < 0.04 * AU) return f(km / 1e4, km < 1e6 ? 1 : 0) + ' 萬公里';
+    if (u < 0.05 * LY) return f(u / AU, u < 10 * AU ? 2 : u < 1000 * AU ? 1 : 0) + ' AU';
+    const l = u / LY;
+    return f(l, l < 100 ? 2 : 0) + ' 光年';
+  },
+  speed(u) {
+    const c = u / LIGHT,
+      f = (x, d) => x.toLocaleString('zh-TW', { maximumFractionDigits: d });
+    return c < 0.01
+      ? f(u * 6371, 0) + ' 公里/秒'
+      : u < 0.01 * LY
+        ? f(c, c < 100 ? 2 : 0) + ' 倍光速'
+        : f(u / LY, 2) + ' 光年/秒';
+  },
+  name: t => t.name || info(t).name,
+  initNav() {
+    $('#bJump').onclick = () => this.jump();
+    $('#bFly').onclick = () => univ.toggle();
+    $('#bMap').onclick = () => map.open(true);
+    const hold = (el, on, off) => {
+      el.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        sfx.unlock();
+        on();
+      });
+      for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, off);
+    };
+    hold(
+      $('#pGo'),
+      () => {
+        input.touch = true;
+        input.boost = true;
+        flight.burst();
+      },
+      () => {
+        input.boost = false;
+      },
+    );
+    $('#pNo').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      sfx.unlock();
+      flight.brake();
+    });
+    $('#pNo').onclick = e => {
+      if (!e.detail) flight.brake();
+    };
+    $('#pFar').onclick = () => flight.pilot();
+  },
+  // 目的地就是眼前這顆（或還沒選）時，自動改成本星系的下一顆，連按 J 就能巡遊
+  // 一行提示，兩秒後消失；同一句不會連續出現
+  tip(s) {
+    if (this.tq) return;
+    const e = document.createElement('div');
+    e.className = 'toast tip';
+    e.textContent = s;
+    $('#toasts').append(e);
+    this.tq = setTimeout(() => {
+      this.tq = 0;
+    }, 4000);
+    setTimeout(() => e.classList.add('off'), 2200);
+    setTimeout(() => e.remove(), 2700);
+  },
+  jump() {
+    const l = univ.planets,
+      t = univ.target;
+    if (!t || t === univ.focus || t === univ.star) univ.aim(l[(l.indexOf(univ.focus) + 1) % l.length]);
+    if (univ.jump()) map.open(false);
+  },
+  system() {
+    const set = $('#worlds .set');
+    set.innerHTML = '';
+    for (const p of univ.planets) {
+      const b = document.createElement('button');
+      b.className = 'world';
+      b.setAttribute('aria-label', `躍遷到${p.name}，${p.kind}`);
+      b.innerHTML = `<canvas width="92" height="92"></canvas><span><b>${p.name}</b><small></small></span>`;
+      b.onclick = () => univ.jump(p);
+      p.btn = b;
+      set.append(b);
+    }
+    this.planet();
+  },
+  nav(force) {
+    if (!force && clock < this.nt) return;
+    this.nt = clock + 0.2;
+    this.txt = true;
+    const R = rig,
+      T = univ.target,
+      f = univ.focus,
+      m = R.mode,
+      warp = m === 'warp',
+      here = T && (T === f || (T === univ.star && f));
+    document.body.classList.toggle('fly', m === 'flight');
+    document.body.classList.toggle('warp', warp || m === 'dock');
+    this.set('#ntn', warp ? `躍遷：${this.name(R.w.p)}` : T ? this.name(T) : '未選擇目的地');
+    this.set(
+      '#nti',
+      warp
+        ? `${this.speed(R.speed)}　剩 ${this.dist(univ.distTo(R.w.p))}`
+        : flight.goal
+          ? `${this.speed(R.speed)}　約 ${Math.max(1, Math.ceil(flight.eta()))} 秒抵達`
+          : m === 'flight'
+            ? `${this.speed(R.speed)}${R.hold ? `　推力 ${Math.round(R.hold * 100)}%` : ''}${T && !here ? `　距 ${this.dist(univ.distTo(T))}` : ''}`
+            : here
+              ? '環繞中'
+              : T
+                ? `距離 ${this.dist(univ.distTo(T))}`
+                : '',
+    );
+    this.set('#bJt', warp ? '躍遷中' : here ? '下一站' : '躍遷');
+    this.set('#bFt', m === 'flight' ? '入軌' : '離軌');
+    this.set('#pNo', flight.rest ? '巡航' : '煞車');
+    this.set('#pFar', flight.auto ? '取消' : '飛往');
+    $('#pFar').setAttribute('aria-pressed', flight.auto);
+    $('#bJump').disabled = $('#bFly').disabled = warp || m === 'dock';
+    if (!f) {
+      const g = univ.gal;
+      this.set('#vinfo', `距銀心 ${Math.round(Math.hypot(g.x, g.y, g.z)).toLocaleString('zh-TW')} 光年`);
+    }
+    const h = HINT[m];
+    if (m === 'dock' && this.hm !== m) {
+      this.hm = m;
+      $('#hint').style.opacity = 0;
+    }
+    if (h && this.hm !== m && !input.touch && !ui.title && guide.i < 0) {
+      this.hm = m;
+      const e = $('#hint');
+      e.innerHTML = h;
+      e.style.opacity = 1;
+      clearTimeout(this.ht);
+      this.ht = setTimeout(() => {
+        e.style.opacity = 0;
+      }, 9000);
+    }
+  },
+  at(t) {
+    const o = this.v;
+    if (t.pos && t.star === univ.star) return o.copy(t.mesh.position);
+    const s = t.pos ? t.star : t;
+    o.set(s.x - univ.gal.x, s.y - univ.gal.y, s.z - univ.gal.z)
+      .applyMatrix3(G2W)
+      .normalize();
+    const V = viewU.uV.value,
+      B = viewU.uB.value;
+    if (B > 0.005) {
+      const c = o.dot(V),
+        k = 1 + B * c,
+        f = Math.sqrt(1 - B * B) / k;
+      o.addScaledVector(V, -c)
+        .multiplyScalar(f)
+        .addScaledVector(V, (c + B) / k)
+        .normalize();
+    }
+    return o.multiplyScalar(150).add(camera.position);
+  },
+  marks() {
+    const f = univ.focus,
+      T = univ.target,
+      show = [],
+      m = rig.mode;
+    if (!map.on && (m === 'flight' || m === 'orbit')) {
+      if (T && T !== f && T !== univ.star) show.push(T);
+      if (m === 'flight' && rig.wf < 0.8) {
+        for (const p of univ.planets) if (p !== f && p !== T) show.push(p);
+        if (belt.spot && belt.spot !== T && belt.k < 0.05) show.push(belt.spot);
+        for (const n of univ.nearStars.slice(0, 5)) if (n.s !== T) show.push(n.s);
+      }
+    }
+    for (const [t, e] of this.mk)
+      if (!show.includes(t)) {
+        e.remove();
+        this.mk.delete(t);
+      }
+    const W = innerWidth,
+      H = innerHeight,
+      used = [],
+      d = new V3();
+    for (const t of show) {
+      let e = this.mk.get(t);
+      if (!e) {
+        e = document.createElement('button');
+        e.innerHTML = `<i></i><span><b>${this.name(t)}</b><small></small></span>`;
+        e.setAttribute('aria-label', '設為目的地：' + this.name(t));
+        e.onclick = () => univ.aim(t);
+        e.ondblclick = () => hud.jump();
+        $('#marks').append(e);
+        this.mk.set(t, e);
+        e.fresh = true;
+      }
+      const tg = t === T,
+        o = this.at(t);
+      let hid = false;
+      if (f && game.mode !== 'dead') {
+        d.copy(o).sub(camera.position).normalize();
+        const b = camera.position.dot(d);
+        hid = b < 0 && camera.position.lengthSq() - b * b < 1;
+      }
+      o.project(camera);
+      const back = o.z > 1;
+      let x = o.x,
+        y = o.y;
+      if (back) {
+        x = -x;
+        y = -y;
+      }
+      const mx = x > 0 ? 1 - 190 / W : 1 - 60 / W,
+        my = y < 0 ? 0.7 : 0.88,
+        out = back || Math.abs(x) > mx || Math.abs(y) > my;
+      if (out) {
+        if (!tg || m === 'orbit') hid = true;
+        else {
+          const k = Math.max(Math.abs(x) / mx, Math.abs(y) / my, 1e-3);
+          x /= k;
+          y /= k;
+        }
+      }
+      e.style.display = hid ? 'none' : '';
+      if (hid) continue;
+      x = (x * 0.5 + 0.5) * W;
+      y = (0.5 - y * 0.5) * H;
+      const near = used.some(u => Math.abs(u[0] - x) < 128 && Math.abs(u[1] - y) < 20);
+      if (!near) used.push([x, y]);
+      e.className =
+        'mk' +
+        (t.pos ? '' : ' star') +
+        (tg ? ' tg' : '') +
+        ((near && !tg) || (LOW.matches && x > W - 300 && y > H - 250) ? ' mini' : '');
+      const flip = x > W - 250;
+      e.classList.toggle('l', flip);
+      e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)${flip ? ' translateX(calc(-100% + 28px))' : ''}`;
+      if (this.txt || e.fresh) {
+        e.fresh = false;
+        e.querySelector('small').textContent = this.dist(univ.distTo(t));
+      }
+    }
+    this.txt = false;
+  },
+});

@@ -76,19 +76,6 @@ const kepler = (p, t) => p.pos.copy(orbitAt(p, t));
 const AB = `uniform vec3 uV;uniform float uB;vec3 ab(vec3 n){float c=dot(n,uV),k=1.+uB*c;return normalize(uV*((c+uB)/k)+(n-uV*c)*(sqrt(1.-uB*uB)/k));}`;
 const STREAK = `vec4 P0=projectionMatrix*vec4(mat3(viewMatrix)*d0,1.),P1=projectionMatrix*vec4(mat3(viewMatrix)*d1,1.);if(P0.w<.05||P1.w<.05){gl_Position=vec4(2.,2.,2.,1.);return;}
  vec2 a=P0.xy/P0.w*uRes,b=P1.xy/P1.w*uRes,dl=a-b;float L=length(dl);vec2 e=L>.5?dl/L:vec2(1.,0.);q=position.xy;vec2 s=mix(b,a,q.x*.5+.5)+e*q.x*sz+vec2(-e.y,e.x)*q.y*sz;gl_Position=vec4(s/uRes,.99999,1.);`;
-const quadGeo = n => {
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
-  g.setIndex([0, 1, 2, 0, 2, 3]);
-  g.instanceCount = n;
-  return g;
-};
-const viewU = {
-  uV: { value: new V3(0, 0, -1) },
-  uB: { value: 0 },
-  uRes: { value: new THREE.Vector2(1, 1) },
-  uPx: { value: 1 },
-};
 const stars = new (class {
   declare L: any;
   declare A: Float32Array;
@@ -359,8 +346,6 @@ const mkSunU = () => ({
     uK: { value: 0 },
     uFl: sunF,
   }),
-  sunT = { value: 0 },
-  sunF = { value: 0 },
   sunU = mkSunU(),
   sunU2 = mkSunU();
 const KIND_K = { giant: 1, dwarf: 2, magnetar: 3 }; // sun.frag 用的編號
@@ -423,16 +408,6 @@ for (const m of [sunBall, sunGlow, sunBall2, sunGlow2]) {
   scene.add(m);
 }
 sunGlow.renderOrder = sunGlow2.renderOrder = -1;
-// 頂點著色器裡用的「先算離鏡頭多遠，再照同一條公式壓縮」，和 comp() 一致
-const CZ = `uniform vec3 uEye;uniform float uUn;vec3 cz(vec3 p){p=(p-uEye)/uUn;float d=max(length(p),1e-4);return cameraPosition+p*((d<100.?d:200.-1e4/d)/d);}`;
-const starU = {
-  uEye: { value: new V3() },
-  uUn: { value: 1 },
-  uTime: sunT,
-  uFl: sunF,
-  uTw: { value: 0 },
-  uA: { value: 0 },
-};
 /* 雙星之間的氣流：大的那顆被扯出一道火，繞著小的那顆轉進去 */
 const flow = new THREE.Mesh(
   new THREE.PlaneGeometry(1, 1, 120, 14),
@@ -496,7 +471,6 @@ const coils = new THREE.Mesh(
 for (const m of [flow, coils]) {
   setStage(m, -1, true);
 }
-const sunLight = U.uSunC;
 /* 遠方行星：固定八個位子重複使用，換恆星系只換內容，所以不必重編著色器，貼圖數量也不會變。
    地表放在多層貼圖裡，一層一顆；全部的行星一次畫完，全部的星環也一次畫完 */
 const SEATS = 8;
@@ -687,7 +661,7 @@ interface UnivShape {
   update(dt: any, rd: any): void;
   place(): void;
   fly?: any;
-  undock?: any;
+  undock(): void;
 }
 const univ: UnivShape = {
   star: HOME,
@@ -748,7 +722,7 @@ const univ: UnivShape = {
     let sum = 0;
     for (let s = 0; s < 8; s++) {
       const r = scars.ask(p, s, 8);
-      for (let i = 0; i < 12 && !r.ok && !this.rush; i++) yield; // 通常一兩幀就好；等太久就當場讀
+      for (let i = 0; i < 12 && !r.ok && !scars.rush; i++) yield; // 通常一兩幀就好；等太久就當場讀
       sum += scars.take(r);
       yield;
     }
@@ -783,7 +757,7 @@ const univ: UnivShape = {
   },
   rush: false,
   step(now) {
-    this.rush = !!now; // 馬上要：不等顯示卡慢慢送回來
+    scars.rush = !!now; // 馬上要：不等顯示卡慢慢送回來
     if (!this.job) {
       if (this.want && baked !== this.want && !(this.focus && this.focus !== this.want)) {
         if (this.wait(this.want, [0, 1, 2, 3], now)) return;
@@ -1044,7 +1018,14 @@ const univ: UnivShape = {
     }
     hud.nav(true);
   },
-  // 自由飛行（fly、undock）在 52-flight.ts
+  // 離開軌道，開始自由飛行（怎麼飛在 52-flight.ts）
+  undock() {
+    rig.mode = 'flight';
+    orbit.enabled = false;
+    flight.begin();
+    hud.end(false);
+    hud.nav(true);
+  },
   update(dt, rd) {
     const fd = game.time ? rd : 0,
       R = rig;
@@ -1070,7 +1051,7 @@ const univ: UnivShape = {
       R.speed = 0;
       R.thr = 0;
     } else if (R.mode === 'warp') this.warp(fd);
-    else if (R.mode === 'flight') this.fly(fd);
+    else if (R.mode === 'flight') flight.step(fd);
     else {
       const F = this.focus,
         o = new V3().copy(R.in.step(fd)),

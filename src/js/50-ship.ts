@@ -4,7 +4,6 @@
 // 靠近邊界時越來越推不動，但不會突然停住
 const soft = (v, lo, hi, m = 0.06) =>
   v > hi - m ? hi - m * Math.exp((hi - m - v) / m) : v < lo + m ? lo + m * Math.exp((v - lo - m) / m) : v;
-const pilot = new Sim.Pilot(); // 護盾、失控、無敵時間
 const ship = new (class {
   declare pose: any;
   declare cut: number[];
@@ -42,7 +41,8 @@ const ship = new (class {
   set stun(v) {
     pilot.stun = v;
   }
-  constructor() {
+  // 組模型。要用到機甲的骨頭，所以由 99-boot.ts 在一開始呼叫
+  init() {
     let bn = 0;
     const P = [],
       M = [],
@@ -170,27 +170,15 @@ const ship = new (class {
     g.setAttribute('aO', new THREE.BufferAttribute(mecha.shade(P, FC.N, BN, own), 1, true));
     this.cut = [own, facet.prune(g, i => (BN[i] === 9 || BN[i] === 26) && (M[i] < 1.5 || M[i] > 3.5))]; // 胸口與左肩疊了很多層，蓋住的面不用畫
     this.u = {
-      uSunW: { value: SUN },
-      uSunC: { value: new V3(1, 1, 1) },
+      ...lightU,
       uCh: { value: 0 },
       uTip: { value: new THREE.Vector4(0, 0, 1, 1) }, // 槍尖的光：相對鏡頭的位置、範圍平方
       uTipC: { value: new V3() },
       uTh: { value: 0 },
-      uFill: { value: new V3() },
-      uFd: { value: new V3(0, 0, -1) },
-      uTime: { value: 0 },
       uB: { value: mecha.M },
       uEdge: { value: 0 },
       uFt: { value: 0 },
       uFk: { value: new THREE.Vector2(1, 1) },
-      tS0: { value: null },
-      tS1: { value: null },
-      uSkyM: { value: 0 },
-      uC0: { value: new THREE.Vector4() },
-      uGnd: { value: new V3() },
-      uGlow: { value: new V3() },
-      uAirC: { value: new V3() },
-      uE: { value: new THREE.Matrix3() },
       tSh: { value: null },
       uShOn: { value: 0 },
       uShM: { value: new THREE.Matrix4() },

@@ -79,11 +79,13 @@ export class Garrison {
   private y = new Vec3();
   private z = new Vec3();
   private r = new Quat();
-  constructor(
-    readonly foes: Squad,
-    readonly port: FortPort,
-  ) {
+  declare foes: Squad;
+  constructor(readonly port: FortPort) {}
+  /** 指揮哪一隊敵人。開打前要先呼叫 */
+  join(foes: Squad) {
+    this.foes = foes;
     foes.fort = this;
+    return this;
   }
   private get rate() {
     return Math.max(0.3, this.foes.port.tune.foe);

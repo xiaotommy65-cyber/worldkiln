@@ -654,14 +654,6 @@ const flight: FlightShape = {
     }
   },
 };
-univ.fly = fd => flight.step(fd);
-univ.undock = function () {
-  rig.mode = 'flight';
-  orbit.enabled = false;
-  flight.begin();
-  hud.end(false);
-  hud.nav(true);
-};
 
 /* 掠地氣流：鏡頭周圍一箱細線，位置固定在星球上，所以速度越快拉得越長。熔岩星上是火星 */
 const gust = new (class {

@@ -179,3 +179,4 @@ const gpu = {
   },
 };
 gpu.init();
+post.mark = n => gpu.mark(n);

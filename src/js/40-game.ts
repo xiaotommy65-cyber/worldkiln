@@ -1,17 +1,4 @@
-/* ───────────── 遊戲狀態與傷害結算 ───────────── */
-const game = {
-  mode: 'boot',
-  planet: null,
-  weapon: 0,
-  time: 1,
-  integrity: 100,
-  total: 1,
-  alive: 1,
-  shown: 1,
-  dead: 0,
-  slow: 1,
-  t: 0,
-};
+/* ───────────── 傷害結算 ───────────── */
 function damage(r, base = 0, iced = false) {
   // r：stamp() 回傳的受損面積／深度／死亡人口
   if (game.mode !== 'play') return;
@@ -21,3 +8,10 @@ function damage(r, base = 0, iced = false) {
   store.s.kills += o.killed;
   if (o.broken) collapse();
 }
+// 碎石落地：再砸一個小坑
+rocks.fell = (p, s) => {
+  const n = toLocal(p);
+  damage(scars.stamp(n, { r: 0.008 + s * 0.7, depth: 0.18, heat: 0.9, dark: 1.5, drop: true }), 0.004);
+  const w = p.clone().normalize();
+  burst(w, { sparks: 3, smoke: 1, s: 0.5, v: 0.5 });
+};

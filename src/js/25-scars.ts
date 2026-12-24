@@ -9,6 +9,7 @@ class ScarField extends Sim.CraterField {
   declare buf: Uint8Array;
   box = new THREE.Box2();
   sent = 0;
+  rush = false; // 馬上要用：不等顯示卡慢慢送回來
   constructor() {
     super();
     this.last = new V3(0, 0, 1);
@@ -35,7 +36,7 @@ class ScarField extends Sim.CraterField {
     this.buf ||= new Uint8Array(DW * h * 4);
     bake(this.rb, p, 3, s, n);
     const r = { s, n, b: this.buf, ok: false };
-    if (!univ.rush)
+    if (!this.rush)
       renderer.readRenderTargetPixelsAsync(this.rb, 0, s * h, DW, h, r.b).then(
         () => (r.ok = true),
         () => {}, // 顯示卡中斷：由 take 當場讀

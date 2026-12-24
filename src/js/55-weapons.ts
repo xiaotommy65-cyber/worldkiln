@@ -1,20 +1,4 @@
-class Pool {
-  declare make: any;
-  declare idle: any[];
-  constructor(make) {
-    this.make = make;
-    this.idle = [];
-  }
-  get() {
-    const o = this.idle.pop() || this.make();
-    o.visible = true;
-    return o;
-  }
-  put(o) {
-    o.visible = false;
-    this.idle.push(o);
-  }
-}
+const whoosh = () => sfx.play('jump', { offset: 0.86, rate: 1.9, gain: 0.2 });
 const camAxes = () => {
   const e = camera.matrixWorld.elements;
   return [new V3(e[0], e[1], e[2]), new V3(e[4], e[5], e[6])];

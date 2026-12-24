@@ -4,8 +4,6 @@
    從窗裡看出去的艦艏、機甲手臂與步槍是同一個機體網格，只留下看得到的骨頭，所以舉槍、後座、揮刀都是真的動作。 */
 const COCKPIT_F = `/*@glsl cockpit.frag*/`;
 const cockpit = new (class {
-  declare on: boolean;
-  declare k: number;
   declare scene: any;
   declare cam: any;
   declare rig: Group3;
@@ -26,9 +24,10 @@ const cockpit = new (class {
   declare nd: any;
   declare nm: any[];
   declare lev: any[] | null;
-  constructor() {
-    this.on = false;
-    this.k = 0;
+  on = false;
+  k = 0;
+  // 要用到機體的模型，所以等機體建好才呼叫（99-boot.ts）
+  init() {
     this.scene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(50, 1, 0.02, 60);
     this.rig = new THREE.Group();
@@ -550,3 +549,4 @@ const cockpit = new (class {
   _q = new THREE.Quaternion();
   _t = new THREE.Matrix4();
 })();
+post.over = cockpit;

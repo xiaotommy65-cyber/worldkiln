@@ -2,22 +2,6 @@
    每個關節都是一根二階彈簧（頻率 f＝跟得多快，阻尼 z＝會不會晃過頭）。身體用快而穩的彈簧，手腳、光環、翼片依序放慢、放鬆，
    所以動作會從軀幹一路傳到末端，急停時先往前晃再穩住。
    用解析解推進，不是逐步累加：一幀隔再久都不會發散，幀率不同結果也一樣。 */
-const spring = (f = 2, z = 0.6) => ({ x: 0, v: 0, f, z });
-function sprung(s, to, dt, k = 1) {
-  if (dt <= 0) return s.x;
-  const w = (TAU * s.f * k) / Math.sqrt(TUNE.heavy as any),
-    z = Math.min(0.98, s.z + (k - 1) * 0.12),
-    r = Math.sqrt(1 - z * z) * w,
-    e = Math.exp(-z * w * dt),
-    c = Math.cos(r * dt),
-    n = Math.sin(r * dt),
-    d = s.x - to;
-  s.x = to + e * (d * c + ((s.v + z * w * d) / r) * n);
-  s.v = e * (s.v * c - ((z * w * s.v + w * w * d) / r) * n);
-  if (!to && Math.abs(s.x) < 2e-4 && Math.abs(s.v) < 2e-3) s.x = s.v = 0;
-  return s.x;
-}
-
 const motion = {
   kit: { spring, sprung }, // 測試用
   yaw: spring(1.7, 0.5),
