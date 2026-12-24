@@ -84,6 +84,7 @@ const hand = {
     if (!this.mode && e.type === 'pointerup' && e.timeStamp - this.t0 < 350) this.tap(e);
     else if (this.mode === 'fire' && !input.aim) input.down = false;
     if (!this.m.size) this.mode = '';
+    this.gap = this.span(); // 三指放開一指後，從剩下兩指現在的距離開始算，才不會跳一下
   },
   // 點一下：打手指點到的地方。雷射至少燒一小段才看得到
   tap(e) {
@@ -392,12 +393,23 @@ const wheel = {
         if (!d || e.pointerId !== d.id) return;
         this.drag = null;
         if (moved) this.goal = Math.round(this.p + (e.timeStamp - d.t < 90 ? clamp(d.v * 0.16, -4, 4) : 0));
+      },
+      // 沒收到「放開」就斷了（切走視窗、手勢被系統搶走）：停在最近的一格，否則轉輪會一直以為還按著
+      lose = () => {
+        if (!this.drag) return;
+        this.drag = null;
+        if (moved) this.goal = Math.round(this.p);
       };
     for (const el of [A, R]) {
       el.addEventListener('pointerdown', down);
       el.addEventListener('pointermove', move);
       for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, up);
+      // 開始滑動時，觸控點會從按鈕轉給整條弧，按鈕那邊也會送出一次，不算
+      el.addEventListener('lostpointercapture', e => {
+        if (e.target === el && e.pointerId === this.drag?.id) lose();
+      });
     }
+    addEventListener('blur', lose);
     A.addEventListener(
       'click',
       e => {
