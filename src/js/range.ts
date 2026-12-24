@@ -7,7 +7,7 @@ import { Q, V3 } from './core';
 export const entities: any[] = [];
 export const HIT: any = Sim.HITS; // 每種命中的坑洞、傷害與特效份量，內容在 src/data/hits.ts
 export const ARMS = Sim.ARMS;
-// 接口的內容由 49-wire.ts 填上：它要用到幾乎所有東西，分開寫，武器才不必等它
+// 接口的內容由 wire.ts 填上：它要用到幾乎所有東西，分開寫，武器才不必等它
 export const port = {} as ConstructorParameters<typeof Sim.Range>[0];
 export const range = new Sim.Range(port);
 range.mods.register(...Sim.MODS);

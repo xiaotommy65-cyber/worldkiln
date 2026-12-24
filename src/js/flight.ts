@@ -4,7 +4,7 @@
    長程推進（burn）：按住 Shift 超過 0.3 秒就接上，自動對準準心旁的星球，速度與最近天體的距離成正比，所以兩端都是平順的加減速。
    手機的衝刺鍵只加速、不自動導航；自動導航是另一顆「飛往」鍵（pilot）。
    運動本身（速限、轉向、貼地、推進）在 src/sim/glide.ts；這裡負責按鍵、目標、聲音與鏡頭。
-   衝刺、急煞、側閃的身體動作在 48-motion.ts。 */
+   衝刺、急煞、側閃的身體動作在 motion.ts。 */
 import { emit } from './bus';
 import * as THREE from './three';
 import * as Sim from '../sim/index';

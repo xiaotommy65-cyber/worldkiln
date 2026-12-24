@@ -79,7 +79,7 @@ export const ship = new (class {
   set stun(v) {
     pilot.stun = v;
   }
-  // 組模型。要用到機甲的骨頭，所以由 99-boot.ts 在一開始呼叫
+  // 組模型。要用到機甲的骨頭，所以由 main.ts 在一開始呼叫
   init() {
     let bn = 0;
     const P: any = [],
@@ -430,7 +430,7 @@ export const ship = new (class {
     return this.m > 0.5
       ? mecha.muz.clone().applyMatrix4(this.g.matrixWorld)
       : this.on(0, ...(this.nose as [number, number, number]));
-  } // 光束與彈體的起點：艦艏；機甲形態時是目前這把武器的槍口（位置在 53-rack.ts）
+  } // 光束與彈體的起點：艦艏；機甲形態時是目前這把武器的槍口（位置在 rack.ts）
   on(b: number, x: any, y: any, z: any) {
     return new V3(x, y, z).applyMatrix4(mecha.M[b]).applyMatrix4(this.g.matrixWorld);
   }

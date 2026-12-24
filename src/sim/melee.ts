@@ -1,5 +1,5 @@
 /* ───────────── 光刃與長槍：機甲衝上前去揮刀、突刺，或把槍擲出去 ─────────────
-   這裡只有節奏、軌跡與命中；機體怎麼擺姿勢、刀光長怎樣在 56-blade.ts 與 59-lance.ts。 */
+   這裡只有節奏、軌跡與命中；機體怎麼擺姿勢、刀光長怎樣在 blade.ts 與 lance.ts。 */
 import { ARMS } from '../data/arms';
 import { HITS, type HitSpec } from '../data/hits';
 import { ICE, type Hit } from './damage';

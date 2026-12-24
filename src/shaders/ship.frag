@@ -16,7 +16,7 @@ void main(){vec3 V=-normalize(vW),n;float id=floor(vM+.5),tn=(vM-id)*2.86,px=len
   al=mix(al,vec3(.17,.175,.18),wr);F0=mix(F0,.46,wr);ro=mix(ro,.33,wr);met=wr*.85;}
  // 噴口燻黑
  float so=vB>19.5&&vB<22.5?smoothstep(.174,.210,vO.z):vB>16.5&&vB<18.5?smoothstep(.034,.006,length(vO-vec3(0.,-.0655,.026))):0.;so*=.55+.6*gr;al*=1.-.78*so;F0*=1.-.6*so;ro=mix(ro,.62,so);
- // 接縫與內側變暗：艦身越靠近主梁越少光，機甲用組模型時照實際形狀算好的 vA（48-facet.ts 的 shade），縫裡另外積一點灰
+ // 接縫與內側變暗：艦身越靠近主梁越少光，機甲用組模型時照實際形狀算好的 vA（facet.ts 的 shade），縫裡另外積一點灰
  float ao=mech?mix(.22,1.,vA):mix(.62,1.,smoothstep(.010,.052,length(vO.xy)));ao*=1.-.66*ln;al*=1.-.45*ln;if(mech)al*=mix(.55,1.,vA);
  float nl=max(dot(n,uSunW),0.),nv=max(dot(n,V),.02),sh=selfSh(vS,nl);vec3 h=normalize(uSunW+V),R=reflect(-V,n);float nh=max(dot(n,h),0.),a=specA(n,ro),fr=F0+(1.-F0)*pow(1.-nv,5.)*mix(.5,1.-ro*.6,met);
  vec3 dif=al*(1.-met)*(uSunC*nl*sh*2.15+uFill*(pow(max(.5+.5*dot(n,uFd),0.),2.)*1.15+.06)*ao+vec3(.062,.070,.082)*(.6+.4*ao)+vec3(.15,.155,.16)*nv*ao),tint=mix(vec3(1.),al*2.2+.24,met);

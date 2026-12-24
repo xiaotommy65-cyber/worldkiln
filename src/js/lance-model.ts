@@ -38,7 +38,7 @@ export const lanceSpec = {
   ),
   build(k: any) {
     const RR = armoryRR;
-    // 槍頭：中間一根發熱的芯，外面兩片主刃、兩片側刃合成一個大槍頭，蓄力時一段一段張開（角度在 52-pike.ts 的 pikePose）
+    // 槍頭：中間一根發熱的芯，外面兩片主刃、兩片側刃合成一個大槍頭，蓄力時一段一段張開（角度在 pike.ts 的 pikePose）
     k.on('core', () => {
       k.mat('FIRE').loft(
         armoryNg(4, 0),

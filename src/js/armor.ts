@@ -2,7 +2,7 @@
    胸口、頭與左臂的造型。單位是毫米（1 ＝艦體座標 0.001），原點就是那根骨頭的關節，機頭朝 -Z。
    做法：最裡面是深色骨架與機構，外面一層一層疊薄板，板與板之間留縫，縫裡看得到活塞、管線與軸承。
    左右對稱的零件用 s（-1 左、1 右）鏡射：座標乘 s，繞 Y、Z 的角度也乘 s。
-   材質編號和 49-mecha.ts 的 build() 相同。 */
+   材質編號和 mecha.ts 的 build() 相同。 */
 import * as THREE from './three';
 import { armoryKit, armoryPool } from './solid';
 

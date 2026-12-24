@@ -121,7 +121,7 @@ export const HITS: Record<string, HitSpec> = {
     light: { h: 0.1, c: [6, 3, 1], d: 0.35, f: 18 },
     punch: [0.2, 0, 0.02],
   },
-  // 光刃：坑洞與傷害由每一刀自己算（56-blade.ts），這裡只有特效
+  // 光刃：坑洞與傷害由每一刀自己算（blade.ts），這裡只有特效
   slash: {
     st: { r: 0 },
     base: 0,

@@ -76,7 +76,7 @@ export const mecha = new (class {
       (J as any)['an' + k] = G((J as any)['sh' + k], 0, -0.084);
     }
     (J as any).blade = G((J as any).haL, 0, -0.006, -0.004, 1.05);
-    // 1–7 號（光環、雙叉、彈艙、背翼）掛在哪由 53-rack.ts 決定
+    // 1–7 號（光環、雙叉、彈艙、背翼）掛在哪由 rack.ts 決定
     this.B = [
       hang((J as any).chest, [0, 0.046, 0.036], [1.36, 0, 0], 0.66, [0, 0, 0.05]),
       ...Array(7),
@@ -230,7 +230,7 @@ export const mecha = new (class {
     const A = yield* facet.shade(Q, R, mine, (i: any) => mine(i) || !B[i]);
     return Uint8Array.from(A, x => Math.round(x * 255));
   }
-  // 胸、頭、左臂的造型在 48-armor.ts。材質：0 白漆裝甲 1 青綠 2 窯火 3 噴口 5 骨架金屬 6 橘漆 7 目鏡 8 光刃 9 拋光金屬
+  // 胸、頭、左臂的造型在 armor.ts。材質：0 白漆裝甲 1 青綠 2 窯火 3 噴口 5 骨架金屬 6 橘漆 7 目鏡 8 光刃 9 拋光金屬
   build(add: any, on: any) {
     const L = (m: number, S: any, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => add(loft(S), m, x, y, z, rx, ry, rz),
       B = (S: any, b = 0.0022) => Object.assign(S, { b }), // 大塊裝甲：上下緣倒角

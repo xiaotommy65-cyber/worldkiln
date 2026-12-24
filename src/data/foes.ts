@@ -4,7 +4,7 @@ import type { UnitDef } from '../sim/units';
    hp 血量、size 畫出來的大小、r 鎖定用的半徑、gap 彼此保持的距離、big 大型（爆炸、獎勵都加重）、
    back 擊落後回多少護盾、pop 爆炸大小、face 隨時盯著玩家、tail 尾焰的位置與疏密、max 同時最多畫幾架、
    minor 不算敵機（飛彈：不計擊落數，也不影響下一批何時來）、part 旗艦的零件，位置與動作在 sim/fort.ts。
-   加一種新敵人：這裡加一列，sim/foes.ts 的 think 寫動作，js/57-foes.ts 的 HULLS 做造型。只換數值或編隊不必動程式。 */
+   加一種新敵人：這裡加一列，sim/foes.ts 的 think 寫動作，js/foes.ts 的 HULLS 做造型。只換數值或編隊不必動程式。 */
 export interface FoeKind {
   hp: number;
   size: number;

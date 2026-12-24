@@ -46,7 +46,7 @@ export const cockpit = new (class {
   declare lev: any[] | null;
   on = false;
   k = 0;
-  // 要用到機體的模型，所以等機體建好才呼叫（99-boot.ts）
+  // 要用到機體的模型，所以等機體建好才呼叫（main.ts）
   init() {
     this.scene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(50, 1, 0.02, 60);

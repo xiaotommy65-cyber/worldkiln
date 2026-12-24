@@ -2,7 +2,7 @@
 import type * as T from 'three';
 
 declare global {
-  /** 除錯與自動驗證用的入口，內容在 99-boot.ts */
+  /** 除錯與自動驗證用的入口，內容在 main.ts */
   var WORLDKILN: any;
   type V2 = T.Vector2;
   type V3 = T.Vector3;
