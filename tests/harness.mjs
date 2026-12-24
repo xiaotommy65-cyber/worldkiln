@@ -13,7 +13,20 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 // 測的一定要是最新的 src/，避免改了原始碼卻測到舊檔
 if (fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') !== build()) { console.error('index.html 不是最新的，請先執行 node tools/build.mjs'); process.exit(1); }
 
-export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = false, root = ROOT, init = null, ...ctxOpt } = {}) {
+// 關掉繪圖：遊戲照常計算，只是不把 3D 畫出來，軟體渲染的電腦會快很多。window.DRAW = 1 時恢復。
+// 這時去讀畫面只會讀到空白或舊的內容，結論不可信，所以記成錯誤，讓那一段失敗
+const BLIND = () => {
+  Object.defineProperty(window, 'WORLDKILN', { configurable: true, set(W) {
+    Object.defineProperty(window, 'WORLDKILN', { value: W, writable: true, configurable: true });
+    const P = W.post, R = W.renderer, gl = R.getContext(), draw = P.render, rt = R.readRenderTargetPixels, px = gl.readPixels, bad = () => window.DRAW || console.error('關掉繪圖時讀了畫面，這項測試要先開 DRAW');
+    // 畫布還是清一次，讓瀏覽器照常更新畫面；完全不更新時，手指放開後的下一個點擊有時會消失
+    P.render = function (...a) { if (window.DRAW) return draw.apply(this, a); R.setRenderTarget(null); R.clear(); };
+    R.readRenderTargetPixels = function (t, ...a) { if (t === P.rt || t === P.ldr || P.mips.includes(t) || P.eye.includes(t)) bad(); return rt.call(this, t, ...a); };
+    gl.readPixels = function (...a) { if (!gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)) bad(); return px.apply(this, a); };
+  } });
+};
+
+export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = false, root = ROOT, init = null, blind = false, ...ctxOpt } = {}) {
   if (!query.includes('start=')) query += (query ? '&' : '?') + 'start=0'; // 預設跳過開始畫面與教學
   if (!query.includes('foes=')) query += '&foes=0'; // 預設關掉會反擊的敵人，結果才可重現；測敵人時明寫 foes=1
   const server = http.createServer((q, r) => {
@@ -30,6 +43,7 @@ export async function start({ query = '?q=low', width = 960, height = 600, sfxDi
   const gpu = !!process.env.GPU, browser = await chromium.launch({ headless: !gpu, args: [...gpu ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width, height }, ...ctxOpt });
   const page = await ctx.newPage();
+  if (blind) await page.addInitScript(BLIND);
   if (init) await page.addInitScript(init); // 需要在遊戲啟動前先動手腳時用（例：固定亂數）
   const log = { errors: [], warnings: [] };
   page.on('console', m => { if (m.type() === 'error') log.errors.push(m.text()); else if (m.type() === 'warning') log.warnings.push(m.text()); });

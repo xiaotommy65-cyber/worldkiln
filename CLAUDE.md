@@ -15,7 +15,7 @@
 
 ## 檔案
 - `src/`：原始碼，**所有修改都在這裡做**。`src/js/` 依檔名順序串接、共用同一作用域；`src/shaders/` 是著色器；`src/style.css`（遊戲中介面）、`src/ui.css`（選單與開始畫面）、`src/phone.css`（安全區與手機版面）、`src/index.html` 是樣式與頁面骨架；`src/vendor/` 是產生的，不要手改。
-- `index.html`：成品，由 `node tools/build.mjs` 產生（`--watch` 存檔自動重組）。不要直接改；沒重組就跑測試會被擋下。JS 與 CSS 用 esbuild 壓縮，所以先 `npm ci`；要看沒壓縮的版本用 `--raw`（產生 `index.raw.html`，不進版本庫）。每次組裝會列出各部分體積，超過 1.5 MB 會警告。esbuild 版本鎖死，升級後要重新組裝並一起提交。
+- `index.html`：成品，由 `node tools/build.mjs` 產生（`--watch` 存檔自動重組）。不要直接改；沒重組就跑測試會被擋下。JS 與 CSS 用 esbuild 壓縮，所以先 `npm ci`；要看沒壓縮的版本用 `--raw`（產生 `index.raw.html`，不進版本庫）。每次組裝會列出各部分體積，超過 2 MB 會警告。esbuild 版本鎖死，升級後要重新組裝並一起提交。
 - 壓縮會改變數與函式的名字：不要依賴 `函式.name`；把函式轉成文字丟給 Worker 時，要像 `42-store.js` 的 `packer` 那樣自己補上名字。
 - `src/js/` 用 Prettier 排版：改完跑 `npm run format`，再組裝。不要排版 `src/shaders/`。
 - 常用指令都在 `package.json` 的 `scripts`：`npm run build`、`check`、`test:smoke`（core 與 render）、`gallery`、`shots`、`cost`；參數接在 `--` 後面，例如 `npm test -- weapons touch`。
@@ -34,7 +34,7 @@
 - `SPEC.md` 規格、`UNIVERSE_ALGORITHMS.md` 宇宙演算法與取捨、`MORNING_REPORT.md` 現況與已知限制。
 
 ## 測試
-`node tests/verify.mjs` 跑全部（約 6 分鐘，需要 Playwright 與 ffmpeg）。小改只跑相關分段，交付前跑全部：
+`node tests/verify.mjs` 跑全部（需要 Playwright 與 ffmpeg；同時最多開兩個瀏覽器，`save`、`universe`、`moon`、`tuner`、`perf` 排在最後單獨跑）。只看數字的分段不畫 3D 畫面（`verify.mjs` 的 `BLIND`），所以快很多，但也不會發現畫面壞掉：**改了外觀一定要跑 `render`、`core`、`exotic`**。這些分段裡若要看畫面，前後用 `g.draw(1)`、`g.draw(0)` 包起來；忘了開就讀畫面會直接判失敗。小改只跑相關分段，交付前跑全部：
 
 | 改了什麼 | 分段 |
 |---|---|
