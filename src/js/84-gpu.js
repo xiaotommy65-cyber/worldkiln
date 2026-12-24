@@ -3,7 +3,77 @@
    Three.js 會自己重建模型與著色器，但烤在顯示卡裡的地表、行星與天空要由 univ.regen() 重畫。 */
 const gpu = {
   lost: false,
+  boot: true, // 還在準備第一個畫面：這段時間不收按鍵、不寫存檔
   t: 0,
+  // 能不能在背景編譯著色器。不能的裝置用到才編，和以前一樣
+  get side() {
+    return renderer.extensions.has('KHR_parallel_shader_compile');
+  },
+  // 把這些物件的著色器送去背景編譯；到齊了沒有用 ready() 問
+  send(list) {
+    const L = { traverse: f => list.forEach(f), traverseVisible: f => list.forEach(f) },
+      rt = renderer.getRenderTarget();
+    renderer.setRenderTarget(post.rt);
+    const s = [...renderer.compile(L, camera, scene)];
+    renderer.setRenderTarget(rt);
+    return s;
+  },
+  ready: m => renderer.properties.get(m).currentProgram?.isReady(),
+  // 這型星球的這幾層編好了嗎？還沒送出就送出
+  baked(type, ks) {
+    if (!this.side) return true;
+    return ks
+      .map(k => {
+        const m = bakeMat(type, k);
+        if (!renderer.properties.get(m).currentProgram) this.send([new THREE.Mesh(quad.geometry, m)]);
+        return this.ready(m);
+      })
+      .every(Boolean);
+  },
+  // 啟動：第一個畫面要用的著色器一起送出，邊等邊回報進度。一支一支等的話，時間會加在一起
+  async first(planets, p) {
+    if (!this.side) return;
+    const q = m => new THREE.Mesh(quad.geometry, m),
+      L = [detail.m, air.m, skyBake, post.down, post.up, post.meter, post.comp, post.upx].map(q);
+    for (const k of [0, 1, 2, 3]) L.push(q(bakeMat(p.type, k)));
+    L.push(new THREE.Mesh(farGeo, farMat(p)));
+    scene.traverseVisible(o => o.material && L.push(o));
+    armory.get(WEAPONS[0].id).traverse(o => o.material && L.push(o));
+    // 這一版在這台開過的話，瀏覽器多半記得編好的結果，照原本的方式一支一支拿最快；而且背景編的有時不會被記住，這樣也會補上。
+    // 拿第一支就要很久，代表記錄被清掉了，改回同時編
+    const id = L.reduce((h, o) => {
+      const s = JSON.stringify(o.material.defines || '') + o.material.vertexShader + o.material.fragmentShader;
+      for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
+      return h;
+    }, 7);
+    const mem = v => {
+      try {
+        if (v === undefined) return localStorage.getItem('worldkiln.gpu');
+        localStorage.setItem('worldkiln.gpu', v);
+      } catch {
+        return null; // 無痕模式等不能存的情況：每次都同時編
+      }
+    };
+    if (mem() === '' + id) {
+      const t = performance.now();
+      detail.bake();
+      if (performance.now() - t < 800) return;
+    }
+    const all = this.send(L);
+    for (;;) {
+      if (this.lost || renderer.getContext().isContextLost()) {
+        await new Promise(r => setTimeout(r, 100));
+        continue;
+      }
+      if (all.some(m => !renderer.properties.get(m).currentProgram)) this.send(L); // 顯示卡中斷過，重送
+      const n = all.filter(m => this.ready(m)).length;
+      if (n >= all.length) break;
+      $('#bootmsg').textContent = `引擎點火，正在準備畫面 ${Math.round((n / all.length) * 100)}%`;
+      await new Promise(r => setTimeout(r, 30));
+    }
+    $('#bootmsg').textContent = '引擎點火，正在生成星球…';
+    mem(id);
+  },
   // 武器與特效的著色器先在背景編譯好，第一次開火、第一次切視角時才不會頓一下
   async warm(now) {
     if (!now && !renderer.extensions.has('KHR_parallel_shader_compile')) return; // 不支援背景編譯的裝置先編反而會卡住開始畫面
@@ -87,7 +157,7 @@ const gpu = {
       this.warm();
       this.lost = false;
       if (!document.hidden) sfx.hide(false);
-      $('#boot').classList.add('off');
+      if (!this.boot) $('#boot').classList.add('off');
     });
   },
 };

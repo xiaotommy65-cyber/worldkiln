@@ -244,7 +244,7 @@ const store = new (class {
   }
   // soft：不急著完成（停手自動存）；切到背景、關閉分頁時一定要當場存完
   save(soft) {
-    if (this.off) return;
+    if (this.off || gpu.boot) return;
     scars.drain();
     const p = univ.focus;
     if (p && ['play', 'dead', 'critical'].includes(game.mode)) {

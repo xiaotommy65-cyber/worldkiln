@@ -947,14 +947,29 @@ const univ = {
     hud.thumb(p);
     yield;
   },
-  step() {
+  // 烘焙用的著色器還在背景編譯時先等著，畫面才不會停住；同一顆等超過 4 秒就直接做。now：馬上要，不等。
+  // 用遊戲的幀時間算，不用時鐘：測試會連續呼叫 advance()，時鐘幾乎不動
+  hang: 0,
+  hp: null,
+  wait(p, ks, now) {
+    if (this.hp !== p) {
+      this.hp = p;
+      this.hang = 0;
+    }
+    if (!now && !gpu.baked(p.type, ks) && this.hang < 4) return true;
+    this.hp = null;
+    return false;
+  },
+  step(now) {
     if (!this.job) {
       if (this.want && baked !== this.want && !(this.focus && this.focus !== this.want)) {
+        if (this.wait(this.want, [0, 1, 2, 3], now)) return;
         this.job = this.load(this.want);
         this.job.big = true;
       } else if (this.low.length) {
-        const i = Math.max(0, this.low.indexOf(this.want)),
-          p = this.low.splice(i, 1)[0];
+        const i = Math.max(0, this.low.indexOf(this.want));
+        if (this.wait(this.low[i], [0, 1], now)) return;
+        const p = this.low.splice(i, 1)[0];
         if (p.star === this.star) this.job = this.small(p);
       }
     }
@@ -980,7 +995,7 @@ const univ = {
   finish(p) {
     this.want = p;
     let n = 0;
-    while (baked !== p && n++ < 400) this.step();
+    while (baked !== p && n++ < 400) this.step(true);
   },
   setFocus(p) {
     this.focus = p;
@@ -1153,6 +1168,7 @@ const univ = {
     orbit.enabled = false;
     input.down = false;
     this.want = p;
+    gpu.baked(p.type, [0, 1, 2, 3]); // 目的地的著色器趁飛行途中先編
     this.target = p;
     ship.kick(1);
     {
@@ -1313,6 +1329,7 @@ const univ = {
     if (!this.focus && n && n.d < 900 * n.p.R && R.mode === 'flight') this.want = n.p;
     if (!this.focus && n && n.d < 58 * n.p.R && baked === n.p && !(R.mode === 'warp' && R.w.p !== n.p))
       this.setFocus(n.p);
+    this.hang += rd;
     this.step();
     const f = this.focus;
     if (f) camera.position.copy(R.pos).sub(f.pos).divideScalar(f.R);

@@ -76,6 +76,7 @@
 - 傷痕與熱度的像素在 `scars.scar.d`、`scars.heat.d`（第 0 列是北極，著色器用 `fy()` 取樣）。改了像素要擴大髒矩形 `d0 d1 x0 x1` 再 `flush()`，或整張設 `t.needsUpdate`；直接改陣列，畫面不會變。
 - 寫坑洞有兩個入口：`scars.stamp` 當場寫完並回傳損傷；大爆炸用 `scars.blast(n,o,done)`，會分幾幀寫完再呼叫 `done`。離開星球或存檔前要先 `scars.drain()`。
 - 每秒畫幾張由 `pace`（`80-loop.js`）決定，`frame()` 可能跳過這次更新；計時一律用傳進來的 `rd`，不要假設每次更新都會畫。
+- 啟動：`gpu.first()` 把第一個畫面要用的著色器一起送去背景編譯，等到齊才繼續；這段時間 `gpu.boot` 為真，不收按鍵、不寫存檔。`bake.frag` 用 `bakeMat(型別, 層)` 每型每層各編一支，不要併回一支：Windows 的驅動會編兩三分鐘。只烤一次的著色器可以定義 `BAKE`（`lib-noise.glsl`），編譯快很多；每一幀都畫的不要用。
 - 顯示卡資源隨時可能被收走（`84-gpu.js`）：新增用 GPU 烤出來、之後不再重畫的貼圖時，要在 `univ.regen()` 補上重畫。
 - 畫布固定在螢幕解析度，自動降解析度只改 3D 的內部尺寸（`post.rt`）；要內部尺寸就讀 `viewU.uRes`，不要讀畫布。
 - 機體、敵機、座艙外的手臂共用 `lib-metal.glsl` 的光照；環境數值每幀由 `ship.light()` 填，自陰影由 `ship.shade()` 畫。大氣查表是 `air`，近地細節貼圖是 `detail`（著色器用 `tri()` 取樣，模糊層級自己算，不要改回 `textureGrad` 加非等向過濾，會慢六成）。

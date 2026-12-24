@@ -178,7 +178,7 @@ addEventListener('keyup', e => {
   if (k === 'w') input.wb = false;
 });
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (gpu.boot || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (ui.on) {
     if (k === 'b' && !e.repeat) ui.close();

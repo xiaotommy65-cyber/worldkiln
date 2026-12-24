@@ -2,6 +2,13 @@
 await store.open();
 FEATS.find(f => f.id === 'arms').goal = WEAPONS.length;
 resize();
+{
+  const m = store.meta?.at,
+    L = systemOf(m?.star || HOME);
+  await gpu.first(L, L[m ? m.i : 1] || L[0]);
+  gpu.boot = false;
+}
+detail.bake();
 hud.init();
 if (store.s.mech) ship.morph(true, true);
 cockpit.on = !!store.s.fpv;
@@ -12,6 +19,8 @@ cockpit.on = !!store.s.fpv;
   const p = univ.planets[m ? m.i : 1] || univ.planets[0];
   univ.finish(p);
   univ.setFocus(p);
+  // 不能在背景編譯的裝置，趁開始畫面還蓋著先把同一個恆星系的都畫好
+  if (!gpu.side) for (let i = 0; i < 200 && (univ.job || univ.low.length); i++) univ.step(true);
   if (!m) store.arrive(p);
   camera.position.copy(niceDir(p)).multiplyScalar(fitD);
   univ.aim(univ.planets[univ.planets.indexOf(p) ? 0 : 1]);

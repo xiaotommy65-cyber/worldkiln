@@ -24,25 +24,28 @@ const pass = (frag, uniforms, extra) =>
     ...extra,
   });
 
-const bakeMat = pass(BAKE_F, {
-  uType: { value: 0 },
-  uPass: { value: 0 },
+const bakeU = {
   uSeed: { value: new V3() },
   uTint: { value: new V3(1, 1, 1) },
   uVar: { value: 0 },
-});
+};
+// 每型星球的每一層各編一支：全部塞在同一支時，Windows 的驅動要編兩三分鐘，拆開只要一兩秒。
+// 第 2 層（雲）只有海洋星不同，其他型共用
+const bakeMats = {};
+function bakeMat(t, k) {
+  if (k === 2 && t !== 5) t = 0;
+  return (bakeMats[t + '.' + k] ||= pass(BAKE_F, bakeU, { defines: { BAKE: 1, uType: t, uPass: k } }));
+}
 // 分條帶烘焙：s/n 指定第幾條，讓一張大貼圖分攤到多個影格
 function bake(rt, p, k, s = 0, n = 1) {
-  const u = bakeMat.uniforms;
-  u.uType.value = p.type;
-  u.uPass.value = k;
+  const u = bakeU;
   u.uSeed.value.set(...p.seed);
   u.uTint.value.set(...p.tint);
   u.uVar.value = p.v;
   const h = rt.height / n;
   rt.scissorTest = n > 1;
   rt.scissor.set(0, s * h, rt.width, h);
-  blit(bakeMat, rt);
+  blit(bakeMat(p.type, k), rt);
   rt.scissorTest = false;
   renderer.setRenderTarget(null);
 }

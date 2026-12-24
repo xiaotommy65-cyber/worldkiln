@@ -1,7 +1,7 @@
-precision highp float;varying vec2 vUv;uniform int uType,uPass;uniform vec3 uSeed,uTint;uniform float uVar;
+precision highp float;varying vec2 vUv;uniform vec3 uSeed,uTint;uniform float uVar;
 ${NOISE}
 // 格線是正的雜訊，切出門檻後會有方方的邊；每一層多疊一份轉過角度的就看不出來。只給雲和城市用，地形不能動（會對不上舊的傷痕）
-float fbr(vec3 p,int o){const mat3 R=mat3(.36,.48,-.80,-.80,.60,0.,.48,.64,.60);float a=.5,s=0.,n=0.;for(int i=0;i<9;i++){if(i>=o)break;vec3 q=R*p+vec3(5.3,1.7,8.9);float v=vn(p);if(i<3)v=.5+(v+vn(q)-1.)*.707;s+=a*v;n+=a;a*=.5;p=q*2.03;}return s/n;}
+float fbr(vec3 p,int o){const mat3 R=mat3(.36,.48,-.80,-.80,.60,0.,.48,.64,.60);float a=.5,s=0.,n=0.;OCT vec3 q=R*p+vec3(5.3,1.7,8.9);float v=vn(p);if(i<3)v=.5+(v+vn(q)-1.)*.707;s+=a*v;n+=a;a*=.5;p=q*2.03;}return s/n;}
 vec3 dirOf(vec2 u){float t=3.14159265*(1.-u.y),p=u.x*6.2831853;return vec3(-cos(p)*sin(t),cos(t),sin(p)*sin(t));}
 float edge(vec3 p){vec3 i=floor(p),f=fract(p);float a=9.,b=9.;
  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z),r=g+h33(i+g)-f;float d=dot(r,r);if(d<a){b=a;a=d;}else if(d<b)b=d;}
