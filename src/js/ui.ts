@@ -1,5 +1,5 @@
 /* ───────────── 選單、武器庫、圖鑑、設定、教學、開始畫面 ───────────── */
-import { $, CALM, KNOBS, PI, PLANETS, Q, TUNE, clamp, gfxPref, lerp, rnd, sstep } from './core';
+import { $, CALM, KNOBS, PI, PLANETS, Q, TUNE, clamp, gfxPref, lerp, rnd, saveTune, sstep } from './core';
 import { game } from './state';
 import { camera, orbit } from './render';
 import { scars } from './planet';
@@ -9,14 +9,13 @@ import { WEAPONS } from './weapons';
 import { foes } from './foes';
 import { sfx } from './sound';
 import { input } from './input';
-import { patch } from './patches';
+import { late, lateFill, lateSrc, openTuner } from './late';
 import { kit } from './kit';
 import { fmt, hud } from './hud';
 import { bay } from './bay';
 import { map } from './map';
 import { pace } from './loop';
 import { pwa } from './touch';
-import { tuner } from './tuner';
 
 export const SMALL = matchMedia('(max-width:760px),(max-height:480px)'),
   LOW = matchMedia('(max-height:480px) and (orientation:landscape)'),
@@ -82,15 +81,26 @@ export const chime = {
   },
 };
 // 臂章轉成圖片並快取：瀏覽器只需描繪一次，捲動時不必重算上千條繡線
-const seals: Record<string, any> = {},
-  sealOf = (f: any, on: number) => {
-    const k = f.id + (on ? 1 : 0);
-    return (seals[k] ||= `<img class="patch" alt="" src="data:image/svg+xml,${encodeURIComponent(
+const seals: Record<string, string> = {},
+  // k 是成就的 id 加上 1（達成）或 0
+  sealArt = (k: string) => {
+    const { patch } = late.patches.now!;
+    return (seals[k] ||= `data:image/svg+xml,${encodeURIComponent(
       patch
-        .draw(f.id, !!on)
+        .draw(k.slice(0, -1), k.endsWith('1'))
         .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="208" height="208" ')
         .replace('>', '>' + patch.defs),
-    )}">`);
+    )}`);
+  },
+  sealOf = (f: { id: string }, on: number) => {
+    const k = f.id + (on ? 1 : 0),
+      m = late.patches;
+    if (!m.now)
+      m.load().then(
+        () => lateFill('seal', sealArt),
+        () => {},
+      );
+    return `<img class="patch" alt="" ${lateSrc('seal', k, m.now && sealArt(k))}>`;
   },
   big = (v: string, u: string) => `${v}<em>${u}</em>`;
 interface UiShape {
@@ -239,13 +249,18 @@ export const ui: UiShape = {
       v.addEventListener('input', (e: any) => {
         TUNE[e.target.id.slice(2)] = +e.target.value;
         this.pct(e.target);
-        tuner.save();
+        saveTune();
       });
     $('#bDrag').onclick = () => {
       store.s.inv = store.s.inv ? 0 : 1;
       store.mark = '';
       this.drag();
     };
+    $('#bTune').onclick = () => openTuner();
+    $('#bTune').setAttribute(
+      'aria-pressed',
+      KNOBS.some(k => TUNE[k[1]] !== k[3]),
+    );
     this.drag();
     for (const m of [SMALL, FAN]) m.addEventListener('change', () => hud.bar());
     addEventListener('resize', () => {
@@ -479,7 +494,7 @@ export const ui: UiShape = {
           `<h3>${k}</h3>${(l as any)
             .map(([w, i]: any) => {
               const s = hud.slots.indexOf(i);
-              return `<button class="card" data-w="${i}" aria-pressed="${game.weapon === i}"><img alt="" src="${bay.thumb(w.id)}"><span><b>${w.name}${s >= 0 ? `<kbd>${hud.key(s)}</kbd>` : ''}</b><small>${w.desc}</small></span></button>`;
+              return `<button class="card" data-w="${i}" aria-pressed="${game.weapon === i}"><img alt="" ${bay.src(w.id)}><span><b>${w.name}${s >= 0 ? `<kbd>${hud.key(s)}</kbd>` : ''}</b><small>${w.desc}</small></span></button>`;
             })
             .join('')}`,
       )
@@ -598,7 +613,7 @@ export const ui: UiShape = {
       w = WEAPONS.filter(w => r.w[w.id]).sort((a, b) => r.w[b.id] - r.w[a.id]),
       f = (this.fresh || []).filter((f: any) => store.s.feats[f.id] >= (r.at || 0));
     $('#sum').innerHTML =
-      `<dl><div><dt>用時</dt><dd>${clockText(r.t).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> ')}</dd></div><div><dt>累計毀滅</dt><dd>${store.s.dead} <em>顆</em></dd></div></dl><div class="kills stamp" aria-hidden="true">${'<i></i>'.repeat(Math.min(store.s.dead, 20))}</div><div class="used">${w.map(w => `<span title="${w.name}"><img alt="${w.name}" src="${bay.thumb(w.id)}">${r.w[w.id]}</span>`).join('')}${r.w.blade ? `<span><b>光刃</b>${r.w.blade}</span>` : ''}</div><div id="newf">${f.map((f: any) => `<div>${sealOf(f, 1)}${f.name}</div>`).join('')}</div>`;
+      `<dl><div><dt>用時</dt><dd>${clockText(r.t).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> ')}</dd></div><div><dt>累計毀滅</dt><dd>${store.s.dead} <em>顆</em></dd></div></dl><div class="kills stamp" aria-hidden="true">${'<i></i>'.repeat(Math.min(store.s.dead, 20))}</div><div class="used">${w.map(w => `<span title="${w.name}"><img alt="${w.name}" ${bay.src(w.id)}>${r.w[w.id]}</span>`).join('')}${r.w.blade ? `<span><b>光刃</b>${r.w.blade}</span>` : ''}</div><div id="newf">${f.map((f: any) => `<div>${sealOf(f, 1)}${f.name}</div>`).join('')}</div>`;
   },
   enter() {
     this.title = true;

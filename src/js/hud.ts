@@ -153,7 +153,7 @@ export const hud: HudShape = {
         .map((i: number, k: any) => {
           const w = WEAPONS[i],
             n = this.key(k);
-          return `<button class="arm" data-w="${i}" aria-label="${w.name}${n ? `（${n}）` : ''}" aria-pressed="${i === game.weapon}"><img alt="" src="${bay.thumb(w.id)}"><kbd>${n}</kbd><em>${w.name}</em><small>${w.desc}</small></button>`;
+          return `<button class="arm" data-w="${i}" aria-label="${w.name}${n ? `（${n}）` : ''}" aria-pressed="${i === game.weapon}"><img alt="" ${bay.src(w.id)}><kbd>${n}</kbd><em>${w.name}</em><small>${w.desc}</small></button>`;
         })
         .join('') +
       `<button id="bArms" aria-label="武器庫（B）"><svg viewBox="0 0 24 24"><path d="M3 20.500h18M4.500 16h15M7 20V8.500L8.500 4 10 8.500V20M14 20V8.500L15.500 4 17 8.500V20"/></svg><kbd>B</kbd></button>`;

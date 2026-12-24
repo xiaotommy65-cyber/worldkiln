@@ -27,7 +27,7 @@ import { map } from './map';
 import { shutter } from './shutter';
 import { stick } from './touch';
 import { gpu } from './gpu';
-import { bench } from './tuner';
+import { benching, late } from './late';
 
 const canvasAt: any = {};
 export let scale = GFX.scale,
@@ -122,7 +122,7 @@ export const pace = {
     this.was = hz;
   },
   skip(now: number) {
-    this.rest = !map.on && !bench.on && (ui.on || (!game.time && now - this.act > 1200));
+    this.rest = !map.on && !benching() && (ui.on || (!game.time && now - this.act > 1200));
     const n = this.div(this.rest);
     if (n > 1 && now - this.last < ((n - 0.5) * 1000) / this.hz) return true;
     this.last = now;
@@ -350,5 +350,5 @@ function frame(now: number) {
   ship.shade();
   post.render(scene, shakeCam, rd);
   pace.rest ? perf.relax() : perf.tick(raw, performance.now() - c0);
-  bench.tick(raw * 1000, performance.now() - c0);
+  late.tuner.now?.bench.tick(raw * 1000, performance.now() - c0);
 }

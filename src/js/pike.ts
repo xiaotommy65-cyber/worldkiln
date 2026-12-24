@@ -1,5 +1,5 @@
 /* ───────────── 蓄力長槍的本體 ─────────────
-   獨立的一支槍，不用機體零件拼。造型只有一份，寫在 73-armory.ts 的 armorySpec.lance，展示頁與遊戲共用：
+   獨立的一支槍，不用機體零件拼。造型只有一份，寫在 lance-model.ts，展示頁與遊戲共用：
    這裡把它轉成機體的材質與邊線資料，用機體同一支著色器畫，手上、第一人稱、飛出去的都是這一支。
    槍頭分成幾塊會動的零件，角度由 pikePose() 決定：o 是展開程度 0–3，整數就是第幾段。 */
 import * as THREE from './three';
@@ -13,7 +13,7 @@ import { ship } from './ship';
 import { cockpit } from './cockpit';
 import { rack } from './rack';
 import { lance } from './lance';
-import { armorySpec } from './armory';
+import { lanceSpec } from './lance-model';
 
 // 零件 n 在展開程度 o 時的矩陣（武器庫座標，槍尖朝 +X）
 export const pikePose = (() => {
@@ -68,7 +68,7 @@ export const pike = {
       out = { N: [] as any[], G: [] as any[], E: [] as any[] },
       v = new V3();
     for (const n in T) mt[id(n)] = (T as any)[n];
-    armorySpec.lance.build(k);
+    lanceSpec.build(k);
     ['S', ...PIKE.parts.map(p => p[0])].forEach((n, b) => {
       const L = k.layers[n as any],
         s = L.K; // 同一個零件裡的亂數種子相同，拿來分塊

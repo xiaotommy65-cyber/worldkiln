@@ -39,6 +39,13 @@ export const KNOBS: [string, string, string, number, number, number][] = [
   ['聲音', 'music', '配樂音量', 1, 0, 2],
 ];
 export const TUNE: Record<string, number> = Object.fromEntries(KNOBS.map(k => [k[1], k[3]]));
+// 跟預設不同的調整值
+export const tuneDiff = () => Object.fromEntries(KNOBS.filter(k => TUNE[k[1]] !== k[3]).map(k => [k[1], TUNE[k[1]]]));
+export const saveTune = () => {
+  try {
+    localStorage.setItem('worldkiln.tune', JSON.stringify(tuneDiff()));
+  } catch {}
+};
 try {
   const s = JSON.parse(localStorage.getItem('worldkiln.tune') || '{}');
   for (const k of KNOBS)

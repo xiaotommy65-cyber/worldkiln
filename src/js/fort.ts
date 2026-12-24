@@ -10,10 +10,12 @@ import { K, fx, parts, rocks } from './fx';
 import { store } from './store';
 import { systemOf, univ } from './universe';
 import { foes, tier } from './foes';
-import { FLAG, flagship } from './flagship';
+import { late } from './late';
 import { sfx } from './sound';
 import { buzz } from './input';
 import { hud } from './hud';
+
+const { FLAG } = Sim;
 
 export const fort = new (class extends Sim.Garrison {
   far: any[] = []; // 遠處交叉飛行的聯邦機，只是背景：不會打你，也打不到
@@ -75,7 +77,10 @@ export const fort = new (class extends Sim.Garrison {
   }
 
   /* ── 旗艦 ── */
-  build() {
+  async load() {
+    this.build((await late.flagship.load()).flagship);
+  }
+  build(flagship: any) {
     if (this.mesh) return;
     const mat = foes.jet.material,
       g = foes.shape(flagship);
@@ -114,7 +119,7 @@ export const fort = new (class extends Sim.Garrison {
     scene.add(this.mesh, this.ray);
   }
   rise(dead: any) {
-    this.build();
+    this.load().catch(() => {}); // 平常早就載好了；還沒好的話，造型晚一點出現，戰鬥照常
     const u = this.u;
     u.uPh.value.fill(0);
     u.uPd.value.fill(0);
@@ -234,7 +239,7 @@ export const fort = new (class extends Sim.Garrison {
     // 等撤退的都飛走了才換回一般守軍的紅漆，不然會在眼前變色
     if (!this.p && !foes.busy) foes.livery(0);
     const s = this.s;
-    if (!s) return;
+    if (!s || !this.mesh) return;
     const F = foes,
       M = this.mesh,
       u = this.u,

@@ -2,11 +2,11 @@
    武器庫打開時，把立體模型放在舷窗正中央，鏡頭上仰，讓星球的弧線落在下緣。 */
 import * as THREE from './three';
 import { CALM, PI, V3, sstep } from './core';
-import { renderer, scene } from './render';
+import { camera, post, renderer, scene } from './render';
 import { univ } from './universe';
 import { ship } from './ship';
 import { WEAPONS } from './weapons';
-import { armory } from './armory';
+import { late, lateFill, lateSrc } from './late';
 import { ui } from './ui';
 import { clock } from './loop';
 
@@ -16,15 +16,30 @@ export const bay = {
   k: 0,
   a: 0,
   spin: 0,
-  // 武器縮圖：第一次用到時才算，之後共用
-  img: new Map(),
+  // 武器縮圖：第一次用到時才算，之後共用。模型還沒載好時先留白，load() 會補上
+  img: new Map<string, string>(),
+  src(id: string) {
+    if (!late.armory.now) this.load().catch(() => {});
+    return lateSrc('arm', id, late.armory.now && this.thumb(id));
+  },
   thumb(id: string) {
     let s = this.img.get(id);
-    if (!s) this.img.set(id, (s = armory.thumb(id, 128, renderer).toDataURL()));
+    if (!s) this.img.set(id, (s = late.armory.now!.armory.thumb(id, 128, renderer).toDataURL() as string));
     return s;
   },
+  async load() {
+    const { armory } = await late.armory.load();
+    // 著色器先在背景編好，模型一次建一件，開始畫面才不會頓住
+    const rt = renderer.getRenderTarget();
+    renderer.setRenderTarget(post.rt);
+    const job = renderer.compileAsync(armory.get(WEAPONS[0].id), camera);
+    renderer.setRenderTarget(rt);
+    await job;
+    await lateFill('arm', id => this.thumb(id));
+  },
   pick(id: string) {
-    if (id === this.id) return;
+    const armory = late.armory.now?.armory;
+    if (id === this.id || !armory) return;
     this.id = id;
     if (this.o) scene.remove(this.o);
     this.o = armory.get(id);
@@ -63,6 +78,6 @@ export const bay = {
       .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, this.a + this.spin * 2.2 - 0.5, 0.12, 'XYZ')));
     this.o.scale.setScalar(s);
     this.o.updateMatrixWorld(true);
-    armory.tick(clock);
+    late.armory.now!.armory.tick(clock);
   },
 };

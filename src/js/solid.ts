@@ -243,6 +243,13 @@ class armoryBuf {
     I[this.m++] = c;
   }
 }
+// 圓環截面
+export function armoryTorus(x: number, R: number, r: number, n: number) {
+  return Array.from({ length: n }, (_, i) => {
+    const a = (-i / n) * armoryTau;
+    return [x + Math.cos(a) * r, R + Math.sin(a) * r];
+  });
+}
 export const armoryPool: Record<string, any> = {};
 export const armoryTmp: { a: Float32Array[] | null } = { a: null }; // 各件共用的暫存緩衝，省下配置與回收
 /* 建模器：所有零件直接寫進「圖層」的陣列。圖層 S＝靜態不透明，E 開頭＝能量（透明），其餘＝會動的不透明零件 */

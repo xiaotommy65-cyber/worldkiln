@@ -1,6 +1,6 @@
 /* ───────────── 調整面板與效能測試 ───────────── */
 import * as THREE from './three';
-import { $, GFX, KNOBS, TAU, TUNE, V3, lerp } from './core';
+import { $, GFX, KNOBS, TAU, TUNE, V3, lerp, saveTune, tuneDiff } from './core';
 import { game } from './state';
 import { camera, canvas, post, renderer } from './render';
 import { toLocal } from './fx';
@@ -35,9 +35,8 @@ export const tuner = {
       if (k === 'escape' || k === 'p') this.open(false);
       e.stopPropagation();
     });
-    $('#bTune').onclick = () => this.open();
     $('#tx').onclick = () => this.open(false);
-    $('#tcopy').onclick = () => this.copy('星窯設定 ' + JSON.stringify(this.diff()), '設定');
+    $('#tcopy').onclick = () => this.copy('星窯設定 ' + JSON.stringify(tuneDiff()), '設定');
     $('#treset').onclick = () => {
       for (const k of KNOBS) TUNE[k[1]] = k[3];
       this.save();
@@ -50,13 +49,8 @@ export const tuner = {
     $('#tune').hidden = !on;
     if (!on) canvas.focus?.();
   },
-  diff() {
-    return Object.fromEntries(KNOBS.filter(k => TUNE[k[1]] !== k[3]).map(k => [k[1], TUNE[k[1]]]));
-  },
   save() {
-    try {
-      localStorage.setItem('worldkiln.tune', JSON.stringify(this.diff()));
-    } catch {}
+    saveTune();
     this.show();
   },
   show() {
@@ -66,7 +60,7 @@ export const tuner = {
       l.querySelector('output').textContent = (TUNE[k[1]] as any).toFixed(2) + '×';
       l.querySelector('input').value = TUNE[k[1]];
     }
-    $('#bTune').setAttribute('aria-pressed', Object.keys(this.diff()).length > 0);
+    $('#bTune').setAttribute('aria-pressed', Object.keys(tuneDiff()).length > 0);
   },
   say(s: string) {
     $('#tmsg').textContent = s;
@@ -273,7 +267,7 @@ export const bench = {
       `換星系時新增的著色器：${t.length ? t[t.length - 1][5] - t[0][5] : 0} 支${gpu.full ? '' : '（背景編譯還沒做完或不支援）'}`,
       `模型 ${m.geo} → ${e.geo}，貼圖 ${m.tex} → ${e.tex}`,
     );
-    const d = tuner.diff();
+    const d = tuneDiff();
     if (Object.keys(d).length) out.push('調整值：' + JSON.stringify(d));
     this.report = out.join('\n');
     $('#tune').hidden = false;

@@ -27,7 +27,7 @@ import { aimAt, buzz, input, mid } from './input';
 import { hud } from './hud';
 import { TALL, guide, ui } from './ui';
 import { map } from './map';
-import { bench } from './tuner';
+import { benching } from './late';
 import FOE_FRAG from '../shaders/foe.frag';
 
 const KINDS: Record<string, any> = Sim.KINDS;
@@ -918,7 +918,7 @@ export const foes = new (class extends Sim.Squad {
       univ.focus &&
       game.mode === 'play' &&
       (rig.mode === 'orbit' || rig.mode === 'flight' || rig.mode === 'dock') &&
-      !bench.on &&
+      !benching() &&
       guide.i < 0 &&
       !ui.title
     );

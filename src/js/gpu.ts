@@ -10,13 +10,14 @@ import { EXO, far, rig, skyBake, univ } from './universe';
 import { ship } from './ship';
 import { cockpit } from './cockpit';
 import { pike } from './pike';
-import { WEAPONS, asteroids, bombs, gates, holes, hoops, rods, shells } from './weapons';
+import { asteroids, bombs, gates, holes, hoops, rods, shells } from './weapons';
 import { piles, ropes } from './arms';
 import { fort } from './fort';
 import { lances } from './lance';
 import { sfx } from './sound';
 import { input } from './input';
-import { armory } from './armory';
+import { late } from './late';
+import { bay } from './bay';
 
 export const gpu = {
   lost: false,
@@ -55,7 +56,6 @@ export const gpu = {
     for (const k of [0, 1, 2, 3]) L.push(q(bakeMat(typeOf(p).surface, k)));
     L.push(far.mesh as any);
     scene.traverseVisible(o => (o as any).material && L.push(o as any));
-    armory.get(WEAPONS[0].id).traverse((o: any) => o.material && L.push(o));
     // 這一版在這台開過的話，瀏覽器多半記得編好的結果，照原本的方式一支一支拿最快；而且背景編的有時不會被記住，這樣也會補上。
     // 拿第一支就要很久，代表記錄被清掉了，改回同時編
     const id = L.reduce((h, o) => {
@@ -91,12 +91,16 @@ export const gpu = {
     $('#bootmsg').textContent = '引擎點火，正在生成星球…';
     mem(id);
   },
+  // 第一個畫面用不到、另外下載的部分。沒網路就先不管，真的用到時會再試
+  async extra() {
+    await Promise.allSettled([bay.load(), fort.load(), late.patches.load(), late.tuner.load()]);
+  },
   // 武器與特效的著色器先在背景編譯好，第一次開火、第一次切視角時才不會頓一下
   async warm(now?: any) {
     if (!now && !renderer.extensions.has('KHR_parallel_shader_compile')) return; // 不支援背景編譯的裝置先編反而會卡住開始畫面
     for (const p of [asteroids, gates, bombs, shells, holes, rods, hoops, piles, ropes, lances])
       if (!p.idle.length) p.put(p.get());
-    fort.build();
+    await this.extra();
     pike.build();
     const g = new THREE.Group(),
       q = quad.geometry;

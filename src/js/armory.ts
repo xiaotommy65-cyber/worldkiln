@@ -5,8 +5,7 @@
    作法：每件武器的靜態零件合併成一個網格，材質編號寫在頂點裡（建模器在 47-solid.ts）；另烘一張小型 3D 佔據格，
    片段著色器用它算環境遮蔽、主燈投影與反射遮擋，所以不需要燈光物件或陰影貼圖。 */
 import * as THREE from './three';
-import { clamp, lerp, sstep } from './core';
-import { PIKE } from './pike-spec';
+import { lerp } from './core';
 import {
   armoryKit,
   armoryNg,
@@ -18,8 +17,9 @@ import {
   armoryRnd,
   armoryTau,
   armoryTmp,
+  armoryTorus,
 } from './solid';
-import { pikePose } from './pike';
+import { lanceSpec } from './lance-model';
 
 const armoryBox = (o: any, lo: any, hi: any) => {
   const P = o.P,
@@ -246,15 +246,6 @@ void main(){vec3 N=normalize(vN),V=normalize(-vP);float f=clamp(abs(dot(N,V)),0.
 /* ── 十二件武器 ──
    light：發光體位置與顏色（照亮周圍零件）；view：縮圖角度 [偏航,俯仰,側傾]；move：會動的圖層；
    size：細長武器略放大，在圓窗裡份量才相當（預設 1）；turn：靜止偏航（切割環要轉開，不然只看得到側面） */
-// 長槍在展示頁的展開程度：0.9 秒卡一段，全開停一會再收
-const pikeShow = (t: number) => {
-  const x = (t + 1.2) % 6.2,
-    s = (a: number) => {
-      const q = clamp((x - a) / 0.22, 0, 1);
-      return 1 - Math.pow(1 - q, 3) * Math.cos(q * 7);
-    };
-  return x > 5.4 ? 3 * (1 - sstep(5.4, 5.8, x)) : s(0.9) + s(1.8) + s(2.7);
-};
 export const armorySpec = {
   /* 軌道雷射：厚重後膛 → 熱變色散熱片 → 外露鏡組 → 聚焦頭，被一對音叉長顎夾住（呼應艦艏） */
   laser: {
@@ -3707,270 +3698,13 @@ export const armorySpec = {
       });
     },
   },
-  // 蓄力長槍：會展開的大槍頭、兩片倒鉤、光環護手、滾花握把，尾端是配重錐。遊戲裡拿的也是這一支（52-pike.ts）
-  lance: {
-    light: [
-      [0.62, 0, 0],
-      [0.95, 0.3, 0.04],
-      [-0.5, 0.1, 0.1],
-      [0.05, 0.14, 0.2],
-    ],
-    view: [-0.42, 0.3, 0.8],
-    size: 1.2,
-    glow: (t: any) => 0.7 + 0.16 * pikeShow(t),
-    // 展示時自己一段一段張開，停一下再收起來
-    move: Object.fromEntries(
-      PIKE.parts.map(([n]) => [
-        n,
-        (m: any, t: any) => {
-          m.matrixAutoUpdate = false;
-          pikePose(n, pikeShow(t), m.matrix);
-          m.matrixWorldNeedsUpdate = true;
-        },
-      ]),
-    ),
-    build(k: any) {
-      const RR = armoryRR;
-      // 槍頭：中間一根發熱的芯，外面兩片主刃、兩片側刃合成一個大槍頭，蓄力時一段一段張開（角度在 52-pike.ts 的 pikePose）
-      k.on('core', () => {
-        k.mat('FIRE').loft(
-          armoryNg(4, 0),
-          [
-            [0.24, 0.02],
-            [0.27, 0.044],
-            [0.86, 0.036],
-            [0.94, 0.02],
-          ],
-          { b: 0.003 },
-        );
-        k.mat('TUNG').loft(
-          armoryNg(4, 0),
-          [
-            [0.86, 0.03],
-            [0.9, 0.046],
-            [0.98, 0.046],
-            [PIKE.tip, 0],
-          ],
-          { b: 0.003, sm: 0.9 },
-        );
-      });
-      for (const [n, r] of [
-        ['p0', 0],
-        ['p1', armoryPi],
-      ])
-        k.on(n, () =>
-          k.at([0, 0, 0], [r, 0, 0], () => {
-            // 主刃：鋼刃包在裝甲外，內側一條發熱的縫
-            k.mat('STEEL').prism(
-              [
-                [0.5, 0.05],
-                [0.5, 0.17],
-                [0.62, 0.222],
-                [1.02, 0.1],
-                [1.24, 0.014],
-                [1.0, 0.03],
-                [0.66, 0.05],
-              ],
-              0.026,
-              { b: 0.01 },
-            );
-            k.mat('HULL', 5).prism(
-              [
-                [0.45, 0.04],
-                [0.46, 0.125],
-                [0.6, 0.178],
-                [0.94, 0.09],
-                [0.98, 0.046],
-                [0.66, 0.05],
-              ],
-              0.07,
-              { b: 0.014 },
-            );
-            k.mat('ORANGE').prism(
-              [
-                [0.56, 0.1],
-                [0.6, 0.15],
-                [0.7, 0.126],
-                [0.67, 0.082],
-              ],
-              0.076,
-              { b: 0.004 },
-            );
-            k.mat('FIRE').prism(
-              [
-                [0.56, 0.04],
-                [0.56, 0.058],
-                [1.0, 0.044],
-                [1.0, 0.03],
-              ],
-              0.03,
-              { b: 0.002 },
-            );
-            for (const z of [-1, 1])
-              k.mat('GUN').at([0.5, 0.07, z * 0.03], [0, (z * -armoryPi) / 2, 0], () => k.bolt(0.016));
-          }),
-        );
-      for (const [n, r] of [
-        ['q0', armoryPi / 2],
-        ['q1', -armoryPi / 2],
-      ])
-        k.on(n, () =>
-          k.at([0, 0, 0], [r, 0, 0], () => {
-            k.mat('GRAPH').prism(
-              [
-                [0.45, 0.036],
-                [0.47, 0.088],
-                [0.6, 0.104],
-                [0.86, 0.05],
-                [0.92, 0.022],
-                [0.64, 0.04],
-              ],
-              0.062,
-              { b: 0.012 },
-            );
-            k.mat('FIRE').prism(
-              [
-                [0.56, 0.032],
-                [0.56, 0.048],
-                [0.84, 0.036],
-                [0.84, 0.024],
-              ],
-              0.026,
-              { b: 0.002 },
-            );
-          }),
-        );
-      // 倒鉤：平時貼著槍身，第二段翻開
-      for (const [n, r] of [
-        ['h0', 0],
-        ['h1', armoryPi],
-      ])
-        k.on(n, () =>
-          k.at([0, 0, 0], [r, 0, 0], () => {
-            k.mat('HULL', 5).prism(
-              [
-                [0.45, 0.055],
-                [0.42, 0.11],
-                [0.18, 0.26],
-                [0.26, 0.135],
-                [0.31, 0.055],
-              ],
-              0.036,
-              { b: 0.008 },
-            );
-            k.mat('ORANGE').prism(
-              [
-                [0.35, 0.108],
-                [0.23, 0.195],
-                [0.28, 0.118],
-              ],
-              0.042,
-              { b: 0.003 },
-            );
-          }),
-        );
-      k.mat('GUN').rev(
-        [
-          [0.29, 0.05],
-          [0.29, 0.075],
-          [0.33, 0.084],
-          [0.41, 0.084],
-          [0.45, 0.066],
-          [0.45, 0.04],
-        ],
-        { b: 0.006, s: 28 },
-      );
-      k.bolts(6, 0.07, 0.442, 0.008);
-      // 槍桿：兩支艏叉前後相接
-      k.mat('HULL', 5).loft(
-        RR(0.9, 1.15, 0.3),
-        [
-          [-0.12, 0.04],
-          [-0.1, 0.05],
-          [0.24, 0.056],
-          [0.29, 0.046],
-        ],
-        { b: 0.006 },
-      );
-      k.mat('GRAPH').loft(
-        RR(0.9, 1.15, 0.3),
-        [
-          [-0.82, 0.03],
-          [-0.78, 0.048],
-          [-0.46, 0.052],
-          [-0.42, 0.042],
-        ],
-        { b: 0.006 },
-      );
-      k.mat('ORANGE');
-      for (const x of [-0.72, -0.68, 0.18])
-        k.loft(
-          RR(0.9, 1.15, 0.3),
-          [
-            [x - 0.011, 0.05],
-            [x - 0.011, 0.057],
-            [x + 0.011, 0.057],
-            [x + 0.011, 0.05],
-          ],
-          { b: 0.002 },
-        );
-      // 護手：環形窯爐，外圈的齒和艦上那一個相同
-      k.mat('HULL', 5).rev(armoryTorus(-0.14, 0.17, 0.027, 14), { closed: 1, b: 0, s: 52, sm: -1 });
-      k.mat('GRAPH').ring(16, 0.196, -0.14, (i: number) => i % 4 && k.box(0.05, 0.024, 0.034, 0.005));
-      k.mat('FIRE').rev(armoryTorus(-0.14, 0.14, 0.008, 8), { closed: 1, b: 0, s: 44, sm: -1 });
-      k.mat('STEEL').ring(4, 0.095, -0.14, () => k.box(0.03, 0.1, 0.02, 0.005), armoryPi / 4);
-      // 握把與尾錐
-      k.mat('KNURL').rev(
-        [
-          [-0.42, 0.036],
-          [-0.42, 0.041],
-          [-0.17, 0.041],
-          [-0.17, 0.036],
-        ],
-        { b: 0.004, s: 24 },
-      );
-      k.mat('BRASS').rev(
-        [
-          [-0.45, 0.04],
-          [-0.45, 0.056],
-          [-0.42, 0.056],
-          [-0.42, 0.04],
-        ],
-        { b: 0.004, s: 24 },
-      );
-      k.mat('TUNG').rev(
-        [
-          [-1.02, 0],
-          [-0.86, 0.044],
-          [-0.81, 0.044],
-          [-0.8, 0.03],
-        ],
-        { b: 0.004, s: 24 },
-      );
-      k.mat('COPPER').tube(
-        [
-          [-0.4, 0.05, 0.03],
-          [-0.52, 0.075, 0.03],
-          [-0.66, 0.07, 0.02],
-          [-0.78, 0.05, 0.0],
-        ],
-        0.009,
-        { n: 20, s: 7 },
-      );
-    },
-  },
+  lance: lanceSpec,
 };
 // 常用輪廓：球、圓環截面、尾焰
 function armoryBall(r: number, n = 14) {
   return Array.from({ length: n + 1 }, (_, i) => {
     const a = armoryPi * (1 - i / n);
     return [Math.cos(a) * r, i === 0 || i === n ? 0 : Math.sin(a) * r];
-  });
-}
-function armoryTorus(x: number, R: number, r: number, n: number) {
-  return Array.from({ length: n }, (_, i) => {
-    const a = (-i / n) * armoryTau;
-    return [x + Math.cos(a) * r, R + Math.sin(a) * r];
   });
 }
 function armoryFlame(k: any, x: number, r: number, l: number, m = 'CYAN') {

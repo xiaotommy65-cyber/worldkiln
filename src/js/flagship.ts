@@ -5,11 +5,11 @@
    造型的數字用「艦首朝 +Z」的設計座標寫，比較好讀；put 與 T 放進網格時整艘繞 Y 軸轉 180°（x、z 同時變號，三角形繞向不變）。
    材質：0 塗裝甲板 1 裸金屬／機械 2 引擎火 3 燈與砲口 4 識別帶（全艦只有幾條）
    部位：0 前半艦體 1 後半艦體 2 砲塔甲 3 砲塔乙 4 護盾產生器 5 引擎組 6 主砲核心 */
-import * as THREE from './three';
 import * as Sim from '../sim/index';
+import * as THREE from './three';
 import { PI } from './core';
 
-export const FLAG = Sim.FLAG;
+const { FLAG } = Sim;
 
 export const flagship = (add: any, L: any, on: any) => {
   const H = PI / 2,

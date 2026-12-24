@@ -52,7 +52,6 @@ import { SoundManager, sfx } from './sound';
 import { music } from './music';
 import { ruin } from './ruin';
 import { input, pick } from './input';
-import { armory } from './armory';
 import { hud } from './hud';
 import { chime, guide, sessionTake, ui } from './ui';
 import { bay } from './bay';
@@ -61,7 +60,7 @@ import { shutter } from './shutter';
 import { advance, begin, fitD, pace, perf, resize, scale } from './loop';
 import { hand, pwa, stick, wheel } from './touch';
 import { gpu } from './gpu';
-import { bench } from './tuner';
+import { late } from './late';
 
 ship.init();
 cockpit.init();
@@ -160,7 +159,9 @@ window.WORLDKILN = {
   laser,
   skyJob,
   TUNE,
-  bench,
+  get bench() {
+    return late.tuner.now?.bench;
+  },
   WEAPONS,
   surf,
   store,
@@ -183,7 +184,7 @@ window.WORLDKILN = {
   pwa,
   input,
   bay,
-  armory,
+  late,
   THREE: {
     WebGLRenderTarget: THREE.WebGLRenderTarget,
     ShaderMaterial: THREE.ShaderMaterial,

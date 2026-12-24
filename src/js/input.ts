@@ -23,7 +23,7 @@ import { ui } from './ui';
 import { map } from './map';
 import { hand } from './touch';
 import { gpu } from './gpu';
-import { tuner } from './tuner';
+import { openTuner } from './late';
 
 interface InputShape {
   x: number;
@@ -289,7 +289,7 @@ addEventListener('keydown', e => {
   else if (k === ' ') {
     e.preventDefault();
     hud.time(game.time ? 0 : hud.lastT || 1);
-  } else if (k === 'p') tuner.open();
+  } else if (k === 'p') openTuner();
   else if (k === 'v') ship.morph();
   else if (k === 'c') cockpit.toggle();
   else if (k === 'x') blade.go();
