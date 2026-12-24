@@ -136,7 +136,10 @@ export const ui: UiShape = {
   // 大螢幕把整套介面等比放大（--z），版面仍以約 1280×720 的邏輯尺寸計算
   fit() {
     this.z = clamp(Math.min(innerHeight / 760, innerWidth / 1330), 1, 2.5);
-    document.documentElement.style.setProperty('--z', this.z);
+    const root = document.documentElement;
+    root.style.setProperty('--z', this.z);
+    // 畫面和螢幕一樣高，狀態列就只能蓋在遊戲上；iPhone 回報的安全區是準的，不用補
+    root.classList.toggle('flush', /Android/.test(navigator.userAgent) && innerHeight >= screen.height - 1);
   },
   safe() {
     const s = getComputedStyle($('#safe')),
