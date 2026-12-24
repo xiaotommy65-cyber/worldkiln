@@ -1315,9 +1315,7 @@ const foes = new (class {
     buzz([26, 20, 14]);
     if (ship.shield <= 0) {
       ship.stun = 3;
-      this.bub = 1.6;
-      input.down = false;
-      input.aim = false;
+      this.bub = 1.6; // 不要清掉 input.down：失控時武器自己會停，恢復後還按著就接著打
       fx.punch(0.8, 0.12, 0.2, [1, 0.5, 0.3]);
       sfx.play('shield', { gain: 1, rate: 0.5, prio: true });
       sfx.play('missile', { gain: 0.5, rate: 0.8 });
