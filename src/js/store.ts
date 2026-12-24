@@ -16,7 +16,7 @@ export { packScar, unpackScar }; // 純邏輯在 src/sim，不碰畫面
 const STAT0 = {
   time: 0,
   react: 0, // 看過最早八型星球的反應（位元，舊存檔用）
-  ev: {}, // 看過哪些事件：事件 id → 1
+  ev: {} as Record<string, any>, // 看過哪些事件：事件 id → 1
   shots: 0,
   kills: 0,
   dead: 0,
@@ -30,12 +30,12 @@ const STAT0 = {
   best: 0,
   mech: 0,
   blade: 0,
-  w: {},
-  broke: {},
-  seen: {},
-  stars: {},
-  feats: {},
-  th: {},
+  w: {} as Record<string, any>,
+  broke: {} as Record<string, any>,
+  seen: {} as Record<string, any>,
+  stars: {} as Record<string, any>,
+  feats: {} as Record<string, any>,
+  th: {} as Record<string, any>,
   guide: 0,
   guideMoon: 0, // 看過「打碎衛星」的提示
   fpv: 0,
@@ -45,17 +45,17 @@ const STAT0 = {
   chain: 0,
   belt: 0,
   moons: 0,
-  fort: {}, // 攻破的駐軍星球：星球編號 → 1
+  fort: {} as Record<string, any>, // 攻破的駐軍星球：星球編號 → 1
   forts: 0,
   clean: 0,
-  slots: null,
+  slots: null as any,
 };
 // 前面補上 const packScar=，因為成品壓縮後函式會改名。壓縮放到背景執行緒做，畫面不會頓。瀏覽器不支援、或出錯時，pack 會回傳 false，由呼叫的人當場壓縮
 const packer = {
-  w: null,
+  w: null as any,
   n: 0,
   q: new Map(),
-  pack(im, done) {
+  pack(im: any, done: any) {
     if (this.w === null)
       try {
         const u = URL.createObjectURL(
@@ -69,7 +69,7 @@ const packer = {
           ),
         );
         this.w = new Worker(u);
-        this.w.onmessage = e => {
+        this.w.onmessage = (e: any) => {
           const f = this.q.get(e.data.id);
           this.q.delete(e.data.id);
           f?.(e.data.z);
@@ -121,11 +121,11 @@ export const store = new (class {
       if (m?.v === 1) {
         this.meta = m;
         for (const k in STAT0)
-          if ((m.s[k] !== undefined && typeof m.s[k] === typeof STAT0[k]) || k === 'slots')
-            this.s[k] = m.s[k] ?? STAT0[k];
+          if ((m.s[k] !== undefined && typeof m.s[k] === typeof (STAT0 as any)[k]) || k === 'slots')
+            this.s[k] = m.s[k] ?? (STAT0 as any)[k];
       }
     } catch {}
-    const wait = (r, ms = 2500) =>
+    const wait = (r: any, ms = 2500) =>
       Promise.race([
         new Promise((y, n) => {
           r.onsuccess = () => y(r.result);
@@ -139,33 +139,33 @@ export const store = new (class {
       this.db = await wait(q);
       const o = this.db.transaction('planets').objectStore('planets'),
         [k, v] = await Promise.all([wait(o.getAllKeys()), wait(o.getAll())]);
-      (k as any).forEach((x, i) => this.pl.set(x, v[i]));
+      (k as any).forEach((x: any, i: any) => this.pl.set(x, (v as any)[i]));
     } catch {
       this.db = null;
     }
   }
   // 生成行星系時套用存檔
-  apply(p, key) {
+  apply(p: any, key: string) {
     p.key = key;
     const r = this.pl.get(key);
     if (!r) return;
-    const v = a => new V3(...a);
+    const v = (a: any) => new V3(...a);
     Object.assign(p.st, {
       integrity: r.integrity,
       alive: r.alive,
       dead: r.dead,
       run: r.run,
       snap: r.snap ? { z: r.snap } : null,
-      bores: r.bores.map(b => ({ n: v(b.n), r: b.r, d: b.d, h: 0 })),
-      frost: r.frost.map(f => ({ n: v(f.n), r: f.r, max: f.max })),
+      bores: r.bores.map((b: any) => ({ n: v(b.n), r: b.r, d: b.d, h: 0 })),
+      frost: r.frost.map((f: any) => ({ n: v(f.n), r: f.r, max: f.max })),
       moon: r.moon || 0,
     });
   }
-  put(p) {
+  put(p: any) {
     if (this.off || !p.key) return;
     const s = p.st;
     if (s.integrity >= 100 && !s.dead && !s.moon) {
-      if (this.pl.delete(p.key)) this.tx(o => o.delete(p.key));
+      if (this.pl.delete(p.key)) this.tx((o: any) => o.delete(p.key));
       return;
     }
     interface RShape {
@@ -180,7 +180,7 @@ export const store = new (class {
       t: number;
       moon?: any;
     }
-    const a = n => [n.x, n.y, n.z],
+    const a = (n: any) => [n.x, n.y, n.z],
       r: RShape = {
         k: p.type,
         integrity: s.integrity,
@@ -188,23 +188,23 @@ export const store = new (class {
         dead: s.dead,
         run: s.run,
         snap: s.dead || !s.snap ? null : s.snap.z || packScar(s.snap),
-        bores: (s.bores || []).map(b => ({ n: a(b.n), r: b.r, d: b.d })),
-        frost: (s.frost || []).map(f => ({ n: a(f.n), r: f.r, max: f.max })),
+        bores: (s.bores || []).map((b: any) => ({ n: a(b.n), r: b.r, d: b.d })),
+        frost: (s.frost || []).map((f: any) => ({ n: a(f.n), r: f.r, max: f.max })),
         t: Date.now(),
       };
     if (s.moon) r.moon = s.moon; // 打掉了哪幾顆衛星
     if (r.snap) s.snap = { z: r.snap }; // 記憶體裡也只留壓縮過的，否則每顆受創星球占 2 MB
     this.pl.set(p.key, r);
-    this.tx(o => o.put(r, p.key));
+    this.tx((o: any) => o.put(r, p.key));
     const S = [...this.pl].filter(e => e[1].snap);
     if (S.length > 80) {
       const [k, x] = S.sort((a, b) => a[1].t - b[1].t)[0];
       x.snap = null;
-      this.tx(o => o.put(x, k));
+      this.tx((o: any) => o.put(x, k));
     }
   } // 傷痕圖最多留 80 顆，更舊的只留完整度與人口
   // 平常存檔用這個：先在背景壓縮，回來時若這顆星球又有新的傷痕圖，就丟掉舊的（新的那次會自己存）
-  later(p) {
+  later(p: any) {
     const im = p.st.snap;
     if (
       !im ||
@@ -212,7 +212,7 @@ export const store = new (class {
       p.st.dead ||
       this.off ||
       !p.key ||
-      !packer.pack(im, z => {
+      !packer.pack(im, (z: any) => {
         if (p.st.snap !== im) return;
         if (z) p.st.snap = { z };
         this.put(p);
@@ -221,7 +221,7 @@ export const store = new (class {
       this.put(p);
   }
   // 立刻 commit：否則要等主執行緒有空才定案，畫面卡住或馬上關閉分頁時這筆會作廢
-  tx(f) {
+  tx(f: any) {
     try {
       if (!this.db) return;
       const t = this.db.transaction('planets', 'readwrite');
@@ -230,7 +230,7 @@ export const store = new (class {
     } catch {}
   }
   // soft：不急著完成（停手自動存）；切到背景、關閉分頁時一定要當場存完
-  save(soft?) {
+  save(soft?: any) {
     if (this.off || gpu.boot) return;
     scars.drain();
     const p = univ.focus;
@@ -269,7 +269,7 @@ export const store = new (class {
     });
   }
   // 停手 2.5 秒後才存，避免轟炸途中卡頓
-  tick(rd) {
+  tick(rd: number) {
     if (game.time) this.s.time += rd;
     const m = [scars.stamps, game.mode, univ.focus?.key, this.s.shots, this.s.warps].join();
     if (input.down || entities.length || rig.mode === 'warp' || m !== this.last) {
@@ -292,12 +292,12 @@ export const store = new (class {
   /* 事件：由各系統呼叫 */
   run() {
     const s = game.planet.st;
-    return s.run || (s.run = { t: 0, w: {} });
+    return s.run || (s.run = { t: 0, w: {} as Record<string, any> });
   }
-  step(dt) {
+  step(dt: number) {
     if (game.mode === 'play' && game.integrity < 100) this.run().t += dt;
   }
-  shot(id) {
+  shot(id: string) {
     const s = this.s;
     s.shots++;
     s.w[id] = (s.w[id] || 0) + 1;
@@ -306,7 +306,7 @@ export const store = new (class {
       w[id] = (w[id] || 0) + 1;
     }
   }
-  broke(p) {
+  broke(p: any) {
     const s = this.s,
       r = this.run();
     r.at = Date.now();
@@ -315,7 +315,7 @@ export const store = new (class {
     if (!s.best || r.t < s.best) s.best = r.t;
     if (Object.keys(r.w).length === 1) s.solo++;
   }
-  arrive(p) {
+  arrive(p: any) {
     const s = this.s,
       c = info(p.star).cls;
     s.seen[p.type] = (s.seen[p.type] || 0) + 1;
@@ -323,68 +323,96 @@ export const store = new (class {
   }
 })();
 /* 成就配方：加一列就會出現在圖鑑並自動判定。seal 是標記上的一個字，val 收到統計 s，達到 goal 即完成 */
-const kinds = o => Object.keys(o).length;
+const kinds = (o: any) => Object.keys(o).length;
 export const FEATS = [
-  { id: 'spark', seal: '火', name: '點火', desc: '第一次開火', goal: 1, val: s => s.shots },
-  { id: 'core', seal: '穿', name: '穿心', desc: '打穿一顆星球的地核', goal: 1, val: s => s.pierce },
-  { id: 'core10', seal: '孔', name: '千瘡百孔', desc: '打穿地核 10 次', goal: 10, val: s => s.pierce },
-  { id: 'break1', seal: '毀', name: '首次擊毀', desc: '毀滅第一顆星球', goal: 1, val: s => s.dead },
-  { id: 'break10', seal: '十', name: '王牌', desc: '毀滅 10 顆星球', goal: 10, val: s => s.dead },
-  { id: 'break50', seal: '帶', name: '小行星帶', desc: '毀滅 50 顆星球', goal: 50, val: s => s.dead },
-  { id: 'five', seal: '五', name: '五種都試過', desc: '五種不同的星球各毀滅一顆', goal: 5, val: s => kinds(s.broke) },
-  { id: 'city', seal: '城', name: '不夜城', desc: '毀滅一顆都市星', goal: 1, val: s => s.broke[7] || 0 },
+  { id: 'spark', seal: '火', name: '點火', desc: '第一次開火', goal: 1, val: (s: any) => s.shots },
+  { id: 'core', seal: '穿', name: '穿心', desc: '打穿一顆星球的地核', goal: 1, val: (s: any) => s.pierce },
+  { id: 'core10', seal: '孔', name: '千瘡百孔', desc: '打穿地核 10 次', goal: 10, val: (s: any) => s.pierce },
+  { id: 'break1', seal: '毀', name: '首次擊毀', desc: '毀滅第一顆星球', goal: 1, val: (s: any) => s.dead },
+  { id: 'break10', seal: '十', name: '王牌', desc: '毀滅 10 顆星球', goal: 10, val: (s: any) => s.dead },
+  { id: 'break50', seal: '帶', name: '小行星帶', desc: '毀滅 50 顆星球', goal: 50, val: (s: any) => s.dead },
+  {
+    id: 'five',
+    seal: '五',
+    name: '五種都試過',
+    desc: '五種不同的星球各毀滅一顆',
+    goal: 5,
+    val: (s: any) => kinds(s.broke),
+  },
+  { id: 'city', seal: '城', name: '不夜城', desc: '毀滅一顆都市星', goal: 1, val: (s: any) => s.broke[7] || 0 },
   {
     id: 'arms',
     seal: '兵',
     name: '十八般武藝',
     desc: '每一種武器都用過',
     goal: 0,
-    val: s => WEAPONS.filter(w => s.w[w.id]).length,
+    val: (s: any) => WEAPONS.filter(w => s.w[w.id]).length,
   },
-  { id: 'ice', seal: '冰', name: '冷熱交擊', desc: '命中結冰的地表 10 次', goal: 10, val: s => s.iced },
+  { id: 'ice', seal: '冰', name: '冷熱交擊', desc: '命中結冰的地表 10 次', goal: 10, val: (s: any) => s.iced },
   {
     id: 'fast',
     seal: '快',
     name: '閃擊',
     desc: '從第一擊起，60 秒內毀滅一顆星球',
     goal: 1,
-    val: s => (s.best && s.best <= 60 ? 1 : 0),
+    val: (s: any) => (s.best && s.best <= 60 ? 1 : 0),
   },
-  { id: 'solo', seal: '一', name: '一器之功', desc: '只用一種武器毀滅一顆星球', goal: 1, val: s => s.solo },
-  { id: 'again', seal: '回', name: '重來一次', desc: '重建一顆星球', goal: 1, val: s => s.reb },
-  { id: 'lights', seal: '滅', name: '百億熄燈', desc: '累計消滅 100 億人口', goal: 1e10, val: s => s.kills },
+  { id: 'solo', seal: '一', name: '一器之功', desc: '只用一種武器毀滅一顆星球', goal: 1, val: (s: any) => s.solo },
+  { id: 'again', seal: '回', name: '重來一次', desc: '重建一顆星球', goal: 1, val: (s: any) => s.reb },
+  { id: 'lights', seal: '滅', name: '百億熄燈', desc: '累計消滅 100 億人口', goal: 1e10, val: (s: any) => s.kills },
   {
     id: 'star',
     seal: '離',
     name: '離家',
     desc: '抵達另一個恆星系',
     goal: 2,
-    val: s => (kinds(s.stars) > 1 || s.far > 1 ? 2 : 1),
+    val: (s: any) => (kinds(s.stars) > 1 || s.far > 1 ? 2 : 1),
   },
-  { id: 'far', seal: '渡', name: '橫渡銀河', desc: '單次躍遷超過 4 萬光年', goal: 4e4, val: s => s.far },
-  { id: 'hole', seal: '淵', name: '深淵邊緣', desc: '抵達黑洞旁的行星', goal: 1, val: s => s.stars['黑洞'] || 0 },
-  { id: 'pulsar', seal: '燈', name: '宇宙燈塔', desc: '抵達脈衝星旁的行星', goal: 1, val: s => s.stars['脈衝星'] || 0 },
-  { id: 'blade', seal: '斬', name: '光刃出鞘', desc: '開機甲砍中星球 30 刀', goal: 30, val: s => s.blade },
-  { id: 'ace', seal: '鷹', name: '空中獵手', desc: '擊落 30 架敵機', goal: 30, val: s => s.down },
+  { id: 'far', seal: '渡', name: '橫渡銀河', desc: '單次躍遷超過 4 萬光年', goal: 4e4, val: (s: any) => s.far },
+  {
+    id: 'hole',
+    seal: '淵',
+    name: '深淵邊緣',
+    desc: '抵達黑洞旁的行星',
+    goal: 1,
+    val: (s: any) => s.stars['黑洞'] || 0,
+  },
+  {
+    id: 'pulsar',
+    seal: '燈',
+    name: '宇宙燈塔',
+    desc: '抵達脈衝星旁的行星',
+    goal: 1,
+    val: (s: any) => s.stars['脈衝星'] || 0,
+  },
+  { id: 'blade', seal: '斬', name: '光刃出鞘', desc: '開機甲砍中星球 30 刀', goal: 30, val: (s: any) => s.blade },
+  { id: 'ace', seal: '鷹', name: '空中獵手', desc: '擊落 30 架敵機', goal: 30, val: (s: any) => s.down },
   {
     id: 'chain',
     seal: '連',
     name: '連環擊落',
     desc: '接連擊落 5 架敵機，每架相隔不到 10 秒',
     goal: 5,
-    val: s => s.chain,
+    val: (s: any) => s.chain,
   },
-  { id: 'fort', seal: '破', name: '攻破防線', desc: '攻破一顆聯邦駐軍星球', goal: 1, val: s => s.forts },
-  { id: 'fort5', seal: '陷', name: '五星淪陷', desc: '攻破 5 顆聯邦駐軍星球', goal: 5, val: s => s.forts },
-  { id: 'clean', seal: '穩', name: '全身而退', desc: '攻破駐軍星球，途中護盾一次都沒耗盡', goal: 1, val: s => s.clean },
-  { id: 'moon', seal: '月', name: '月落', desc: '把一顆衛星打下來，砸在星球上', goal: 1, val: s => s.moons },
-  { id: 'belt', seal: '岩', name: '亂石穿行', desc: '飛進小行星帶', goal: 1, val: s => s.belt },
+  { id: 'fort', seal: '破', name: '攻破防線', desc: '攻破一顆聯邦駐軍星球', goal: 1, val: (s: any) => s.forts },
+  { id: 'fort5', seal: '陷', name: '五星淪陷', desc: '攻破 5 顆聯邦駐軍星球', goal: 5, val: (s: any) => s.forts },
+  {
+    id: 'clean',
+    seal: '穩',
+    name: '全身而退',
+    desc: '攻破駐軍星球，途中護盾一次都沒耗盡',
+    goal: 1,
+    val: (s: any) => s.clean,
+  },
+  { id: 'moon', seal: '月', name: '月落', desc: '把一顆衛星打下來，砸在星球上', goal: 1, val: (s: any) => s.moons },
+  { id: 'belt', seal: '岩', name: '亂石穿行', desc: '飛進小行星帶', goal: 1, val: (s: any) => s.belt },
   {
     id: 'odd',
     seal: '奇',
     name: '奇星收藏家',
     desc: '六種奇特的恆星各造訪一次',
     goal: 6,
-    val: s => ODD.filter(k => s.stars[k]).length,
+    val: (s: any) => ODD.filter(k => s.stars[k]).length,
   },
 ];

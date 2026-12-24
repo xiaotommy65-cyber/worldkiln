@@ -8,17 +8,17 @@ import { V3, clamp, lerp } from './core';
 export const facet = {
   /* P：一個零件的三角形座標（頂點不共用）。結果接在 out.N、out.G、out.E 後面。
      k：邊緣效果縮小幾倍。小板子要給大一點，不然整片都落在磨損範圍裡，遠看就成了灰的 */
-  add(P, out, k = 1) {
+  add(P: any, out: any, k = 1) {
     const n = P.length / 9,
       CR = 0.79, // 夾角小於 38 度算同一個曲面
       vid = new Int32Array(n * 3),
       ang = new Float32Array(n * 3),
-      U = [],
+      U: any = [],
       ids = new Map(),
-      at = [],
+      at: any[] = [],
       edges = new Map(),
-      p = i => new V3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]),
-      T = [];
+      p = (i: number) => new V3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]),
+      T: any = [];
     for (let i = 0; i < n * 3; i++) {
       const v = p(i),
         k = Math.round(v.x * 2e5) + ',' + Math.round(v.y * 2e5) + ',' + Math.round(v.z * 2e5);
@@ -29,7 +29,7 @@ export const facet = {
       T.push(v);
       at[(vid[i] = ids.get(k))].push(i);
     }
-    const ek = (a, b) => (a < b ? a * 65536 + b : b * 65536 + a);
+    const ek = (a: number, b: number) => (a < b ? a * 65536 + b : b * 65536 + a);
     for (let t = 0; t < n; t++) {
       const [a, b, c] = [T[t * 3], T[t * 3 + 1], T[t * 3 + 2]];
       U.push(b.clone().sub(a).cross(c.clone().sub(a)).normalize());
@@ -47,8 +47,8 @@ export const facet = {
       }
     }
     // 每一面自己的銳邊；另外記下共平面的鄰居，方形板子的兩個三角形才會看到全部四條邊
-    const hard = [],
-      flat = [];
+    const hard: any[] = [],
+      flat: any[] = [];
     for (let t = 0; t < n; t++) {
       hard.push([]);
       flat.push([]);
@@ -56,9 +56,9 @@ export const facet = {
         const A = vid[t * 3 + j],
           B = vid[t * 3 + ((j + 1) % 3)];
         if (A === B || !U[t].lengthSq()) continue;
-        const near = edges.get(ek(A, B)).filter(o => o !== t && U[o].lengthSq());
-        if (!near.length || near.some(o => U[o].dot(U[t]) < CR)) hard[t].push([t, j]);
-        else flat[t].push(...near.filter(o => U[o].dot(U[t]) > 0.9995));
+        const near = edges.get(ek(A, B)).filter((o: number) => o !== t && U[o].lengthSq());
+        if (!near.length || near.some((o: any) => U[o].dot(U[t]) < CR)) hard[t].push([t, j]);
+        else flat[t].push(...near.filter((o: any) => U[o].dot(U[t]) > 0.9995));
       }
     }
     const s = new V3(),
@@ -66,7 +66,7 @@ export const facet = {
     for (let t = 0; t < n; t++) {
       const set = new Set([t]);
       for (const o of set) for (const q of flat[o]) set.add(q);
-      let L = [];
+      let L: any[] = [];
       for (const o of set)
         for (const [q, j] of hard[o]) {
           const a = T[q * 3 + j],
@@ -108,7 +108,7 @@ export const facet = {
       }
     }
   },
-  set(g, out) {
+  set(g: any, out: any) {
     for (const [k, a, w] of [
       ['aN', out.N, 3],
       ['aG', out.G, 3],
@@ -119,7 +119,7 @@ export const facet = {
   /* 縫隙陰影：照實際形狀算每個角被周圍擋住多少（1 全開、0 全擋），寫進 aO。
      先把站直的機甲灑進一公釐的格子，再從每個角往外側走十六個方向，一公分內撞到東西就算被擋，越近擋越多。
      P 站姿座標、N 平滑法線、on(i) 第 i 個角要不要算、solid(i) 會不會擋光 */
-  shade(P, N, on, solid) {
+  shade(P: any, N: any, on: any, solid: any) {
     const n = P.length / 3,
       A = new Float32Array(n).fill(1),
       h = 0.001,
@@ -150,7 +150,7 @@ export const facet = {
         }
     }
     // 半球上的十六個方向，越靠近法線的越密
-    const D = [];
+    const D: any[] = [];
     for (let i = 0; i < 16; i++) {
       const r = Math.sqrt((i + 0.5) / 16) * 0.96,
         a = i * 2.39996;
@@ -205,9 +205,9 @@ export const facet = {
     return A;
   },
   // 剔除三個角都被完全擋住的面（板子疊在一起時的背面），on(i) 決定哪些可以剔。回傳剩下幾個頂點
-  prune(g, on) {
+  prune(g: any, on: any) {
     const A = g.attributes.aO.array,
-      keep = [];
+      keep: any[] = [];
     for (let i = 0; i < A.length; i += 3)
       if (!on(i) || Math.max(A[i], A[i + 1], A[i + 2]) > 14) keep.push(i, i + 1, i + 2);
     for (const k in g.attributes) {
@@ -222,13 +222,13 @@ export const facet = {
     return keep.length;
   },
   // 每個零件的深淺略有不同，藏在材質編號的小數裡（著色器取整數還原）
-  tone: i => (((i * 0.618034) % 1) - 0.5) * 0.7,
+  tone: (i: number) => (((i * 0.618034) % 1) - 0.5) * 0.7,
 };
 /* 裝甲造型：一段段切角截面往上疊。每一列是 [高, 半寬, 半深, 切角, 偏右, 偏後]。S.b 是上下兩端要倒角多寬（大塊裝甲用） */
-export function loft(S) {
+export function loft(S: any) {
   const up = S[S.length - 1][0] > S[0][0];
   if (S.b) {
-    const cap = (a, c) => {
+    const cap = (a: any, c: any) => {
       const u = Math.min(0.5, S.b / Math.abs(c[0] - a[0])),
         m = [0, 1, 2, 3, 4, 5].map(i => lerp(a[i] ?? (i === 3 ? 0.35 : 0), c[i] ?? (i === 3 ? 0.35 : 0), u));
       return [[a[0], a[1] - S.b, a[2] - S.b, a[3], a[4], a[5]], m];
@@ -236,8 +236,8 @@ export function loft(S) {
     const n = S.length;
     S = [...cap(S[0], S[1]), ...S.slice(1, -1), ...cap(S[n - 1], S[n - 2]).reverse()];
   }
-  const P = [],
-    R = S.map(([y, w, d, c = 0.35, x = 0, z = 0]) => {
+  const P: any = [],
+    R = S.map(([y, w, d, c = 0.35, x = 0, z = 0]: any) => {
       const k = Math.min(w, d) * c;
       return [
         [-w, -d + k],
@@ -250,7 +250,7 @@ export function loft(S) {
         [-w + k, -d],
       ].map(([a, b]) => [a + x, y, b + z]);
     }),
-    t = (...v) => v.forEach(q => P.push(...q));
+    t = (...v: any) => v.forEach((q: any) => P.push(...q));
   for (let i = 1; i < R.length; i++)
     for (let k = 0; k < 8; k++) {
       const a = R[i - 1][k],

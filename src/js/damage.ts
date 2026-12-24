@@ -11,7 +11,7 @@ import { react } from './react';
 import { collapse } from './ruin';
 import { hud } from './hud';
 
-export function damage(r, base = 0, iced = false) {
+export function damage(r: any, base = 0, iced = false) {
   // r：stamp() 回傳的受損面積／深度／死亡人口
   if (game.mode !== 'play') return;
   const o = Sim.settle(game, r, base, (TUNE.damage * foes.mult * (fort.on ? 0.25 : 1)) / game.planet.tough, iced);

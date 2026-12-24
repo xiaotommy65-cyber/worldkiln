@@ -3,16 +3,16 @@
    kit.wall 回傳 {gaugeR,gaugeW,outerR}：遊戲在這圈溝槽裡畫完整度。所有尺寸都是 CSS px。 */
 export const kit = (() => {
   const PI2 = Math.PI * 2,
-    cl = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
-    mix = (a, b, t) => a + (b - a) * t,
-    ss = (a, b, x) => (x = cl((x - a) / (b - a))) * x * (3 - 2 * x),
+    cl = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
+    mix = (a: number, b: number, t: number) => a + (b - a) * t,
+    ss = (a: number, b: number, x: number) => (x = cl((x - a) / (b - a))) * x * (3 - 2 * x),
     D = Math.PI / 180;
   /* 固定種子亂數：同樣尺寸永遠畫出同一面牆 */
   let sd = 1;
-  const seed = n => {
+  const seed = (n: number) => {
       sd = n | 0;
     },
-    R = (a = 1, b?) => {
+    R = (a = 1, b?: any) => {
       sd = (sd + 0x6d2b79f5) | 0;
       let t = Math.imul(sd ^ (sd >>> 15), 1 | sd);
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
@@ -21,8 +21,8 @@ export const kit = (() => {
     };
 
   /* 材質：反照率（線性）、鏡面強度、銳度 */
-  const lin = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2),
-    M = (h, s, g) => ({ c: lin(h), s, g });
+  const lin = (h: string) => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2),
+    M = (h: string, s: number, g: number) => ({ c: lin(h), s, g });
   const PAINT = M('#3f484a', 0.05, 9),
     DEEP = M('#262c2e', 0.02, 6),
     STEEL = M('#6d7675', 0.34, 14),
@@ -35,28 +35,29 @@ export const kit = (() => {
     KEY = M('#363d3f', 0.06, 9),
     RUB = M('#121516', 0.04, 10),
     HOSE = M('#23282a', 0.12, 8);
-  const css = (c, a = 1) => `rgba(${c.map(v => (cl(v) ** 0.4545 * 255 + 0.5) | 0)},${a})`;
+  const css = (c: any, a = 1) => `rgba(${c.map((v: any) => (cl(v) ** 0.4545 * 255 + 0.5) | 0)},${a})`;
 
   /* 燈光環境。K：主燈方向；H：半角向量 */
-  let E;
-  const nrm = v => {
+  let E: any;
+  const nrm = (v: any) => {
       const l = Math.hypot(...v);
-      return v.map(x => x / l);
+      return v.map((x: number) => x / l);
     },
     K = nrm([-0.56, -0.66, 0.5]),
     H = nrm([K[0], K[1], K[2] + 1]),
     KA = Math.atan2(K[1], K[0]),
     KL = Math.hypot(K[0], K[1]),
     HL = Math.hypot(H[0], H[1]);
-  const env = (w, h, o = {}) => (E = { w, h, wx: 0, wy: 0, wr: 0, lt: [0.5, 0.7, 1], key: 1, amb: 1, sk: PAINT, ...o });
-  const fall = (x, y) =>
+  const env = (w: any, h: number, o = {}) =>
+    (E = { w, h, wx: 0, wy: 0, wr: 0, lt: [0.5, 0.7, 1], key: 1, amb: 1, sk: PAINT, ...o });
+  const fall = (x: number, y: number) =>
     E.flat ? 1 : 0.36 + 1.2 * Math.exp(-(((x / E.w - 0.1) * 1.1) ** 2 + ((y / E.h) * 1.1) ** 2) * 1.7);
-  const glow = (x, y) => {
+  const glow = (x: number, y: number) => {
     if (!E.wr) return 0;
     const d = Math.max(0, Math.hypot(x - E.wx, y - E.wy) - E.wr) / (E.wr * 0.42);
     return 1 / (1 + d * d);
   };
-  const tone = (m, kd, hd, wd, x, y, nz = 1) => {
+  const tone = (m: any, kd: number, hd: number, wd: number, x: any, y: any, nz = 1) => {
     const en = m == ENAMEL,
       f = (en && !E.flat ? 0.5 + fall(x, y) * 0.34 : fall(x, y)) * E.key,
       k = Math.max(0, kd) * 1.5 * f,
@@ -64,13 +65,13 @@ export const kit = (() => {
       a = (0.07 + 0.1 * nz) * E.amb,
       g = Math.max(0, wd) * glow(x, y) * (m == ENAMEL ? 2.1 : E.en ? 1.7 : 0.95);
     return m.c.map(
-      (c, i) =>
+      (c: number, i: any) =>
         c * (a * (en ? 0.45 + E.lt[i] * 1.15 : [0.86, 1, 1.08][i]) + k * [1.06, 1, 0.9][i] + g * E.lt[i]) +
         s +
         m.s * g * g * 0.35 * E.lt[i],
     );
   };
-  const lit = (m, x, y, nx = 0, ny = 0) => {
+  const lit = (m: any, x: number, y: number, nx = 0, ny = 0) => {
     const nz = Math.sqrt(Math.max(0.04, 1 - nx * nx - ny * ny)),
       dx = E.wx - x,
       dy = E.wy - y,
@@ -88,17 +89,17 @@ export const kit = (() => {
   };
 
   /* 貼圖磚：每個像素比只算一次，之後全部用 pattern 平鋪 */
-  const T = {};
-  const tile = (n, f) => {
+  const T: Record<string, any> = {};
+  const tile = (n: number, f: any) => {
     const c = document.createElement('canvas');
     c.width = c.height = n;
-    const g = c.getContext('2d'),
+    const g = c.getContext('2d')!,
       d = g.createImageData(n, n);
     f(d.data);
     g.putImageData(d, 0, 0);
     return c;
   };
-  const noise = (n, cells, amp, out) => {
+  const noise = (n: number, cells: number, amp: number, out: any) => {
     const g = new Float32Array(cells * cells).map(() => R()),
       ix = new Int32Array(n),
       fx = new Float32Array(n);
@@ -123,11 +124,11 @@ export const kit = (() => {
     }
     return out;
   };
-  const tiles = dp =>
+  const tiles = (dp: number) =>
     (T[dp] ||= (() => {
       seed(7);
       const n = 256 * Math.ceil(dp),
-        f = (...o) => {
+        f = (...o: any) => {
           const a = new Float32Array(n * n);
           for (const [c, k] of o) noise(n, c, k, a);
           return a;
@@ -136,7 +137,7 @@ export const kit = (() => {
       // 漆面顆粒：把細噪聲當高度，取左上方向的斜率
       const h = f([n >> 1, 0.5]);
       for (let i = 0; i < h.length; i++) h[i] += R(0.5);
-      const grain = tile(n, d => {
+      const grain = tile(n, (d: number[]) => {
         for (let y = 0, i = 0; y < n; y++)
           for (let x = 0; x < n; x++, i += 4) {
             const v = (h[((y + 1) & w) * n + ((x + 1) & w)] - h[y * n + x]) * 26;
@@ -146,7 +147,7 @@ export const kit = (() => {
       });
       // 大塊深淺：舊漆、手漬
       const q = f([3, 0.16], [9, 0.24], [27, 0.3], [71, 0.3]),
-        cloud = tile(n, d => {
+        cloud = tile(n, (d: any) => {
           for (let i = 0, p = 0; i < q.length; i++, p += 4) {
             const v = (q[i] - 0.5) * 2.2;
             d[p] = d[p + 1] = d[p + 2] = v > 0 ? 190 : 0;
@@ -155,8 +156,8 @@ export const kit = (() => {
         });
       // 掉漆：高於門檻露出金屬，邊緣是底漆，左上內緣有漆厚的影子
       const b = f([5, 0.36], [19, 0.22], [43, 0.24], [97, 0.2]),
-        chip = (t, en?) =>
-          tile(n, d => {
+        chip = (t: number, en?: any) =>
+          tile(n, (d: number[]) => {
             for (let y = 0, i = 0, p = 0; y < n; y++)
               for (let x = 0; x < n; x++, i++, p += 4) {
                 const v = b[i] - t;
@@ -172,7 +173,7 @@ export const kit = (() => {
           });
       // 髒汙：不規則暗斑，用在焦痕與角落
       const s = f([5, 0.4], [13, 0.3], [31, 0.2], [90, 0.1]),
-        soot = tile(n, d => {
+        soot = tile(n, (d: number[]) => {
           for (let i = 0, p = 0; i < s.length; i++, p += 4) {
             d[p] = 9;
             d[p + 1] = 8;
@@ -189,7 +190,7 @@ export const kit = (() => {
           br[y * n + x] = v;
         }
       }
-      const brush = tile(n, d => {
+      const brush = tile(n, (d: number[]) => {
         for (let i = 0, p = 0; i < br.length; i++, p += 4) {
           const v = br[i] - 0.5;
           d[p] = d[p + 1] = d[p + 2] = v > 0 ? 255 : 0;
@@ -215,7 +216,7 @@ export const kit = (() => {
         },
       };
     })());
-  const pat = (c, k, s = 1, ox = 0, oy = 0, sy = s) => {
+  const pat = (c: any, k: string, s = 1, ox = 0, oy = 0, sy = s) => {
     const p = c.createPattern(tiles(E.dp)[k], 'repeat'),
       d = 1 / E.dp;
     p.setTransform(new DOMMatrix([s * d, 0, 0, sy * d, ox, oy]));
@@ -223,7 +224,7 @@ export const kit = (() => {
   };
 
   /* 畫布與路徑 */
-  const open = (cv, w, h, dp = 1) => {
+  const open = (cv: any, w: number, h: number, dp = 1) => {
     dp = Math.min(2, dp || 1);
     cv.width = Math.round(w * dp);
     cv.height = Math.round(h * dp);
@@ -232,14 +233,14 @@ export const kit = (() => {
     c.clearRect(0, 0, w, h);
     return [c, dp];
   };
-  const path = p => {
+  const path = (p: any) => {
     const q = new Path2D();
-    p.forEach((v, i) => (i ? q.lineTo(v[0], v[1]) : q.moveTo(v[0], v[1])));
+    p.forEach((v: number[], i: any) => (i ? q.lineTo(v[0], v[1]) : q.moveTo(v[0], v[1])));
     q.closePath();
     return q;
   };
-  const box = (x, y, w, h, a = 0, b = a, c = a, d = a) => {
-    const o = [];
+  const box = (x: number, y: number, w: number, h: number, a = 0, b = a, c = a, d = a) => {
+    const o: any[] = [];
     o.push([x + a, y]);
     o.push([x + w - b, y]);
     if (b) o.push([x + w, y + b]);
@@ -251,18 +252,18 @@ export const kit = (() => {
     if (!a) o.pop();
     return o;
   };
-  const circ = (x, y, r) => {
+  const circ = (x: number, y: number, r: number) => {
     const q = new Path2D();
     q.arc(x, y, r, 0, PI2);
     return q;
   };
-  const disc = (c, x, y, r, f) => {
+  const disc = (c: any, x: number, y: number, r: number, f: string) => {
     c.fillStyle = f;
     c.beginPath();
     c.arc(x, y, r, 0, PI2);
     c.fill();
   };
-  const bounds = p => {
+  const bounds = (p: any) => {
     let a = 1e9,
       b = 1e9,
       c = -1e9,
@@ -276,7 +277,7 @@ export const kit = (() => {
     return [a, b, c, d];
   };
   /* 平面：沿主燈方向的漸層，tilt 讓每塊板子略有不同 */
-  const face = (c, p, m, tx = 0, ty = 0) => {
+  const face = (c: any, p: any, m: any, tx = 0, ty = 0) => {
     const [a, b, x, y] = bounds(p),
       g = c.createLinearGradient(a, b, x, y),
       wr = E.wr;
@@ -289,14 +290,14 @@ export const kit = (() => {
     return g;
   };
   /* 斜邊：每條邊依法線打光，沿邊長取樣。s>0 凸起，s<0 是凹洞的內壁 */
-  const bevel = (c, p, w, m, s = 0.72, edge = 0.5) => {
+  const bevel = (c: any, p: any, w: number, m: any, s = 0.72, edge = 0.5) => {
     const n = p.length,
-      N = p.map((a, i) => {
+      N = p.map((a: number[], i: number) => {
         const b = p[(i + 1) % n],
           l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
         return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
       }),
-      q = p.map((a, i) => {
+      q = p.map((a: number[], i: any) => {
         const u = N[(i + n - 1) % n],
           v = N[i],
           k = 1 + u[0] * v[0] + u[1] * v[1];
@@ -320,7 +321,7 @@ export const kit = (() => {
         z.addColorStop(
           t,
           css(
-            v.map(q => q * 1.7 + 0.004),
+            v.map((q: number) => q * 1.7 + 0.004),
             0.9,
           ),
         );
@@ -345,7 +346,7 @@ export const kit = (() => {
     return q;
   };
   /* 投影：多層半透明描邊，不用模糊濾鏡 */
-  const drop = (c, q, r, a = 0.5, dx = 0.45, dy = 0.6) => {
+  const drop = (c: any, q: any, r: number, a = 0.5, dx = 0.45, dy = 0.6) => {
     c.save();
     c.lineJoin = 'round';
     const n = r > 7 ? 11 : 6;
@@ -357,7 +358,7 @@ export const kit = (() => {
     }
     c.restore();
   };
-  const inner = (c, q, r, a = 0.6, dx = 0.5, dy = 0.7) => {
+  const inner = (c: any, q: any, r: number, a = 0.6, dx = 0.5, dy = 0.7) => {
     c.save();
     c.clip(q);
     drop(c, q, r, a, dx, dy);
@@ -365,7 +366,7 @@ export const kit = (() => {
   };
   /* 掉漆：越靠邊越密。直接拿掉漆磚當描邊顏色 */
   /* 分頁名底下把漆面壓暗一點，讓字的對比過 7:1 */
-  const calm = (c, x, y, a, b) => {
+  const calm = (c: any, x: number, y: number, a: number, b: number) => {
     c.save();
     c.translate(x, y);
     c.scale(a, b);
@@ -381,7 +382,7 @@ export const kit = (() => {
     c.restore();
   };
   /* 琺瑯漆：左上緣曬淡、積灰 */
-  const dust = (c, q, p) => {
+  const dust = (c: any, q: any, p: any) => {
     const [x, y, X, Y] = bounds(p),
       x0 = Math.max(0, x),
       y0 = Math.max(0, y);
@@ -404,7 +405,7 @@ export const kit = (() => {
     }
     c.restore();
   };
-  const shade = (c, q, p, r, a) => {
+  const shade = (c: any, q: any, p: any, r: number, a: number) => {
     const [x, y, X, Y] = bounds(p);
     c.save();
     c.clip(q);
@@ -419,7 +420,7 @@ export const kit = (() => {
     }
     c.restore();
   };
-  const wear = (c, q, k = 1, o = 0, f = 'c') => {
+  const wear = (c: any, q: any, k = 1, o = 0, f = 'c') => {
     c.save();
     c.clip(q);
     c.lineJoin = 'miter';
@@ -428,13 +429,13 @@ export const kit = (() => {
       [f + 2, 4],
       [f + 3, 9],
     ]) {
-      c.strokeStyle = pat(c, t, 1, o * 37, o * 91);
+      c.strokeStyle = pat(c, t as string, 1, (o as number) * 37, (o as number) * 91);
       c.lineWidth = (w as any) * k;
       c.stroke(q);
     }
     c.restore();
   };
-  const plate = (c, p, o = {}) => {
+  const plate = (c: any, p: any, o = {}) => {
     const q = path(p),
       m = (o as any).m || E.sk;
     if ((o as any).drop !== 0) drop(c, q, (o as any).drop || 9, (o as any).da || 0.6);
@@ -450,7 +451,7 @@ export const kit = (() => {
       wear(c, q, (o as any).wear * (m == ENAMEL ? 1.25 : 1), (o as any).o || 0, m == ENAMEL ? 'e' : 'c');
     return q;
   };
-  const tray = (c, p, o = {}) => {
+  const tray = (c: any, p: any, o = {}) => {
     const w = (o as any).b || 2.5,
       m = (o as any).m || E.sk,
       i = bevel(c, p, w, (o as any).wm || m, -0.8, -0.9),
@@ -465,7 +466,7 @@ export const kit = (() => {
   };
 
   /* 圓環：直線漸層剛好等於圓錐面的受光。s>0 朝外傾，s<0 朝內傾，0 是平面 */
-  const ring = (c, x, y, r0, r1, m, s = 0, k = 1) => {
+  const ring = (c: any, x: number, y: number, r0: number, r1: number, m: any, s = 0, k = 1) => {
     const r = (r0 + r1) / 2,
       ux = K[0] / KL,
       uy = K[1] / KL,
@@ -478,7 +479,7 @@ export const kit = (() => {
         i / 12,
         css(
           tone(m, s * t * KL + nz * K[2], s * t * HL + nz * H[2], wd, x + ux * r * t, y + uy * r * t, nz).map(
-            v => v * k,
+            (v: number) => v * k,
           ),
         ),
       );
@@ -490,12 +491,12 @@ export const kit = (() => {
     c.stroke();
   };
   /* 車削金屬的扇形反光 */
-  const turned = (c, x, y, r0, r1, m, k = 1) => {
+  const turned = (c: any, x: number, y: number, r0: any, r1: number, m: any, k = 1) => {
     if (!c.createConicGradient) return ring(c, x, y, r0, r1, m);
     const g = c.createConicGradient(KA, x, y),
       r = (r0 + r1) / 2,
       n = 48,
-      b = [];
+      b: any[] = [];
     for (let i = 0; i < n; i++) b.push(R(-0.5, 0.5));
     for (let i = 0; i <= n; i++) {
       const a = (i / n) * PI2,
@@ -503,7 +504,7 @@ export const kit = (() => {
         px = x + Math.cos(a + KA) * r,
         py = y + Math.sin(a + KA) * r,
         v = tone(m, K[2] * (0.75 + l * 1.1 + b[i % n] * 0.12), 0.9, 0.2, px, py).map(
-          v => v * k + m.s * l * 0.3 * fall(px, py),
+          (v: number) => v * k + m.s * l * 0.3 * fall(px, py),
         );
       g.addColorStop(i / n, css(v));
     }
@@ -523,13 +524,13 @@ export const kit = (() => {
   };
 
   /* 沉頭螺絲與圓柱頭螺栓 */
-  const screw = (c, x, y, r = 4, m = STEEL) => {
+  const screw = (c: any, x: number, y: number, r = 4, m = STEEL) => {
     const a = R(PI2);
     disc(c, x + r * 0.2, y + r * 0.3, r * 1.5, 'rgba(0,0,0,.35)');
     ring(c, x, y, r * 1.02, r * 1.42, E.sk, -0.8);
     const g = c.createLinearGradient(x - r * 0.7, y - r * 0.8, x + r * 0.7, y + r * 0.8);
     g.addColorStop(0, css(lit(m, x, y, -0.3, -0.35)));
-    g.addColorStop(0.5, css(lit(m, x, y, 0.05, 0.05).map(v => v * 0.8)));
+    g.addColorStop(0.5, css(lit(m, x, y, 0.05, 0.05).map((v: number) => v * 0.8)));
     g.addColorStop(1, css(lit(m, x, y, 0.45, 0.5)));
     disc(c, x, y, r * 1.08, '#040606');
     disc(c, x, y, r * 0.95, g);
@@ -555,7 +556,7 @@ export const kit = (() => {
     }
     c.restore();
   };
-  const bolt = (c, x, y, r, m = STEEL) => {
+  const bolt = (c: any, x: number, y: number, r: any, m = STEEL) => {
     disc(c, x + r * 0.45, y + r * 0.6, r * 1.18, 'rgba(0,0,0,.4)');
     ring(c, x, y, r, r * 1.32, IRON, 0.25);
     disc(c, x, y, r * 1.04, '#050707');
@@ -573,7 +574,7 @@ export const kit = (() => {
   };
 
   /* 管線：由寬到窄疊出圓柱明暗。d 是 Path2D */
-  const pipe = (c, d, r, m, x, y, ribs?) => {
+  const pipe = (c: any, d: any, r: number, m: any, x: any, y: number, ribs?: any) => {
     c.save();
     c.lineCap = 'butt';
     c.lineJoin = 'round';
@@ -602,20 +603,20 @@ export const kit = (() => {
     }
     c.restore();
   };
-  const line = (...a) => {
+  const line = (...a: number[]) => {
     const p = new Path2D();
     p.moveTo(a[0], a[1]);
     for (let i = 2; i < a.length; i += 2) p.lineTo(a[i], a[i + 1]);
     return p;
   };
   /* 管夾 */
-  const clamp = (c, x, y, w, h, m = IRON, o = {}) => {
+  const clamp = (c: any, x: number, y: number, w: number, h: number, m = IRON, o = {}) => {
     plate(c, box(x - w / 2, y - h / 2, w, h, 1.5), { m, drop: 6, b: 1.4, ...o });
     screw(c, x - w / 2 + h * 0.42, y, h * 0.2);
     screw(c, x + w / 2 - h * 0.42, y, h * 0.2);
   };
   /* 百葉：每一片是上緣受光的彎板，下面留一道黑縫 */
-  const louvre = (c, x, y, w, n, gap, h = gap * 0.62) => {
+  const louvre = (c: any, x: number, y: number, w: number, n: number, gap: number, h = gap * 0.62) => {
     for (let i = 0; i < n; i++) {
       const Y = y + i * gap,
         g = c.createLinearGradient(0, Y, 0, Y + gap);
@@ -636,7 +637,7 @@ export const kit = (() => {
     }
   };
   /* 刻線：暗溝加上右下緣的反光 */
-  const groove = (c, d, x, y, k = 1) => {
+  const groove = (c: any, d: any, x: number, y: number, k = 1) => {
     c.save();
     c.lineWidth = 1.1 * k;
     c.strokeStyle = 'rgba(2,4,5,.85)';
@@ -648,7 +649,7 @@ export const kit = (() => {
     c.restore();
   };
   /* 埋頭鉚釘列：沿線等距，航太蒙皮的做法 */
-  const rivets = (c, P, r = 1.25) => {
+  const rivets = (c: any, P: any, r = 1.25) => {
     const a = new Path2D(),
       b = new Path2D(),
       e = new Path2D();
@@ -669,16 +670,16 @@ export const kit = (() => {
     c.lineWidth = r * 0.45;
     c.stroke(e);
   };
-  const along = (x0, y0, x1, y1?, s = 13) => {
+  const along = (x0: number, y0: number, x1: number, y1?: any, s = 13) => {
     const l = Math.hypot(x1 - x0, y1 - y0),
       n = Math.max(1, Math.round(l / s)),
-      o = [];
+      o: any[] = [];
     for (let i = 0; i <= n; i++) o.push([mix(x0, x1, i / n), mix(y0, y1, i / n)]);
     return o;
   };
-  const around = (x, y, r, a0, a1, s = 13) => {
+  const around = (x: number, y: number, r: number, a0: number, a1: number, s = 13) => {
     const n = Math.max(1, Math.round(((a1 - a0) * D * r) / s)),
-      o = [];
+      o: any[] = [];
     for (let i = 0; i <= n; i++) {
       const a = mix(a0, a1, i / n) * D;
       o.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
@@ -686,7 +687,7 @@ export const kit = (() => {
     return o;
   };
   /* 圓形多芯接頭 */
-  const plug = (c, x, y, r, m = IRON) => {
+  const plug = (c: any, x: number, y: number, r: number, m = IRON) => {
     disc(c, x + r * 0.4, y + r * 0.5, r * 1.25, 'rgba(0,0,0,.45)');
     ring(c, x, y, r * 0.98, r * 1.18, m, 0.4);
     turned(c, x, y, r * 0.74, r, m);
@@ -706,7 +707,7 @@ export const kit = (() => {
     disc(c, x, y, r * 0.55, g);
   };
   /* 刮痕：一組方向相近的細線 */
-  const scratch = (c, x, y, s, n = 7, al = 0.14) => {
+  const scratch = (c: any, x: number, y: number, s: number, n = 7, al = 0.14) => {
     const a = R(PI2);
     for (let i = 0; i < n; i++) {
       const b = a + R(-0.12, 0.12),
@@ -722,11 +723,11 @@ export const kit = (() => {
     }
   };
   /* 焦痕、汙漬 */
-  const stain = (c, x, y, r, a = 0.6) => {
+  const stain = (c: any, x: number, y: number, r: number, a = 0.6) => {
     const n = Math.ceil(r * 2 * E.dp),
       v = document.createElement('canvas');
     v.width = v.height = n;
-    const g = v.getContext('2d');
+    const g = v.getContext('2d')!;
     g.scale(E.dp, E.dp);
     const q = g.createRadialGradient(r, r, 0, r, r, r);
     q.addColorStop(0, '#000');
@@ -742,7 +743,7 @@ export const kit = (() => {
     c.globalAlpha = 1;
   };
   /* 漆塊：先塗色，再讓掉漆磚從邊緣咬回來 */
-  const patch = (c, p, m, o = {}) => {
+  const patch = (c: any, p: any, m: any, o = {}) => {
     const q = path(p);
     c.fillStyle = face(c, p, m);
     c.fill(q);
@@ -760,7 +761,7 @@ export const kit = (() => {
     }
   };
 
-  function wall(cv, o) {
+  function wall(cv: any, o: any) {
     const { w, h } = o;
     if (!(w > 4 && h > 4)) return { gaugeR: 0, gaugeW: 0, outerR: 0 };
     const [c, dp] = open(cv, w, h, o.dp),
@@ -769,7 +770,7 @@ export const kit = (() => {
       wr = o.horizon ? 0 : o.wr || 0,
       X = o.cols || [],
       en = o.paint == 'enamel',
-      lt = (o.light || [0.5, 0.7, 1]).map(v => (en ? v * 0.92 + 0.04 : v * 0.72 + 0.2) ** 1.7);
+      lt = (o.light || [0.5, 0.7, 1]).map((v: number) => (en ? v * 0.92 + 0.04 : v * 0.72 + 0.2) ** 1.7);
     env(w, h, { wx, wy, wr, lt, dp, en, sk: en ? ENAMEL : PAINT });
     tiles(dp);
     seed(41);
@@ -873,7 +874,7 @@ export const kit = (() => {
   }
 
   /* 設備艙：開口裡看得到帶減重孔的隔框、管線與線束；下半是百葉 */
-  function bay(c, x, y, w, h, low) {
+  function bay(c: any, x: number, y: number, w: number, h: number, low: boolean) {
     if (h < 40) return;
     const v = low ? 0 : Math.min(142, h * 0.4),
       m = h > 470 ? Math.min(170, h * 0.26) : 0,
@@ -905,7 +906,8 @@ export const kit = (() => {
     }
     rivets(c, along(x + w * 0.325, y + 6, x + w * 0.325, y + H - 4, 10), 1.1);
     // 管線
-    const T = (k, r, m, rb?) => pipe(c, line(x + w * k, y - 9, x + w * k, y + H + 9), r, m, x + w * k, y + H * 0.4, rb);
+    const T = (k: number, r: number, m: any, rb?: any) =>
+      pipe(c, line(x + w * k, y - 9, x + w * k, y + H + 9), r, m, x + w * k, y + H * 0.4, rb);
     T(0.44, 6.2, HOSE, [1.9, 1.5]);
     T(0.55, 4, STEEL);
     T(0.625, 4, STEEL);
@@ -947,7 +949,7 @@ export const kit = (() => {
     }
   }
   /* 檢修蓋：四角快拆扣，中間是凹進去的拉手 */
-  function hatch(c, x, y, w, h) {
+  function hatch(c: any, x: number, y: number, w: number, h: number) {
     c.fillStyle = '#050708';
     c.fill(path(box(x - 1.5, y - 1.5, w + 3, h + 3, 11, 4, 11, 4)));
     plate(c, box(x + 1, y + 1, w - 2, h - 2, 10, 3, 10, 3), { tx: -0.05, ty: -0.06, b: 2.4, drop: 4, wear: 1, o: 11 });
@@ -975,7 +977,7 @@ export const kit = (() => {
     patch(c, box(X, y + h - 24, W, 6), BONE, { o: 4, wear: 1.1 });
   }
   /* 沿圓弧的漆帶 */
-  const band = (c, x, y, r, t, a, b, m) => {
+  const band = (c: any, x: number, y: number, r: number, t: number, a: number, b: number, m: any) => {
     const q = new Path2D();
     q.arc(x, y, r + t / 2, a * D, b * D);
     q.arc(x, y, r - t / 2, b * D, a * D, true);
@@ -995,7 +997,7 @@ export const kit = (() => {
     }
   };
   /* 舷窗板四角 */
-  function corner(c, l, ys, w, h, wx, wy, Rc, u) {
+  function corner(c: any, l: number, ys: number, w: number, h: number, wx: any, wy: any, Rc: any, u: number) {
     for (const [a, b] of [
       [w - 15, h - 14],
       [l + 13, ys + 15],
@@ -1015,7 +1017,7 @@ export const kit = (() => {
       ring(c, x, y, 5 * u, 7.4 * u, STEEL, 0.7);
     }
   }
-  function post(c, x, h, k) {
+  function post(c: any, x: number, h: number, k: number) {
     const S = E.sk;
     E.sk = PAINT;
     if (k) {
@@ -1038,8 +1040,8 @@ export const kit = (() => {
     E.sk = S;
   }
   /* 舷窗框：由外而內 */
-  function port(c, x, y, r, u, Rg, Wg, Rf, Rc) {
-    const at = (a, q) => [x + Math.cos(a * D) * q, y + Math.sin(a * D) * q];
+  function port(c: any, x: number, y: number, r: number, u: number, Rg: any, Wg: number, Rf: number, Rc: number) {
+    const at = (a: number, q: number) => [x + Math.cos(a * D) * q, y + Math.sin(a * D) * q];
     // 窗框投在牆上的影子（右下）與接縫
     c.save();
     const q = new Path2D();
@@ -1136,7 +1138,7 @@ export const kit = (() => {
     c.restore();
   }
   /* 環向拉絲的反光：迎光與背光各一道亮瓣，加上同心細紋 */
-  const sheen = (c, x, y, r0, r1, k = 1) => {
+  const sheen = (c: any, x: any, y: any, r0: any, r1: number, k = 1) => {
     c.lineWidth = r1 - r0;
     if (c.createConicGradient) {
       const g = c.createConicGradient(KA, x, y),
@@ -1165,8 +1167,11 @@ export const kit = (() => {
     }
   };
   /* 壓爪：橫跨窗框與牆板的小金屬塊 */
-  const lug = (c, x, y, a, u, m) => {
-    const f = (X, Y) => [x + (X * Math.cos(a) - Y * Math.sin(a)) * u, y + (X * Math.sin(a) + Y * Math.cos(a)) * u];
+  const lug = (c: any, x: number, y: number, a: number, u: number, m: any) => {
+    const f = (X: number, Y: number) => [
+      x + (X * Math.cos(a) - Y * Math.sin(a)) * u,
+      y + (X * Math.sin(a) + Y * Math.cos(a)) * u,
+    ];
     plate(c, [f(-11, -13), f(10, -13), f(17, -7), f(17, 7), f(10, 13), f(-11, 13)], {
       m,
       b: 2.2 * u,
@@ -1180,7 +1185,7 @@ export const kit = (() => {
     }
   };
   /* 手機直立：上緣是帶弧度的窗框下唇 */
-  function lip(c, w, h) {
+  function lip(c: any, w: number, h: any) {
     const s = 20,
       r = ((w * w) / 4 + s * s) / 2 / s,
       x = w / 2,
@@ -1207,7 +1212,7 @@ export const kit = (() => {
     c.restore();
   }
   /* 星球光從窗口灑到周圍的牆上 */
-  function spill(c, wx, wy, wr, u, en?) {
+  function spill(c: any, wx: number, wy: number, wr: number, u: number, en?: any) {
     c.save();
     c.globalCompositeOperation = 'lighter';
     if (!en) {
@@ -1233,7 +1238,7 @@ export const kit = (() => {
     c.restore();
   }
   /* 整面一次處理：燈帶、深淺、顆粒 */
-  function finish(c, w, h, wx, wy, wr, u) {
+  function finish(c: any, w: number, h: number, wx: any, wy: any, wr: any, u: number) {
     c.save();
     c.globalCompositeOperation = 'source-atop';
     {
@@ -1260,7 +1265,7 @@ export const kit = (() => {
     c.restore();
   }
   /* 玻璃：邊緣的影子、玻璃厚度的亮線、兩道很淡的反光 */
-  function glass(c, x, y, r, u) {
+  function glass(c: any, x: number, y: number, r: number, u: number) {
     c.save();
     c.clip(circ(x, y, r));
     c.clearRect(x - r - 2, y - r - 2, r * 2 + 4, r * 2 + 4);
@@ -1293,7 +1298,7 @@ export const kit = (() => {
       c.stroke();
     }
     c.strokeStyle = css(
-      E.lt.map(v => v * 0.6 + 0.3),
+      E.lt.map((v: number) => v * 0.6 + 0.3),
       0.3,
     );
     c.lineWidth = 1.1 * u;
@@ -1304,9 +1309,9 @@ export const kit = (() => {
   }
 
   /* ───── 操作件。左緣咬一口圓弧，和艦上其他介面同一個形狀 ───── */
-  const flat = (w, h, dp) => env(w, h, { flat: 1, dp, amb: 1.15 });
+  const flat = (w: number, h: number, dp: any) => env(w, h, { flat: 1, dp, amb: 1.15 });
   /* 帶缺口的外形：k 是比例（h=54 時圓半徑 40） */
-  const bitten = (x, y, w, h, k, ch = 4 * k) => {
+  const bitten = (x: number, y: number, w: number, h: number, k: number, ch = 4 * k) => {
     const R0 = 40 * k,
       cx = x - 20 * k,
       cy = y + h / 2,
@@ -1336,7 +1341,7 @@ export const kit = (() => {
       ],
     };
   };
-  const edges = (c, s, b, m, d = 1) => {
+  const edges = (c: any, s: any, b: number, m: any, d = 1) => {
     c.save();
     c.clip(s.q);
     const n = s.p.length,
@@ -1348,7 +1353,7 @@ export const kit = (() => {
     ring(c, s.cx, s.cy, s.R0 - 0.5, s.R0 + b, m, -0.72 * d);
     c.restore();
   };
-  function button(cv, o) {
+  function button(cv: any, o: any) {
     const { w, h } = o;
     if (!(w > 4 && h > 4)) return o;
     const [c, dp] = open(cv, w, h, o.dp),
@@ -1369,8 +1374,8 @@ export const kit = (() => {
     c.fill(well.q);
     {
       const g = c.createLinearGradient(0, y + H - 2, 0, y + H + T);
-      g.addColorStop(0, css(lit(m, 0, 0, 0.1, 0.75).map(v => v * 0.7)));
-      g.addColorStop(1, css(lit(m, 0, 0, 0.3, 0.9).map(v => v * 0.3)));
+      g.addColorStop(0, css(lit(m, 0, 0, 0.1, 0.75).map((v: number) => v * 0.7)));
+      g.addColorStop(1, css(lit(m, 0, 0, 0.3, 0.9).map((v: number) => v * 0.3)));
       c.fillStyle = g;
       c.fill(s.q);
     }
@@ -1384,7 +1389,7 @@ export const kit = (() => {
         [0.75, 0.04],
         [1, 0.16],
       ])
-        g.addColorStop(t, css(lit(m, 0, 0, -0.03, n).map(v => v * (down ? 0.8 : 1))));
+        g.addColorStop(t, css(lit(m, 0, 0, -0.03, n).map((v: number) => v * (down ? 0.8 : 1))));
       c.fillStyle = g;
       c.fillRect(0, 0, w, h);
     }
@@ -1439,7 +1444,7 @@ export const kit = (() => {
     return o;
   }
   /* 凹槽：清單列與縮圖的底座。bite:false 是直邊 */
-  function slot(cv, o) {
+  function slot(cv: any, o: any) {
     const { w, h } = o;
     if (!(w > 4 && h > 4)) return o;
     const [c, dp] = open(cv, w, h, o.dp),
@@ -1460,7 +1465,7 @@ export const kit = (() => {
       [0.3, 0.62],
       [1, 0.95],
     ])
-      g.addColorStop(t, css(lit(DEEP, 0, 0).map(q => q * v)));
+      g.addColorStop(t, css(lit(DEEP, 0, 0).map((q: number) => q * v)));
     c.fillStyle = g;
     c.fill(s.q);
     c.save();
@@ -1487,7 +1492,7 @@ export const kit = (() => {
     return o;
   }
   /* 滑桿：握把與溝槽 */
-  function fader(cv, o) {
+  function fader(cv: any, o: any) {
     const { w, h } = o,
       [c, dp] = open(cv, w, h, o.dp);
     flat(w, h, dp);
@@ -1516,7 +1521,7 @@ export const kit = (() => {
       [0.8, 0.1],
       [1, 0.5],
     ])
-      g.addColorStop(t, css(lit(STEEL, 0, 0, n, -0.05).map(v => v * 0.9)));
+      g.addColorStop(t, css(lit(STEEL, 0, 0, n, -0.05).map((v: number) => v * 0.9)));
     c.fillStyle = g;
     c.fill(q);
     for (let y = 5; y < H - 3; y += 2.6) {
@@ -1529,7 +1534,7 @@ export const kit = (() => {
     const x = 0.8 + W / 2;
     c.fillStyle = 'rgba(0,0,0,.7)';
     c.fillRect(x - 1.7, 2, 3.4, H - 2.8);
-    c.fillStyle = css(lit(FIRE, 0, 0).map(v => v * 1.2));
+    c.fillStyle = css(lit(FIRE, 0, 0).map((v: number) => v * 1.2));
     c.fillRect(x - 1.1, 2.4, 2.2, H - 3.6);
     c.save();
     c.clip(q);
@@ -1538,7 +1543,7 @@ export const kit = (() => {
     c.restore();
     return o;
   }
-  function rail(cv, o) {
+  function rail(cv: any, o: any) {
     const { w, h } = o;
     if (!(w > 20 && h > 4)) return o;
     const [c, dp] = open(cv, w, h, o.dp);
@@ -1548,7 +1553,7 @@ export const kit = (() => {
     const t = Math.min(7, h * 0.3),
       y = h / 2 - t / 2,
       r = t / 2,
-      cap = e => {
+      cap = (e: number) => {
         const q = new Path2D();
         q.arc(3 + r, h / 2, r + e, Math.PI / 2, Math.PI * 1.5);
         q.arc(w - 3 - r, h / 2, r + e, -Math.PI / 2, Math.PI / 2);
@@ -1567,7 +1572,7 @@ export const kit = (() => {
     }
     {
       const g = c.createLinearGradient(0, y - 1.5, 0, y + t + 1.5);
-      g.addColorStop(0, css(lit(PAINT, 0, 0, 0.1, 0.75).map(v => v * 0.6)));
+      g.addColorStop(0, css(lit(PAINT, 0, 0, 0.1, 0.75).map((v: number) => v * 0.6)));
       g.addColorStop(0.5, css(lit(PAINT, 0, 0)));
       g.addColorStop(1, css(lit(STEEL, 0, 0, -0.1, -0.7)));
       c.fillStyle = g;
@@ -1584,7 +1589,7 @@ export const kit = (() => {
     return o;
   }
   /* 指示燈：畫布邊長 r*6，中央是燈 */
-  function lamp(cv, o) {
+  function lamp(cv: any, o: any) {
     const r = o.r,
       S = r * 6,
       [c, dp] = open(cv, S, S, o.dp),
@@ -1628,7 +1633,7 @@ export const kit = (() => {
     return { size: S };
   }
   /* 圓形旋鈕：base＝搖桿座（凹盤）、fire／dark／white＝按鈕帽 */
-  function knob(cv, o) {
+  function knob(cv: any, o: any) {
     const S = o.w,
       [c, dp] = open(cv, S, S, o.dp),
       x = S / 2,
@@ -1670,7 +1675,7 @@ export const kit = (() => {
     disc(c, x + 1.5, x + 3, r * 1.1, 'rgba(0,0,0,.45)');
     ring(c, x, x, r * 0.93, r * 1.09, IRON, 0.5);
     disc(c, x, x, r * 0.95, '#050708');
-    const p = [],
+    const p: any[] = [],
       q = circ(x, x, r * 0.92);
     for (let i = 0; i < 32; i++) {
       const a = (i / 32) * PI2;
@@ -1688,7 +1693,7 @@ export const kit = (() => {
     }
   }
   /* 防爆葉片：尖端在左上角、夾角 45° 的厚鋼板。斜邊是咬合的前緣，漆一條火控橘 */
-  function blade(cv, o) {
+  function blade(cv: any, o: any) {
     const L = o.len,
       H = L * Math.SQRT1_2,
       [c, dp] = open(cv, L, H, o.dp),
@@ -1696,8 +1701,8 @@ export const kit = (() => {
     env(L, H, { dp, key: 1.15, amb: 1.1 });
     tiles(dp);
     seed(23);
-    const P = (u, v) => [u * s + v * s, u * s - v * s],
-      edge = (a, b, v0, v1) => [P(a, v0), P(b, v0), P(b, v1), P(a, v1)];
+    const P = (u: number, v: number) => [u * s + v * s, u * s - v * s],
+      edge = (a: number, b: number, v0: number, v1: number) => [P(a, v0), P(b, v0), P(b, v1), P(a, v1)];
     const body = [
       [3, 1],
       [L, 1],

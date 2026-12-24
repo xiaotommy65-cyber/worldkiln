@@ -11,5 +11,9 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+if not exist node_modules\esbuild (
+  echo   First run: installing build tools...
+  call npm ci --omit=dev
+)
 node tools/play.mjs %*
 pause

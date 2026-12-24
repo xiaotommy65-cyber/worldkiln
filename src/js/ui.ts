@@ -22,7 +22,7 @@ export const SMALL = matchMedia('(max-width:760px),(max-height:480px)'),
   LOW = matchMedia('(max-height:480px) and (orientation:landscape)'),
   TALL = matchMedia('(max-width:760px) and (orientation:portrait)'),
   FAN = matchMedia('(max-height:480px) and (orientation:landscape),(max-width:760px) and (orientation:portrait)');
-const clockText = t => {
+const clockText = (t: number) => {
   t = Math.round(t);
   const h = (t / 3600) | 0,
     m = ((t / 60) % 60) | 0,
@@ -31,12 +31,12 @@ const clockText = t => {
 };
 /* 介面音：短促的金屬輕敲。開選單時遊戲音訊會暫停，所以自己用一個音訊環境 */
 export const chime = {
-  c: null,
-  s: null,
+  c: null as any,
+  s: null as any,
   t: 0,
   // 有錄音就播錄音，沒有就敲合成音（f 是 0 代表沒錄音時不出聲）。
   // 一個動作只留一聲：按鈕打開選單時，開門聲會蓋過按鍵聲
-  cue(name, gain = 0.5, f = 1, g = 0.05) {
+  cue(name: string, gain = 0.5, f = 1, g = 0.05) {
     const b = sfx.source[name] === 'file' && sfx.buffers[name];
     if (!b || !(b instanceof AudioBuffer)) return f && this.play(f, g);
     if (sfx.muted || !sfx.ctx) return;
@@ -82,8 +82,8 @@ export const chime = {
   },
 };
 // 臂章轉成圖片並快取：瀏覽器只需描繪一次，捲動時不必重算上千條繡線
-const seals = {},
-  sealOf = (f, on) => {
+const seals: Record<string, any> = {},
+  sealOf = (f: any, on: number) => {
     const k = f.id + (on ? 1 : 0);
     return (seals[k] ||= `<img class="patch" alt="" src="data:image/svg+xml,${encodeURIComponent(
       patch
@@ -92,8 +92,17 @@ const seals = {},
         .replace('>', '>' + patch.defs),
     )}">`);
   },
-  big = (v, u) => `${v}<em>${u}</em>`;
+  big = (v: string, u: string) => `${v}<em>${u}</em>`;
 interface UiShape {
+  busy?: any;
+  fresh?: any;
+  sh?: any;
+  g?: any;
+  wk?: any;
+  wy?: any;
+  wx?: any;
+  t0?: any;
+  el?: any;
   on: boolean;
   title: boolean;
   tab: string;
@@ -137,13 +146,13 @@ export const ui: UiShape = {
   fit() {
     this.z = clamp(Math.min(innerHeight / 760, innerWidth / 1330), 1, 2.5);
     const root = document.documentElement;
-    root.style.setProperty('--z', this.z);
+    root.style.setProperty('--z', String(this.z));
     // 畫面和螢幕一樣高，狀態列就只能蓋在遊戲上；iPhone 回報的安全區是準的，不用補
     root.classList.toggle('flush', /Android/.test(navigator.userAgent) && innerHeight >= screen.height - 1);
   },
   safe() {
     const s = getComputedStyle($('#safe')),
-      f = k => parseFloat(s['padding' + k]) / this.z || 0;
+      f = (k: string) => parseFloat((s as any)['padding' + k]) / this.z || 0;
     return { l: f('Left'), r: f('Right'), t: f('Top'), b: f('Bottom') };
   },
   look: 0,
@@ -153,15 +162,15 @@ export const ui: UiShape = {
     document.querySelectorAll<any>('#tabs [data-tab]').forEach(b => (b.onclick = () => this.show(b.dataset.tab)));
     $('#sx').onclick = () => this.close();
     $('#bMenu').onclick = () => this.open('codex');
-    this.el.addEventListener('click', e => {
+    this.el.addEventListener('click', (e: any) => {
       if (e.target === this.el) this.close();
     });
-    this.el.addEventListener('cancel', e => {
+    this.el.addEventListener('cancel', (e: any) => {
       e.preventDefault();
       this.close();
     });
-    $('#tabs').addEventListener('keydown', e => {
-      const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
+    $('#tabs').addEventListener('keydown', (e: any) => {
+      const d = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 } as any)[e.key];
       if (!d) return;
       e.preventDefault();
       const T = ['arms', 'codex', 'set'];
@@ -175,7 +184,7 @@ export const ui: UiShape = {
       guide.begin();
     };
     let sure = 0;
-    $('#bWipe').onclick = async e => {
+    $('#bWipe').onclick = async (e: any) => {
       const b = e.target;
       if (!sure) {
         sure = 1;
@@ -219,15 +228,15 @@ export const ui: UiShape = {
         this.pace();
       };
     this.pace();
-    const bar = id => {
+    const bar = (id: string) => {
         const k = KNOBS.find(k => k[1] === id);
-        return `<label for="s-${id}"><span>${k[2]}</span><input id="s-${id}" type="range" min="${k[4]}" max="${k[5]}" step=".05"><output for="s-${id}"></output></label>`;
+        return `<label for="s-${id}"><span>${k![2]}</span><input id="s-${id}" type="range" min="${k![4]}" max="${k![5]}" step=".05"><output for="s-${id}"></output></label>`;
       },
       hv = $('#hands .vols');
     $('#vols').innerHTML = ['vol', 'music', 'shake', 'flash', 'expo'].map(bar).join('');
     hv.innerHTML = bar('look');
     for (const v of [$('#vols'), hv])
-      v.addEventListener('input', e => {
+      v.addEventListener('input', (e: any) => {
         TUNE[e.target.id.slice(2)] = +e.target.value;
         this.pct(e.target);
         tuner.save();
@@ -260,7 +269,7 @@ export const ui: UiShape = {
       true,
     );
     // 滑鼠移到選單的按鈕上：很輕的一聲，沒有錄音時不出聲
-    this.el.addEventListener('pointerover', e => {
+    this.el.addEventListener('pointerover', (e: any) => {
       const b = (e.target as any).closest('button');
       if (e.pointerType === 'mouse' && b && !b.contains(e.relatedTarget as any)) chime.cue('ui_hover', 0.6, 0);
     });
@@ -268,7 +277,7 @@ export const ui: UiShape = {
       pwa.enter();
       this.start();
     };
-    $('#gNew').onclick = async e => {
+    $('#gNew').onclick = async (e: any) => {
       const b = e.currentTarget;
       if (!b.dataset.sure) {
         b.dataset.sure = 1;
@@ -323,7 +332,7 @@ export const ui: UiShape = {
       b.tabIndex = s ? 0 : -1;
       $('#t-' + b.dataset.tab + '-p').hidden = !s;
     });
-    this[tab]();
+    (this as any)[tab]();
     $('#sbody').scrollTop = 0;
   },
   // 舷窗：窗的位置與大小、艙壁材質，以及窗框上的完整度刻度（橘色＝低於一半）
@@ -344,7 +353,7 @@ export const ui: UiShape = {
     S.setProperty('--wc', (low ? W - x + r * 1.24 + 6 : r * 2.48 + 40) + 'px');
     const p = univ.focus,
       hurt = p ? (game.mode === 'dead' ? 1 : sstep(65, 8, game.integrity)) : 0,
-      lit = (p ? p.atm : [0.7, 0.75, 0.8]).map((v, i) => lerp(v, [1, 0.3, 0.1][i], hurt)),
+      lit = (p ? p.atm : [0.7, 0.75, 0.8]).map((v: number, i: any) => lerp(v, [1, 0.3, 0.1][i], hurt)),
       key = [W, H, sf.l, sf.t, p?.name, Math.round(hurt * 5)].join(),
       dp = Math.min(devicePixelRatio || 1, 2, 3000 / innerWidth) * z,
       c = $('#wall'),
@@ -385,14 +394,14 @@ export const ui: UiShape = {
   },
   // 把材質畫成圖片，交給 CSS 變數
   skin() {
-    const v = (k, w, h, f) => {
+    const v = (k: string, w: number, h: number, f: any) => {
         const c = document.createElement('canvas');
         f(c, { w, h, dp: 2 });
         document.documentElement.style.setProperty(k, `url(${c.toDataURL()})`);
       },
       b =
-        (tone, state = 'up') =>
-        (c, o) =>
+        (tone: string, state = 'up') =>
+        (c: any, o: any) =>
           kit.button(c, { ...o, tone, state });
     for (const [k, w, t] of [
       ['--kj', 124, 'base'],
@@ -400,12 +409,12 @@ export const ui: UiShape = {
       ['--kb', 70, 'dark'],
       ['--kh', 56, 'white'],
     ])
-      v(k, w, w, (c, o) => kit.knob(c, { ...o, tone: t, grip: w === 70 }));
+      v(k as string, w as number, w as number, (c: any, o: any) => kit.knob(c, { ...o, tone: t, grip: w === 70 }));
     v('--kw', 340, 56, b('white'));
     v('--kf', 340, 56, b('fire'));
     v('--kd', 340, 56, b('dark'));
     v('--ks', 340, 56, kit.slot);
-    const sq = tone => (c, o) => {
+    const sq = (tone: string) => (c: any, o: any) => {
       const t = document.createElement('canvas');
       kit.button(t, { w: 260, h: o.h, dp: 2, tone, state: 'up' });
       c.width = o.w * 2;
@@ -423,10 +432,10 @@ export const ui: UiShape = {
     };
     v('--kq', 120, 44, sq('white'));
     v('--kg', 120, 44, sq('dark'));
-    v('--kl', 30, 30, c => kit.lamp(c, { r: 5, dp: 2, on: true }));
+    v('--kl', 30, 30, (c: any) => kit.lamp(c, { r: 5, dp: 2, on: true }));
     v('--kn', 18, 32, kit.fader);
     v('--kr', 300, 34, kit.rail);
-    v('--kp', 340, 760, (c, o) =>
+    v('--kp', 340, 760, (c: any, o: any) =>
       kit.wall(c, { ...o, dp: 1.5, wr: 0, wx: 0, wy: 0, cols: [], light: [0.6, 0.7, 0.75], horizon: false }),
     );
   },
@@ -461,21 +470,21 @@ export const ui: UiShape = {
   },
   /* 武器庫：依類別分組，點一張就裝備；不在快捷列的會換進最後一格 */
   arms() {
-    const G = {};
+    const G: Record<string, any> = {};
     WEAPONS.forEach((w, i) => (G[w.kind] ||= []).push([w, i]));
-    const used = w => (store.s.w[w.id] ? `用過 ${store.s.w[w.id].toLocaleString('zh-TW')} 次` : '還沒用過');
+    const used = (w: any) => (store.s.w[w.id] ? `用過 ${store.s.w[w.id].toLocaleString('zh-TW')} 次` : '還沒用過');
     $('#t-arms-p').innerHTML = `${Object.entries(G)
       .map(
         ([k, l]) =>
           `<h3>${k}</h3>${(l as any)
-            .map(([w, i]) => {
+            .map(([w, i]: any) => {
               const s = hud.slots.indexOf(i);
               return `<button class="card" data-w="${i}" aria-pressed="${game.weapon === i}"><img alt="" src="${bay.thumb(w.id)}"><span><b>${w.name}${s >= 0 ? `<kbd>${hud.key(s)}</kbd>` : ''}</b><small>${w.desc}</small></span></button>`;
             })
             .join('')}`,
       )
       .join('')}`;
-    const look = i => {
+    const look = (i: number) => {
       this.look = i;
       const w = WEAPONS[i];
       this.side(w.name, w.desc, used(w));
@@ -505,9 +514,9 @@ export const ui: UiShape = {
     this.here();
     const s = store.s,
       n = FEATS.filter(f => s.feats[f.id]).length,
-      row = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`,
+      row = (a: string, b: string) => `<div><dt>${a}</dt><dd>${b}</dd></div>`,
       cls = [...CLS, ...ODD],
-      loc = v => Math.floor(v).toLocaleString('zh-TW'),
+      loc = (v: number) => Math.floor(v).toLocaleString('zh-TW'),
       kill = fmt(s.kills).split(' ');
     $('#t-codex-p').innerHTML =
       `<dl class="stats">${row('毀滅星球', big(loc(s.dead), '顆'))}${row('消滅人口', big(kill[0], kill[1] || '人'))}${row('最快毀滅', s.best ? clockText(s.best).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> ') : '—')}${row('航行', big(loc(s.ly), '光年'))}${row('擊落敵機', big(loc(s.down), '架'))}${row('躍遷', big(s.warps, '次'))}${row('遊玩', clockText(s.time).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> '))}</dl>${s.dead ? `<div class="kills" role="img" aria-label="擊毀標記">${'<i></i>'.repeat(Math.min(s.dead, 80))}</div>` : ''}
@@ -585,11 +594,11 @@ export const ui: UiShape = {
   /* 毀滅結算 */
   result() {
     const p = game.planet,
-      r = p.st.run || { t: 0, w: {} },
+      r = p.st.run || { t: 0, w: {} as Record<string, any> },
       w = WEAPONS.filter(w => r.w[w.id]).sort((a, b) => r.w[b.id] - r.w[a.id]),
-      f = (this.fresh || []).filter(f => store.s.feats[f.id] >= (r.at || 0));
+      f = (this.fresh || []).filter((f: any) => store.s.feats[f.id] >= (r.at || 0));
     $('#sum').innerHTML =
-      `<dl><div><dt>用時</dt><dd>${clockText(r.t).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> ')}</dd></div><div><dt>累計毀滅</dt><dd>${store.s.dead} <em>顆</em></dd></div></dl><div class="kills stamp" aria-hidden="true">${'<i></i>'.repeat(Math.min(store.s.dead, 20))}</div><div class="used">${w.map(w => `<span title="${w.name}"><img alt="${w.name}" src="${bay.thumb(w.id)}">${r.w[w.id]}</span>`).join('')}${r.w.blade ? `<span><b>光刃</b>${r.w.blade}</span>` : ''}</div><div id="newf">${f.map(f => `<div>${sealOf(f, 1)}${f.name}</div>`).join('')}</div>`;
+      `<dl><div><dt>用時</dt><dd>${clockText(r.t).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> ')}</dd></div><div><dt>累計毀滅</dt><dd>${store.s.dead} <em>顆</em></dd></div></dl><div class="kills stamp" aria-hidden="true">${'<i></i>'.repeat(Math.min(store.s.dead, 20))}</div><div class="used">${w.map(w => `<span title="${w.name}"><img alt="${w.name}" src="${bay.thumb(w.id)}">${r.w[w.id]}</span>`).join('')}${r.w.blade ? `<span><b>光刃</b>${r.w.blade}</span>` : ''}</div><div id="newf">${f.map((f: any) => `<div>${sealOf(f, 1)}${f.name}</div>`).join('')}</div>`;
   },
   enter() {
     this.title = true;
@@ -619,12 +628,12 @@ export const ui: UiShape = {
     if (!store.s.guide) guide.begin();
   },
 };
-export const sessionSet = k => {
+export const sessionSet = (k: string) => {
     try {
       sessionStorage.setItem('worldkiln.' + k, '1');
     } catch {}
   },
-  sessionTake = k => {
+  sessionTake = (k: string) => {
     try {
       const v = sessionStorage.getItem('worldkiln.' + k);
       sessionStorage.removeItem('worldkiln.' + k);
@@ -636,6 +645,7 @@ export const sessionSet = k => {
 
 /* 新手教學：每一步做到了才前進，隨時可略過 */
 export const guide = {
+  b: undefined as any,
   i: -1,
   steps: [
     {
@@ -643,14 +653,14 @@ export const guide = {
       m: '打到 0% 星球就會崩解。先<b>按住開火鍵拖曳</b>試試',
       p: '打到 0% 星球就會崩解。先用<b>一根手指拖曳</b>試試',
       of: () => scars.stamps,
-      done: (v, b) => v >= b + 15,
+      done: (v: number, b: number) => v >= b + 15,
     },
     {
       t: '<b>停在同一點按住不放</b>約 4 秒，打穿地核',
       m: '<b>按住開火鍵不動</b>約 4 秒，打穿地核',
       p: '<b>按住同一點不放</b>約 4 秒，打穿地核',
       of: () => store.s.pierce,
-      done: (v, b) => v > b,
+      done: (v: number, b: number) => v > b,
       prep: () => {
         if (game.weapon) hud.arm(0);
       },
@@ -660,13 +670,13 @@ export const guide = {
       m: '<b>左手推搖桿</b>移動，<b>右手拖曳</b>轉視角，繞到背面',
       p: '<b>兩指拖曳</b>，繞到背面看出口',
       of: () => camera.position.clone().normalize(),
-      done: (v, b) => v.angleTo(b) > 0.9,
+      done: (v: any, b: any) => v.angleTo(b) > 0.9,
     },
     {
       t: '按 <b>B</b> 打開武器庫，挑一種新武器試射',
       m: '<b>滑動右下的武器轉輪</b>，換一種武器試射',
       of: () => store.s.shots - (store.s.w.laser || 0),
-      done: (v, b) => v > b,
+      done: (v: number, b: number) => v > b,
     },
     {
       t: '按 <b>F</b> 離開軌道，飛到地表上空',
@@ -685,13 +695,13 @@ export const guide = {
       t: '按 <b>J</b> 躍遷到下一顆星球',
       m: '點橘色的<b>躍遷鍵</b>，飛往下一顆星球',
       of: () => store.s.warps,
-      done: (v, b) => v > b,
+      done: (v: number, b: number) => v > b,
     },
   ],
   begin() {
     this.go(0);
   },
-  go(i) {
+  go(i: any) {
     this.i = i;
     document.body.dataset.step = this.steps[i] ? i : '';
     const s = this.steps[i],

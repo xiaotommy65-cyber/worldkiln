@@ -13,14 +13,19 @@ import { kit } from './kit';
 import { chime, ui } from './ui';
 
 export const shutter = {
+  vis: undefined as any,
+  drop: undefined as any,
+  k0: undefined as any,
+  len: undefined as any,
+  R: undefined as any,
   k: 0,
   mode: '',
   t: 0,
   size: '',
-  ropes: [],
-  bits: [],
-  el: null,
-  blade: null,
+  ropes: [] as any[],
+  bits: [] as any[],
+  el: null as any,
+  blade: null as any,
   get busy() {
     return this.mode !== '';
   },
@@ -65,7 +70,7 @@ export const shutter = {
       this.t = 0;
     }
   },
-  update(rd) {
+  update(rd: number) {
     if (!this.mode) {
       if (
         game.mode === 'play' &&
@@ -132,7 +137,7 @@ export const shutter = {
         A = a * W,
         B = b * W,
         L = Math.hypot(B - A, 0) + sag * H * 1.5,
-        P = [];
+        P: any[] = [];
       for (let i = 0; i < n; i++) {
         const u = i / (n - 1);
         P.push({ x: lerp(A, B, u), y: -30 + Math.sin(u * PI) * sag * H, px: 0, py: 0 });
@@ -145,14 +150,14 @@ export const shutter = {
     });
     this.drop = 0;
   },
-  kick(v) {
+  kick(v: number) {
     for (const r of this.ropes)
       for (const p of r.P) {
         p.px -= rnd(-v, v);
         p.py -= rnd(-v * 0.3, v);
       }
   },
-  swing(h) {
+  swing(h: number) {
     this.drop +=
       ((this.mode === 'open' ? 0 : this.mode === 'warn' ? 0.35 : 1) - this.drop) *
       (1 - Math.exp(-h * (this.mode === 'open' ? 5 : 14)));
@@ -330,7 +335,7 @@ export const shutter = {
     x.lineJoin = x.lineCap = 'round';
     for (const r of this.ropes) {
       const P = r.P,
-        go = (dx, dy) => {
+        go = (dx: number, dy: number) => {
           x.beginPath();
           x.moveTo(P[0].x + dx, P[0].y + dy);
           for (let i = 1; i < P.length - 1; i++)

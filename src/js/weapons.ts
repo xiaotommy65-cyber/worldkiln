@@ -31,7 +31,7 @@ class Crowd {
   mesh: any;
   k: any;
   sorted: boolean; // 半透明的要由遠到近，而且同一種的先畫完
-  constructor(kinds: Geo[], mat, N, order = 0, sorted = false) {
+  constructor(kinds: Geo[], mat: any, N: number, order = 0, sorted = false) {
     const g = fuse(kinds);
     this.sorted = sorted;
     this.k = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -51,11 +51,11 @@ class Crowd {
     this.parts.push(o);
     return o;
   }
-  gather(cam) {
+  gather(cam: any) {
     let L = this.parts.filter(o => o.visible && o.parent?.visible);
     if (this.sorted && L.length > 1) {
       const e = cam.matrixWorldInverse.elements,
-        z = o =>
+        z = (o: any) =>
           e[2] * o.matrixWorld.elements[12] + e[6] * o.matrixWorld.elements[13] + e[10] * o.matrixWorld.elements[14];
       L = L.sort((a, b) => a.kind - b.kind || z(a) - z(b));
     }
@@ -72,11 +72,11 @@ class Crowd {
 const crowds: Crowd[] = [];
 // 幾份模型併成一份，aP 記每個頂點屬於第幾份
 function fuse(L: Geo[]) {
-  const P = [],
-    N = [],
-    T = [],
-    K = [],
-    I = [];
+  const P: number[] = [],
+    N: number[] = [],
+    T: number[] = [],
+    K: number[] = [],
+    I: any = [];
   L.forEach((g, k) => {
     const n = K.length,
       c = g.attributes.position.count;
@@ -88,7 +88,7 @@ function fuse(L: Geo[]) {
     else for (let i = 0; i < c; i++) I.push(n + i);
   });
   const g = new THREE.BufferGeometry(),
-    f = (a, n) => new THREE.Float32BufferAttribute(a, n);
+    f = (a: any, n: number) => new THREE.Float32BufferAttribute(a, n);
   g.setAttribute('position', f(P, 3));
   g.setAttribute('normal', f(N, 3));
   g.setAttribute('uv', f(T, 2));
@@ -101,7 +101,7 @@ scene.onBeforeRender = (_r, _s, cam) => {
 };
 
 /* 金屬彈體：飛彈、反物質彈的核與兩圈環、軌道棒 */
-const vec3s = L => L.map(c => new V3(...(c as [number, number, number])));
+const vec3s = (L: any) => L.map((c: any) => new V3(...(c as [number, number, number])));
 const metals = new Crowd(
   [
     new THREE.CylinderGeometry(0.0012, 0.0075, 0.05, 8).translate(0, 0.01, 0),
@@ -156,11 +156,11 @@ export const missiles = {
   d: new V3(),
   thump: 0,
   g: new THREE.Group(), // 每枚一個零件，用到幾個就長到幾個
-  launch(n) {
+  launch(n: any) {
     this.logic.launch(n);
     whoosh();
   },
-  trail(o) {
+  trail(o: any) {
     const g = lerp(0.4, 1, sstep(0, 0.45, o.x)),
       c = Math.min(8, Math.ceil(o.p.distanceTo(o.l) / 0.028));
     for (let k = 0; k < c; k++) {
@@ -168,12 +168,12 @@ export const missiles = {
         X = lerp(o.l.x, o.p.x, f),
         Y = lerp(o.l.y, o.p.y, f),
         Z = lerp(o.l.z, o.p.z, f),
-        drift = v => [rnd(-v, v), rnd(-v, v), rnd(-v, v)] as [any, any, any];
+        drift = (v: number) => [rnd(-v, v), rnd(-v, v), rnd(-v, v)] as [any, any, any];
       parts.emit(K.FIRE, X, Y, Z, ...drift(0.03), rnd(0.14, 0.3), rnd(0.012, 0.02) * g, 3.4, 1.9, 0.7);
       if (k % 2) parts.emit(K.SMOKE, X, Y, Z, ...drift(0.02), rnd(0.5, 1.1), rnd(0.012, 0.02) * g, 0.12, 0.115, 0.11);
     }
   },
-  update(dt) {
+  update(dt: number) {
     this.thump -= dt;
     this.logic.step(dt);
     const L = this.list;
@@ -254,11 +254,11 @@ export const gates = new Pool(() => {
   scene.add(m);
   return m;
 });
-function asteroid(n) {
+function asteroid(n: any) {
   const g = asteroids.get(),
     gate = gates.get(),
     e = camera.quaternion,
-    v = (x, y, z) => new V3(x, y, z).applyQuaternion(e),
+    v = (x: any, y: any, z: any) => new V3(x, y, z).applyQuaternion(e),
     side = Math.random() < 0.5 ? -1 : 1,
     s = ship.rs,
     h = Math.tan((camera.fov * PI) / 360) * 2.3,
@@ -279,7 +279,7 @@ function asteroid(n) {
   g.scale.setScalar(0.001);
   const o = new Sim.Asteroid(range, n, new Sim.Vec3().copy(S), v(side * 0.35, 0.45, 0.15).multiplyScalar(F ? s : 1)),
     OPEN = ARMS.asteroid.open;
-  const draw = dt => {
+  const draw = (dt: number) => {
     const { P, dir, x, t } = o,
       ga = sstep(-OPEN, -0.05, t) * (1 - sstep(0.25, 0.6, t));
     gate.material.uniforms.uA.value = ga;
@@ -370,7 +370,7 @@ export const shells = new Pool(() => {
   scene.add(m);
   return m;
 });
-export function shell(w, size, d, c1, c2) {
+export function shell(w: any, size: number, d: number, c1: number[], c2: number[]) {
   const m = shells.get();
   let t = 0;
   shellU.c1.value[m.b].set(...(c1 as [number, number, number]));
@@ -378,7 +378,7 @@ export function shell(w, size, d, c1, c2) {
   m.position.copy(w);
   m.scale.setScalar(0.01);
   m.rotation.set(rnd(0, 6), rnd(0, 6), 0);
-  entities.push(dt => {
+  entities.push((dt: number) => {
     t += dt;
     if (t >= d) {
       shells.put(m);
@@ -393,12 +393,12 @@ export const pinch = {
   w: 0,
   p: new V3(),
   r: 0.3,
-  set(p, w, r) {
+  set(p: any, w: number, r: number) {
     this.p.copy(p);
     this.w = w;
     this.r = r;
   },
-  update(rd) {
+  update(rd: number) {
     this.w *= Math.exp(-rd * 9);
     if (Math.abs(this.w) < 0.002) this.w = 0;
     const s = toScreen(this.p, this.r);
@@ -406,12 +406,12 @@ export const pinch = {
   },
 };
 export const _s = new V3();
-export function toScreen(p, r) {
+export function toScreen(p: any, r: number) {
   const d = p.distanceTo(camera.position);
   _s.copy(p).project(camera);
   return { x: _s.x * 0.5 + 0.5, y: _s.y * 0.5 + 0.5, z: r / (2 * d * Math.tan((camera.fov * PI) / 360)) };
 }
-function antimatter(n) {
+function antimatter(n: any) {
   const F = n.foe,
     z = F ? Math.max(0.12, foes.a) : 1,
     g = bombs.get(),
@@ -420,7 +420,7 @@ function antimatter(n) {
   ship.kick(1);
   whoosh();
   let sucked = false;
-  const draw = dt => {
+  const draw = (dt: number) => {
     const { t, w, P, x, s } = o;
     g.rings[0].rotation.set(t * 7, t * 4, 0);
     g.rings[1].rotation.set(-t * 5, 0, t * 8);
@@ -514,21 +514,21 @@ export const holes = new Pool(() => {
   return g;
 });
 const slots = Array(ARMS.blackhole.max).fill(0); // 著色器裡的扭曲只有這麼多格
-function blackhole(n) {
+function blackhole(n: any) {
   const s = slots.indexOf(0);
   if (s < 0) return;
   slots[s] = 1;
   const g = holes.get(),
     tilt = tangent(toWorld(n)).multiplyScalar(0.85),
     LIFE = ARMS.blackhole.life;
-  let snd = null;
+  let snd: any = null;
   const o = new Sim.BlackHole(range, n, () => {
     snd = sfx.play('blackhole', { exact: true, gain: 1, rate: game.time || 1 });
     g.disk.visible = true;
   });
   ship.kick(1);
   whoosh();
-  const draw = dt => {
+  const draw = (dt: number) => {
     const { t, x, H, P } = o,
       w = new V3().copy(o.w as any);
     g.position.copy(P);
@@ -619,7 +619,7 @@ function blackhole(n) {
   });
 }
 /* 6 動能穿甲棒 */
-export const jetPuff = (w, k) => {
+export const jetPuff = (w: any, k: number) => {
   const o = w.clone().normalize(),
     d = rvec(0.16 * k).addScaledVector(o, rnd(0.7, 2.2) * (0.4 + k));
   parts.emit(K.SPARK, o.x, o.y, o.z, d.x, d.y, d.z, rnd(0.5, 1.4), rnd(0.004, 0.009), 4.6, 2.6, 0.95);
@@ -639,9 +639,9 @@ export const jetPuff = (w, k) => {
       0.4,
     );
 };
-export function jet(n, life, k) {
+export function jet(n: any, life: number, k: number) {
   let t = 0;
-  entities.push(dt => {
+  entities.push((dt: number) => {
     t += dt;
     if (t > life || game.mode !== 'play') return false;
     const w = toWorld(n),
@@ -651,7 +651,7 @@ export function jet(n, life, k) {
 }
 // 雷射拖過的地方：溝槽先發亮，不到一秒後沿線依序炸開
 let veinSnd = 0;
-export function vein(n) {
+export function vein(n: any) {
   const o = new Sim.Vein(range, n);
   run(o, null, () => {
     if (o.done !== 'hit' || (game.t - veinSnd <= 0.1 && game.t >= veinSnd)) return;
@@ -665,14 +665,14 @@ export const rods = new Pool(() => {
   return m;
 });
 // 從 a 到 b 留下一排光點
-const streak = (a, b, gap, most, life, size) => {
+const streak = (a: any, b: any, gap: number, most: number, life: number, size: any) => {
   const c = Math.min(most, Math.ceil(b.distanceTo(a) / gap));
   for (let i = 0; i < c; i++) {
     _s.lerpVectors(a, b, i / c);
     parts.emit(K.MOTE, _s.x, _s.y, _s.z, 0, 0, 0, rnd(0.12, life), rnd(...(size as [any, any])), 2.4, 1.7, 1.1);
   }
 };
-function rod(n) {
+function rod(n: any) {
   const g = rods.get(),
     o = n.foe ? new Sim.Rail(range, n) : new Sim.Rod(range, n),
     d = new V3(),
@@ -731,7 +731,7 @@ export const hoops = new Pool(() => {
   scene.add(m);
   return m;
 });
-function cutter(n) {
+function cutter(n: any) {
   if (n.foe) return saw(n);
   const m = hoops.get(),
     u = m.material.uniforms,
@@ -743,7 +743,7 @@ function cutter(n) {
   ship.kick(1);
   whoosh();
   u.uH.value = 0;
-  const draw = dt => {
+  const draw = (dt: number) => {
     m.quaternion.setFromRotationMatrix(bas.makeBasis(toWorld(n), toWorld(o.E), toWorld(o.X)));
     if (o.close < 1) {
       const x = o.close;
@@ -771,7 +771,7 @@ function cutter(n) {
   });
 }
 // 打敵人：縮小成一輪飛鋸，沿路切過去
-function saw(n) {
+function saw(n: any) {
   const m = hoops.get(),
     u = m.material.uniforms,
     o = new Sim.Saw(range, n),
@@ -795,13 +795,13 @@ function saw(n) {
 }
 
 /* 8 冰凍射線：光束。同時只畫最後射出的那一道 */
-let iceRay = null;
-function icy(o, rate, draw) {
+let iceRay: any = null;
+function icy(o: any, rate: number, draw: any) {
   const B = beamIce.material.uniforms,
     snd = sfx.play('freeze', { loop: true, gain: 0.6, rate });
   ship.kick(1);
   iceRay = o;
-  const each = dt => {
+  const each = (dt: any) => {
     const A = ship.bow();
     B.A.value.copy(A);
     B.B.value.copy(o.w);
@@ -814,21 +814,21 @@ function icy(o, rate, draw) {
   });
 }
 // 打敵人：凍住目標和旁邊的敵人
-function chill(n) {
+function chill(n: any) {
   const o = new Sim.Chill(range, n, e => foes.sparks(e.w, 16, [0.8, 1.7, 2.4]));
-  icy(o, 1.1, (dt, B, A) => {
+  icy(o, 1.1, (dt: any, B: any, A: any) => {
     const a = foes.a;
     B.M.value.copy(A).add(o.w).multiplyScalar(0.5);
     B.uP.value = sstep(0, 0.1, o.x) * sstep(1, 0.8, o.x);
     B.uW.value = (0.05 * a) / Math.max(0.3 * a, camera.position.distanceTo(o.w as any));
   });
 }
-function freeze(n) {
+function freeze(n: any) {
   if (n.foe) return chill(n);
   const o = new Sim.Freeze(range, n),
     f = o.f;
   fx.wave(n, { d: ARMS.freeze.time * 1.15, max: f.max, w: 0.03, c: [0.35, 1.3, 2] });
-  icy(o, 1, (dt, B, A) => {
+  icy(o, 1, (dt: number, B: any, A: any) => {
     const { x, t, w } = o;
     B.M.value.copy(arc(A, w));
     B.uP.value = sstep(0, 0.06, x) * sstep(1, 0.88, x) * (0.85 + 0.15 * Math.sin(t * 50));
@@ -898,7 +898,7 @@ export const WEAPONS = [
     name: '洲際飛彈齊射',
     hold: 0.34,
     ret: 0.17,
-    fire: n => missiles.launch(n),
+    fire: (n: any) => missiles.launch(n),
     icon: '<path d="M6 19V9.500C6 7 7.500 5 7.500 5S9 7 9 9.500V19zM14.500 24V12c0-3 1.700-5.500 1.700-5.500S18 9 18 12v12zM23 19V9.500C23 7 24.500 5 24.500 5S26 7 26 9.500V19z"/><path d="M7.500 21.500v3M16.200 26.500v2.500M24.500 21.500v3"/>',
   },
   {

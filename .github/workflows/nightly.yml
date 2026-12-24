@@ -22,7 +22,7 @@ jobs:
         if: steps.new.outputs.go == 'yes'
         with: { node-version: 22, cache: npm }
       - if: steps.new.outputs.go == 'yes'
-        run: npm ci && npm run check && npm run types && npm run test:sim
+        run: npm ci && npm run types && npm run test:sim
       - id: list
         if: steps.new.outputs.go == 'yes'
         run: echo "parts=$(node tests/verify.mjs --list)" >> "$GITHUB_OUTPUT"

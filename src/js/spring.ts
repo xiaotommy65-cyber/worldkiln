@@ -2,7 +2,7 @@
 import { TAU, TUNE } from './core';
 
 export const spring = (f = 2, z = 0.6) => ({ x: 0, v: 0, f, z });
-export function sprung(s, to, dt, k = 1) {
+export function sprung(s: any, to: number, dt: number, k = 1) {
   if (dt <= 0) return s.x;
   const w = (TAU * s.f * k) / Math.sqrt(TUNE.heavy as any),
     z = Math.min(0.98, s.z + (k - 1) * 0.12),

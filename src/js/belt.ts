@@ -131,10 +131,10 @@ export const belt = new (class {
     setStage(this.far, -1, true);
   }
   // 哪些恆星系有小行星帶：母星系固定有，其他由獨立雜湊決定，只放在夠寬的行星間隙
-  of(s) {
+  of(s: any) {
     return Sim.beltOf(s, systemOf(s));
   }
-  enter(s) {
+  enter(s: any) {
     this.def = this.of(s);
     this.gone.clear();
     this.clear();
@@ -163,7 +163,7 @@ export const belt = new (class {
       a = this.ang + 0.6;
     this.spot.pos.set(Math.cos(a) * b.R, 0, -Math.sin(a) * b.R);
   }
-  dens(p) {
+  dens(p: any) {
     const b = this.def;
     if (!b) return 0;
     const x = Math.abs(Math.hypot(p.x, p.z) / b.R - 1) / b.w,
@@ -171,7 +171,7 @@ export const belt = new (class {
     return sstep(1, 0.7, x) * sstep(1, 0.55, y);
   }
   // 跟著公轉：帶子轉動，飛在裡面的人一起轉，石頭才不會一直往旁邊流
-  drift(dt) {
+  drift(dt: number) {
     const b = this.def;
     if (!b) return;
     const da = (TAU * dt) / b.T;
@@ -185,7 +185,7 @@ export const belt = new (class {
     this.k = this.dens(rig.pos);
   }
   // 石頭之間的速限；長程推進時不管
-  slow(d) {
+  slow(d: number) {
     return this.k > 0 && d > 15 ? Math.exp(lerp(Math.log(d), Math.log(15), sstep(0, 0.35, this.k))) : d;
   }
   LAY = [
@@ -194,9 +194,9 @@ export const belt = new (class {
     { S: 27, n: 2, lo: 1.4, hi: 7, f: 0.8, q: 1.9 },
   ];
   // 眼前每一格的內容 { i, j, k, o }，o 是石頭，null 是空的。每層的位子數剛好等於看得到的格數，走遠了自然被蓋掉
-  slots = this.LAY.map(() => []);
+  slots: any[][] = this.LAY.map(() => []);
   // 每一格的石頭：格子座標貼在旋轉的帶子上（往外、往上、沿軌道）
-  cell(l, i, j, k) {
+  cell(l: any, i: any, j: any, k: any) {
     const L = this.LAY[l],
       id = l + ':' + i + ':' + j + ':' + k;
     if (this.gone.has(id)) return null;
@@ -253,7 +253,7 @@ export const belt = new (class {
     this.LAY.forEach((L, l) => {
       const n = L.n === 3 && this.low ? 2 : L.n,
         N = 2 * n + 1,
-        w = v => ((v % N) + N) % N,
+        w = (v: number) => ((v % N) + N) % N,
         [a, c, d] = this.key[l],
         S = this.slots[l];
       for (let i = a - n; i <= a + n; i++)
@@ -272,7 +272,7 @@ export const belt = new (class {
     this.key = null;
     for (const S of this.slots) S.length = 0;
   }
-  update(dt, rd) {
+  update(dt: number, rd: any) {
     const b = this.def,
       on = b && !univ.focus && this.k > 0 && rig.mode === 'flight' && !!game;
     if (on && !this.in && this.k > 0.5) {
@@ -330,7 +330,7 @@ export const belt = new (class {
     }
     if (hb && (hb.hp -= dt) <= 0) this.crack(hb);
     else if (hb) {
-      const w = this.w.copy(hot.d).multiplyScalar(Math.max(0.1, hd - hb.R * 0.8)),
+      const w = this.w.copy(hot!.d).multiplyScalar(Math.max(0.1, hd - hb.R * 0.8)),
         z = clamp(hd * 0.02, 0.01, 0.12);
       parts.emit(K.GLOW, w.x, w.y, w.z, 0, 0, 0, 0.05, z * 4, 2.4, 1.1, 0.3);
       for (let i = 0; i < 2; i++) {
@@ -357,14 +357,14 @@ export const belt = new (class {
     }
   }
   // 打碎：碎片帶著原本的位置往外飛，速度要扣掉鏡頭自己的速度
-  crack(o) {
+  crack(o: any) {
     const c = o.p0,
       V = rig.vel,
       R = o.R;
     this.gone.add(o.id);
     this.list = this.list.filter(x => x !== o);
     for (const e of this.slots[o.l]) if (e?.o === o) e.o = null;
-    const E = (k, n, v, s, l, col) => {
+    const E = (k: number, n: number, v: number, s: number, l: number, col: any) => {
       for (let i = 0; i < n; i++) {
         const j = rvec(R * 0.7),
           d = rvec(R * rnd(0.3, v));
@@ -392,7 +392,7 @@ export const belt = new (class {
     sfx.play('missile', { gain: clamp((R * 2) / d + 0.25, 0.2, 0.8), rate: clamp(1.3 - R * 0.25, 0.7, 1.4) });
   }
   // 雷射打到石頭時停在石頭上
-  stop(r) {
+  stop(r: any) {
     let d = 1e9;
     for (const o of this.list) {
       const t = o.p0.dot(r.d);
@@ -401,7 +401,7 @@ export const belt = new (class {
     return d < 1e9 ? Math.max(d, 0.1) : 0;
   }
   // 撞到石頭就沿著表面滑開：鏡頭與機體各檢查一次。at 是算石頭位置那一刻鏡頭在哪裡，不能用已經前進過的 rig.pos
-  push(f) {
+  push(f: any) {
     if (!this.k || !this.list.length) return;
     const S = ship.g.position,
       P = this.at,
@@ -413,7 +413,7 @@ export const belt = new (class {
       if (S.lengthSq() < 4) f(q.copy(P).add(o.p0).sub(S), m + 0.1);
     }
   }
-  place(cam, un, o, foc) {
+  place(cam: any, un: number, o: any, foc: boolean) {
     const b = this.def,
       F = this.far;
     if (!b) {

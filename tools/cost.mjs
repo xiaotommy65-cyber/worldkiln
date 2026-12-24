@@ -1,10 +1,10 @@
 // 繪圖成本與畫面對照：同一個場景交錯畫很多次取中位數，並逐像素比較兩個版本。改著色器或繪圖順序前後都要跑。
 // 用法：node tools/cost.mjs [場景…] [--vs 舊版資料夾] [--parts]
-//   --vs    資料夾裡要有舊的 index.html（例：git worktree add /tmp/old HEAD），會列出省了幾成、畫面差多少，並把兩張圖存到 .shots/cost/
+//   --vs    資料夾裡要有舊的 index.html或 dist/（例：git worktree add /tmp/old HEAD，再到那裡組裝），會列出省了幾成、畫面差多少，並把兩張圖存到 .shots/cost/
 //   --mech  改用機甲形態量（預設是星艦形態）
 //   --parts 逐一藏起場景裡的東西，看各佔多少
 // 只有軟體渲染，絕對數字沒有意義，只看比例。預設一倍解析度，DPR=2 較慢但接近真機。一次只跑一個，其他工作會干擾結果。
-import { start, ROOT } from '../tests/harness.mjs';
+import { start, ROOT, DIST } from '../tests/harness.mjs';
 import fs from 'node:fs'; import path from 'node:path';
 const av = process.argv.slice(2), at = av.indexOf('--vs'), old = at >= 0 ? path.resolve(av.splice(at, 2)[1]) : null, parts = av.includes('--parts'), mech = av.includes('--mech'), want = av.filter(a => !a.startsWith('--')), N = 7;
 const SCENES = { orbit: '軌道', low: '低空', night: '夜面', battle: '轟炸中', ocean: '海洋星低空', crystal: '結晶星低空', city: '都市星低空', gas: '氣態星低空', dwarf: '白矮星', belt: '小行星帶', foes: '交戰', fort: '旗艦戰' };
@@ -28,7 +28,7 @@ const setup = ([id, mech]) => { const W = WORLDKILN, u = W.univ, V = W.camera.po
 const draw = ([n, hide]) => { const W = WORLDKILN, R = W.renderer, gl = R.getContext(), b = new Uint8Array(4), s = W.world.parent, a = []; if (hide != null) window.hideAll[hide].visible = false; for (let i = 0; i < n; i++) { const t = performance.now(); if (hide === undefined || hide === null) W.post.render(s, W.shakeCam, 0); else W.post.render(s, W.shakeCam, 0); R.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); a.push(performance.now() - t); } if (hide != null) window.hideAll[hide].visible = true; return a; };
 const mid = a => a.sort((x, y) => x - y)[a.length >> 1], pic = () => { const W = WORLDKILN, R = W.renderer, gl = R.getContext(); W.post.fresh = true; W.post.render(W.world.parent, W.shakeCam, 0); R.setRenderTarget(null); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(b.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; x.putImageData(im, 0, 0); return c.toDataURL().split(',')[1]; };
 for (const id of names) {
-  const G = await Promise.all((old ? [ROOT, old] : [ROOT]).map(r => open(r, id === 'foes' || id === 'fort'))); for (const g of G) { await g.page.evaluate(setup, [id, mech]); await g.page.evaluate(draw, [2]); }
+  const G = await Promise.all((old ? [DIST, fs.existsSync(path.join(old, 'dist')) ? path.join(old, 'dist') : old] : [DIST]).map(r => open(r, id === 'foes' || id === 'fort'))); for (const g of G) { await g.page.evaluate(setup, [id, mech]); await g.page.evaluate(draw, [2]); }
   const T = G.map(() => []); for (let i = 0; i < N; i++) for (const k of i % 2 ? [...G.keys()].reverse() : G.keys()) T[k].push(...await G[k].page.evaluate(draw, [1])); const m = T.map(mid); let out = `${SCENES[id]}：${m[0].toFixed(0)} ms`;
   if (old) {
     const F = []; for (const [k, g] of G.entries()) { const b = await g.page.evaluate(pic), f = path.join(DIR, `${id}_${k ? 'old' : 'new'}.png`); fs.writeFileSync(f, Buffer.from(b, 'base64')); F.push(b); }

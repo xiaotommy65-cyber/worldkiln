@@ -36,7 +36,7 @@ export class ScarField extends Sim.CraterField {
     this.clear();
   }
   // 讀回 GPU 烘焙的雜訊與人口密度，分條帶做。ask 先請顯示卡準備，不停下來等；ok 變成 true 之後用 take 收下
-  ask(p, s, n) {
+  ask(p: any, s: any, n: any) {
     const h = DH / n;
     this.rb ||= mapRT(DW, DH, false);
     this.buf ||= new Uint8Array(DW * h * 4);
@@ -49,17 +49,17 @@ export class ScarField extends Sim.CraterField {
       );
     return r;
   }
-  take(r) {
+  take(r: any) {
     const h = DH / r.n;
     // 還沒好就當場讀。先前那次之後可能還會寫進舊的緩衝，所以換一塊新的
     if (!r.ok)
       renderer.readRenderTargetPixels(this.rb, 0, r.s * h, DW, h, (r.b = this.buf = new Uint8Array(DW * h * 4)));
     return this.field(r.b, r.s, r.n);
   }
-  changed(L) {
+  changed(L: any) {
     L.t.needsUpdate = true;
   }
-  send(L, x0, x1, y0, y1) {
+  send(L: any, x0: number, x1: number, y0: number, y1: number) {
     const b = this.box;
     b.min.set(x0, y0);
     b.max.set(x1 + 1, y1 + 1);

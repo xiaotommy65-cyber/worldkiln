@@ -57,7 +57,7 @@ export const known = {
     this.max = Math.max(512, this.m.size * 2);
   },
 };
-const oneStar = s => {
+const oneStar = (s: any) => {
   const k = known.m.get(s.id)?.deref();
   if (k) return k;
   known.m.set(s.id, new WeakRef(s));
@@ -65,33 +65,34 @@ const oneStar = s => {
   return s;
 };
 /* 行星系：最近用過的 64 個一定留著；更舊的，有動過手腳的（打傷、打掉衛星）也留著，其餘放掉，之後照種子重算會一模一樣 */
-const touched = t => t.integrity < 100 || t.dead || t.moon || t.snap || t.run || t.bores?.length || t.frost?.length;
+const touched = (t: any) =>
+  t.integrity < 100 || t.dead || t.moon || t.snap || t.run || t.bores?.length || t.frost?.length;
 export const systems = {
   y: new WeakMap<any, any>(),
   recent: new Set<any>(), // 由舊到新
   kept: new Set<any>(),
-  last: null,
-  get(s) {
+  last: null as any,
+  get(s: any) {
     const y = this.y.get(s);
     if (y && s !== this.last) this.use(s);
     return y;
   },
-  set(s, y) {
+  set(s: any, y: any) {
     this.y.set(s, y);
     this.use(s);
   },
-  use(s) {
+  use(s: any) {
     this.last = s;
     this.recent.delete(s);
     this.recent.add(s);
     if (this.recent.size <= 64) return;
     const [o] = this.recent;
     this.recent.delete(o);
-    if (this.y.get(o).some(p => touched(p.st))) this.kept.add(o);
+    if (this.y.get(o).some((p: any) => touched(p.st))) this.kept.add(o);
     else this.kept.delete(o);
   },
 };
-export function systemOf(s) {
+export function systemOf(s: any) {
   s = oneStar(s);
   let y = systems.get(s);
   if (y) return y;
@@ -99,7 +100,7 @@ export function systemOf(s) {
     const old = store.pl.get(s.id + '/' + i);
     return old ? (old.k ?? 0) : undefined;
   });
-  y.forEach((p, i) => {
+  y.forEach((p: any, i: string) => {
     p.pos = new V3();
     p.prev = new V3();
     store.apply(p, s.id + '/' + i);
@@ -107,7 +108,7 @@ export function systemOf(s) {
   systems.set(s, y);
   return y;
 }
-export const kepler = (p, t) => p.pos.copy(orbitAt(p, t));
+export const kepler = (p: any, t: number) => p.pos.copy(orbitAt(p, t));
 
 /* 恆星場：每層一段實例緩衝；速度越快，小尺度層淡出（速度 LOD）；光行差與都卜勒在頂點著色器計算 */
 export const stars = new (class {
@@ -123,7 +124,18 @@ export const stars = new (class {
     let n = 1;
     this.L = LV.map((v, l) => {
       const cap = (v.flat ? 49 : 343) * v.m,
-        o = { l, S: v.S, flat: v.flat, at: n, cap, key: '', c: [0, 0, 0], list: [], al: 0, cells: [] };
+        o = {
+          l,
+          S: v.S,
+          flat: v.flat,
+          at: n,
+          cap,
+          key: '',
+          c: [0, 0, 0],
+          list: [] as any[],
+          al: 0,
+          cells: [] as any[],
+        };
       n += cap;
       return o;
     });
@@ -152,7 +164,7 @@ export const stars = new (class {
     );
     setStage(this.mesh, -2);
   }
-  put(i, s, c, l, k = tint(s.home ? 5750 : info(s).T)) {
+  put(i: number, s: any, c: number[], l: number, k = tint(s.home ? 5750 : info(s).T)) {
     const q = i * 4;
     this.A[q] = s.x - c[0];
     this.A[q + 1] = s.y - c[1];
@@ -164,21 +176,21 @@ export const stars = new (class {
     this.C[q + 3] = l;
   }
   // 一格的恆星與顏色。每層只記得眼前這 7×7×7 格：往前一格只要生成新露出來的 49 格，走遠了位子自然被蓋掉
-  cell(o, x, y, z) {
-    const w = v => ((v % 7) + 7) % 7,
+  cell(o: any, x: number, y: number, z: number) {
+    const w = (v: number) => ((v % 7) + 7) % 7,
       i = (w(x) * 7 + w(y)) * 7 + w(z);
     let e = o.cells[i];
     if (e?.x === x && e.y === y && e.z === z) return e;
     const s = cellStars(o.l, x, y, z, []);
     return (o.cells[i] = e = { x, y, z, s, k: s.map(s => tint(info(s).T)) });
   }
-  fill(o, g) {
+  fill(o: any, g: any) {
     const { S, flat, l } = o,
       I = [g.x, g.y, g.z].map(v => Math.floor(v / S));
     if (flat) I[1] = 0;
     o.key = I.join();
     o.c = [(I[0] + 0.5) * S, flat ? 0 : (I[1] + 0.5) * S, (I[2] + 0.5) * S];
-    const out = (o.list = []);
+    const out: any[] = (o.list = []);
     let i = 0;
     for (let x = -3; x < 4; x++)
       for (let y = flat ? 0 : -3; y < (flat ? 1 : 4); y++)
@@ -199,7 +211,7 @@ export const stars = new (class {
   dirty() {
     for (const o of this.L) o.key = '';
   }
-  update(g, v) {
+  update(g: any, v: any) {
     // g：鏡頭銀河座標；v：速度（光年／秒，銀河座標系）
     const sp = v.length() / 40;
     for (const a of [this.aA, this.aC]) a.clearUpdateRanges();
@@ -218,8 +230,8 @@ export const stars = new (class {
     this.aA.needsUpdate = this.aC.needsUpdate = true;
     this.u.uMv.value.copy(v).multiplyScalar((1 + rig.wf * 1.3) / 40);
   }
-  wonders(g) {
-    const b = {};
+  wonders(g: any) {
+    const b: Record<string, any> = {};
     for (const o of this.L)
       if (o.l < 6)
         for (const s of o.list) {
@@ -231,9 +243,9 @@ export const stars = new (class {
     return Object.values(b).sort((x, y) => (x as any).d - (y as any).d);
   } // 每一種奇特恆星各找最近的一顆
   // 最近的 n 顆，由近到遠。掃一遍，只留目前最近的 n 顆；大多數恆星比一次距離就跳過
-  near(g, n) {
-    const a = [],
-      t = s => {
+  near(g: any, n: number) {
+    const a: any = [],
+      t = (s: any) => {
         const x = s.x - g.x,
           y = s.y - g.y,
           z = s.z - g.z,
@@ -248,7 +260,7 @@ export const stars = new (class {
       t(HOME);
       for (const o of this.L) if (o.l < 6 && o.al > 0.5) for (const s of o.list) t(s);
     }
-    return a.map(({ s }) => ({ s: oneStar(s), d: Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z) }));
+    return a.map(({ s }: any) => ({ s: oneStar(s), d: Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z) }));
   }
 })();
 /* 無尺度太空塵：兩層單位方盒依速度的對數接力淡入淡出，任何速度都有掠過感 */
@@ -280,7 +292,7 @@ void main(){int l=int(aA.w+.5);vec3 r=fract(aA.xyz-uO[l])-.5;float D=length(r),k
     );
     setStage(this.mesh, -1);
   }
-  update(v, dt) {
+  update(v: any, dt: number) {
     const sp = v.length(),
       s = Math.log(Math.max(sp, 1e-3)) / Math.log(8) + 0.35,
       i = Math.floor(s),
@@ -348,7 +360,7 @@ export const skyJob = {
       this.fade = 0;
     }
   },
-  update(g, rd, all?) {
+  update(g: any, rd: number, all?: any) {
     if (this.fade < 1) {
       this.fade = Math.min(1, this.fade + rd * 5);
       skyU.uMix.value = this.cur ? this.fade : 1 - this.fade;
@@ -382,7 +394,7 @@ const mkSunU = () => ({
   }),
   sunU = mkSunU(),
   sunU2 = mkSunU();
-const KIND_K = { giant: 1, dwarf: 2, magnetar: 3 }; // sun.frag 用的編號
+const KIND_K: Record<string, number> = { giant: 1, dwarf: 2, magnetar: 3 }; // sun.frag 用的編號
 const sunBall = new THREE.Mesh(
   new THREE.SphereGeometry(1, 96, 64),
   new THREE.ShaderMaterial({
@@ -415,7 +427,7 @@ const exoU = {
   uX: { value: new THREE.Vector4(1, 0, 0, 0) },
 };
 const EXV = `uniform float uSz;varying vec3 vR;void main(){vec4 m=modelViewMatrix*vec4(0.,0.,0.,1.);m.xy+=position.xy*uSz;vR=transpose(mat3(viewMatrix))*m.xyz;gl_Position=projectionMatrix*m;}`;
-const exoMat = f =>
+const exoMat = (f: string) =>
   new THREE.ShaderMaterial({
     uniforms: exoU,
     transparent: true,
@@ -426,7 +438,7 @@ const exoMat = f =>
     vertexShader: EXV,
     fragmentShader: `precision highp float;varying vec3 vR;uniform vec3 uO,uAx;uniform float uTime,uMix;uniform sampler2D t0,t1;${NOISE}${f}`,
   });
-export const EXO = {
+export const EXO: Record<string, { r: number; m: ShaderMat }> = {
   // 黑洞：數值積分史瓦西時空的光子路徑（a=−1.5h²r/r⁵），吸積盤穿越平面時取樣，背景星空跟著彎曲
   hole: { r: 15, m: exoMat(BLACKHOLE_FRAG) },
   // 脈衝星：兩道傾斜於自轉軸的輻射束，視線與光束中心線的最近距離決定亮度
@@ -544,7 +556,7 @@ export const far = new (class {
     this.ring.boundingSphere = new THREE.Sphere(); // 只用來決定和其他半透明的東西誰先畫
   }
   /** 這顆行星坐第 i 個位子。p.mesh 只記位置、大小與角度，本身不會畫 */
-  sit(p, i) {
+  sit(p: any, i: number) {
     p.seat = i;
     p.mesh = new THREE.Object3D();
     p.mesh.rotation.order = 'ZYX';
@@ -554,21 +566,21 @@ export const far = new (class {
     u.uCiF.value[i].set(p.city[0], p.city[1], p.city[2], 0);
     u.uDd.value[i] = 0;
   }
-  bake(p) {
+  bake(p: any) {
     bake(this.a, p, 0, 0, 1, p.seat);
     bake(this.b, p, 1, 0, 1, p.seat);
     p.on = 1;
   }
   /** 離開一顆星球時，把它現在的樣子記在位子上 */
-  mark(p) {
+  mark(p: any) {
     const s = p.st;
     this.u.uCiF.value[p.seat].w = s.dead ? 0 : Sim.cracked(s.integrity);
     this.u.uDd.value[p.seat] = s.dead ? 1 : 0;
   }
   /** 每幀：L 是看得到的行星，由遠到近（星環半透明，遠的要先畫） */
-  put(L) {
+  put(L: any) {
     let n = 0;
-    L.forEach((p, i) => {
+    L.forEach((p: any, i: number) => {
       const o = p.mesh,
         d = this.u.uSun.value[p.seat];
       o.updateMatrix();
@@ -576,7 +588,7 @@ export const far = new (class {
       this.seat.array[i] = p.seat;
       d.set(-p.pos.x, -p.pos.y, -p.pos.z, 0).normalize().setW(p.on);
       if (!p.ring || p.st.dead) return;
-      if (!n) this.ring.boundingSphere.center.copy(o.position);
+      if (!n) this.ring.boundingSphere!.center.copy(o.position);
       this.sun.set([d.x, d.y, d.z], n * 3);
       this.ring.setMatrixAt(n++, this.m.multiplyMatrices(o.matrix, this.flat));
     });
@@ -632,11 +644,11 @@ export const rig: RigShape = {
   q1: new THREE.Quaternion(),
   m: new THREE.Matrix4(),
 };
-const qLook = (q, dir) => q.setFromRotationMatrix(rig.m.lookAt(new V3(), dir, camera.up));
+const qLook = (q: any, dir: any) => q.setFromRotationMatrix(rig.m.lookAt(new V3(), dir, camera.up));
 const _lt = new V3(),
   _mt = new THREE.Matrix4();
 // 這個恆星系有哪些恆星：位置 p、半徑 R、顏色 c、照明強度 w。雙星每幀沿軌道移動
-function sunsOf(s, t, o?) {
+function sunsOf(s: any, t: number, o?: any) {
   const S = info(s),
     D = S.two;
   if (!D) return o && o.id === s.id ? o : Object.assign([{ p: new V3(), R: S.R, c: S.col, w: 1 }], { id: s.id });
@@ -645,7 +657,7 @@ function sunsOf(s, t, o?) {
       [0, 1].map(i => ({ p: new V3(), R: i ? D.rb : D.ra, c: i ? D.col : S.col, w: 0 })),
       { id: s.id },
     );
-  const lum = (R, T) => R * R * Math.pow(T / 5800, 2.4);
+  const lum = (R: number, T: number) => R * R * Math.pow(T / 5800, 2.4);
   o[0].w = lum(D.ra, S.T);
   o[1].w = lum(D.rb, D.T);
   const a = D.w + (TAU * t) / D.P,
@@ -655,7 +667,7 @@ function sunsOf(s, t, o?) {
   x.multiplyScalar(-D.sep * (1 - D.ma));
   return o;
 }
-export const comp = d => (d < 100 ? d : 200 - 1e4 / d); // 距離壓縮：單調遞增、上限 200，遮擋順序不變
+export const comp = (d: number) => (d < 100 ? d : 200 - 1e4 / d); // 距離壓縮：單調遞增、上限 200，遮擋順序不變
 interface UnivShape {
   star: any;
   planets: any[];
@@ -680,7 +692,7 @@ interface UnivShape {
   rush: boolean;
   hp: any;
   wait(p: any, ks: any, now: any): boolean;
-  step(now: any): void;
+  step(now?: any): void;
   regen(): void;
   finish(p: any): void;
   setFocus(p: any): void;
@@ -905,7 +917,7 @@ export const univ: UnivShape = {
   },
   best(s) {
     const y = systemOf(s);
-    return y.reduce((a, b) => (b.pop * (b.st.dead ? 0 : 1) > a.pop * (a.st.dead ? 0 : 1) ? b : a));
+    return y.reduce((a: any, b: any) => (b.pop * (b.st.dead ? 0 : 1) > a.pop * (a.st.dead ? 0 : 1) ? b : a));
   },
   distTo(t) {
     if (!t) return 0;
@@ -920,7 +932,7 @@ export const univ: UnivShape = {
     hud.nav(true);
   },
   /* 躍遷：路線、時間與閃避天體在 src/sim/voyage.ts */
-  jump(t = this.target) {
+  jump(this: UnivShape, t = this.target) {
     if (t?.belt) {
       if (rig.mode === 'orbit') this.undock();
       this.aim(t);
@@ -1088,8 +1100,8 @@ export const univ: UnivShape = {
     else if (R.mode === 'flight') flight.step(fd);
     else {
       const F = this.focus,
-        o = new V3().copy(R.in.step(fd)),
-        x = R.in.x;
+        o = new V3().copy(R.in!.step(fd)),
+        x = R.in!.x;
       R.t += fd;
       R.pos.copy(F.pos).addScaledVector(o, F.R);
       camera.quaternion.slerpQuaternions(R.q0, qLook(R.q1, o.clone().negate()), x);
@@ -1209,7 +1221,7 @@ export const univ: UnivShape = {
       o = new V3(),
       cam = camera.position,
       px = (2 * Math.tan((camera.fov * PI) / 360)) / innerHeight;
-    const put = (m, pos, R, min) => {
+    const put = (m: any, pos: any, R: number, min: number) => {
       o.copy(pos).sub(rig.pos);
       const d = o.length(),
         D = comp(d / un),
@@ -1220,7 +1232,7 @@ export const univ: UnivShape = {
     };
     const S = info(this.star),
       K = S.kind,
-      k0 = KIND_K[K] || 0,
+      k0 = KIND_K[K!] || 0,
       nk = K === 'pulsar' || K === 'hole',
       G2 = this.suns,
       ref = f ? f.pos : rig.pos;
@@ -1255,7 +1267,7 @@ export const univ: UnivShape = {
       : 0;
     if (mg) sunLight.value.multiplyScalar(1 + sunF.value * 0.9);
     exoU.uX.value.set(S.sh || 0, ag, sunF.value, 0);
-    G2.forEach((g, i) => {
+    G2.forEach((g: any, i: any) => {
       const ball = i ? sunBall2 : sunBall,
         glow = i ? sunGlow2 : sunGlow,
         u = i ? sunU2 : sunU,
@@ -1296,7 +1308,7 @@ export const univ: UnivShape = {
       const two = S.two;
       flow.visible = !!two && d < S.R * 160;
       if (flow.visible) {
-        const [a, b] = two.rb > two.ra ? [G2[1], G2[0]] : G2,
+        const [a, b] = two!.rb > two!.ra ? [G2[1], G2[0]] : G2,
           u = flow.material.uniforms;
         u.uP.value.copy(a.p);
         u.uQ.value.copy(b.p);
@@ -1304,7 +1316,7 @@ export const univ: UnivShape = {
         u.uRq.value = b.R;
         u.uCp.value.set(...a.c);
         u.uCq.value.set(...b.c);
-        u.uN.value.copy(two.n);
+        u.uN.value.copy(two!.n);
         starU.uA.value = sstep(S.R * 160, S.R * 70, d);
       }
     }
@@ -1319,7 +1331,7 @@ export const univ: UnivShape = {
     if (mg)
       sunBall.quaternion.setFromRotationMatrix(rig.m.makeRotationY(this.t * 0.33).multiply(_mt.makeRotationZ(0.42)));
     else sunBall.quaternion.identity();
-    const X = EXO[K],
+    const X = EXO[K!],
       ea = X ? Math.asin(Math.min(0.97, (S.R * Math.max(X.r, (S.sh || 0) * 1.02)) / d)) : 0;
     exo.visible = !!X && ea > 0.004;
     if (K === 'hole' && ea > 0.02) sunGlow.visible = false;
@@ -1331,7 +1343,7 @@ export const univ: UnivShape = {
       exoU.uSz.value = D * Math.tan(Math.min(1.36, ea * 1.03)) * 1.25;
     }
     belt.place(cam, un, o, !!f);
-    const seen = [];
+    const seen: any[] = [];
     for (const p of this.planets) {
       if (p === f) continue;
       p.far = put(p.mesh, p.pos, p.R * (p.st.dead ? 0.45 : 1), 0.9);
@@ -1342,7 +1354,7 @@ export const univ: UnivShape = {
   },
 };
 // 進場視角：太陽在右前方，明暗交界線落在畫面偏左
-export function niceDir(p) {
+export function niceDir(p: any) {
   const s = p.pos.clone().normalize().negate();
   s.y = 0;
   return s

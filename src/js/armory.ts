@@ -21,7 +21,7 @@ import {
 } from './solid';
 import { pikePose } from './pike';
 
-const armoryBox = (o, lo, hi) => {
+const armoryBox = (o: any, lo: any, hi: any) => {
   const P = o.P,
     e = o.n * 3;
   for (let k = 0; k < 3; k++) {
@@ -37,7 +37,7 @@ const armoryBox = (o, lo, hi) => {
   }
 };
 /* ── 佔據格：把不透明網格灑點到約 65 格的 3D 貼圖。R＝薄殼密度（投影用），G＝模糊密度（環境遮蔽用）── */
-function armoryGrid(o) {
+function armoryGrid(o: any) {
   const P = o.P,
     I = o.I,
     lo = [1e9, 1e9, 1e9],
@@ -105,7 +105,7 @@ function armoryGrid(o) {
   for (let i = 0; i < M; i++) if (A[i] > 1) A[i] = 1;
   // 可分離模糊；四周留白為零，跨行讀到的也是零，不必判斷邊界
   const D = new Uint8Array(M * 2),
-    blur = (a, b, c, d, e) => {
+    blur = (a: number, b: number, c: number, d: number, e: number) => {
       for (const t of [1, X, X * Y]) {
         Q.fill(0, 0, M);
         const n = M - 4 * t;
@@ -247,9 +247,9 @@ void main(){vec3 N=normalize(vN),V=normalize(-vP);float f=clamp(abs(dot(N,V)),0.
    light：發光體位置與顏色（照亮周圍零件）；view：縮圖角度 [偏航,俯仰,側傾]；move：會動的圖層；
    size：細長武器略放大，在圓窗裡份量才相當（預設 1）；turn：靜止偏航（切割環要轉開，不然只看得到側面） */
 // 長槍在展示頁的展開程度：0.9 秒卡一段，全開停一會再收
-const pikeShow = t => {
+const pikeShow = (t: number) => {
   const x = (t + 1.2) % 6.2,
-    s = a => {
+    s = (a: number) => {
       const q = clamp((x - a) / 0.22, 0, 1);
       return 1 - Math.pow(1 - q, 3) * Math.cos(q * 7);
     };
@@ -266,8 +266,8 @@ export const armorySpec = {
     ],
     view: [-0.62, 0.3, 0.56],
     size: 1.14,
-    glow: t => 0.92 + 0.1 * Math.sin(t * 2.1),
-    build(k) {
+    glow: (t: number) => 0.92 + 0.1 * Math.sin(t * 2.1),
+    build(k: any) {
       const RR = armoryRR;
       k.mat('GRAPH').loft(
         RR(0.92, 1, 0.34),
@@ -744,9 +744,9 @@ export const armorySpec = {
     ],
     view: [-0.74, 0.36, 0.4],
     size: 1.08,
-    glow: t => 0.95 + 0.08 * Math.sin(t * 3),
-    build(k) {
-      const one = (noseM, band) => {
+    glow: (t: number) => 0.95 + 0.08 * Math.sin(t * 3),
+    build(k: any) {
+      const one = (noseM: string, band: string) => {
         // 單枚飛彈：噴嘴、彈體分段、鴨翼、卵形彈頭
         k.mat('GUN').rev(
           [
@@ -953,7 +953,7 @@ export const armorySpec = {
         3,
         0.446,
         -0.14,
-        i => {
+        (i: any) => {
           k.mat('HULL', 6).box(0.62, 0.052, 0.058, 0.012);
           k.mat('GUN').at([0, 0.027, 0], null, () => k.box(0.24, 0.01, 0.036, 0.003));
           k.mat(i ? 'FIRE' : 'CYAN').at([0.0, 0.033, 0], null, () => k.box(0.1, 0.005, 0.01, 0.002));
@@ -988,7 +988,7 @@ export const armorySpec = {
         0,
       );
       k.on('E', () => {
-        const j = (x, y, a) =>
+        const j = (x: number, y: number, a: number) =>
           k.at([0, 0, 0], [a, 0, 0], () =>
             k.at([x, y, 0], null, () => {
               k.mat('FIRE', 1).at([-0.8, 0, 0], null, () => k.rev(armoryBall(0.062), { s: 14, b: 0 }));
@@ -1009,8 +1009,8 @@ export const armorySpec = {
       [0.5, 0.12, 0.02],
     ],
     view: [-0.62, 0.3, 0.22],
-    glow: t => 0.9 + 0.12 * Math.sin(t * 5) * Math.sin(t * 3.1),
-    build(k) {
+    glow: (t: number) => 0.9 + 0.12 * Math.sin(t * 5) * Math.sin(t * 3.1),
+    build(k: any) {
       const cr = [
         [0.35, 0.55, 0.75, 0.42, 0.2],
         [0.75, -0.3, 0.55, 0.3, 0.13],
@@ -1026,7 +1026,7 @@ export const armorySpec = {
         return [c[0] / l, c[1] / l, c[2] / l, c[3], c[4]];
       });
       k.mat('ROCK').at([0.22, 0, 0], null, () =>
-        k.rock(0.565, 5, v => {
+        k.rock(0.565, 5, (v: any) => {
           const [x, y, z] = v,
             n = armoryNoise;
           let r = 0.8 + 0.42 * n(x * 1.5 + 7, y * 1.5 + 3, z * 1.5 + 5);
@@ -1102,7 +1102,7 @@ export const armorySpec = {
       );
       k.bolts(16, 0.375, -0.5, 0.012, 0, -1);
       // 噴嘴：一大四小
-      const bell = (s, n) =>
+      const bell = (s: number, n: number) =>
         k.at(
           [-0.76, 0, 0],
           null,
@@ -1163,8 +1163,8 @@ export const armorySpec = {
         4,
         0,
         0,
-        i => {
-          const J = (x, y, r, w) => {
+        (i: any) => {
+          const J = (x: number, y: number, r: number, w: number) => {
             k.at([x, y, 0], [0, armoryPi / 2, 0], () => {
               k.mat('STEEL').rev(
                 [
@@ -1294,7 +1294,7 @@ export const armorySpec = {
         4,
         0.455,
         -0.415,
-        i => {
+        (i: any) => {
           k.mat('GRAPH').box(0.15, 0.05, 0.15, 0.012);
           k.mat('HULL').at([0, 0.03, 0], null, () => k.box(0.1, 0.03, 0.1, 0.01));
           k.mat('GUN').at([0, 0.046, 0], null, () => k.box(0.06, 0.01, 0.06, 0.004));
@@ -1322,16 +1322,16 @@ export const armorySpec = {
     ],
     view: [-0.52, 0.28, 0.55],
     size: 1.08,
-    glow: t => 0.92 + 0.1 * Math.sin(t * 2.6) + 0.05 * Math.sin(t * 17),
+    glow: (t: number) => 0.92 + 0.1 * Math.sin(t * 2.6) + 0.05 * Math.sin(t * 17),
     move: {
-      a: (g, t) => {
+      a: (g: any, t: number) => {
         g.rotation.x = t * 0.4;
       },
-      Ea: (g, t) => {
+      Ea: (g: any, t: number) => {
         g.rotation.x = -t * 0.9;
       },
     },
-    build(k) {
+    build(k: any) {
       const end = () => {
         // 端蓋（朝 +X）：磁極、線圈、冷卻環、裝甲
         k.mat('STEEL').rev(
@@ -1402,7 +1402,7 @@ export const armorySpec = {
           8,
           0.378,
           0.645,
-          i => {
+          (i: number) => {
             k.mat(i % 2 ? 'GUN' : 'ORANGE').box(0.06, 0.016, i % 2 ? 0.1 : 0.05, 0.005);
           },
           armoryPi / 8 + armoryPi / 8,
@@ -1555,8 +1555,8 @@ export const armorySpec = {
         0,
         0,
         () => {
-          const Y = x => 0.335 + 0.165 * Math.cos(((x / 0.47) * armoryPi) / 2);
-          const p = [];
+          const Y = (x: number) => 0.335 + 0.165 * Math.cos(((x / 0.47) * armoryPi) / 2);
+          const p: any[] = [];
           for (let i = 0; i <= 8; i++) {
             const x = -0.47 + (0.94 * i) / 8;
             p.push([x, Y(x), 0]);
@@ -1600,7 +1600,7 @@ export const armorySpec = {
             5,
             0.262,
             x,
-            i => {
+            (i: any) => {
               k.box(0.078, 0.08, 0.066, 0.01);
               k.mat('HULL').at([0, 0.042, 0], null, () => k.box(0.038, 0.01, 0.034, 0.003));
               k.mat('GUN');
@@ -1633,7 +1633,7 @@ export const armorySpec = {
       });
       k.on('E', () => {
         k.mat('VIOLET', 1).rev(armoryBall(0.3), { s: 28, b: 0 });
-        const g = [];
+        const g: any[] = [];
         for (let i = 0; i <= 16; i++) {
           const x = -0.455 + (0.91 * i) / 16;
           g.push([x, 0.3 + 0.125 * Math.pow(Math.cos(((x / 0.455) * armoryPi) / 2), 0.8)]);
@@ -1652,17 +1652,17 @@ export const armorySpec = {
       [0, 0, 0],
     ],
     view: [-0.46, 0.34, 0.1],
-    glow: t => 0.96 + 0.06 * Math.sin(t * 1.7),
+    glow: (t: number) => 0.96 + 0.06 * Math.sin(t * 1.7),
     move: {
-      a: (g, t) => {
+      a: (g: any, t: number) => {
         g.rotation.set(t * 0.32 - 0.02, 0, 0);
       },
-      b: (g, t) => {
+      b: (g: any, t: number) => {
         g.rotation.set(t * 0.32 - 0.02, t * 0.47 - 0.12, 0, 'XYZ');
       },
     },
-    build(k) {
-      const hoop = (R, w, h, M, seg, g, o = {}) => {
+    build(k: any) {
+      const hoop = (R: number, w: number, h: number, M: any, seg: number, g: number, o = {}) => {
         const d = armoryTau / seg;
         for (let i = 0; i < seg; i++) {
           k.mat(M[i % M.length], (o as any).w || 0).rev(
@@ -1728,7 +1728,7 @@ export const armorySpec = {
           12,
           0.975,
           0,
-          i => {
+          (i: any) => {
             k.mat('GUN').box(0.11, 0.026, 0.05, 0.007);
           },
           0,
@@ -1843,7 +1843,7 @@ export const armorySpec = {
             8,
             0.618,
             0,
-            i => {
+            (i: any) => {
               k.mat('GRAPH').box(0.104, 0.066, 0.07, 0.01);
               k.mat('STEEL').at([0, -0.03, 0], [0, 0, -armoryPi / 2], () =>
                 k.rev(
@@ -1885,8 +1885,8 @@ export const armorySpec = {
     ],
     view: [-0.5, 0.26, 0.74],
     size: 1.18,
-    glow: t => 0.9 + 0.12 * Math.sin(t * 4),
-    build(k) {
+    glow: (t: number) => 0.9 + 0.12 * Math.sin(t * 4),
+    build(k: any) {
       // 棒身：槍尖、熱變色前段、環形凹槽傳動段
       k.mat('TUNG').rev(
         [
@@ -2044,7 +2044,7 @@ export const armorySpec = {
         { s: 24 },
       );
       // 磁軌卡箍：方框、銅導軌靴、鎖栓
-      const col = (x, s) =>
+      const col = (x: number, s: number) =>
         k.at(
           [x, 0, 0],
           null,
@@ -2087,7 +2087,7 @@ export const armorySpec = {
         6,
         0,
         0,
-        i => {
+        (i: number) => {
           k.mat('GRAPH').prism(
             [
               [-0.7, 0.06],
@@ -2142,16 +2142,16 @@ export const armorySpec = {
     ],
     view: [-0.86, 0.3, 0.1],
     turn: -1.0,
-    glow: t => 0.94 + 0.08 * Math.sin(t * 6),
+    glow: (t: number) => 0.94 + 0.08 * Math.sin(t * 6),
     move: {
-      a: (g, t) => {
+      a: (g: any, t: number) => {
         g.rotation.x = t * 0.35;
       },
-      Ea: (g, t) => {
+      Ea: (g: any, t: number) => {
         g.rotation.x = t * 0.35;
       },
     },
-    build(k) {
+    build(k: any) {
       const seg = 12,
         d = armoryTau / seg;
       k.mat('GUN').rev(
@@ -2278,7 +2278,7 @@ export const armorySpec = {
         24,
         0,
         0,
-        i => {
+        (i: any) => {
           k.mat('STEEL').prism(
             [
               [-0.04, 0.605],
@@ -2383,8 +2383,8 @@ export const armorySpec = {
     frost: [0.22, 0, 0, 0.72],
     view: [-0.66, 0.32, 0.58],
     size: 1.1,
-    glow: t => 0.92 + 0.1 * Math.sin(t * 1.6),
-    build(k) {
+    glow: (t: number) => 0.92 + 0.1 * Math.sin(t * 1.6),
+    build(k: any) {
       // 低溫槽：白陶瓷外殼、鋼箍、檢修蓋
       k.mat('CERAM').rev(
         [
@@ -2585,7 +2585,7 @@ export const armorySpec = {
         { b: 0.008, s: 36 },
       );
       {
-        const p = [];
+        const p: any[] = [];
         for (let i = 0; i <= 66; i++) {
           const a = (i / 12) * armoryTau;
           p.push([-0.135 + (i / 66) * 0.36, Math.cos(a) * 0.172, Math.sin(a) * 0.172]);
@@ -2639,7 +2639,7 @@ export const armorySpec = {
         6,
         0,
         0,
-        i => {
+        (i: any) => {
           k.mat('GRAPH').prism(
             [
               [0.34, 0.262],
@@ -2696,7 +2696,7 @@ export const armorySpec = {
         },
         armoryPi / 6,
       );
-      const ice = (p, d, L, r, n = 6) =>
+      const ice = (p: number[], d: number[], L: number, r: number, n = 6) =>
         k.aim(p, d, () =>
           k.loft(
             armoryNg(n, 0.3).map((q, i) => [
@@ -2717,13 +2717,13 @@ export const armorySpec = {
         6,
         0.055,
         0.37,
-        i =>
+        (i: number) =>
           k.at([0, 0, 0], [i * 0.9, 0, 0], () =>
             ice([0, 0, 0], [1, 0.36 + 0.1 * (i % 2), 0.06], 0.34 + 0.09 * (i % 3), 0.05 - 0.006 * (i % 2), 5),
           ),
         0.3,
       );
-      k.ring(7, 0.125, 0.375, i => ice([0, 0, 0], [1, 0.85, 0.12], 0.13 + 0.035 * (i % 3), 0.026, 5), 0.1);
+      k.ring(7, 0.125, 0.375, (i: number) => ice([0, 0, 0], [1, 0.85, 0.12], 0.13 + 0.035 * (i % 3), 0.026, 5), 0.1);
       // 冰柱
       {
         const r = armoryRnd(77);
@@ -2756,16 +2756,16 @@ export const armorySpec = {
     ],
     view: [-0.72, 0.34, 0.52],
     size: 1.1,
-    glow: t => 0.9 + 0.1 * Math.sin(t * 5),
+    glow: (t: number) => 0.9 + 0.1 * Math.sin(t * 5),
     move: {
-      a: (g, t) => {
+      a: (g: any, t: number) => {
         g.rotation.x = t * 0.9;
       },
-      Ea: (g, t) => {
+      Ea: (g: any, t: number) => {
         g.rotation.x = t * 0.9;
       },
     },
-    build(k) {
+    build(k: any) {
       // 機匣：八角主體、鋼箍、散熱窗
       k.mat('HULL', 5).loft(
         armoryNg(8, armoryPi / 8),
@@ -2912,7 +2912,7 @@ export const armorySpec = {
         }
       });
       k.on('Ea', () => {
-        k.ring(6, 0.128, 0, i =>
+        k.ring(6, 0.128, 0, (i: number) =>
           k.mat('FIRE', i % 6 ? 0 : 2).rev(
             [
               [0.955, 0.0255],
@@ -3046,14 +3046,14 @@ export const armorySpec = {
     ],
     view: [-0.78, 0.34, 0.36],
     size: 1.12,
-    glow: t => 0.75 + 0.3 * Math.pow(0.5 + 0.5 * Math.sin(t * 3), 4),
+    glow: (t: number) => 0.75 + 0.3 * Math.pow(0.5 + 0.5 * Math.sin(t * 3), 4),
     move: {
-      h: (g, t) => {
+      h: (g: any, t: number) => {
         const a = t % 2.6;
         g.position.x = -0.07 * Math.max(0, 1 - Math.abs(a - 1.1) / 0.9) * (a < 2 ? 1 : 0);
       },
     },
-    build(k) {
+    build(k: any) {
       // 鑽頭：錐體上繞兩圈切削刃
       k.mat('TUNG').rev(
         [
@@ -3065,7 +3065,7 @@ export const armorySpec = {
         { b: 0.004, s: 40 },
       );
       for (const o of [0, armoryPi]) {
-        const p = [];
+        const p: any[] = [];
         for (let i = 0; i <= 40; i++) {
           const u = i / 40,
             a = o + u * 7.5,
@@ -3115,7 +3115,7 @@ export const armorySpec = {
         4,
         0.246,
         -0.02,
-        i => {
+        (i: any) => {
           k.mat('HULL', 5).prism(
             [
               [-0.235, -0.03],
@@ -3316,16 +3316,16 @@ export const armorySpec = {
     ],
     view: [-0.7, 0.32, 0.48],
     size: 1.1,
-    glow: t => 0.92 + 0.08 * Math.sin(t * 9) + 0.05 * Math.sin(t * 23),
+    glow: (t: number) => 0.92 + 0.08 * Math.sin(t * 9) + 0.05 * Math.sin(t * 23),
     move: {
-      Ea: (g, t) => {
+      Ea: (g: any, t: number) => {
         g.rotation.x = -t * 1.7;
       },
-      Eb: (g, t) => {
+      Eb: (g: any, t: number) => {
         g.rotation.x = t * 1.1;
       },
     },
-    build(k) {
+    build(k: any) {
       // 尾段：配重、錨鏈環
       k.mat('GUN').rev(
         [
@@ -3495,9 +3495,9 @@ export const armorySpec = {
         { b: 0.006, s: 36 },
       );
       // 電漿束：兩層反向旋轉的細絲
-      const S = (n, R, r, x0, x1, tw, f) => {
+      const S = (n: number, R: number, r: number, x0: number, x1: number, tw: number, f: number) => {
         for (let j = 0; j < n; j++) {
-          const p = [];
+          const p: any[] = [];
           for (let i = 0; i <= 26; i++) {
             const u = i / 26,
               a = (j / n) * armoryTau + u * tw,
@@ -3533,9 +3533,9 @@ export const armorySpec = {
     ],
     view: [-0.66, 0.44, 0.3],
     size: 1.16,
-    glow: t => 0.93 + 0.09 * Math.sin(t * 7),
-    build(k) {
-      const craft = (lead?) => {
+    glow: (t: number) => 0.93 + 0.09 * Math.sin(t * 7),
+    build(k: any) {
+      const craft = (lead?: any) => {
         const RR = armoryRR;
         k.mat('HULL', 5).loft(
           RR(1.5, 0.95, 0.34),
@@ -3580,7 +3580,16 @@ export const armorySpec = {
         );
         for (const s of [-1, 1]) {
           // 鷗翼：內段上揚、外段下彎
-          const wing = (y0, z0, y1, z1, c0, c1, sw, m) => {
+          const wing = (
+            y0: number,
+            z0: number,
+            y1: number,
+            z1: number,
+            c0: number,
+            c1: number,
+            sw: number,
+            m: string,
+          ) => {
             const d = Math.hypot(y1 - y0, z1 - z0),
               a = Math.atan2(z1 - z0, y1 - y0);
             k.at([-0.08, y0, z0], [a, 0, 0], () => {
@@ -3708,19 +3717,19 @@ export const armorySpec = {
     ],
     view: [-0.42, 0.3, 0.8],
     size: 1.2,
-    glow: t => 0.7 + 0.16 * pikeShow(t),
+    glow: (t: any) => 0.7 + 0.16 * pikeShow(t),
     // 展示時自己一段一段張開，停一下再收起來
     move: Object.fromEntries(
       PIKE.parts.map(([n]) => [
         n,
-        (m, t) => {
+        (m: any, t: any) => {
           m.matrixAutoUpdate = false;
           pikePose(n, pikeShow(t), m.matrix);
           m.matrixWorldNeedsUpdate = true;
         },
       ]),
     ),
-    build(k) {
+    build(k: any) {
       const RR = armoryRR;
       // 槍頭：中間一根發熱的芯，外面兩片主刃、兩片側刃合成一個大槍頭，蓄力時一段一段張開（角度在 52-pike.ts 的 pikePose）
       k.on('core', () => {
@@ -3907,7 +3916,7 @@ export const armorySpec = {
         );
       // 護手：環形窯爐，外圈的齒和艦上那一個相同
       k.mat('HULL', 5).rev(armoryTorus(-0.14, 0.17, 0.027, 14), { closed: 1, b: 0, s: 52, sm: -1 });
-      k.mat('GRAPH').ring(16, 0.196, -0.14, i => i % 4 && k.box(0.05, 0.024, 0.034, 0.005));
+      k.mat('GRAPH').ring(16, 0.196, -0.14, (i: number) => i % 4 && k.box(0.05, 0.024, 0.034, 0.005));
       k.mat('FIRE').rev(armoryTorus(-0.14, 0.14, 0.008, 8), { closed: 1, b: 0, s: 44, sm: -1 });
       k.mat('STEEL').ring(4, 0.095, -0.14, () => k.box(0.03, 0.1, 0.02, 0.005), armoryPi / 4);
       // 握把與尾錐
@@ -3952,19 +3961,19 @@ export const armorySpec = {
   },
 };
 // 常用輪廓：球、圓環截面、尾焰
-function armoryBall(r, n = 14) {
+function armoryBall(r: number, n = 14) {
   return Array.from({ length: n + 1 }, (_, i) => {
     const a = armoryPi * (1 - i / n);
     return [Math.cos(a) * r, i === 0 || i === n ? 0 : Math.sin(a) * r];
   });
 }
-function armoryTorus(x, R, r, n) {
+function armoryTorus(x: number, R: number, r: number, n: number) {
   return Array.from({ length: n }, (_, i) => {
     const a = (-i / n) * armoryTau;
     return [x + Math.cos(a) * r, R + Math.sin(a) * r];
   });
 }
-function armoryFlame(k, x, r, l, m = 'CYAN') {
+function armoryFlame(k: any, x: number, r: number, l: number, m = 'CYAN') {
   const w = k.w;
   k.mat(m, 4);
   const o = k.o,
@@ -3984,17 +3993,18 @@ function armoryFlame(k, x, r, l, m = 'CYAN') {
 
 /* ── 對外介面 ── */
 export const armory = {
-  cache: {},
-  thumbs: {},
+  stage: undefined as any,
+  cache: {} as Record<string, any>,
+  thumbs: {} as Record<string, any>,
   u: {
     uT: { value: 0 },
     uPal: { value: armoryPal.map(p => new THREE.Vector4(p[0], p[1], p[2], p[3])) },
     uPar: { value: armoryPal.map(p => new THREE.Vector4(p[4], p[5], p[6], 0)) },
   },
   // 建立（只做一次）：外層群組給遊戲擺放，內層 root 負責置中、縮放與略朝前的姿態
-  get(id) {
+  get(id: string) {
     if (this.cache[id]) return this.cache[id];
-    const S = armorySpec[id],
+    const S = (armorySpec as any)[id],
       k = new armoryKit();
     S.build(k);
     const L = k.layers,
@@ -4027,7 +4037,7 @@ export const armory = {
         blendSrc: THREE.OneFactor,
         blendDst: THREE.OneMinusSrcAlphaFactor,
       });
-    const parts = {};
+    const parts: Record<string, any> = {};
     let R = 0,
       lo = [9, 9, 9],
       hi = [-9, -9, -9],
@@ -4082,24 +4092,24 @@ export const armory = {
     this.pose(out, this.u.uT.value);
     return out;
   },
-  pose(g, t) {
+  pose(g: any, t: number) {
     const d = g.userData,
-      S = armorySpec[d.id];
+      S = (armorySpec as any)[d.id];
     d.u.uGl.value = S.glow(t);
     for (const n in S.move) if (d.parts[n]) S.move[n](d.parts[n], t);
   },
-  tick(t) {
+  tick(t: number) {
     this.u.uT.value = t;
     for (const id in this.cache) this.pose(this.cache[id], t);
   },
   // 縮圖：獨立場景、4 倍超取樣＋MSAA，自動取景填滿畫面，再於著色器內縮小、泛光、色調映射
-  thumb(id, px, r) {
+  thumb(id: string, px: any, r: any) {
     const key = id + ':' + px;
     if (this.thumbs[key]) return this.thumbs[key];
     const g = this.get(id),
       d = g.userData,
       root = d.root,
-      S = armorySpec[id],
+      S = (armorySpec as any)[id],
       T = this.u.uT.value,
       ss = px > 160 ? 3 : px > 64 ? 4 : 6,
       W = px * ss;
@@ -4221,7 +4231,7 @@ export const armory = {
     r.autoClear = ac;
     const cv = document.createElement('canvas');
     cv.width = cv.height = px;
-    const x = cv.getContext('2d'),
+    const x = cv.getContext('2d')!,
       im = x.createImageData(px, px);
     for (let y = 0; y < px; y++) im.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4);
     x.putImageData(im, 0, 0);

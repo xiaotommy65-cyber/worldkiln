@@ -33,6 +33,7 @@ const glider = new Sim.Glider(),
   GLIDE = ['yaw', 'pit', 'roll', 'cy', 'thr', 'hold', 'speed', 'nf', 'ns'];
 const _eu = new THREE.Euler();
 interface FlightShape {
+  qw?: any;
   bank: number;
   burn: number;
   held: number;
@@ -65,7 +66,7 @@ interface FlightShape {
   burst(x?: number, z?: number): any;
   pilot(): any;
   begin(): void;
-  cruise(set: any): void;
+  cruise(set?: boolean): void;
   mouse(): number[];
   boost(): any;
   seek(f: any, h: any, wide?: number): any;
@@ -141,7 +142,7 @@ export const flight: FlightShape = {
     const on = ['orbit', 'flight'].includes(rig.mode) && !ship.stun,
       hb = on && input.boost,
       l = Math.hypot(stick.x, stick.y),
-      e = r => 1 - Math.exp(-rd * r);
+      e = (r: number) => 1 - Math.exp(-rd * r);
     this.hb = hb ? this.hb + rd : 0;
     this.run += ((hb ? sstep(0.1, 1.8, this.hb) : 0) - this.run) * e(hb ? 10 : 3);
     // 按住衝刺：一定全速，途中推搖桿就跟著轉彎；沒推就維持剛才的方向
@@ -164,7 +165,7 @@ export const flight: FlightShape = {
     }
   },
   // 手機的衝刺鍵：往搖桿的方向噴一下；沒推搖桿時，飛行往前、環繞往剛才的方向
-  burst(x = stick.x, z = -stick.y) {
+  burst(x: number = stick.x, z: number = -stick.y) {
     const orb = rig.mode === 'orbit',
       l = Math.hypot(x, z);
     if (!['orbit', 'flight'].includes(rig.mode)) return false;
@@ -185,7 +186,7 @@ export const flight: FlightShape = {
     const U = univ,
       l = U.planets,
       T = U.target,
-      free = t => t && t !== U.focus && t !== U.star && t.id !== U.star.id;
+      free = (t: any) => t && t !== U.focus && t !== U.star && t.id !== U.star.id;
     let t = null;
     if (rig.mode === 'orbit') {
       t = free(T) ? T : l[(l.indexOf(U.focus) + 1) % l.length];
@@ -224,7 +225,7 @@ export const flight: FlightShape = {
   mouse() {
     if (input.look || input.still) this.k = 0;
     if (input.touch || !input.over || input.look || input.still) return [0, 0];
-    const d = (v, z) => (Math.abs(v) < z ? 0 : ((Math.abs(v) - z) / (1 - z)) * Math.sign(v));
+    const d = (v: number, z: number) => (Math.abs(v) < z ? 0 : ((Math.abs(v) - z) / (1 - z)) * Math.sign(v));
     return [-d(input.nx, 0.16) * this.k, d(input.ny, 0.18) * this.k * 0.8];
   },
   boost() {
@@ -236,7 +237,7 @@ export const flight: FlightShape = {
       skip = n && n.d < 4 * n.p.R ? n.p : null,
       cur = !input.touch && input.over ? ray(input.x, input.y).d.clone() : f,
       T = univ.target,
-      ok = t => t && t !== skip && t !== univ.focus && t.id !== univ.star.id;
+      ok = (t: any) => t && t !== skip && t !== univ.focus && t.id !== univ.star.id;
     if (h < 0.35 && cur.dot(this.up) < 0.12) return null;
     let best = null,
       b = wide;
@@ -428,7 +429,7 @@ export const flight: FlightShape = {
       w = R.w,
       on = R.mode === 'warp' && w,
       k = input.keys,
-      ax = (...a) => (a.some(i => k[i]) ? 1 : 0);
+      ax = (...a: string[]) => (a.some(i => k[i]) ? 1 : 0);
     this.lane = on && w.t > 0 ? sstep(0, 0.5, w.t) * sstep(0.35, 1.4, w.T - w.t) : 0;
     const L = this.lane,
       ms = !input.touch && input.over,
@@ -547,7 +548,7 @@ export const flight: FlightShape = {
       R = rig,
       G = glider,
       U = univ,
-      ax = (a, b) => (k[a] ? 1 : 0) - (k[b] ? 1 : 0),
+      ax = (a: string, b: string) => (k[a] ? 1 : 0) - (k[b] ? 1 : 0),
       n = U.near,
       P = n && n.d < 60 * n.p.R ? n.p : null,
       on = ship.stun <= 0;
@@ -567,7 +568,7 @@ export const flight: FlightShape = {
     G.pos.copy(R.pos);
     G.vel.copy(R.vel);
     G.q.copy(camera.quaternion);
-    for (const e of GLIDE) G[e] = R[e] || 0;
+    for (const e of GLIDE) (G as any)[e] = (R as any)[e] || 0;
     const there = G.step(
       fd,
       {
@@ -633,7 +634,7 @@ export const flight: FlightShape = {
     R.pos.copy(G.pos);
     R.vel.copy(G.vel);
     camera.quaternion.copy(G.q as any);
-    for (const e of GLIDE) R[e] = G[e];
+    for (const e of GLIDE) (R as any)[e] = (G as any)[e];
     this.up.copy(G.up);
     this.burn = G.burn;
     this.low = G.low;
@@ -717,7 +718,7 @@ export const gust = new (class {
     );
     setStage(this.m, 5, true);
   }
-  update(rd, k, alt) {
+  update(rd: number, k: number, alt: number) {
     this.a += (k - this.a) * (1 - Math.exp(-rd * 4));
     this.d.copy(camera.position).sub(this.p);
     this.p.copy(camera.position);
@@ -784,7 +785,7 @@ export const lane = new (class {
     );
     setStage(this.m, 5, true);
   }
-  update(rd) {
+  update(rd: number) {
     const R = rig,
       fl = R.mode === 'flight' ? Math.max(flight.burn, flight.dash > 0 ? 0.45 : 0) * sstep(0.12, 0.6, flight.h) : 0,
       w = fl > 0.02 ? null : R.w,

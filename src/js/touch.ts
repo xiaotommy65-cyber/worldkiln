@@ -31,7 +31,7 @@ export const hand = {
   tm: 0,
   wait: 300, // 按住多久算「用手指燒」（毫秒）
   direct: () => !FAN.matches && rig.mode === 'orbit',
-  down(e) {
+  down(e: any) {
     input.touch = true;
     if (stick.grab(e)) return;
     this.m.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -63,7 +63,7 @@ export const hand = {
     press();
     if (!d) buzz(12);
   },
-  move(e) {
+  move(e: any) {
     const o = this.m.get(e.pointerId);
     if (!o) return;
     const x = e.clientX - o.x,
@@ -92,7 +92,7 @@ export const hand = {
       camera.position.setLength(clamp((camera.position.length() * this.gap) / g, orbit.minDistance, orbit.maxDistance));
     this.gap = g;
   },
-  up(e) {
+  up(e: any) {
     if (!this.m.delete(e.pointerId)) return;
     clearTimeout(this.tm);
     if (!this.mode && e.type === 'pointerup' && e.timeStamp - this.t0 < 350) this.tap(e);
@@ -101,7 +101,7 @@ export const hand = {
     this.gap = this.span(); // 三指放開一指後，從剩下兩指現在的距離開始算，才不會跳一下
   },
   // 點一下：打手指點到的地方。雷射至少燒一小段才看得到
-  tap(e) {
+  tap(e: any) {
     if (input.aim) return;
     setPos(e);
     press();
@@ -114,7 +114,7 @@ export const hand = {
     );
   },
   // 手指移動換成角度。預設景物跟著手指走，設定裡可以反過來；環繞時離地越近轉越慢，地表才會黏著手指
-  turn(x, y) {
+  turn(x: number, y: number) {
     if (!['orbit', 'flight'].includes(rig.mode)) return;
     const k =
       (TUNE.look as any) *
@@ -124,12 +124,12 @@ export const hand = {
     this.ay = clamp(this.ay + y * k, -1.5, 1.5);
   },
   // 按住按鈕再拖曳，也是轉視角：開火時修正瞄準、衝刺時轉彎，右拇指都不必放開
-  swing(b) {
-    let id = null,
+  swing(b: any) {
+    let id: any = null,
       x = 0,
       y = 0,
       on = false;
-    b.addEventListener('pointerdown', e => {
+    b.addEventListener('pointerdown', (e: any) => {
       if (id !== null) return;
       id = e.pointerId;
       x = e.clientX;
@@ -139,7 +139,7 @@ export const hand = {
         b.setPointerCapture(id);
       } catch {}
     });
-    b.addEventListener('pointermove', e => {
+    b.addEventListener('pointermove', (e: any) => {
       const dx = e.clientX - x,
         dy = e.clientY - y;
       if (e.pointerId !== id || (!on && Math.hypot(dx, dy) < 8)) return;
@@ -149,12 +149,12 @@ export const hand = {
       y = e.clientY;
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
-      b.addEventListener(t, e => {
+      b.addEventListener(t, (e: any) => {
         if (e.pointerId === id) id = null;
       });
   },
   // 這一幀該轉多少：分兩三幀轉完，濾掉手指的抖動又不覺得慢
-  take(rd) {
+  take(rd: number) {
     const k = rd > 0 ? 1 - Math.exp(-rd * 26) : 1,
       x = this.ax * k,
       y = this.ay * k;
@@ -164,6 +164,9 @@ export const hand = {
   },
 };
 interface StickShape {
+  y0?: any;
+  x0?: any;
+  free?: any;
   id: any;
   x: number;
   y: number;
@@ -186,7 +189,7 @@ export const stick: StickShape = {
     const e = $('#stick'),
       n = e.querySelector('i'),
       R = () => e.getBoundingClientRect(),
-      set = v => {
+      set = (v: any) => {
         const b = R(),
           r = b.width / 2,
           m = r * 0.52;
@@ -205,7 +208,7 @@ export const stick: StickShape = {
         if (Math.hypot(this.x, this.y) > Math.hypot(...this.pv)) this.pv = [this.x, this.y];
         n.style.transform = `translate(${((x * m) / ui.z).toFixed(1)}px,${((y * m) / ui.z).toFixed(1)}px)`;
       },
-      off = (v?) => {
+      off = (v?: any) => {
         if (v && v.pointerId !== this.id) return;
         if (v && v.type === 'pointerup') {
           const [x, y] = this.pv,
@@ -220,7 +223,7 @@ export const stick: StickShape = {
         n.style.transform = e.style.transform = '';
         e.classList.remove('on');
       },
-      take = v => {
+      take = (v: any) => {
         sfx.unlock();
         input.touch = true;
         this.id = v.pointerId;
@@ -236,7 +239,7 @@ export const stick: StickShape = {
         set(v);
       };
     // 按在左手區的空白處：把搖桿移到手指底下再開始。橫向是左半邊，直向是左下角；只是點一下（沒有推）仍然是開火
-    this.grab = v => {
+    this.grab = (v: any) => {
       if (this.id !== null || !FAN.matches) return false;
       const b = R();
       if (!b.width || getComputedStyle(e).visibility === 'hidden') return false;
@@ -248,26 +251,26 @@ export const stick: StickShape = {
       take(v);
       return true;
     };
-    e.addEventListener('pointerdown', v => {
+    e.addEventListener('pointerdown', (v: any) => {
       if (this.id !== null) return;
       v.preventDefault();
       this.free = false;
       take(v);
     });
-    e.addEventListener('pointermove', v => {
+    e.addEventListener('pointermove', (v: any) => {
       if (v.pointerId === this.id) set(v);
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(t, off);
     addEventListener('blur', () => off());
     const f = $('#bFire');
-    let fid = null;
-    const up = (v?) => {
+    let fid: any = null;
+    const up = (v?: any) => {
       if (v && v.pointerId !== fid) return;
       fid = null;
       input.aim = false;
       input.down = false;
     };
-    f.addEventListener('pointerdown', v => {
+    f.addEventListener('pointerdown', (v: any) => {
       if (fid !== null) return;
       v.preventDefault();
       sfx.unlock();
@@ -309,11 +312,11 @@ export const stick: StickShape = {
    所以自己記住每根手指按在哪個按鈕上，過程中只要出現過第二根手指，放開時就由這裡補送 click。 */
 export const taps = {
   m: new Map(),
-  last: null,
+  last: null as any,
   t: 0,
   init() {
-    const on = (t, f) => addEventListener(t, f, true);
-    on('pointerdown', e => {
+    const on = (t: string, f: any) => addEventListener(t, f, true);
+    on('pointerdown', (e: any) => {
       if (e.pointerType !== 'touch') return;
       input.touch = true;
       if (e.isPrimary) this.m.clear();
@@ -321,7 +324,7 @@ export const taps = {
       this.m.set(e.pointerId, { b, x: e.clientX, y: e.clientY, n: false });
       if (this.m.size > 1) for (const o of this.m.values()) o.n = true;
     });
-    on('pointercancel', e => this.m.delete(e.pointerId));
+    on('pointercancel', (e: any) => this.m.delete(e.pointerId));
     addEventListener('pointerup', e => {
       const o = this.m.get(e.pointerId);
       this.m.delete(e.pointerId);
@@ -332,7 +335,7 @@ export const taps = {
         new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: e.clientX, clientY: e.clientY }),
       );
     });
-    on('click', e => {
+    on('click', (e: any) => {
       if (e.isTrusted && this.last && e.timeStamp - this.t < 400 && this.last.contains(e.target)) {
         e.stopImmediatePropagation();
         e.preventDefault();
@@ -346,20 +349,21 @@ export const taps = {
    手機：手指沿著右下的弧滑動，武器跟著轉，每過一格就換一把並輕震一下；放手會順著慣性再滑一段、停在格子上。
    桌機：游標移到武器列上轉滾輪。p 是目前轉到第幾格（小數），轉到底會接回第一把。 */
 export const wheel = {
+  last: undefined as any,
   p: 0,
   goal: 0,
   k: 0,
   n: 8,
   spin: false,
-  drag: null,
+  drag: null as any,
   mute: false,
   SP: 18,
   MID: 54,
-  wrap(d) {
+  wrap(d: number) {
     const n = this.n;
     return (((d % n) + n * 1.5) % n) - n / 2;
   },
-  ang(e) {
+  ang(e: any) {
     const s = ui.safe();
     return (Math.atan2(innerHeight - s.b - 36 - e.clientY, innerWidth - s.r - 36 - e.clientX) * 180) / PI;
   },
@@ -367,7 +371,7 @@ export const wheel = {
     const A = $('#arms'),
       R = $('#rail');
     let moved = false;
-    const down = e => {
+    const down = (e: any) => {
         if (!FAN.matches || this.drag) return;
         this.drag = {
           id: e.pointerId,
@@ -380,7 +384,7 @@ export const wheel = {
         };
         moved = false;
       },
-      move = e => {
+      move = (e: any) => {
         const d = this.drag;
         if (!d || e.pointerId !== d.id) return;
         if (!moved) {
@@ -402,7 +406,7 @@ export const wheel = {
         d.a = a;
         d.t = e.timeStamp;
       },
-      up = e => {
+      up = (e: any) => {
         const d = this.drag;
         if (!d || e.pointerId !== d.id) return;
         this.drag = null;
@@ -419,14 +423,14 @@ export const wheel = {
       el.addEventListener('pointermove', move);
       for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, up);
       // 開始滑動時，觸控點會從按鈕轉給整條弧，按鈕那邊也會送出一次，不算
-      el.addEventListener('lostpointercapture', e => {
+      el.addEventListener('lostpointercapture', (e: any) => {
         if (e.target === el && e.pointerId === this.drag?.id) lose();
       });
     }
     addEventListener('blur', lose);
     A.addEventListener(
       'click',
-      e => {
+      (e: any) => {
         if (moved) {
           e.stopPropagation();
           e.preventDefault();
@@ -436,7 +440,7 @@ export const wheel = {
       true,
     );
     let acc = 0;
-    const turn = e => {
+    const turn = (e: any) => {
       e.preventDefault();
       acc += Math.sign(e.deltaY) * Math.min(100, Math.abs(e.deltaY) * (e.deltaMode ? 34 : 1));
       if (Math.abs(acc) < 60) return;
@@ -451,7 +455,7 @@ export const wheel = {
     R.addEventListener('wheel', turn, { passive: false });
   },
   // 外部換武器（點選、數字鍵、武器庫）：直接轉到那一格
-  to(i, now) {
+  to(i: any, now: any) {
     if (this.mute) return;
     const k = hud.slots?.indexOf(i) ?? -1;
     if (k < 0) return;
@@ -462,7 +466,7 @@ export const wheel = {
     if (now) this.p = this.goal;
     this.lay(true);
   },
-  tick(rd) {
+  tick(rd: number) {
     if (!FAN.matches) return;
     if (!this.drag || !this.spin) {
       const d = this.goal - this.p;
@@ -487,7 +491,7 @@ export const wheel = {
     }
     this.lay();
   },
-  lay(force) {
+  lay(force?: any) {
     if (!FAN.matches || (!force && this.last === this.p)) return;
     this.last = this.p;
     document.querySelectorAll<any>('.arm').forEach((e, i) => {
@@ -506,7 +510,9 @@ export const wheel = {
 /* ───────────── 安裝成 App（PWA） ─────────────
    只有 tools/build.mjs --pwa 產生的網站版帶有 manifest，單檔版不會註冊任何東西。 */
 export const pwa = {
-  ask: null,
+  back: undefined as any,
+  was: undefined as any,
+  ask: null as any,
   state: '',
   on: !!document.querySelector('link[rel=manifest]'),
   alone:

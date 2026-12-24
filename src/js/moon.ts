@@ -48,7 +48,7 @@ const MOONS = [
 export const moon = new (class {
   declare L: any[];
   declare at: any;
-  declare job: any[][];
+  declare job: any[][] | null;
   declare slow: number;
   declare x: V3;
   declare y: V3;
@@ -78,15 +78,15 @@ export const moon = new (class {
   shape() {
     const W = 112,
       H = 56,
-      P = [],
-      T = [],
-      S = [],
-      Ks = [],
-      In = [],
+      P: any = [],
+      T: any = [],
+      S: number[] = [],
+      Ks: any = [],
+      In: any = [],
       edge = new Map(),
       c = new V3(),
       q = new V3();
-    const at = (i, j) => {
+    const at = (i: number, j: number) => {
       const u = i / W,
         v = j / H,
         s = Math.sin(v * PI);
@@ -97,16 +97,16 @@ export const moon = new (class {
         k: (i % W) + j * W,
       };
     };
-    const put = (o, inner, s) => {
+    const put = (o: any, inner: number, s: number) => {
       P.push(o.d.x, o.d.y, o.d.z);
       T.push(o.u, o.v);
       const z = s < 0 ? { x: 0, y: 0, z: 0 } : this.sd[s];
       S.push(z.x, z.y, z.z);
       Ks.push(inner, s < 0 ? 0.5 : this.k[s]);
     };
-    const cell = d => {
-      const f = (a, b) => Math.sin(a * 9 + b),
-        g = a => Math.sin(a * 21);
+    const cell = (d: any) => {
+      const f = (a: number, b: number) => Math.sin(a * 9 + b),
+        g = (a: number) => Math.sin(a * 21);
       q.set(
         d.x + 0.09 * f(d.y, 1) + 0.05 * g(d.z),
         d.y + 0.09 * f(d.z, 2) + 0.05 * g(d.x),
@@ -123,7 +123,7 @@ export const moon = new (class {
       });
       return b;
     };
-    const tri = (a, b, e) => {
+    const tri = (a: any, b: any, e: any) => {
       const s = cell(c.copy(a.d).add(b.d).add(e.d).normalize());
       for (const o of [a, b, e]) put(o, 0, s);
       In.push([e, b, a, s]);
@@ -165,12 +165,12 @@ export const moon = new (class {
         }
     for (let j = 0; j < 12; j++)
       for (let i = 0; i < 24; i++) {
-        const f = (i, j) => at((i * W) / 24, (j * H) / 12),
+        const f = (i: number, j: number) => at((i * W) / 24, (j * H) / 12),
           [a, b, d, e] = [f(i, j), f(i, j + 1), f(i + 1, j + 1), f(i + 1, j)];
         for (const o of [a, b, d, a, d, e]) put(o, 1, -1);
       }
     const g = new THREE.BufferGeometry(),
-      B = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
+      B = (a: any, n: number) => new THREE.BufferAttribute(new Float32Array(a), n);
     g.setAttribute('position', B(P, 3));
     g.setAttribute('uv', B(T, 2));
     g.setAttribute('aS', B(S, 3));
@@ -236,14 +236,14 @@ export const moon = new (class {
   }
 
   /* ── 哪些星球有、長什麼樣子 ── */
-  of(p) {
+  of(p: any) {
     return Sim.moonsOf(p, systemOf(p.star).indexOf(p));
   }
   /* 隕石坑貼圖由 Sim.moonSkin 算。平常在背景執行緒做，而且行星一開始準備就先送出去，抵達時多半已經好了；
      背景不能用、或等了兩秒還沒回來，就在這裡分好幾幀做 */
-  w = null; // 背景執行緒；false 是不能用
+  w = null as any; // 背景執行緒；false 是不能用
   skins = new Map<number, any>(); // 種子 → 算好的像素，null 是還在算
-  ask({ seed, lump }) {
+  ask({ seed, lump }: any) {
     if (this.w === null)
       try {
         const u = URL.createObjectURL(
@@ -256,7 +256,7 @@ export const moon = new (class {
           ),
         );
         this.w = new Worker(u);
-        this.w.onmessage = e => this.skins.has(e.data[0]) && this.skins.set(e.data[0], e.data[1]);
+        this.w.onmessage = (e: any) => this.skins.has(e.data[0]) && this.skins.set(e.data[0], e.data[1]);
         this.w.onerror = () => ((this.w = false), this.skins.clear());
       } catch {
         this.w = false;
@@ -266,12 +266,12 @@ export const moon = new (class {
     this.w.postMessage([seed, lump, MW]);
   }
   // 先替 p 的衛星算貼圖，留著的只有 p 的
-  ahead(p) {
+  ahead(p: any) {
     const L = this.of(p);
     for (const k of this.skins.keys()) if (!L.some(o => o.seed === k)) this.skins.delete(k);
     for (const o of L) if (!(((p.st.moon || 0) >> o.i) & 1)) this.ask(o);
   }
-  *paint(info, m) {
+  *paint(info: any, m: any) {
     for (let n = 0, idle = true; idle && n < 120 && this.skins.get(info.seed) === null; n++) {
       // 測試與拍照會一口氣跑很多幀、中間不讓瀏覽器喘氣，那樣永遠等不到背景的結果：發現沒喘氣就不等了
       idle = false;
@@ -285,7 +285,7 @@ export const moon = new (class {
   }
 
   /* ── 抵達與離開 ── */
-  enter(p) {
+  enter(p: any) {
     this.drop();
     this.at = p;
     if (!p) return;
@@ -294,7 +294,7 @@ export const moon = new (class {
     p.moons = L.length;
     L.forEach(info => {
       if (((p.st.moon || 0) >> info.i) & 1) return;
-      const m = this.pool[info.i],
+      const m = (this.pool as any)[info.i],
         u = m.u,
         C = MOONS[info.col],
         r = prng(info.seed + 5),
@@ -312,7 +312,7 @@ export const moon = new (class {
       u.uOpen.value = u.uT.value = u.uLag.value = u.uHp.value = 0;
       u.uV.value.set(0, 0, 0);
       u.uHeat.value = 1;
-      u.uHit.value.forEach(h => h.set(0, 0, 0, 0));
+      u.uHit.value.forEach((h: any) => h.set(0, 0, 0, 0));
       m.geometry.setDrawRange(0, this.outer);
       this.L.push(M);
     });
@@ -340,7 +340,7 @@ export const moon = new (class {
     this.at = null;
   }
   // 擺在抵達時看得到的地方
-  stage(c, soft?) {
+  stage(c: any, soft?: any) {
     if (!this.L.length) return;
     this.staged = !soft;
     for (const M of this.L) {
@@ -358,7 +358,7 @@ export const moon = new (class {
   }
 
   /* ── 每幀，由 foes.update 呼叫 ── */
-  update(dt, rd) {
+  update(dt: number, rd: number) {
     const f = univ.focus;
     if (f !== this.at) this.enter(f);
     if (this.slow > 0) {
@@ -420,7 +420,7 @@ export const moon = new (class {
     }
   }
   /* ── 挨打與墜落 ── */
-  hit(o, d) {
+  hit(o: any, d: number) {
     const M = o.moon,
       L = M.m.u.uHit.value,
       n = this.z.copy(o.w).sub(M.p).applyQuaternion(this.q.copy(M.q).invert()).normalize();
@@ -440,7 +440,7 @@ export const moon = new (class {
     }
     L[b].set(n.x, n.y, n.z, Math.min(1.15, 0.45 + d / 160));
   }
-  broke(o) {
+  broke(o: any) {
     const M = o.moon,
       p = univ.focus,
       m = M.p;
@@ -483,7 +483,7 @@ export const moon = new (class {
     hud.tip('衛星碎裂，正在墜向星球');
   }
   // 墜落：回傳 true 表示結束
-  fall(M, dt) {
+  fall(M: any, dt: number) {
     const u = M.m.u,
       l = this.y.copy(M.w);
     M.fall(dt, this.eye());
@@ -505,12 +505,12 @@ export const moon = new (class {
       get playing() {
         return game.mode === 'play';
       },
-      crash: w => this.crash(toLocal(this.x.copy(w))),
-      shard: c => {
+      crash: (w: any) => this.crash(toLocal(this.x.copy(w))),
+      shard: (c: any) => {
         impact(toLocal(this.x.copy(c)), HIT.shard);
         sfx.play('asteroid', { gain: rnd(0.4, 0.7), rate: rnd(0.8, 1.2) });
       },
-      trail: (c, r) => this.trail(M, c, r, dt),
+      trail: (c: any, r: any) => this.trail(M, c, r, dt),
     });
     if (game.mode !== 'play') return false;
     if (s > M.s1 * 0.72 && !M.big) {
@@ -526,7 +526,7 @@ export const moon = new (class {
     return end;
   }
   // 碎片拖著的火與煙，越接近地面越亮
-  trail(M, c, r, dt) {
+  trail(M: any, c: any, r: number, dt: number) {
     const near = sstep(2.4, 1.2, r);
     for (let j = dt * (TUNE.parts as any) * (5 + 26 * near); j > 0; j--)
       if (Math.random() < j) {
@@ -547,7 +547,7 @@ export const moon = new (class {
         );
       }
   }
-  crash(n) {
+  crash(n: any) {
     store.s.moons = (store.s.moons || 0) + 1;
     impact(n, HIT.moon);
     const w = toWorld(n);

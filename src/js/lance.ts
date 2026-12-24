@@ -123,7 +123,7 @@ LANCE.brace = {
   };
 }
 // 窯火的顏色：和著色器的 hot() 同一條曲線，t 是溫度（0.3 暗紅、0.6 橘紅、0.85 金黃、1.05 白金）
-const hotC = (t, k = 1) => {
+const hotC = (t: number, k = 1) => {
   const a = sstep(0.02, 0.4, t) * 1.3,
     b = sstep(0.3, 0.75, t) * 2.1,
     c = sstep(0.72, 1.08, t) * 3.4;
@@ -148,7 +148,7 @@ const strands = new (class {
     const g = new THREE.BufferGeometry(),
       N = n * (seg + 1) * 2,
       Q = new Float32Array(N * 3),
-      I = [];
+      I: any[] = [];
     this.P = new Float32Array(N * 3);
     for (let j = 0, k = 0; j < n; j++)
       for (let i = 0; i <= seg; i++)
@@ -183,7 +183,7 @@ const strands = new (class {
     this.d = new V3();
   }
   // at(j, s, out)：第 j 條在 s 處的位置；wd(j, s)：半寬
-  draw(from, to, at, wd) {
+  draw(from: number, to: number, at: any, wd: any) {
     const { P, seg, a, b, c, d } = this;
     for (let j = 0; j < this.n; j++)
       for (let i = 0; i <= seg; i++) {
@@ -247,7 +247,7 @@ export const lance = new (class extends Sim.Charge {
     this.snd = this.low = null;
   }
   // 每幀更新光：槍尖的光照在機體上、周圍壓暗。沒在蓄力時很快收掉
-  glow(rd) {
+  glow(rd: number) {
     const U = ship.u,
       e = this.e,
       q = this.sq,
@@ -272,7 +272,7 @@ export const lance = new (class extends Sim.Charge {
     if (this.mesh) lances.put(this.mesh);
     this.mesh = this.out = null;
   }
-  update(dt, rd) {
+  update(dt: number, rd: number) {
     this.cd = Math.max(0, this.cd - dt);
     if (this.out && !entities.includes(this.out)) this.home();
     const held = this.on || this.sq;
@@ -329,13 +329,13 @@ export const lance = new (class extends Sim.Charge {
     else this.hurl(n, k, e);
   }
   // 槍尾到槍尖的方向（世界座標）
-  axis(A) {
+  axis(A: any) {
     return A.clone()
       .sub(ship.on(ship.m > 0.5 ? 29 : 0, 0, 0, 0))
       .normalize();
   }
   // 以槍尖為中心往外的一圈火花；fwd 大於 0 時往前張開成錐形
-  ring(A, d, n, v, fwd, life, c) {
+  ring(A: any, d: any, n: number, v: number, fwd: number, life: number, c: any) {
     const u = tangent(d),
       w = new V3().crossVectors(d, u),
       z = ship.g.scale.x;
@@ -362,12 +362,12 @@ export const lance = new (class extends Sim.Charge {
     }
   }
   /* 蓄力的光：每一段多一層，越靠近槍尖越熱。數量照畫質倍率，手機再減半 */
-  charge(dt) {
+  charge(dt: number) {
     const A = ship.bow(),
       z = ship.g.scale.x,
       e = this.e,
       N = dt * (TUNE.parts as any) * (input.touch ? 0.5 : 1),
-      many = (r, f) => {
+      many = (r: number, f: any) => {
         for (let i = N * r; i > 0; i--) if (Math.random() < i) f();
       };
     // 第一段：光點從機體四周被吸向槍尖
@@ -403,7 +403,7 @@ export const lance = new (class extends Sim.Charge {
       strands.draw(
         0,
         y > 0 ? 2 + J : 2,
-        (j, s, o) => {
+        (j: number, s: number, o: any) => {
           if (j < 2) {
             const q = s * 10 - this.t * 7 + j * PI,
               r = (0.05 * (1 - s * 0.75) * sstep(0, 0.12, s) + 0.004) * z;
@@ -421,7 +421,8 @@ export const lance = new (class extends Sim.Charge {
             .addScaledVector(rt, Math.cos(g) * r - Math.sin(g) * c)
             .addScaledVector(up, Math.sin(g) * r + Math.cos(g) * c);
         },
-        (j, s) => (j < 2 ? 0.0075 + 0.003 * x : 0.004 + 0.0075 * Math.sin(Math.min(1, s * 1.15) * PI)) * z,
+        (j: number, s: number) =>
+          (j < 2 ? 0.0075 + 0.003 * x : 0.004 + 0.0075 * Math.sin(Math.min(1, s * 1.15) * PI)) * z,
       );
       if (!CALM) fx.shake = Math.max(fx.shake, 0.09 * y);
     }
@@ -452,7 +453,7 @@ export const lance = new (class extends Sim.Charge {
     buzz([10, 30, 14 + lv * 9]);
   }
   // 短刺：一道短促的穿刺，直接命中瞄準的地方
-  jab(n) {
+  jab(n: any) {
     this.cd = 0.26;
     store.shot('lance');
     if (ship.m >= 1) moves.play('fire', LANCE.jab);
@@ -487,7 +488,7 @@ export const lance = new (class extends Sim.Charge {
     });
   }
   // 擲出
-  hurl(n, k, e = 1) {
+  hurl(n: any, k: number, e = 1) {
     const lv = Math.floor(e + 1e-6);
     store.shot('lance');
     if (ship.m >= 1) moves.play('fire', LANCE.hurl);
@@ -512,8 +513,8 @@ export const lance = new (class extends Sim.Charge {
       a0 = ship.g.scale.x,
       dir = new V3(),
       fw = new V3(0, 0, -1),
-      fold = (o, hot) => g.userData.set(o, hot),
-      face = d => g.quaternion.setFromUnitVectors(fw, dir.copy(d).normalize());
+      fold = (o: number, hot: number) => g.userData.set(o, hot),
+      face = (d: any) => g.quaternion.setFromUnitVectors(fw, dir.copy(d).normalize());
     let spin = 0,
       size = a0;
     const o = new Sim.Javelin(
@@ -575,7 +576,7 @@ export const lance = new (class extends Sim.Charge {
       if (o.st === 'back') size = z;
     };
     // 插在地上：越鑽越深、裂縫往外噴火花，最後一瞬間往下一沉
-    const stick = dt => {
+    const stick = (dt: number) => {
       const x = o.x,
         w = toWorld(o.hit),
         j = 0.004 * x * x * size;
@@ -590,7 +591,7 @@ export const lance = new (class extends Sim.Charge {
       fx.shake = Math.max(fx.shake, 0.05 + 0.12 * x * x);
     };
     // 轉著飛回手上
-    const back = dt => {
+    const back = (dt: number) => {
       const x = o.x,
         y = x * x * (3 - 2 * x);
       fold(o0 * (1 - y), 0.5 * (1 - x));
@@ -599,7 +600,7 @@ export const lance = new (class extends Sim.Charge {
       g.quaternion.slerpQuaternions(g.quaternion, ship.g.quaternion, x * x);
       g.rotateX(dt * 26 * (1 - x));
     };
-    const fn = dt => {
+    const fn = (dt: number) => {
       const st = o.st;
       if (o.step(dt, size)) {
         if (st === 'go') fly();

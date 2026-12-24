@@ -12,18 +12,18 @@ import { clock } from './loop';
 
 export const bay = {
   id: '',
-  o: null,
+  o: null as any,
   k: 0,
   a: 0,
   spin: 0,
   // 武器縮圖：第一次用到時才算，之後共用
   img: new Map(),
-  thumb(id) {
+  thumb(id: string) {
     let s = this.img.get(id);
     if (!s) this.img.set(id, (s = armory.thumb(id, 128, renderer).toDataURL()));
     return s;
   },
-  pick(id) {
+  pick(id: string) {
     if (id === this.id) return;
     this.id = id;
     if (this.o) scene.remove(this.o);
@@ -32,7 +32,7 @@ export const bay = {
     this.spin = 1;
     this.a = 0;
   },
-  update(cam, rd) {
+  update(cam: any, rd: number) {
     const want = ui.on && ui.tab === 'arms' && ui.wr > 0;
     this.k += ((want ? 1 : 0) - this.k) * (CALM ? 1 : 1 - Math.exp(-rd * 9));
     if (this.k < 0.01) {

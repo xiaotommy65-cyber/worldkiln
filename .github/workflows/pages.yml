@@ -6,7 +6,7 @@ on:
 permissions: { contents: read }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
-  # 門檻：成品與原始碼一致，而且核心與畫面兩段測試都通過。任何一段失敗，deploy 就不會執行
+  # 門檻：型別、純邏輯、核心與畫面兩段測試都通過。任何一段失敗，deploy 就不會執行
   smoke:
     name: 煙霧測試（${{ matrix.part }}）
     runs-on: ubuntu-latest
@@ -19,7 +19,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run check
       # 型別、沒人用的程式、純邏輯：幾秒就好，先擋
       - run: npm run types && npm run test:sim
       - run: npx playwright install --with-deps chromium
@@ -33,12 +32,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      # 只裝組裝成品要用的 esbuild
+      # 只裝組裝要用的 esbuild 與 Three.js
       - run: npm ci --omit=dev
-      - run: npm run check && npm run build:pwa
+      - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
-        with: { path: pwa }
+        with: { path: dist }
       # GitHub 要幾秒才查得到剛上傳的成品，馬上發佈會失敗（No artifacts named "github-pages"）
       - run: sleep 20
       - id: deploy

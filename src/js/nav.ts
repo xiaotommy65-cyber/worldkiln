@@ -21,35 +21,35 @@ const HINT = {
     '<b>滑鼠</b> 轉向　<b>左鍵</b> 開火　<b>按住 Shift</b> 飛往準心旁的星球　<b>S</b> 煞車　<b>A／D 連按</b> 側閃　<b>C</b> 視角　<b>F</b> 入軌',
   warp: '<b>滑鼠</b> 在航道裡游移　<b>Q／E</b> 翻滾　<b>A／D 連按兩下</b> 側閃',
 };
-Object.assign(hud, {
+const NAV: Record<string, any> & ThisType<typeof hud> = {
   nt: 0,
   mk: new Map(),
   v: new V3(),
-  dist(u) {
+  dist(u: number) {
     const km = u * 6371,
-      f = (x, d) => x.toLocaleString('zh-TW', { maximumFractionDigits: d });
+      f = (x: number, d: number) => x.toLocaleString('zh-TW', { maximumFractionDigits: d });
     if (km < 1e4) return f(km, 0) + ' 公里';
     if (u < 0.04 * AU) return f(km / 1e4, km < 1e6 ? 1 : 0) + ' 萬公里';
     if (u < 0.05 * LY) return f(u / AU, u < 10 * AU ? 2 : u < 1000 * AU ? 1 : 0) + ' AU';
     const l = u / LY;
     return f(l, l < 100 ? 2 : 0) + ' 光年';
   },
-  speed(u) {
+  speed(u: number) {
     const c = u / LIGHT,
-      f = (x, d) => x.toLocaleString('zh-TW', { maximumFractionDigits: d });
+      f = (x: number, d: number) => x.toLocaleString('zh-TW', { maximumFractionDigits: d });
     return c < 0.01
       ? f(u * 6371, 0) + ' 公里/秒'
       : u < 0.01 * LY
         ? f(c, c < 100 ? 2 : 0) + ' 倍光速'
         : f(u / LY, 2) + ' 光年/秒';
   },
-  name: t => t.name || info(t).name,
+  name: (t: any) => t.name || info(t).name,
   initNav() {
     $('#bJump').onclick = () => this.jump();
     $('#bFly').onclick = () => univ.toggle();
     $('#bMap').onclick = () => map.open(true);
-    const hold = (el, on, off) => {
-      el.addEventListener('pointerdown', e => {
+    const hold = (el: any, on: any, off: any) => {
+      el.addEventListener('pointerdown', (e: any) => {
         e.preventDefault();
         sfx.unlock();
         on();
@@ -67,19 +67,19 @@ Object.assign(hud, {
         input.boost = false;
       },
     );
-    $('#pNo').addEventListener('pointerdown', e => {
+    $('#pNo').addEventListener('pointerdown', (e: any) => {
       e.preventDefault();
       sfx.unlock();
       flight.brake();
     });
-    $('#pNo').onclick = e => {
+    $('#pNo').onclick = (e: any) => {
       if (!e.detail) flight.brake();
     };
     $('#pFar').onclick = () => flight.pilot();
   },
   // 目的地就是眼前這顆（或還沒選）時，自動改成本星系的下一顆，連按 J 就能巡遊
   // 一行提示，兩秒後消失；同一句不會連續出現
-  tip(s) {
+  tip(s: any) {
     if (this.tq) return;
     const e = document.createElement('div');
     e.className = 'toast tip';
@@ -111,7 +111,7 @@ Object.assign(hud, {
     }
     this.planet();
   },
-  nav(force) {
+  nav(force: any) {
     if (!force && clock < this.nt) return;
     this.nt = clock + 0.2;
     this.txt = true;
@@ -148,7 +148,7 @@ Object.assign(hud, {
       const g = univ.gal;
       this.set('#vinfo', `距銀心 ${Math.round(Math.hypot(g.x, g.y, g.z)).toLocaleString('zh-TW')} 光年`);
     }
-    const h = HINT[m];
+    const h = (HINT as any)[m];
     if (m === 'dock' && this.hm !== m) {
       this.hm = m;
       $('#hint').style.opacity = 0;
@@ -164,7 +164,7 @@ Object.assign(hud, {
       }, 9000);
     }
   },
-  at(t) {
+  at(t: any) {
     const o = this.v;
     if (t.pos && t.star === univ.star) return o.copy(t.mesh.position);
     const s = t.pos ? t.star : t;
@@ -187,7 +187,7 @@ Object.assign(hud, {
   marks() {
     const f = univ.focus,
       T = univ.target,
-      show = [],
+      show: any[] = [],
       m = rig.mode;
     if (!map.on && (m === 'flight' || m === 'orbit')) {
       if (T && T !== f && T !== univ.star) show.push(T);
@@ -204,7 +204,7 @@ Object.assign(hud, {
       }
     const W = innerWidth,
       H = innerHeight,
-      used = [],
+      used: any = [],
       d = new V3();
     for (const t of show) {
       let e = this.mk.get(t);
@@ -249,7 +249,7 @@ Object.assign(hud, {
       if (hid) continue;
       x = (x * 0.5 + 0.5) * W;
       y = (0.5 - y * 0.5) * H;
-      const near = used.some(u => Math.abs(u[0] - x) < 128 && Math.abs(u[1] - y) < 20);
+      const near = used.some((u: any) => Math.abs(u[0] - x) < 128 && Math.abs(u[1] - y) < 20);
       if (!near) used.push([x, y]);
       e.className =
         'mk' +
@@ -266,4 +266,5 @@ Object.assign(hud, {
     }
     this.txt = false;
   },
-});
+};
+Object.assign(hud, NAV);

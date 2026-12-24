@@ -22,13 +22,13 @@ import { fitD } from './loop';
 import RUIN_FRAG from '../shaders/ruin.frag';
 import RUIN_VERT from '../shaders/ruin.vert';
 
-function shatter(cells, detail, rad, rin) {
+function shatter(cells: number, detail: any, rad: number, rin: number[]) {
   const src = new THREE.IcosahedronGeometry(1, detail).attributes.position,
-    seeds = [],
-    pos = [],
-    aC = [],
-    aR = [],
-    aL = [],
+    seeds: any[] = [],
+    pos: number[] = [],
+    aC: number[] = [],
+    aR: any = [],
+    aL: any = [],
     v = [0, 1, 2].map(() => new V3()),
     m = new V3();
   for (let i = 0; i < cells; i++) {
@@ -43,8 +43,8 @@ function shatter(cells, detail, rad, rin) {
     });
   }
   const edges = new Map(),
-    key = p => `${Math.round(p.x * 9e3)},${Math.round(p.y * 9e3)},${Math.round(p.z * 9e3)}`;
-  const put = (p, k, l, S) => {
+    key = (p: any) => `${Math.round(p.x * 9e3)},${Math.round(p.y * 9e3)},${Math.round(p.z * 9e3)}`;
+  const put = (p: any, k: number, l: number, S: any) => {
     pos.push(p.x * k * rad, p.y * k * rad, p.z * k * rad);
     aC.push(S.s.x * rad, S.s.y * rad, S.s.z * rad);
     aR.push(...S.r);
@@ -106,7 +106,7 @@ function shatter(cells, detail, rad, rin) {
   ].forEach(([n, a, k]) => g.setAttribute(n as any, new THREE.Float32BufferAttribute(a as any, k as any)));
   return g;
 }
-const chunkMat = core =>
+const chunkMat = (core: number) =>
   new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: { ...U, uT: ruinT, uCore: { value: core } },
@@ -144,7 +144,7 @@ ember.renderOrder = 4;
   body.add(m);
 });
 scene.add(ember, novaRing);
-export const whole = on => {
+export const whole = (on: boolean) => {
   globe.visible = clouds.visible = atmo.visible = on;
   crust.visible = cores.visible = ember.visible = novaRing.visible = !on;
   phys.solid = on;
@@ -192,7 +192,7 @@ export const ruin = new (class extends Sim.Ruin {
       fresh: full => ruin.fresh(full),
     });
   }
-  update(dt, rd) {
+  update(dt: number, rd: number) {
     const was = game.mode;
     this.step(dt, game.time ? rd : 0);
     const { t, x } = this;
@@ -276,7 +276,7 @@ export const ruin = new (class extends Sim.Ruin {
       rocks.emit(w, v, Math.pow(Math.random(), 2.4) * 0.034 + 0.004, rnd(0.6, 1.3));
     }
   }
-  fresh(full) {
+  fresh(full: boolean) {
     const p = game.planet;
     scars.clear();
     Object.assign(p.st, {

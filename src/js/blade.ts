@@ -52,7 +52,7 @@ export const swoosh = new (class {
   declare d: V3;
   constructor(n = 72) {
     const g = new THREE.BufferGeometry(),
-      I = [],
+      I: any[] = [],
       S = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) {
       S[i * 2 + 1] = 1;
@@ -83,7 +83,7 @@ export const swoosh = new (class {
     this.d = new V3();
     scene.add(this.m);
   }
-  update(rd) {
+  update(rd: number) {
     const L = this.L,
       c = moves.cur,
       T = 0.15;
@@ -139,7 +139,7 @@ export const blade = new (class extends Sim.Sabre {
   dt = 0;
   dz = 0.17;
   f0 = 0;
-  swept = null;
+  swept = null as any;
   p1 = new V3();
   _p = new V3();
   _v = new V3();
@@ -172,7 +172,7 @@ export const blade = new (class extends Sim.Sabre {
       land(A) {
         const h = HIT.slash,
           n = blade.n;
-        h.waves.forEach(o => fx.wave(n, o));
+        h.waves.forEach((o: any) => fx.wave(n, o));
         fx.light(n, h.light);
         burst(toWorld(n), { ...h.fx, axis: toWorld(A.E1) });
         fx.punch([0.6, 0.7, 1.05][A.c], blade.STOP[A.c], ...(h.punch.slice(2) as [any, any]));
@@ -206,7 +206,7 @@ export const blade = new (class extends Sim.Sabre {
     });
   }
   // 刀聲：三刀各有高低
-  ring(A) {
+  ring(A: any) {
     sfx.play('blade', { gain: 1, rate: [1, 1.12, 0.84][A.c], prio: true });
     buzz(A.c === 2 ? [10, 20, 45] : 18);
   }
@@ -248,13 +248,13 @@ export const blade = new (class extends Sim.Sabre {
   }
   begin() {
     const n = ++this.turn;
-    entities.push(dt => {
+    entities.push((dt: number) => {
       if (n !== this.turn || !this.step(dt)) return false;
       this.paint();
     });
   }
   // 長槍突刺；n 是空的就往前衝一段
-  spear(n, k, e = 1) {
+  spear(n: any, k: number, e = 1) {
     const r = ray(input.x, input.y);
     this.lunge(
       n,
@@ -272,17 +272,17 @@ export const blade = new (class extends Sim.Sabre {
   // 刀光沿著刀痕掃過去
   paint() {
     const A = this.act,
-      x = A.t - A.in;
-    if (A.kind !== 'step' || x < 0) return;
+      x = A!.t - A!.in;
+    if (A!.kind !== 'step' || x < 0) return;
     const u = crescent.material.uniforms,
-      h = A.S.h,
-      y = clamp(x / A.sw, 0, 1);
+      h = A!.S.h,
+      y = clamp(x / A!.sw, 0, 1);
     u.W.value.copy(toWorld(this.n));
-    u.E1.value.copy(toWorld(A.E1));
-    u.E2.value.copy(toWorld(A.E2));
+    u.E1.value.copy(toWorld(A!.E1));
+    u.E2.value.copy(toWorld(A!.E2));
     u.uH.value = h;
-    u.uHead.value = y + Math.max(0, x - A.sw) * 0.8;
-    u.uA.value = 1 - sstep(A.sw, A.sw + 0.34, x);
+    u.uHead.value = y + Math.max(0, x - A!.sw) * 0.8;
+    u.uA.value = 1 - sstep(A!.sw, A!.sw + 0.34, x);
     if (this.swept === A) return;
     if (y >= 1) this.swept = A; // 刀尖走完了
     const w = toWorld(this.at(lerp(-h, h, y)));
@@ -290,7 +290,7 @@ export const blade = new (class extends Sim.Sabre {
     fx.shake = Math.max(fx.shake, 0.3);
   }
   // 把艦體從鏡頭旁的位置拉到星球面前；k 是拉過去的程度
-  place(o, s) {
+  place(o: any, s: number) {
     if (this.act && !this.act.foe && !this.act.air) this.far = false;
     if (this.far) {
       if (!this.act) {

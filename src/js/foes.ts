@@ -36,7 +36,7 @@ const KINDS: Record<string, any> = Sim.KINDS;
    材質：0 紅漆、1 裸鋼、2 噴口、3 燈與彈頭、4 骨色 */
 const HULLS = {
   // 蜂群機：一長一短兩根往同側彎的鉤爪，像缺了一角的蟹螯；正面看是歪的鐮刀，另一側只有一片骨色短翼
-  swarm: (add, L) => {
+  swarm: (add: any, L: any) => {
     const H = PI / 2;
     // 鋼核、紅色引擎罩、噴口、單眼
     L(
@@ -114,7 +114,7 @@ const HULLS = {
   },
 
   // 飛彈艇：兩座直立的發射箱夾著一條低矮的平底船身；正面看是 U 字加兩排管口
-  boat: (add, L) => {
+  boat: (add: any, L: any) => {
     const H = PI / 2,
       tilt = 0.1;
     // 船身：鋼骨、平底船殼、上甲板、骨色船艏鏟板、艦橋燈縫
@@ -184,7 +184,7 @@ const HULLS = {
         -s * H,
       );
       // 發射箱整座微微上仰，以下都用箱子自己的座標：[往前, 半寬, 半高, 切角, 偏右, 偏上]
-      const box = (m, S) => L(m, S, x, y, 0, -H + tilt);
+      const box = (m: number, S: any) => L(m, S, x, y, 0, -H + tilt);
       box(0, [
         [-0.05, 0.018, 0.03, 0.25],
         [0.046, 0.02, 0.034, 0.2],
@@ -214,7 +214,7 @@ const HULLS = {
       for (let i = 0; i < 6; i++) {
         const u = ((i % 2) - 0.5) * 0.0205,
           v = ((i >> 1) - 1) * 0.0225;
-        const put = (g, m, z) =>
+        const put = (g: any, m: number, z: number) =>
           add(
             g,
             m,
@@ -246,13 +246,13 @@ const HULLS = {
   },
 
   // 護盾艦：短胖的船身用兩根粗臂撐著一圈開口朝下的裝甲板；板子內側是鋼製發射齒和小燈
-  aegis: (add, L) => {
+  aegis: (add: any, L: any) => {
     const H = PI / 2,
       R = 0.108,
       T = -0.16,
       step = 0.68;
     // 環上的點：角度 a 從正上方起算，r 半徑，z 前後；整圈略往後仰
-    const at = (a, r, z = 0) => {
+    const at = (a: number, r: number, z = 0) => {
       const h = Math.cos(a) * r;
       return [-Math.sin(a) * r, h * Math.cos(T) - z * Math.sin(T), h * Math.sin(T) + z * Math.cos(T)];
     };
@@ -370,7 +370,7 @@ const HULLS = {
   },
 
   // 飛彈：骨色彈身、紅色彈頭罩、四片尾翼
-  seeker: (add, L) => {
+  seeker: (add: any, L: any) => {
     const H = PI / 2;
     L(
       4,
@@ -425,8 +425,8 @@ const HULLS = {
   },
 };
 export const tier = () => (GFX === QUALITY.low ? 0 : GFX === QUALITY.mid ? 1 : 2); // 省電、標準、精緻
-const pan = o => clamp((o.sx / innerWidth) * 2 - 1, -1, 1) * 0.7; // 聲音的左右，跟著螢幕位置
-export const whereIs = o => new V3().copy(o.w); // 敵人現在的渲染座標
+const pan = (o: any) => clamp((o.sx / innerWidth) * 2 - 1, -1, 1) * 0.7; // 聲音的左右，跟著螢幕位置
+export const whereIs = (o: any) => new V3().copy(o.w); // 敵人現在的渲染座標
 export const foes = new (class extends Sim.Squad {
   declare jet: any;
   declare mech: any;
@@ -507,7 +507,7 @@ export const foes = new (class extends Sim.Squad {
         fragmentShader: FOE_FRAG,
       });
     })();
-    this.jet = this.make(KINDS.jet.max, mat, (add, L, on) => {
+    this.jet = this.make(KINDS.jet.max, mat, (add: any, L: any, on: any) => {
       const H = PI / 2; // 攔截機：前掠的鉤爪翼夾著一根尖喙
       L(
         0,
@@ -593,7 +593,7 @@ export const foes = new (class extends Sim.Squad {
       add(new THREE.BoxGeometry(0.018, 0.004, 0.01), 3, 0, 0.0085, -0.048, 0.25);
       add(new THREE.OctahedronGeometry(0.0048), 3, 0, -0.004, -0.074);
     });
-    this.mech = this.make(KINDS.mech.max, mat, (add, L, on) => {
+    this.mech = this.make(KINDS.mech.max, mat, (add: any, L: any, on: any) => {
       // 敵方機甲：駝背、沒有頭，單眼縫開在胸口，肩上兩片角翼
       on(0);
       L(1, [
@@ -794,7 +794,7 @@ export const foes = new (class extends Sim.Squad {
         );
       }
     });
-    for (const k in HULLS) this[k] = this.make(KINDS[k].max, mat, HULLS[k]);
+    for (const k in HULLS) (this as any)[k] = this.make(KINDS[k].max, mat, (HULLS as any)[k]);
     // 敵彈：拉長的亮梭
     const bg = new THREE.OctahedronGeometry(1, 1);
     bg.scale(0.009, 0.009, 0.07);
@@ -843,11 +843,11 @@ export const foes = new (class extends Sim.Squad {
     this.cutT = 9;
   }
   // 造型函式 → 幾何（每個角都帶材質、關節與邊線資料）
-  shape(build) {
-    const P = [],
-      M = [],
-      J = [],
-      FC = { N: [], G: [], E: [] },
+  shape(build: any) {
+    const P: any = [],
+      M: any = [],
+      J: any = [],
+      FC = { N: [] as any[], G: [] as any[], E: [] as any[] },
       m4 = new THREE.Matrix4(),
       e = new THREE.Euler(),
       q = new THREE.Quaternion(),
@@ -855,7 +855,7 @@ export const foes = new (class extends Sim.Squad {
       one = new V3(1, 1, 1);
     let j = 0,
       pn = 0;
-    const add = (g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+    const add = (g: any, m: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
       if (g.index) g = g.toNonIndexed();
       const p0 = P.length,
         tn = facet.tone(++pn);
@@ -871,8 +871,8 @@ export const foes = new (class extends Sim.Squad {
     };
     build(
       add,
-      (m, S, ...a) => add(loft(S), m, ...a),
-      i => (j = i),
+      (m: any, S: any, ...a: any) => add(loft(S), m, ...a),
+      (i: number) => (j = i),
     );
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
@@ -881,7 +881,7 @@ export const foes = new (class extends Sim.Squad {
     facet.set(g, FC);
     return g;
   }
-  make(n, mat, build) {
+  make(n: number, mat: any, build: any) {
     const g = this.shape(build);
     for (const [k, s] of [
       ['aP', 4],
@@ -901,10 +901,10 @@ export const foes = new (class extends Sim.Squad {
   }
 
   /* ── 座標 ── */
-  out(p, o = new V3()) {
+  out(p: any, o = new V3()) {
     return o.copy(this.field(p, this.vt));
   } // 戰場 → 渲染座標
-  into(p, o = new V3()) {
+  into(p: any, o = new V3()) {
     return o.copy(this.local(p, this.vt));
   }
   vt = new Sim.Vec3();
@@ -925,10 +925,10 @@ export const foes = new (class extends Sim.Squad {
   }
 
   // 塗裝：0 一般守軍的氧化紅，1 聯邦駐軍的深藍灰
-  livery(v) {
+  livery(v: number) {
     this.jet.material.uniforms.uLiv.value = v;
   }
-  set(on) {
+  set(on: boolean) {
     store.s.foes = on ? 1 : 0;
     store.mark = '';
     if (univ.focus) hud.planet();
@@ -936,7 +936,7 @@ export const foes = new (class extends Sim.Squad {
   }
   /* 準心附近有沒有敵人：用上一幀算好的螢幕位置。滑鼠最準；手機的開火鍵只能打畫面中央，所以範圍放大，
     軌道上幾乎整個畫面都吸得到（那時轉不了頭）。已經鎖定的那架優先，才不會跳來跳去 */
-  find(x, y, k = 1) {
+  find(x: number, y: any, k = 1) {
     const btn = !input.down || input.aim,
       R =
         (input.touch
@@ -968,7 +968,7 @@ export const foes = new (class extends Sim.Squad {
   }
 
   /* ── 爆炸與火花 ── */
-  sparks(w, n, c = [4.6, 2.4, 0.8]) {
+  sparks(w: any, n: number, c = [4.6, 2.4, 0.8]) {
     const a = this.a;
     for (let i = n * (TUNE.parts as any); i > 0; i--) {
       const d = rvec(rnd(0.4, 2.2) * a),
@@ -989,12 +989,12 @@ export const foes = new (class extends Sim.Squad {
   }
   /* 爆炸分四段：閃光與火花 → 沿一個方向撕開的火球 → 拖著火尾的碎片 → 翻滾之後留下的煙。
      亮的部分都很短、很小，低空時才不會把畫面蓋白 */
-  pop(w, s = 1) {
+  pop(w: any, s = 1) {
     const a = this.a * s,
       q = TUNE.parts,
       at = w.clone(),
       ax = rvec(1).normalize();
-    const puff = (k, n, sp, r, lo, hi, c) => {
+    const puff = (k: number, n: number, sp: number, r: number, lo: number, hi: number, c: any) => {
       for (let i = n * (q as any); i > 0; i--) {
         const d = rvec(rnd(0.1, 0.8) * sp * a).addScaledVector(ax, rnd(-0.9, 0.9) * sp * a),
           j = rvec(0.7 * r * a);
@@ -1018,7 +1018,7 @@ export const foes = new (class extends Sim.Squad {
     puff(K.SMOKE, 3, 0.5, 0.09, 0.7, 1.5, [0.07, 0.06, 0.055]);
     if (s < 0.5) return;
     // 碎片：越大的爆炸越多條，遠近都看得出「炸開」的方向
-    const F = [];
+    const F: any = [];
     for (let i = Math.min(8, (s * 4 * (q as any)) | 0); i > 0 && this.frag < 40; i--, this.frag++)
       F.push({
         p: at.clone(),
@@ -1028,7 +1028,7 @@ export const foes = new (class extends Sim.Squad {
       });
     let t = 0,
       k = 0;
-    entities.push(dt => {
+    entities.push((dt: number) => {
       t += dt;
       if (k < 1 && t > 0.08) {
         k = 1;
@@ -1072,7 +1072,7 @@ export const foes = new (class extends Sim.Squad {
     });
   }
   // 被擊落
-  died(o, v, chain) {
+  died(o: any, v: any, chain: number) {
     const w = o.w,
       a = this.a,
       big = o.D.big,
@@ -1096,11 +1096,11 @@ export const foes = new (class extends Sim.Squad {
   }
 
   // 大型機不是一下就沒了：殘骸邊飛邊再炸兩次
-  cook(o, v) {
+  cook(o: any, v: any) {
     const p = whereIs(o);
     let t = 0,
       n = 0;
-    entities.push(dt => {
+    entities.push((dt: number) => {
       t += dt;
       p.addScaledVector(v, dt * 0.6);
       if (Math.random() < dt * 40) this.sparks(p, 1);
@@ -1113,7 +1113,7 @@ export const foes = new (class extends Sim.Squad {
   }
 
   /* ── 玩家被打中 ── */
-  struck(l, s) {
+  struck(l: any, s: any) {
     this.bub = 1;
     this.shell.material.uniforms.uH.value
       .copy(l)
@@ -1136,7 +1136,7 @@ export const foes = new (class extends Sim.Squad {
     this.pop(ship.g.position, 0.5);
   }
   // 每架敵機身上的光點、尾焰與煙
-  trail(o, dt) {
+  trail(o: any, dt: number) {
     const w = o.w,
       tail = o.D.tail,
       A = this.a;
@@ -1189,7 +1189,7 @@ export const foes = new (class extends Sim.Squad {
   }
   draw() {
     for (const kind in HULLS) {
-      const M = this[kind],
+      const M = (this as any)[kind],
         s = KINDS[kind].size,
         P = M.geometry.attributes.aP,
         Q3 = M.geometry.attributes.aQ;
@@ -1237,7 +1237,7 @@ export const foes = new (class extends Sim.Squad {
   }
 
   /* ── 每幀 ── */
-  update(dt, rd) {
+  update(dt: number, rd: number) {
     const f = univ.focus,
       R = rig,
       c = camera,
@@ -1270,12 +1270,12 @@ export const foes = new (class extends Sim.Squad {
       H = innerHeight,
       px = H / 2 / tV;
     for (const o of this.list) {
-      const w = o.D.moon ? o.c : o.w,
+      const w = (o.D.moon ? o.c : o.w)!,
         v = this.vx.copy(w).project(c),
         d = c.position.distanceTo(w);
       o.sx = (v.x * 0.5 + 0.5) * W;
       o.sy = (0.5 - v.y * 0.5) * H;
-      o.sr = ((o.D.moon ? o.R : o.D.r * A) / d) * px;
+      o.sr = ((o.D.moon ? o.R : o.D.r * A)! / d) * px;
       const z = v.z < 1;
       o.back = !z;
       const L = this.vy.subVectors(o.w, c.position).divideScalar(d),
@@ -1327,14 +1327,14 @@ export const foes = new (class extends Sim.Squad {
     };
     this.kk = 0;
   }
-  css(e, k, v) {
+  css(e: any, k: any, v: any) {
     const c = e._c || (e._c = {});
     if (c[k] !== v) {
       c[k] = v;
       e.style[k] = v;
     }
   }
-  hudTick(rd) {
+  hudTick(rd: number) {
     const E = this.el;
     if (!E) return;
     const off = ui.on || ui.title || map.on || document.body.classList.contains('over'),

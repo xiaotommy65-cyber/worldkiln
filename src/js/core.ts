@@ -9,7 +9,7 @@ export { PLANETS, typeOf }; // 純邏輯在 src/sim，不碰畫面
 export const $ = (s: string): any => document.querySelector(s),
   V3 = THREE.Vector3;
 export const rvec = (s = 1) => new V3().copy(Sim.rdir(s) as V3);
-export const tangent = n => {
+export const tangent = (n: any) => {
   const t = rvec();
   return t.addScaledVector(n, -t.dot(n)).normalize();
 };
@@ -54,12 +54,15 @@ export const QUALITY = {
 export const Q = new URLSearchParams(location.search),
   CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;
 export const gfxPref = (() => {
+  const want = Q.get('q') || '';
   try {
-    return QUALITY[Q.get('q')] ? Q.get('q') : localStorage.getItem('worldkiln.gfx') || 'auto';
+    return want in QUALITY ? want : localStorage.getItem('worldkiln.gfx') || 'auto';
   } catch {
-    return QUALITY[Q.get('q')] ? Q.get('q') : 'auto';
+    return want in QUALITY ? want : 'auto';
   }
 })();
-export const GFX = QUALITY[gfxPref] || (matchMedia('(pointer:coarse)').matches ? QUALITY.mid : QUALITY.high);
+export const GFX =
+  (QUALITY as Record<string, typeof QUALITY.high>)[gfxPref] ||
+  (matchMedia('(pointer:coarse)').matches ? QUALITY.mid : QUALITY.high);
 
 /* 星球外觀配方在 src/data/planets.ts，每種星球一筆 */

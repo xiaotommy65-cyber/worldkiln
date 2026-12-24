@@ -12,7 +12,7 @@ import PLANET_FRAG from '../shaders/planet.frag';
 import PLANET_VERT from '../shaders/planet.vert';
 import RING_FRAG from '../shaders/ring.frag';
 
-export const vec4s = n => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)); // w 預設是 1，會被當成啟用中
+export const vec4s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)); // w 預設是 1，會被當成啟用中
 export const texA = mapRT(2048, 1024),
   texB = mapRT(2048, 1024),
   texC = mapRT(2048, 1024);
@@ -37,7 +37,7 @@ export const detail = {
     });
     renderer.setRenderTarget(null);
   },
-  pick(tex) {
+  pick(tex: number) {
     U.tG.value = this.rt[tex].texture;
   },
 };
@@ -47,7 +47,7 @@ export const U = {
   tB: { value: texB.texture },
   tC: { value: texC.texture },
   tG: { value: detail.rt[0].texture },
-  tAir: { value: null },
+  tAir: { value: null as any },
   tD: { value: scars.scar.t },
   tH: { value: scars.heat.t },
   uSun: { value: SUN.clone() },
@@ -101,14 +101,14 @@ export const air = {
 }; // fy：破壞場貼圖的第 0 列是北極，取樣時上下對調
 // 每顆星球的貫穿孔與冰霜（存在 planet.st，離開再回來仍在）
 export const surf = {
-  bores: [],
-  frost: [],
-  load(s) {
+  bores: [] as any[],
+  frost: [] as any[],
+  load(s: any) {
     this.bores = s.bores ||= [];
     this.frost = s.frost ||= [];
     this.sync(0);
   },
-  bore(n, r) {
+  bore(n: any, r: number) {
     let b = this.bores.find(b => Math.abs(b.n.dot(n)) > 0.9994);
     if (!b) {
       b = { n: n.clone(), r, d: 0, h: 1 };
@@ -118,7 +118,7 @@ export const surf = {
     b.h = 1;
     return b;
   },
-  freeze(n, r) {
+  freeze(n: any, r: number) {
     let f = this.frost.find(f => f.n.angleTo(n) < 0.18);
     if (f) f.max = Math.min(0.95, f.r + r * 0.45);
     else {
@@ -128,10 +128,10 @@ export const surf = {
     }
     return f;
   },
-  iced(n) {
+  iced(n: any) {
     return this.frost.some(f => f.n.angleTo(n) < f.r * 0.92);
   },
-  sync(dt) {
+  sync(dt: number) {
     const k = Math.exp(-dt * 0.22);
     for (let i = 0; i < 8; i++) {
       const b = this.bores[i],
@@ -185,17 +185,17 @@ export const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 288, 144), plane
 globe.frustumCulled = false;
 // 貫穿孔、冰霜、震波、光源各用到第幾格：平常全是 0，著色器就整段跳過
 globe.onBeforeRender = () => {
-  const top = (a, f) => {
+  const top = (a: any, f: any) => {
       let i = a.length;
       while (i && !f(a[i - 1])) i--;
       return i;
     },
-    w = v => v.w > 0;
+    w = (v: any) => v.w > 0;
   U.uAny.value.set(
     top(U.uBore.value, w),
     top(U.uFz.value, w),
     top(U.uWB.value, w),
-    top(U.uLB.value, v => v.x + v.z > 0),
+    top(U.uLB.value, (v: any) => v.x + v.z > 0),
   );
 };
 
@@ -242,7 +242,7 @@ interface RingUShape {
   uSunW?: any;
 }
 export const ringU: RingUShape = { ...U, uFade: { value: 1 } };
-export const ringMat = (uniforms, defines = {}) =>
+export const ringMat = (uniforms: any, defines = {}) =>
   new THREE.ShaderMaterial({
     uniforms,
     defines,

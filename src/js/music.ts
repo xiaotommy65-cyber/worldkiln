@@ -43,13 +43,13 @@ const MOODS = {
 };
 const PART = ['pad', 'lead', 'bass', 'drum', 'str', 'horn', 'arp'],
   LEVEL = { pad: 0.15, lead: 0.15, bass: 0.18, drum: 0.36, str: 0.26, horn: 0.24, arp: 0.1 };
-const hz = m => 440 * 2 ** ((m - 69) / 12);
+const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 /* 樂器：[長度, 音高, 做法]。鋪底的頻率是 0.25 的倍數，所以四秒一圈剛好接得起來 */
 const VOICES = {
   pad: [
     8,
     48,
-    (c, o) => {
+    (c: any, o: any) => {
       const m = c.createChannelMerger(2);
       m.connect(o);
       [
@@ -75,7 +75,7 @@ const VOICES = {
   lead: [
     3.4,
     72,
-    (c, o) => {
+    (c: any, o: any) => {
       const f = hz(72);
       for (const [k, g, d] of [
         [1, 0.6, 3.2],
@@ -90,7 +90,7 @@ const VOICES = {
   bass: [
     0.9,
     36,
-    (c, o) => {
+    (c: any, o: any) => {
       const f = c.createBiquadFilter();
       f.frequency.setValueAtTime(900, 0);
       f.frequency.exponentialRampToValueAtTime(140, 0.5);
@@ -104,7 +104,7 @@ const VOICES = {
   str: [
     0.5,
     60,
-    (c, o) => {
+    (c: any, o: any) => {
       const f = c.createBiquadFilter();
       f.frequency.setValueAtTime(3000, 0);
       f.frequency.exponentialRampToValueAtTime(700, 0.3);
@@ -116,7 +116,7 @@ const VOICES = {
   horn: [
     3,
     48,
-    (c, o) => {
+    (c: any, o: any) => {
       const f = c.createBiquadFilter();
       f.frequency.setValueAtTime(260, 0);
       f.frequency.linearRampToValueAtTime(1500, 0.32);
@@ -132,7 +132,7 @@ const VOICES = {
   boom: [
     1.4,
     0,
-    (c, o) => {
+    (c: any, o: any) => {
       synth.tone(c, o, { f0: 124, f1: 52, d: 1.3, g: 0.9, a: 0.003 });
       synth.hiss(c, o, { f0: 900, f1: 160, d: 0.16, g: 0.5 });
     },
@@ -140,16 +140,16 @@ const VOICES = {
   tom: [
     0.6,
     0,
-    (c, o) => {
+    (c: any, o: any) => {
       synth.tone(c, o, { f0: 210, f1: 104, d: 0.5, g: 0.8, a: 0.003 });
       synth.hiss(c, o, { f0: 1800, f1: 400, d: 0.09, g: 0.4 });
     },
   ],
-  tick: [0.12, 0, (c, o) => synth.hiss(c, o, { type: 'highpass', f0: 6500, f1: 8000, d: 0.09, g: 0.5 })],
+  tick: [0.12, 0, (c: any, o: any) => synth.hiss(c, o, { type: 'highpass', f0: 6500, f1: 8000, d: 0.09, g: 0.5 })],
   clang: [
     0.9,
     0,
-    (c, o) => {
+    (c: any, o: any) => {
       for (const [f, g, d] of [
         [523, 0.3, 0.7],
         [817, 0.28, 0.5],
@@ -184,7 +184,7 @@ class Score {
   declare motif: number[][];
   declare rnd: any;
   declare next: any;
-  constructor(c, out, wet, inst) {
+  constructor(c: any, out: any, wet: any, inst: any) {
     this.c = c;
     this.inst = inst;
     this.n = 0;
@@ -194,7 +194,7 @@ class Score {
     this.count = 0;
     this.tint = 0;
     this.last = {};
-    const g = (v, ...to) => {
+    const g = (v: number, ...to: any) => {
       const n = c.createGain();
       n.gain.value = v;
       for (const o of to) if (o) n.connect(o);
@@ -221,13 +221,13 @@ class Score {
     this.key(0);
   }
   // 決定這個恆星系的曲子
-  key(seed) {
+  key(seed: number) {
     this.seed = seed;
     const r = prng(mix32(seed, 7, 41, 3, 97));
     r();
     const u = seed ? TUNES[(r() * TUNES.length) | 0] : TUNES[0];
     this.root = 48 + (seed ? [-3, -1, 0, 2, 4, 5][(r() * 6) | 0] : 2);
-    this.scale = SCALES[u[0] as any];
+    this.scale = (SCALES as any)[u[0] as any];
     this.prog = [...u[1], ...u[1], ...u[2], ...u[1]];
     // 主題：一段節奏加一條在音階上慢慢走的線，強拍一定落在和弦裡
     const B = BEATS[(r() * BEATS.length) | 0];
@@ -241,16 +241,16 @@ class Score {
     this.rnd = prng(mix32(seed, 13, 5, 71, 11));
   }
   // 音階第 d 個音是哪個半音，可以超出八度
-  deg(d) {
+  deg(d: number) {
     const S = this.scale,
       o = Math.floor(d / 7);
     return this.root + o * 12 + S[d - o * 7];
   }
   // 把音移到 lo 起算的一個八度裡
-  fold(m, lo) {
+  fold(m: number, lo: number) {
     return lo + ((((m - lo) % 12) + 12) % 12);
   }
-  play(id, bus, t, m, g, len = 0, rel = 0.05) {
+  play(id: string, bus: string, t: number, m: number, g: number, len = 0, rel = 0.05) {
     const v = this.inst[id],
       c = this.c;
     if (!v) return;
@@ -285,16 +285,16 @@ class Score {
     this.count++;
     if (m && this.log) this.log.push([id, m, t]);
   }
-  set(mood, t) {
-    const M = MOODS[mood],
-      up = MOODS[this.mood].reduce((a, b) => a + b, 0) < M.reduce((a, b) => a + b, 0);
+  set(mood: string, t: any) {
+    const M = (MOODS as any)[mood],
+      up = (MOODS as any)[this.mood].reduce((a: any, b: any) => a + b, 0) < M.reduce((a: any, b: any) => a + b, 0);
     this.mood = mood;
     PART.forEach((k, i) =>
-      this.bus[k].gain.setTargetAtTime(M[i] * LEVEL[k], t, mood === 'silent' ? 0.25 : up ? 0.18 : 0.9),
+      this.bus[k].gain.setTargetAtTime(M[i] * (LEVEL as any)[k], t, mood === 'silent' ? 0.25 : up ? 0.18 : 0.9),
     );
   }
   // 排第 n 格。每拍才換場面、每小節才換曲子，所以永遠落在拍子上
-  step(t) {
+  step(t: any) {
     const n = this.n++,
       s = n % 16,
       p = n % 32,
@@ -308,8 +308,8 @@ class Score {
     }
     this.bar(t, s, p, k);
   }
-  bar(t, s, p, k) {
-    const M = MOODS[this.mood],
+  bar(t: number, s: number, p: number, k: number) {
+    const M = (MOODS as any)[this.mood],
       [pad, lead, bass, drum, str, horn, arp] = M,
       d = this.prog[k],
       dead = this.mood === 'dead',
@@ -390,14 +390,14 @@ class Score {
     }
   }
   // 打贏了：把目前的和弦往上收住
-  cheer(t) {
+  cheer(t: number) {
     [0, 2, 4, 7, 9, 11, 14].forEach((q, i) =>
       this.play('lead', 'lead', t + i * STEP, this.deg(q) + 12, 0.75 - i * 0.05),
     );
     for (const q of [0, 4, 7]) this.play('horn', 'lead', t, this.fold(this.deg(q), 48), 0.3, 1.6, 1);
   }
   // 把 t 以前的格子都排好；落後太多（卡頓、切到背景）就跳過，拍子不會亂掉
-  run(t) {
+  run(t: number) {
     const late = Math.floor((this.c.currentTime - this.t0) / STEP);
     if (late > 1) {
       this.n += late;
@@ -412,11 +412,16 @@ class Score {
 // 每型星球的音色：鋪底有多亮、主題高幾度
 /* 自己用一個音訊環境：開選單時音效會整個暫停，配樂則改成隔著門板的悶聲繼續播，調音量才聽得到 */
 export const music = {
+  shut: undefined as any,
+  wet: undefined as any,
+  bed: undefined as any,
+  door: undefined as any,
+  master: undefined as any,
   Score,
   MOODS,
-  inst: null,
-  score: null,
-  c: null,
+  inst: null as any,
+  score: null as any,
+  c: null as any,
   now: 'silent',
   heat: 0,
   hush: 0,
@@ -425,9 +430,9 @@ export const music = {
   i0: 100,
   // 算出樂器的音：九個短音，第一次出聲前算好
   async make() {
-    const L = {};
+    const L: Record<string, any> = {};
     for (const k in VOICES) {
-      const [d, m, f] = VOICES[k],
+      const [d, m, f] = (VOICES as any)[k],
         c = new OfflineAudioContext(k === 'pad' ? 2 : 1, Math.ceil(d * SR), SR);
       f(c, c.destination);
       const b = await c.startRendering();
@@ -446,7 +451,7 @@ export const music = {
     if (!window.OfflineAudioContext || !window.AudioContext) return;
     if (!this.c) {
       const c = (this.c = new AudioContext({ latencyHint: 'playback' })),
-        g = v => {
+        g = (v: number) => {
           const n = c.createGain();
           n.gain.value = v;
           return n;
@@ -486,7 +491,7 @@ export const music = {
     g.setTargetAtTime(0.4, t, 0.04);
     g.setTargetAtTime(1, t + 0.6, 0.5);
   },
-  hide(on) {
+  hide(on: any) {
     if (this.c) on ? this.c.suspend() : this.c.resume();
   },
   // 現在該是什麼場面
@@ -501,21 +506,21 @@ export const music = {
     if (this.heat > (this.now === 'press' ? 0.7 : 2.5) || moon.L.some(m => m.st === 'fall')) return 'press';
     return univ.focus ? 'calm' : 'deep';
   },
-  update(rd) {
+  update(rd: number) {
     const i = game.integrity;
     this.heat = (this.heat + clamp(this.i0 - i, 0, 6)) * Math.exp(-rd / 7);
     this.i0 = i;
     this.hush = game.mode === 'critical' ? 5 : Math.max(0, this.hush - rd);
     // 場面變緩和時多等一下，免得一波剛清完就停、下一波又響
     const m = this.mood(),
-      hot = k => k === 'battle' || k === 'boss';
+      hot = (k: string) => k === 'battle' || k === 'boss';
     if (m === this.now || !hot(this.now) || hot(m) || m === 'silent' || m === 'travel') this.hold = 2.2;
     else if ((this.hold -= rd) > 0) return this.go();
     const won = hot(this.now) && (m === 'calm' || m === 'press' || m === 'deep') && game.mode === 'play';
     this.now = m;
     this.go(won);
   },
-  go(won) {
+  go(won?: any) {
     const c = this.c;
     if (!c || !this.inst) return;
     const t = c.currentTime,

@@ -67,7 +67,7 @@ ship.init();
 cockpit.init();
 fort.join(foes);
 await store.open();
-FEATS.find(f => f.id === 'arms').goal = WEAPONS.length;
+FEATS.find(f => f.id === 'arms')!.goal = WEAPONS.length;
 resize();
 {
   const m = store.meta?.at,

@@ -26,15 +26,15 @@ void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW))),v=normalize(cameraPositio
  vec3 c=m==0?vec3(.56,.555,.525):m==1?vec3(.05,.075,.07):m==2?vec3(.30,.305,.31):m==3?vec3(.70,.165,.018):vec3(.06,.34,.27);float d=max(dot(n,uSunW),0.),b=max(-dot(n,u),0.),h=pow(max(dot(n,normalize(uSunW+v)),0.),m==2?60.:26.),f=pow(1.-max(dot(n,v),0.),3.);
  gl_FragColor=vec4(c*(uSunC*d*1.55+.10+b*vec3(.20,.24,.28)+.10*max(dot(n,v),0.))+uSunC*h*(m==2?1.1:.32)*step(0.,dot(n,uSunW))+f*vec3(.10,.13,.15),1.);}`;
 // 外殼：add 收幾何、材質編號（0 石白 1 石墨 2 鋼 3 橘漆 4 熾熱 5 噴口 6 窯綠）與位置
-function armPart(build) {
-  const P = [],
-    M = [],
+function armPart(build: any) {
+  const P: any = [],
+    M: any = [],
     m4 = new THREE.Matrix4(),
     e = new THREE.Euler(),
     q = new THREE.Quaternion(),
     v = new V3(),
     one = new V3(1, 1, 1),
-    add = (g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+    add = (g: any, m: any, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
       if (g.index) g = g.toNonIndexed();
       m4.compose(new V3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), one);
       const a = g.attributes.position;
@@ -46,8 +46,8 @@ function armPart(build) {
     };
   build(
     add,
-    (m, S, ...a) => add(loft(S), m, ...a),
-    (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n),
+    (m: any, S: any, ...a: any) => add(loft(S), m, ...a),
+    (a: any, b: any, h: any, n = 12) => new THREE.CylinderGeometry(a, b, h, n),
   );
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
@@ -66,13 +66,13 @@ vec4 w=M*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`
     fragmentShader: ARM_F,
   });
 // 一小發打在地面的火星與煙；r 是彈孔大小
-function spit(w, r) {
+function spit(w: any, r: number) {
   const s = nearK(w);
   for (let i = 0; i < 5; i++) {
     const d = rvec(0.42).addScaledVector(w, rnd(0.3, 1.15)).multiplyScalar(s);
     parts.emit(K.SPARK, w.x, w.y, w.z, d.x, d.y, d.z, rnd(0.25, 0.7), rnd(0.003, 0.006), 4.6, 2.4, 0.7);
   }
-  const puff = (kind, v, life, size, c) =>
+  const puff = (kind: number, v: number, life: number, size: number, c: any) =>
     parts.emit(
       kind,
       w.x * 1.004,
@@ -107,8 +107,8 @@ const tracers = {
     }),
     Sim.Tracers.MAX,
   ),
-  run: dt => tracers.step(dt),
-  step(dt) {
+  run: (dt: any) => tracers.step(dt),
+  step(dt: number) {
     const M = this.mesh,
       on = this.logic.step(dt);
     let k = 0;
@@ -119,7 +119,11 @@ const tracers = {
       const c = o.p.distanceTo(camera.position),
         r = o.size * clamp(c * (0.003 + 0.0008 * Math.min(2, c)), 0.0002, 0.012),
         len = Math.min(l * o.x, Math.min(0.34, l * 0.26) * o.size);
-      this.m.compose(o.p, this.q.setFromUnitVectors(this.up, d), this.s.set(r, Math.max(0.001, len), r));
+      this.m.compose(
+        o.p as unknown as V3,
+        this.q.setFromUnitVectors(this.up, d),
+        this.s.set(r, Math.max(0.001, len), r),
+      );
       M.setMatrixAt(k++, this.m);
     }
     M.count = k;
@@ -135,10 +139,10 @@ scene.add(tracers.mesh);
 /* 9 旋管機砲：轉動聲、槍口火光與彈殼 */
 const gun = {
   logic: new Sim.Gatling(tracers.logic),
-  snd: null,
+  snd: null as any,
   tk: 0,
-  run: dt => gun.step(dt),
-  step(dt) {
+  run: (dt: any) => gun.step(dt),
+  step(dt: number) {
     const G = this.logic,
       live = G.step(dt);
     if (G.on) {
@@ -152,7 +156,7 @@ const gun = {
     return live;
   },
   // 命中時的演出
-  hit: big => (w, o) => {
+  hit: (big: any) => (w: any, o: any) => {
     if (o.f) {
       if (o.live) foes.sparks(w, big ? 9 : 3);
       return;
@@ -167,7 +171,7 @@ const gun = {
     sfx.play('missile', { gain: big ? 0.22 : 0.12, rate: rnd(2.1, 2.7), pan: clamp(w.x * 0.5, -1, 1) });
   },
 };
-export function gatling(n) {
+export function gatling(n: any) {
   const G = gun.logic,
     z = ship.rs,
     e = new V3(1, 0, 0).applyQuaternion(ship.g.quaternion),
@@ -197,7 +201,7 @@ export function gatling(n) {
 }
 
 /* 10 地殼震盪樁 */
-const PILE = armPart((add, L, cy) => {
+const PILE = armPart((add: any, L: any, cy: any) => {
   add(cy(0.1, 0.0, 0.62, 8), 2, 0, -0.62, 0);
   add(cy(0.125, 0.1, 0.1, 8), 4, 0, -0.27, 0);
   for (let i = 0; i < 3; i++) add(cy(0.115, 0.115, 0.05, 12), 2, 0, -0.19 + i * 0.075, 0);
@@ -266,7 +270,7 @@ export const piles = new Pool(() => {
   scene.add(m);
   return m;
 });
-export function quake(n) {
+export function quake(n: any) {
   if (n.foe) return shock(n);
   const g = piles.get(),
     up = new V3(0, 1, 0),
@@ -277,7 +281,7 @@ export function quake(n) {
       if (!put) piles.put(g);
       put = true;
     },
-    pan = w => clamp(w.x * 0.5, -1, 1);
+    pan = (w: any) => clamp(w.x * 0.5, -1, 1);
   const o = new Sim.Quake(range, n, {
     beat(b, w) {
       const s = nearK(w);
@@ -306,7 +310,7 @@ export function quake(n) {
   });
   ship.kick(1);
   whoosh();
-  const draw = dt => {
+  const draw = (dt: number) => {
     const { t, T, P, beatT: B, long } = o,
       w = new V3().copy(o.w as any),
       z = o.size;
@@ -342,12 +346,12 @@ export function quake(n) {
   run(o, draw, stow);
 }
 // 打敵人：在敵群裡張開，連送三波震盪
-function shock(n) {
+function shock(n: any) {
   const g = piles.get(),
     up = new V3(0, 1, 0);
-  let from = null,
+  let from: any = null,
     step = 0;
-  const wave = (w, b) => {
+  const wave = (w: any, b: number) => {
     // 目標的速度：震波要跟著它走
     const a = foes.a,
       V = foes.live(n.foe) && from ? new V3().subVectors(w, from).divideScalar(Math.max(step, 1e-3)) : new V3(),
@@ -370,7 +374,7 @@ function shock(n) {
   const o = new Sim.Shock(range, n, wave);
   ship.kick(1);
   whoosh();
-  entities.push(dt => {
+  entities.push((dt: number) => {
     step = dt;
     if (!o.step(dt)) {
       piles.put(g);
@@ -433,7 +437,7 @@ void main(){float x=abs(q.x),t=q.y,n=vn(vec3(q.x*1.4+vI*7.,t*34.-uTime*5.,vI*3.)
   setStage(m, 5.2);
   return m;
 });
-export function flare(n) {
+export function flare(n: any) {
   const F = n.foe,
     m = ropes.get(),
     u = m.material.uniforms,
@@ -458,7 +462,7 @@ export function flare(n) {
       .multiplyScalar(0.12 + (0.62 * (1 - d)) / 2)
       .addScaledVector(new V3().crossVectors(SUN, T), bow * 0.3);
   }
-  const lay = w => {
+  const lay = (w: any) => {
     const l = w.length();
     u.uS.value.copy(SUN);
     u.uH.value.copy(w).divideScalar(l);
@@ -481,7 +485,7 @@ export function flare(n) {
     const live = rig.mode === 'flight' || input.down || (input.over && !input.touch);
     return live && !ui.on ? hitAt(...(aimAt() as [number, number])) : null;
   };
-  entities.push(dt => {
+  entities.push((dt: number) => {
     if (!o.step(dt, aimed)) {
       ropes.put(m);
       if (o.done === 'off') snd?.stop(0.2);
@@ -558,7 +562,7 @@ export function flare(n) {
 }
 
 /* 12 自律獵機群：六架小獵機的外型、側傾與尾焰 */
-const DRONE = armPart((add, L, cy) => {
+const DRONE = armPart((add: any, L: any, cy: any) => {
   const H = PI / 2;
   L(
     0,
@@ -676,8 +680,8 @@ const hive = {
   q: new THREE.Quaternion(),
   snd: 0,
   mesh: new THREE.InstancedMesh(DRONE, armMat(), ARMS.drones.max),
-  run: dt => hive.step(dt),
-  step(dt) {
+  run: (dt: any) => hive.step(dt),
+  step(dt: number) {
     const M = this.mesh,
       C = camera.position,
       on = this.logic.step(dt);
@@ -713,7 +717,7 @@ const hive = {
 hive.mesh.count = 0;
 hive.mesh.frustumCulled = false;
 scene.add(hive.mesh);
-export function drones(n) {
+export function drones(n: any) {
   hive.logic.launch(n);
   ship.kick(0.8);
   whoosh();

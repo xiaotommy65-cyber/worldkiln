@@ -34,7 +34,7 @@ import SHIP_FRAG from '../shaders/ship.frag';
 export { arc, bez }; // 純邏輯在 src/sim，不碰畫面
 
 // 靠近邊界時越來越推不動，但不會突然停住
-const soft = (v, lo, hi, m = 0.06) =>
+const soft = (v: number, lo: number, hi: number, m = 0.06) =>
   v > hi - m ? hi - m * Math.exp((hi - m - v) / m) : v < lo + m ? lo + m * Math.exp((v - lo - m) / m) : v;
 export const ship = new (class {
   declare pose: any;
@@ -76,10 +76,10 @@ export const ship = new (class {
   // 組模型。要用到機甲的骨頭，所以由 99-boot.ts 在一開始呼叫
   init() {
     let bn = 0;
-    const P = [],
-      M = [],
-      BN = [],
-      FC = { N: [], G: [], E: [] },
+    const P: any = [],
+      M: any = [],
+      BN: any = [],
+      FC = { N: [] as any[], G: [] as any[], E: [] as any[] },
       m4 = new THREE.Matrix4(),
       e = new THREE.Euler(),
       q = new THREE.Quaternion(),
@@ -89,7 +89,7 @@ export const ship = new (class {
           (s = (s * 16807) % 2147483647) / 2147483647
       )(4242);
     let pn = 0;
-    const add = (g, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+    const add = (g: any, mat: number, x: any, y: any, z: any, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
       if (g.index) g = g.toNonIndexed();
       const p0 = P.length,
         tn = facet.tone(++pn);
@@ -104,7 +104,7 @@ export const ship = new (class {
       facet.add(P.slice(p0), FC, (add as any).fine);
     };
     const box = new THREE.BoxGeometry(1, 1, 1),
-      cyl = (a, b, h, n = 12, o = false) => new THREE.CylinderGeometry(a, b, h, n, 1, o),
+      cyl = (a: any, b: any, h: any, n = 12, o = false) => new THREE.CylinderGeometry(a, b, h, n, 1, o),
       H = PI / 2;
     add(cyl(0.013, 0.021, 0.17, 8), 0, 0, 0, 0.055, H);
     add(cyl(0.021, 0.015, 0.05, 8), 0, 0, 0, 0.155, H);
@@ -139,7 +139,7 @@ export const ship = new (class {
       add(box, 6, s * 0.093, -0.0085, 0.0073, 0, 0, 0, 0.0235, 0.003, 0.001);
       add(cyl(0.0014, 0.0014, 0.024, 6), 5, s * 0.093, 0.0092, 0.0092, 0, 0, H);
       bn = 6 + k;
-      const F = (m, l, d, rz, z) =>
+      const F = (m: number, l: number, d: number, rz: number, z: number) =>
         add(
           loft([
             [0, 0.0022, d, 0.3],
@@ -193,14 +193,14 @@ export const ship = new (class {
       );
     }
     const own = P.length / 3; // 到這裡為止是星艦的零件，後面全是機甲的裝甲
-    mecha.build(add, i => (bn = i));
+    mecha.build(add, (i: number) => (bn = i));
     const g = new THREE.BufferGeometry();
     g.setAttribute('aB', new THREE.Float32BufferAttribute(BN, 1));
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
     facet.set(g, FC);
     g.setAttribute('aO', new THREE.BufferAttribute(mecha.shade(P, FC.N, BN, own), 1, true));
-    this.cut = [own, facet.prune(g, i => (BN[i] === 9 || BN[i] === 26) && (M[i] < 1.5 || M[i] > 3.5))]; // 胸口與左肩疊了很多層，蓋住的面不用畫
+    this.cut = [own, facet.prune(g, (i: any) => (BN[i] === 9 || BN[i] === 26) && (M[i] < 1.5 || M[i] > 3.5))]; // 胸口與左肩疊了很多層，蓋住的面不用畫
     this.u = {
       ...lightU,
       uCh: { value: 0 },
@@ -211,7 +211,7 @@ export const ship = new (class {
       uEdge: { value: 0 },
       uFt: { value: 0 },
       uFk: { value: new THREE.Vector2(1, 1) },
-      tSh: { value: null },
+      tSh: { value: null as any },
       uShOn: { value: 0 },
       uShM: { value: new THREE.Matrix4() },
     };
@@ -225,7 +225,7 @@ export const ship = new (class {
       }),
     );
     // 尾焰：每片記住自己從哪個噴口、往哪個方向噴；aJ 0 主噴口 1 機甲小腿噴口
-    const f = { o: [], d: [], t: [], b: [], j: [] };
+    const f = { o: [] as any[], d: [] as any[], t: [] as any[], b: [] as any[], j: [] as any[] };
     for (const [x, y, z, dx, dy, dz, k, b, j] of [
       [0, 0.017, 0.186, 0, 0, 1, 1, 20, 0],
       [-0.019, -0.011, 0.186, 0, 0, 1, 1, 21, 0],
@@ -256,7 +256,7 @@ export const ship = new (class {
       ['aB', 'b', 1],
       ['aJ', 'j', 1],
     ])
-      fg.setAttribute(n as any, new THREE.Float32BufferAttribute(f[k], w as any));
+      fg.setAttribute(n as any, new THREE.Float32BufferAttribute((f as any)[k], w as any));
     this.flame = new THREE.Mesh(
       fg,
       new THREE.ShaderMaterial({
@@ -354,20 +354,20 @@ export const ship = new (class {
     u.uGlow.value.set(G[3] + d * 0.22, G[4] + d * 0.055, G[5] + d * 0.008);
     u.uAirC.value.set(...f.atm).multiplyScalar(typeOf(f).look.air * 0.8);
   }
-  at(x, y, z) {
+  at(x: any, y: any, z: any) {
     return new V3(x, y, z).applyMatrix4(this.g.matrixWorld);
   } // 艦體座標 → 渲染座標
   bow() {
     return this.m > 0.5 ? mecha.muz.clone().applyMatrix4(this.g.matrixWorld) : this.on(0, 0, 0, -0.205);
   } // 光束與彈體的起點：艦艏；機甲形態時是目前這把武器的槍口（位置在 53-rack.ts）
-  on(b, x, y, z) {
+  on(b: number, x: any, y: any, z: any) {
     return new V3(x, y, z).applyMatrix4(mecha.M[b]).applyMatrix4(this.g.matrixWorld);
   }
-  pod(s, k) {
+  pod(s: number, k: number) {
     motion.open(s);
     return this.on(s > 0 ? 5 : 4, s * 0.093 + k * 0.0068, -0.002, 0.008);
   }
-  morph(on = !this.mech, now?) {
+  morph(on = !this.mech, now?: any) {
     if (on === this.mech && !now) return;
     this.mech = on;
     store.s.mech = on ? 1 : 0;
@@ -388,12 +388,12 @@ export const ship = new (class {
     buzz([8, 20, 30]);
     flight.jet(0, 1, 0);
   }
-  kick(k) {
+  kick(k: number) {
     this.ch = Math.max(this.ch, k);
     if (this.m > 0.5) mecha.jolt(k);
   }
   // alt：鏡頭離地高度（星球半徑）；同比縮放偏移與艦身 → 螢幕大小不變，低空也不會插進地表
-  update(rd, alt, thr, bank) {
+  update(rd: number, alt: any, thr: number, bank: number) {
     const q = camera.quaternion,
       X = motion,
       W = X.w,
@@ -615,9 +615,9 @@ export const laser = {
   pow: 0,
   sx: 0,
   sy: 0,
-  snd: null,
+  snd: null as any,
   end: new V3(),
-  update(dt, rd) {
+  update(dt: number, rd: number) {
     const want =
       input.down &&
       game.weapon === 0 &&
@@ -712,7 +712,7 @@ export const laser = {
     const n = toLocal(hit),
       done = X.fire(dt, new Sim.Vec3().copy(hit), T);
     if (X.drill > 0.5) {
-      if (X.bore?.d >= 1 && !done) {
+      if (X.bore?.d! >= 1 && !done) {
         const O = beamOut.material.uniforms,
           w = toWorld(n);
         beamOut.visible = true;

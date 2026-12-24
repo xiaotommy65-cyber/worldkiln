@@ -19,8 +19,8 @@ import { armorySpec } from './armory';
 export const pikePose = (() => {
   const a = new THREE.Matrix4(),
     b = new THREE.Matrix4();
-  return (n, o, M) => {
-    const [, r, h] = PIKE.parts.find(p => p[0] === n),
+  return (n: any, o: number, M: any) => {
+    const [, r, h] = PIKE.parts.find(p => p[0] === n) as any,
       x = clamp(o, 0, 1.15),
       y = clamp(o - 1, 0, 1.15),
       z = clamp(o - 2, 0, 1.15);
@@ -41,9 +41,14 @@ export const pikePose = (() => {
   };
 })();
 export const pike = {
+  Ai: undefined as any,
+  shade: undefined as any,
+  eye: undefined as any,
+  hand: undefined as any,
+  M: undefined as any,
   o: spring(3.4, 0.42), // 展開程度：硬彈簧，升段時會「鏘」一下衝過頭再卡住
   k: 0, // 0 收起來 1 完全抽出
-  geo: null,
+  geo: null as any,
   _p: new THREE.Matrix4(),
   _m: new THREE.Matrix4(),
   // 武器庫座標 → 武器座標：+X 變成 -Z，並縮放、對齊握把
@@ -53,16 +58,16 @@ export const pike = {
   build() {
     if (this.geo) return this.geo;
     const k = new armoryKit(),
-      id = n => armoryMat[n],
+      id = (n: string) => armoryMat[n],
       // 武器庫的材質 → 機體的材質編號（ship.frag）
       T = { HULL: 0, GRAPH: 1, FIRE: 2, STEEL: 9, GUN: 5, COPPER: 5, BRASS: 9, ORANGE: 6, TUNG: 9, KNURL: 5 },
-      mt = {},
-      P = [],
-      B = [],
-      M = [],
-      out = { N: [], G: [], E: [] },
+      mt: Record<string, any> = {},
+      P: any = [],
+      B: any = [],
+      M: any = [],
+      out = { N: [] as any[], G: [] as any[], E: [] as any[] },
       v = new V3();
-    for (const n in T) mt[id(n)] = T[n];
+    for (const n in T) mt[id(n)] = (T as any)[n];
     armorySpec.lance.build(k);
     ['S', ...PIKE.parts.map(p => p[0])].forEach((n, b) => {
       const L = k.layers[n as any],
@@ -71,7 +76,7 @@ export const pike = {
       while (i < L.m) {
         const seed = s[L.I[i] * 4 + 2],
           mat = s[L.I[i] * 4],
-          Q = [];
+          Q: any[] = [];
         for (; i < L.m && s[L.I[i] * 4 + 2] === seed && s[L.I[i] * 4] === mat; i++) {
           v.fromArray(L.P, L.I[i] * 3).applyMatrix4(this.A);
           Q.push(v.x, v.y, v.z);
@@ -101,7 +106,7 @@ export const pike = {
     this.shade = null;
     return g;
   },
-  mesh(like, u) {
+  mesh(like: any, u: any) {
     const a = like.material,
       m = new THREE.Mesh(
         this.build(),
@@ -128,7 +133,7 @@ export const pike = {
       uTipC: { value: new V3() },
       uFk: { value: new THREE.Vector2(1, 1) },
     });
-    m.userData.set = (o, hot) => {
+    m.userData.set = (o: any, hot: any) => {
       this.pose(M, o);
       m.material.uniforms.uCh.value = hot;
     };
@@ -136,7 +141,7 @@ export const pike = {
     return m;
   },
   // 把每塊零件的矩陣寫進 M；W 是整支槍的位置，k 是抽出多少（從握把往兩端伸長）
-  pose(M, o, W, k = 1) {
+  pose(M: any, o: number, W?: any, k = 1) {
     const inv = (this.Ai ||= this.A.clone().invert());
     M[0].makeScale(1, 1, lerp(0.25, 1, k));
     PIKE.parts.forEach(([n], i) =>
@@ -153,7 +158,7 @@ export const pike = {
     const o = this.o.x;
     return (0.05 * clamp(o - 1, 0, 1.15) + 0.16 * clamp(o - 2, 0, 1.15)) * PIKE.s;
   },
-  update(rd) {
+  update(rd: number) {
     const on = rack.id === 'lance' && ship.m > 0.55;
     this.k = on ? Math.min(1, this.k + rd / 0.2) : Math.max(0, this.k - rd / 0.12);
     // 蓄滿一段就卡開一段；段與段之間只慢慢鬆開一點，看得出力量在累積
@@ -169,7 +174,7 @@ export const pike = {
     if (vis) this.pose(this.M, this.o.x, rack.F, y * (1 - rack.hide));
   },
   // 影子貼圖裡也要有這支槍
-  cast(sc, m) {
+  cast(sc: any, m: any) {
     if (!this.geo) return;
     if (!this.shade) {
       this.shade = this.mesh({ material: m, renderOrder: 0 }, { uB: { value: this.M } });

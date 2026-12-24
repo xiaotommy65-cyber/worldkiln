@@ -18,12 +18,12 @@ export const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)),
 quad.frustumCulled = false;
 quadScene.add(quad);
 // layer：畫進多層貼圖的第幾層
-export const blit = (mat, rt, layer = 0) => {
+export const blit = (mat: any, rt: any, layer = 0) => {
   quad.material = mat;
   renderer.setRenderTarget(rt, layer);
   renderer.render(quadScene, quadCam);
 };
-export const pass = (frag, uniforms, extra?) =>
+export const pass = (frag: string, uniforms: any, extra?: any) =>
   new THREE.ShaderMaterial({
     vertexShader: FSQ_V,
     fragmentShader: frag,
@@ -40,13 +40,13 @@ const bakeU = {
 };
 // 每型星球的每一層各編一支：全部塞在同一支時，Windows 的驅動要編兩三分鐘，拆開只要一兩秒。
 // 第 2 層（雲）只有海洋星不同，其他型共用
-const bakeMats = {};
-export function bakeMat(t, k) {
+const bakeMats: Record<string, any> = {};
+export function bakeMat(t: any, k: any) {
   if (k === 2 && t !== 5) t = 0;
   return (bakeMats[t + '.' + k] ||= pass(BAKE_FRAG, bakeU, { defines: { BAKE: 1, uType: t, uPass: k } }));
 }
 // 分條帶烘焙：s/n 指定第幾條，讓一張大貼圖分攤到多個影格
-export function bake(rt, p, k, s = 0, n = 1, layer = 0) {
+export function bake(rt: any, p: any, k: any, s = 0, n = 1, layer = 0) {
   const u = bakeU;
   u.uSeed.value.set(...(p.seed as [number, number, number]));
   u.uTint.value.set(...(p.tint as [number, number, number]));
@@ -66,7 +66,7 @@ export const mapOpt = (mip = true) => ({
     wrapS: THREE.RepeatWrapping,
     anisotropy: GFX.aniso,
   }),
-  mapRT = (w, h, mip = true) => new THREE.WebGLRenderTarget(w, h, mapOpt(mip) as any);
+  mapRT = (w: any, h: any, mip = true) => new THREE.WebGLRenderTarget(w, h, mapOpt(mip) as any);
 
 export const _mq = new THREE.Quaternion(),
   NOLOOK = { con: 1.04, sat: 1.06 };
@@ -148,7 +148,7 @@ export const post = new (class {
     this.fresh = true;
   }
   // 鏡頭這一幀轉了多少：把畫面上每一點換算回上一幀的位置，差距就是要抹開的長度
-  motion(cam, rd, rush) {
+  motion(cam: any, rd: number, rush: number) {
     const u = this.comp.uniforms,
       q = cam.quaternion,
       d = Math.abs(q.dot(this.pq)),
@@ -161,17 +161,17 @@ export const post = new (class {
     this.pq.copy(q);
   }
   // w、h 內部解析度；W、H 畫布
-  size(w, h, W = w, H = h) {
+  size(w: number, h: number, W = w, H = h) {
     this.big = W > w * 1.02;
     this.ldr.setSize(w, h);
     this.upx.uniforms.uPx.value.set(1 / w, 1 / h);
     this.upx.uniforms.uSz.value.set(w, h);
     this.rt.setSize(w, h);
-    (this.mips as any).forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
+    (this.mips as any).forEach((m: any, i: number) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
     this.comp.uniforms.uAsp.value = w / h;
     this.comp.uniforms.uPx.value.set(1 / w, 1 / h);
   }
-  render(scene, cam, rd = 0) {
+  render(scene: any, cam: any, rd = 0) {
     this.mark('場景');
     renderer.setRenderTarget(this.rt);
     renderer.clear();
@@ -182,7 +182,7 @@ export const post = new (class {
     let src = this.rt;
     const D = this.down.uniforms,
       U = this.up.uniforms;
-    (this.mips as any).forEach((m, i) => {
+    (this.mips as any).forEach((m: any, i: any) => {
       D.t.value = src.texture;
       D.px.value.set(1 / src.width, 1 / src.height);
       D.th.value = i ? 0 : 0.95;
@@ -190,24 +190,24 @@ export const post = new (class {
       src = m;
     });
     for (let i = (this.mips as any).length - 1; i > 0; i--) {
-      const s = this.mips[i];
+      const s = (this.mips as any)[i];
       U.t.value = s.texture;
       U.px.value.set(1 / s.width, 1 / s.height);
       U.k.value = 0.82;
-      blit(this.up, this.mips[i - 1]);
+      blit(this.up, (this.mips as any)[i - 1]);
     }
     this.mark('調色與放大');
     const C = this.comp.uniforms;
     C.t.value = this.rt.texture;
-    C.b.value = this.mips[0].texture;
+    C.b.value = (this.mips as any)[0].texture;
     const M = this.meter.uniforms;
     M.t.value = this.rt.texture;
-    M.uPrev.value = this.eye[this.ei].texture;
+    M.uPrev.value = (this.eye as any)[this.ei].texture;
     M.uRate.value = this.fresh ? 1 : 1 - Math.exp(-rd * 1.5);
     this.fresh = false;
     this.ei = 1 - this.ei;
-    blit(this.meter, this.eye[this.ei]);
-    C.tE.value = this.eye[this.ei].texture;
+    blit(this.meter, (this.eye as any)[this.ei]);
+    C.tE.value = (this.eye as any)[this.ei].texture;
     C.uAd.value = (TUNE.adapt as any) * (1 - 0.7 * this.over.k);
     C.uOut.value = this.big ? 1 : 0;
     if (!this.big) {
@@ -227,7 +227,7 @@ export const scene = new THREE.Scene(),
 // 發光的東西都是同一種畫法：疊加、半透明、不擋住後面
 export const GLOW = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 // 放進場景：不做視野剔除（位置在著色器裡算，Three.js 判斷不準），order 大的後畫
-export const setStage = (m, order = 0, hide = false) => {
+export const setStage = (m: any, order = 0, hide = false) => {
   m.frustumCulled = false;
   m.renderOrder = order;
   m.visible = !hide;
@@ -244,12 +244,12 @@ Object.assign(orbit, {
   minDistance: 1.7,
   maxDistance: 9,
 });
-orbit.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
-orbit.touches = { ONE: null, TWO: null }; // 觸控全部由 82-touch.ts 的 hand 處理，搖桿那根手指才不會被當成雙指縮放
+orbit.mouseButtons = { LEFT: null as any, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+orbit.touches = { ONE: null as any, TWO: null as any }; // 觸控全部由 82-touch.ts 的 hand 處理，搖桿那根手指才不會被當成雙指縮放
 /* 沿著球面的大圓移動 x（畫面右）、y（畫面上）弧度。畫面的「上」跟著一起走，所以每個方向都一樣快，
    越過兩極也不會卡住。離開軌道後由 level() 擺回北極朝上 */
 const roamR = new V3();
-export function roam(o, x, y) {
+export function roam(o: any, x: number, y: number) {
   const u = camera.up,
     n = roamR.copy(o).normalize();
   u.addScaledVector(n, -u.dot(n)).normalize();

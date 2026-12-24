@@ -70,7 +70,7 @@ export const fort = new (class extends Sim.Garrison {
       dropped: () => fort.hide(),
     });
   }
-  note(p) {
+  note(p: any) {
     return this.held(p) ? '聯邦駐軍' : foes.on && store.s.fort[p.key] ? '駐軍已攻破' : '';
   }
 
@@ -113,7 +113,7 @@ export const fort = new (class extends Sim.Garrison {
     this.ray.visible = false;
     scene.add(this.mesh, this.ray);
   }
-  rise(dead) {
+  rise(dead: any) {
     this.build();
     const u = this.u;
     u.uPh.value.fill(0);
@@ -128,12 +128,12 @@ export const fort = new (class extends Sim.Garrison {
     this.tr.length = 0;
   }
   // 船身上的一點 → 渲染座標
-  spot(x, y, z) {
+  spot(x: number, y: number, z: any) {
     return foes.out(this.at(this.vx.set(x, y, z), foes.vt), this.vy);
   }
   // 零件爆開
-  crack(o) {
-    this.u.uPd.value[o.j] = 1;
+  crack(o: any) {
+    this.u.uPd.value[o.j!] = 1;
     foes.pop(o.w, 1.7);
     foes.cook(o, new V3());
     for (let k = 0; k < 14; k++) rocks.emit(o.w, rvec(rnd(0.3, 1.1) * foes.a), rnd(0.01, 0.03) * foes.a, 1, k < 4);
@@ -142,7 +142,7 @@ export const fort = new (class extends Sim.Garrison {
     buzz([20, 20, 60]);
   }
   // 擊沉：連環爆 → 斷成兩截 → 餘燼
-  burst(what) {
+  burst(what: string) {
     const F = foes,
       hull = () => this.spot(rnd(-0.12, 0.12), rnd(-0.25, 0.25), rnd(-0.85, 0.95));
     if (what === 'ember') return F.pop(hull(), rnd(0.4, 0.8));
@@ -162,7 +162,7 @@ export const fort = new (class extends Sim.Garrison {
     buzz([40, 30, 120]);
   }
   /* 遠處的混戰：幾架敵機來回穿梭，互相射出一串串曳光彈，末端炸成小小的防空煙團。全都不會碰到玩家 */
-  scene(dt) {
+  scene(dt: number) {
     const F = foes,
       want = this.on && this.st.stage > 0 && F.allow() ? [2, 4, 6][tier()] : 0,
       L = this.far;
@@ -229,7 +229,7 @@ export const fort = new (class extends Sim.Garrison {
     }
   }
   /* 照著狀態畫出來，由 foes.update 每幀呼叫 */
-  show(dt) {
+  show(dt: any) {
     this.scene(dt);
     // 等撤退的都飛走了才換回一般守軍的紅漆，不然會在眼前變色
     if (!this.p && !foes.busy) foes.livery(0);
@@ -246,8 +246,8 @@ export const fort = new (class extends Sim.Garrison {
     M.scale.setScalar(F.a * s.size * (s.die ? 1 - sstep(5, 6.4, s.die) : 1));
     M.scale.z *= 1 + 7 * Math.pow(1 - sstep(0, 0.7, s.t), 3);
     for (const o of Object.values(P)) {
-      u.uPh.value[o.j] = o.hit * 0.6;
-      u.uPd.value[o.j] = 0.7 * clamp(1 - (o.hp / o.max) * 1.3, 0, 1);
+      u.uPh.value[o.j!] = o.hit * 0.6;
+      u.uPd.value[o.j!] = 0.7 * clamp(1 - (o.hp / o.max) * 1.3, 0, 1);
     }
     u.uTy.value.set(this.yaw[0], this.yaw[1]);
     u.uTc.value.set(P.turA?.chg || 0, P.turB?.chg || 0);
@@ -264,29 +264,29 @@ export const fort = new (class extends Sim.Garrison {
     const s = this.s,
       R = this.ray,
       F = foes,
-      t = s.ch;
+      t = s!.ch;
     R.visible = t > 0.4;
     if (!R.visible) return;
     const A = this.vy.copy(this.muzzle(F.vt)),
-      d = this.vz.copy(s.aim).sub(A),
+      d = this.vz.copy(s!.aim).sub(A),
       L = d.length() || 1;
     d.divideScalar(L);
-    const hot = s.shot ? 1 - sstep(3.95, 4.3, t) : 0,
+    const hot = s!.shot ? 1 - sstep(3.95, 4.3, t) : 0,
       u = R.material.uniforms;
-    u.uF.value = s.shot ? 1 : 0;
-    u.uA.value = s.shot ? hot : 0.22 + 0.5 * sstep(1, 3.3, t) * (t > 2.8 ? 0.5 + 0.5 * Math.sin(t * 50) : 1);
+    u.uF.value = s!.shot ? 1 : 0;
+    u.uA.value = s!.shot ? hot : 0.22 + 0.5 * sstep(1, 3.3, t) * (t > 2.8 ? 0.5 + 0.5 * Math.sin(t * 50) : 1);
     F.out(A, R.position);
     R.quaternion.copy(F.Q).multiply(this.vq.setFromUnitVectors(this.vx.set(0, 0, 1), d));
-    const w = F.a * s.near * (s.shot ? 0.036 * (0.4 + 0.6 * hot) : 0.0025);
-    R.scale.set(w, w, F.a * L * (s.shot ? 1.3 : 1.1));
+    const w = F.a * s!.near * (s!.shot ? 0.036 * (0.4 + 0.6 * hot) : 0.0025);
+    R.scale.set(w, w, F.a * L * (s!.shot ? 1.3 : 1.1));
   }
   // 壞掉的零件持續冒煙起火
-  trail(dt) {
+  trail(dt: number) {
     const s = this.s,
-      a = foes.a * s.size,
+      a = foes.a * s!.size,
       pd = this.u.uPd.value;
     for (const [e, j] of Sim.PARTS) {
-      if (s.part[e] || (!pd[j] && !s.die) || Math.random() > dt * 26 * (TUNE.parts as any)) continue;
+      if (s!.part[e] || (!pd[j] && !s!.die) || Math.random() > dt * 26 * (TUNE.parts as any)) continue;
       const [x, y, z] = FLAG.parts[j].aim,
         w = this.spot(x, y, z),
         d = rvec(0.12 * a).addScaledVector(this.vx.copy(w).normalize(), 0.12 * a);

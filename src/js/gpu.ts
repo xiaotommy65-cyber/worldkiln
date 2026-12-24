@@ -27,20 +27,20 @@ export const gpu = {
     return renderer.extensions.has('KHR_parallel_shader_compile');
   },
   // 把這些物件的著色器送去背景編譯；到齊了沒有用 ready() 問
-  send(list) {
-    const L = { traverse: f => list.forEach(f), traverseVisible: f => list.forEach(f) },
+  send(list: any) {
+    const L = { traverse: (f: any) => list.forEach(f), traverseVisible: (f: any) => list.forEach(f) },
       rt = renderer.getRenderTarget();
     renderer.setRenderTarget(post.rt);
     const s = [...renderer.compile(L as any, camera, scene)];
     renderer.setRenderTarget(rt);
     return s;
   },
-  ready: m => (renderer.properties.get(m) as any).currentProgram?.isReady(),
+  ready: (m: any) => (renderer.properties.get(m) as any).currentProgram?.isReady(),
   // 這型星球的這幾層編好了嗎？還沒送出就送出
-  baked(p, ks) {
+  baked(p: any, ks: any) {
     if (!this.side) return true;
     return ks
-      .map(k => {
+      .map((k: any) => {
         const m = bakeMat(typeOf(p).surface, k);
         if (!(renderer.properties.get(m) as any).currentProgram) this.send([new THREE.Mesh(quad.geometry, m)]);
         return this.ready(m);
@@ -48,14 +48,14 @@ export const gpu = {
       .every(Boolean);
   },
   // 啟動：第一個畫面要用的著色器一起送出，邊等邊回報進度。一支一支等的話，時間會加在一起
-  async first(planets, p) {
+  async first(planets: any, p: any) {
     if (!this.side) return;
-    const q = m => new THREE.Mesh(quad.geometry, m),
+    const q = (m: any) => new THREE.Mesh(quad.geometry, m),
       L = [detail.m, air.m, skyBake, post.down, post.up, post.meter, post.comp, post.upx].map(q);
     for (const k of [0, 1, 2, 3]) L.push(q(bakeMat(typeOf(p).surface, k)));
     L.push(far.mesh as any);
     scene.traverseVisible(o => (o as any).material && L.push(o as any));
-    armory.get(WEAPONS[0].id).traverse(o => o.material && L.push(o));
+    armory.get(WEAPONS[0].id).traverse((o: any) => o.material && L.push(o));
     // 這一版在這台開過的話，瀏覽器多半記得編好的結果，照原本的方式一支一支拿最快；而且背景編的有時不會被記住，這樣也會補上。
     // 拿第一支就要很久，代表記錄被清掉了，改回同時編
     const id = L.reduce((h, o) => {
@@ -63,7 +63,7 @@ export const gpu = {
       for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
       return h;
     }, 7);
-    const mem = (v?) => {
+    const mem = (v?: any) => {
       try {
         if (v === undefined) return localStorage.getItem('worldkiln.gpu');
         localStorage.setItem('worldkiln.gpu', v);
@@ -92,7 +92,7 @@ export const gpu = {
     mem(id);
   },
   // 武器與特效的著色器先在背景編譯好，第一次開火、第一次切視角時才不會頓一下
-  async warm(now?) {
+  async warm(now?: any) {
     if (!now && !renderer.extensions.has('KHR_parallel_shader_compile')) return; // 不支援背景編譯的裝置先編反而會卡住開始畫面
     for (const p of [asteroids, gates, bombs, shells, holes, rods, hoops, piles, ropes, lances])
       if (!p.idle.length) p.put(p.get());
@@ -100,7 +100,7 @@ export const gpu = {
     pike.build();
     const g = new THREE.Group(),
       q = quad.geometry;
-    for (const k in EXO) g.add(new THREE.Mesh(q, EXO[k].m));
+    for (const k in EXO) g.add(new THREE.Mesh(q, (EXO as any)[k].m));
     const rt = renderer.getRenderTarget();
     renderer.setRenderTarget(post.rt);
     const w = [renderer.compileAsync(scene, camera), renderer.compileAsync(g, camera, scene)];
@@ -126,8 +126,8 @@ export const gpu = {
   },
   full: false, // 全部編好了沒
   // 分段計時（效能測試時才開）。多數手機瀏覽器不開放這個功能，報告會寫明量不到
-  tm: null,
-  mark(n?) {
+  tm: null as any,
+  mark(n?: any) {
     const T = this.tm;
     if (!T) return;
     const gl = renderer.getContext();
@@ -139,7 +139,7 @@ export const gpu = {
       T.q.push([n, T.cur]);
     }
   },
-  time(on) {
+  time(on: boolean) {
     if (on) {
       const x = renderer.getContext().getExtension('EXT_disjoint_timer_query_webgl2');
       this.tm = x ? { x, q: [], sum: {}, cur: null } : null;
@@ -170,12 +170,12 @@ export const gpu = {
       s[2] = Math.max(s[2], v);
     }
   },
-  say(s) {
+  say(s: string) {
     $('#bootmsg').textContent = s;
     $('#boot').classList.remove('off');
   },
   init() {
-    canvas.addEventListener('webglcontextlost', e => {
+    canvas.addEventListener('webglcontextlost', (e: any) => {
       e.preventDefault();
       this.lost = true;
       input.down = false;

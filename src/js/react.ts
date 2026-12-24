@@ -134,7 +134,7 @@ const ACTS: Record<string, (R: any, n: V3, a?: any) => void> = {
   blackout(R, n) {
     const T = R.towns(n, 0.8, 12);
     while (T.length < 8) T.push([R.near(n, 0.08, 0.5), 0]);
-    T.forEach(([c], i) =>
+    T.forEach(([c]: any, i: number) =>
       R.at(i * 0.15, () => {
         const w = toWorld(c);
         R.spray(w, K.SPARK, 14, [0.2, 1.1], 0.6, [0.25, 0.7], [0.003, 0.007], [1.5, 2.3, 3.6]);
@@ -179,14 +179,14 @@ export const react: any = Object.assign(
   {
     ACTS,
     // 反應造成的坑：不算「剛被打中的地方」，免得撤離船與下一次反應跟著跑
-    dig(n, o, base) {
+    dig(n: any, o: any, base: any) {
       scars.blast(n, { heat: 1, ...o, drop: true, r: o.r * (TUNE.crater as any) }, r => {
         this.own = true;
         damage(r, base);
         this.own = false;
       });
     },
-    spray(w, k, n, up, side, life, size, c) {
+    spray(w: any, k: any, n: number, up: any, side: any, life: any, size: any, c: any) {
       for (let i = Math.ceil(n * (TUNE.parts as any)); i > 0; i--) {
         const v = rvec(side).addScaledVector(w, rnd(...(up as [number, number])));
         parts.emit(
@@ -203,24 +203,24 @@ export const react: any = Object.assign(
         );
       }
     },
-    rock(w, up, side, s, land, hot = 0.8) {
+    rock(w: any, up: any, side: any, s: number, land: any, hot = 0.8) {
       const v = rvec(side).addScaledVector(w, rnd(...(up as [number, number])));
       rocks.emit(w.clone().multiplyScalar(1.01), v, s * rnd(0.6, 1.1), hot, !!land);
     },
     // 沿地表把 p 往 d 移動 a 弧度，d 跟著轉
-    go(p, d, a) {
+    go(p: any, d: any, a: number) {
       const x = this.x || (this.x = new V3());
       x.copy(p);
       p.multiplyScalar(Math.cos(a)).addScaledVector(d, Math.sin(a)).normalize();
       d.multiplyScalar(Math.cos(a)).addScaledVector(x, -Math.sin(a)).normalize();
     },
-    near(n, a, b) {
+    near(n: any, a: number, b: number) {
       const p = n.clone();
       this.go(p, tangent(n).applyAxisAngle(n, rnd(0, TAU)), rnd(a, b));
       return p;
     },
     // 附近還在的城市，由近到遠
-    towns(n, a, max) {
+    towns(n: any, a: number, max: any) {
       return exodus.p === this.p
         ? exodus.city
             .filter(c => exodus.up(c))
@@ -230,5 +230,5 @@ export const react: any = Object.assign(
             .slice(0, max)
         : [];
     },
-  },
+  } as Record<string, any> & ThisType<any>,
 );

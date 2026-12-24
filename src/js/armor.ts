@@ -6,23 +6,23 @@
 import * as THREE from './three';
 import { armoryKit, armoryPool } from './solid';
 
-const mm = a => (typeof a === 'number' ? a / 1000 : a.map(mm)); // 毫米 → 艦體座標。建模器的門檻是照艦體大小寫的，要先換算
+const mm = (a: any) => (typeof a === 'number' ? a / 1000 : a.map(mm)); // 毫米 → 艦體座標。建模器的門檻是照艦體大小寫的，要先換算
 export class Plating {
   declare add: any;
   declare k: any;
-  constructor(add) {
+  constructor(add: any) {
     this.add = add;
     this.k = new armoryKit();
   }
   // 換一個座標：fn 裡的零件都以 p 為原點、轉 r
-  at(p, r, fn) {
+  at(p: any, r: any, fn: any) {
     this.k.at(mm(p), r, fn);
   }
   // 建模器剛寫好的三角形交給機體網格；壓扁成一條線的三角形丟掉
-  put(m) {
+  put(m: number) {
     const L = this.k.layers.S,
       { P, I } = L,
-      Q = [];
+      Q: any[] = [];
     for (let i = 0; i < L.m; i += 3) {
       const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3],
         x = P[b] - P[a],
@@ -46,20 +46,20 @@ export class Plating {
     for (const n in armoryPool) delete armoryPool[n];
   }
   // 薄板：XY 平面的多邊形、厚 d、倒角 b。0.6 以下的小倒角交給著色器畫（lib-metal.glsl 的 edgeN），不花面數
-  plate(m, poly, d, p = [0, 0, 0], r = null, b = 0.6) {
+  plate(m: any, poly: any, d: any, p = [0, 0, 0], r: any = null, b = 0.6) {
     this.k.at(mm(p), r, () => this.k.prism(mm(poly), mm(d), { b: b > 0.6 ? mm(b) : 0 }));
     this.put(m);
   }
-  box(m, w, h, d, p, r = null, b = 0) {
+  box(m: number, w: number, h: number, d: number, p: number[], r: number[] | null = null, b = 0) {
     this.k.at(mm(p), r, () => this.k.box(mm(w), mm(h), mm(d), b > 0.6 ? mm(b) : 0));
     this.put(m);
   }
   // 車削件：輪廓 [沿軸的位置, 半徑]，軸朝 dir
-  turn(m, prof, p, dir, s = 14, b = 0) {
+  turn(m: number, prof: any, p: any, dir: any, s = 14, b = 0) {
     this.k.aim(mm(p), dir, () => this.k.rev(mm(prof), { s, b: mm(b) }));
     this.put(m);
   }
-  bolt(p, dir, r = 0.9, h = 0.7) {
+  bolt(p: any, dir: any, r = 0.9, h = 0.7) {
     this.turn(
       5,
       [
@@ -73,9 +73,9 @@ export class Plating {
     );
   }
   // 管線：中間橡膠管，兩端金屬接頭
-  hose(pts, r, n = 7) {
+  hose(pts: any, r: number, n = 7) {
     this.k.tube(mm(pts), mm(r), { n, s: 6 });
-    const [a, b, c, d] = this.k.ends.map(v => v.clone());
+    const [a, b, c, d] = this.k.ends.map((v: any) => v.clone());
     this.put(5);
     for (const [p, t] of [
       [a, b],
@@ -89,14 +89,14 @@ export class Plating {
           [r * 1.6, r * 1.6],
           [r * 1.6, r],
         ],
-        p.toArray().map(x => x * 1000),
+        p.toArray().map((x: number) => x * 1000),
         t.toArray(),
         6,
       );
   }
   // 活塞：a 端是套筒，b 端是拋光的桿子與接頭
-  piston(a, b, r) {
-    const d = b.map((x, i) => x - a[i]),
+  piston(a: any, b: any, r: number) {
+    const d = b.map((x: number, i: any) => x - a[i]),
       l = Math.hypot(...d);
     this.turn(
       5,
@@ -129,7 +129,7 @@ export class Plating {
     );
   }
   // 散熱柵：n 片斜葉，w 寬，間距 g，中心在 p；熱的那種後面透出火光
-  vent(n, w, g, p, r, hot) {
+  vent(n: number, w: number, g: number, p: any, r: any, hot: number) {
     this.at(p, r, () => {
       for (let i = 0; i < n; i++) this.box(9, w, g * 0.5, 2.6, [0, ((n - 1) / 2 - i) * g, 0], [0.55, 0, 0]);
       if (hot) this.box(2, w - 1, n * g - 0.8, 0.6, [0, 0, hot * 1.5]);
@@ -139,7 +139,7 @@ export class Plating {
 const H90 = Math.PI / 2;
 export const armor = {
   /* 胸口（骨頭 9）：兩塊胸甲夾著反應爐，腹部收窄成 V 形；側面露出肋骨，背面是兩片背甲與散熱柵 */
-  chest(K) {
+  chest(K: any) {
     // 正中：龍骨、反應爐
     K.plate(
       1,
@@ -286,7 +286,7 @@ export const armor = {
       K.box(9, 6, 3.4, 2, [0, 24 + i * 11, 20], null, 0.4);
     }
     for (const s of [-1, 1]) {
-      const X = a => a.map(([x, y]) => [x * s, y]);
+      const X = (a: any) => a.map(([x, y]: any) => [x * s, y]);
       // ── 胸甲 ──
       K.at([s * 21, 57, -27.6], [0.03, -s * 0.17, 0], () => {
         K.plate(
@@ -748,7 +748,7 @@ export const armor = {
     }
   },
   /* 頭（骨頭 10）：中央頂冠與兩片側盔之間留溝，面罩包著一條發光目鏡；耳側是圓形天線座，兩支後掠的橘色天線 */
-  head(K) {
+  head(K: any) {
     K.turn(
       5,
       [
@@ -765,7 +765,7 @@ export const armor = {
       [0, 1, 0],
       16,
     );
-    const F = (m, w, poly, x = 0, r = null, b = 0.7) =>
+    const F = (m: number, w: number, poly: any, x = 0, r: any = null, b = 0.7) =>
       K.at([x, 0, 0], r, () => K.plate(m, poly, w, [0, 0, 0], [0, H90, 0], b)); // 側面輪廓：[往前, 高]
     // 內殼
     F(
@@ -912,7 +912,7 @@ export const armor = {
       0.7,
     );
     for (const s of [-1, 1]) {
-      const X = a => a.map(([x, y]) => [x * s, y]);
+      const X = (a: any) => a.map(([x, y]: any) => [x * s, y]);
       K.box(7, 5.6, 2.3, 1.6, [s * 7.8, 14.6, -12.6], [0, -s * 0.72, 0], 0.3);
       K.plate(
         0,
@@ -1061,8 +1061,8 @@ export const armor = {
     }
   },
   /* 上臂（骨頭 11、12）：肩球、細長的骨架，外側與前側有甲，後面露出活塞，下端是夾住手肘的叉 */
-  upper(K, s) {
-    const X = a => a.map(([x, y]) => [x * s, y]);
+  upper(K: any, s: number) {
+    const X = (a: any) => a.map(([x, y]: any) => [x * s, y]);
     K.turn(
       5,
       [
@@ -1250,8 +1250,8 @@ export const armor = {
     }
   },
   /* 肩甲（骨頭 26、27）：頂蓋、四面側甲各自分開，縫裡露出綠色內層；背面有兩個小噴口 */
-  pauldron(K, s) {
-    const X = a => a.map(([x, y]) => [x * s, y]);
+  pauldron(K: any, s: number) {
+    const X = (a: any) => a.map(([x, y]: any) => [x * s, y]);
     K.at([s * 9, 2, 0], [0, 0, s * 0.14], () => {
       // 內層骨架
       K.box(5, 28, 32, 34, [s * 2, -9, 0], null, 4);
@@ -1494,8 +1494,8 @@ export const armor = {
     });
   },
   /* 前臂（骨頭 13、14）：手肘軸承、深色骨架，四面裝甲各自獨立，外側是一片加高的綠色護盾 */
-  fore(K, s) {
-    const X = a => a.map(([x, y]) => [x * s, y]);
+  fore(K: any, s: number) {
+    const X = (a: any) => a.map(([x, y]: any) => [x * s, y]);
     K.turn(
       5,
       [
@@ -1751,7 +1751,7 @@ export const armor = {
     );
   },
   /* 手（骨頭 28、29）：掌、手背甲、四指各三節與拇指 */
-  hand(K, s) {
+  hand(K: any, s: number) {
     K.turn(
       5,
       [

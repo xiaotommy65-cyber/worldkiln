@@ -7,8 +7,8 @@ export const armoryPi = Math.PI,
   armoryTau = Math.PI * 2;
 /* 材質表：名稱、反照率 rgb、金屬度、粗糙度、圖樣、發光倍率
    圖樣：0 素面 1 烤漆 2 車削金屬 3 滾花 4 編織管 5 岩石 7 警示斜紋 8 發光 9 線圈 10 鏡片 11 熱變色鈦 12 冰晶 */
-export const armoryMat = {},
-  armoryPal = [];
+export const armoryMat: Record<string, any> = {},
+  armoryPal: any[] = [];
 [
   ['HULL', 0.56, 0.555, 0.525, 0, 0.38, 1, 0],
   ['GRAPH', 0.026, 0.066, 0.06, 0, 0.36, 1, 0],
@@ -41,12 +41,12 @@ export const armoryMat = {},
 
 /* ── 幾何工具 ── */
 // 折線 → 帶法線的條帶；路徑左側為外側。凸角自動倒角（E=1 供邊緣磨損），凹角 E=-1（積垢），小轉角視為平滑曲線
-function armoryStrips(pts, b, closed, sm = 0.86) {
+function armoryStrips(pts: any, b: number, closed: boolean, sm = 0.86) {
   const n = pts.length,
     m = closed ? n : n - 1,
-    D = [],
-    C = [],
-    S = [];
+    D: any[] = [],
+    C: any[] = [],
+    S: any[] = [];
   for (let i = 0; i < m; i++) {
     const p = pts[i],
       q = pts[(i + 1) % n],
@@ -94,7 +94,12 @@ function armoryStrips(pts, b, closed, sm = 0.86) {
       na = A.n || N,
       nb = B.n || N,
       l = d[2] - A.k - B.k;
-    const at = (t, n, E) => ({ x: p[0] + d[0] * (A.k + t), y: p[1] + d[1] * (A.k + t), n, E }),
+    const at = (t: number, n: number[], E: number) => ({
+        x: p[0] + d[0] * (A.k + t),
+        y: p[1] + d[1] * (A.k + t),
+        n,
+        E,
+      }),
       row = [at(0, na, A.v ? 0.35 : A.E)];
     const f = Math.min(0.045, l * 0.4);
     if (l > 0.05) {
@@ -114,7 +119,7 @@ function armoryStrips(pts, b, closed, sm = 0.86) {
   }
   return S;
 }
-const armoryArea = p => {
+const armoryArea = (p: any) => {
   let a = 0;
   for (let i = 0; i < p.length; i++) {
     const q = p[(i + 1) % p.length];
@@ -122,12 +127,12 @@ const armoryArea = p => {
   }
   return a;
 };
-const armoryCW = p => (armoryArea(p) > 0 ? p.slice().reverse() : p);
+const armoryCW = (p: any) => (armoryArea(p) > 0 ? p.slice().reverse() : p);
 // 耳切三角化（輸入順時針多邊形，輸出索引為逆時針）
-function armoryEars(p) {
-  const I = p.map((_, i) => i).reverse(),
-    T = [],
-    cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+function armoryEars(p: any) {
+  const I = p.map((_: any, i: any) => i).reverse(),
+    T: any[] = [],
+    cr = (a: number[], b: number[], c: number[]) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   let g = 0;
   while (I.length > 3 && g++ < 400) {
     let ok = false;
@@ -139,7 +144,7 @@ function armoryEars(p) {
       if (cr(p[a], p[b], p[c]) <= 1e-9) continue;
       if (
         I.some(
-          j =>
+          (j: any) =>
             j !== a &&
             j !== b &&
             j !== c &&
@@ -160,7 +165,7 @@ function armoryEars(p) {
   return T;
 }
 // 截面：切角矩形（半寬 z、半高 y、切角）與正多邊形，座標為 [z,y]
-export const armoryRR = (w, h, c) => [
+export const armoryRR = (w: number, h: number, c: number) => [
   [-w, -h + c],
   [-w, h - c],
   [-w + c, h],
@@ -170,23 +175,23 @@ export const armoryRR = (w, h, c) => [
   [w - c, -h],
   [-w + c, -h],
 ];
-export const armoryNg = (n, a = 0) =>
+export const armoryNg = (n: number, a = 0) =>
   Array.from({ length: n }, (_, i) => [Math.sin(a - (i / n) * armoryTau) * -1, Math.cos(a - (i / n) * armoryTau)]);
 // JS 端雜訊，只供岩石塑形
-const armoryHash = (x, y, z) => {
+const armoryHash = (x: number, y: number, z: number) => {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
-export const armoryNoise = (x, y, z) => {
+export const armoryNoise = (x: number, y: number, z: number) => {
   const X = Math.floor(x),
     Y = Math.floor(y),
     Z = Math.floor(z),
-    s = t => t * t * (3 - 2 * t),
+    s = (t: number) => t * t * (3 - 2 * t),
     u = s(x - X),
     v = s(y - Y),
     w = s(z - Z),
-    l = (a, b, t) => a + (b - a) * t,
+    l = (a: number, b: number, t: number) => a + (b - a) * t,
     h = armoryHash;
   return l(
     l(l(h(X, Y, Z), h(X + 1, Y, Z), u), l(h(X, Y + 1, Z), h(X + 1, Y + 1, Z), u), v),
@@ -194,7 +199,7 @@ export const armoryNoise = (x, y, z) => {
     w,
   );
 };
-export const armoryRnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+export const armoryRnd = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
 // 圖層緩衝：預先配置的型別陣列，不夠時加倍。P 位置 N 法線 L 表面座標 T 切線 K 材質 I 索引
 class armoryBuf {
@@ -208,7 +213,7 @@ class armoryBuf {
   declare T: any;
   declare K: Uint8Array;
   declare I: any;
-  constructor(c) {
+  constructor(c: number) {
     this.n = this.m = 0;
     this.c = c;
     this.d = c * 5;
@@ -219,18 +224,18 @@ class armoryBuf {
     this.K = new Uint8Array(c * 4);
     this.I = new Uint32Array(this.d);
   }
-  grow(k, n) {
-    const a = this[k],
+  grow(k: string, n: number) {
+    const a = (this as any)[k],
       b = new a.constructor(n);
     b.set(a);
-    this[k] = b;
+    (this as any)[k] = b;
   }
   more() {
     this.c *= 2;
     for (const k of 'PNL') this.grow(k, this.c * 3);
     for (const k of 'TK') this.grow(k, this.c * 4);
   }
-  tri(a, b, c) {
+  tri(a: any, b: any, c: any) {
     if (this.m + 3 > this.d) this.grow('I', (this.d *= 2));
     const I = this.I;
     I[this.m++] = a;
@@ -238,7 +243,7 @@ class armoryBuf {
     I[this.m++] = c;
   }
 }
-export const armoryPool = {};
+export const armoryPool: Record<string, any> = {};
 export const armoryTmp: { a: Float32Array[] | null } = { a: null }; // 各件共用的暫存緩衝，省下配置與回收
 /* 建模器：所有零件直接寫進「圖層」的陣列。圖層 S＝靜態不透明，E 開頭＝能量（透明），其餘＝會動的不透明零件 */
 export class armoryKit {
@@ -258,7 +263,7 @@ export class armoryKit {
     this.sd = 1;
     this.on('S');
   }
-  on(name, fn?) {
+  on(name: string, fn?: any) {
     const o = this.o;
     let L = this.layers[name];
     if (!L) {
@@ -272,12 +277,12 @@ export class armoryKit {
     }
     return this;
   }
-  mat(n, w = 0) {
+  mat(n: string, w = 0) {
     this.k = armoryMat[n];
     this.w = w;
     return this;
   }
-  at(p, r, fn, s = 1) {
+  at(p: any, r: any, fn: any, s = 1) {
     const o = this.m;
     this.m = o
       .clone()
@@ -292,7 +297,7 @@ export class armoryKit {
     this.m = o;
     return this;
   }
-  aim(p, d, fn) {
+  aim(p: any, d: any, fn: any) {
     const o = this.m;
     this.m = o
       .clone()
@@ -307,7 +312,7 @@ export class armoryKit {
     this.m = o;
     return this;
   }
-  ring(n, R, x, fn, a0 = 0) {
+  ring(n: number, R: any, x: any, fn: any, a0 = 0) {
     for (let i = 0; i < n; i++) {
       const a = a0 + (i / n) * armoryTau;
       this.at([0, 0, 0], [a, 0, 0], () => this.at([x, R, 0], null, () => fn(i, a)));
@@ -318,7 +323,21 @@ export class armoryKit {
     this.sd = (this.sd * 16807) % 2147483647;
     this.s8 = this.sd % 256;
   }
-  v(x, y, z, a, b, c, l, m, n, t, u, w, E) {
+  v(
+    x: number,
+    y: number,
+    z: number,
+    a: number,
+    b: number,
+    c: number,
+    l: number,
+    m: any,
+    n: any,
+    t: any,
+    u: any,
+    w: any,
+    E: any,
+  ) {
     const o = this.o,
       e = this.m.elements,
       X = e[0] * a + e[4] * b + e[8] * c,
@@ -357,16 +376,16 @@ export class armoryKit {
     return i;
   }
   // 放樣：截面 cross（圓、弧或多邊形）沿 X 軸套用輪廓 [x,半徑]；圓截面即車削件
-  loft(cross, prof, o = {}) {
+  loft(cross: any, prof: any, o = {}) {
     this.seed();
     const S = armoryStrips(prof, (o as any).b ?? 0.008, (o as any).closed, (o as any).sm),
-      R = (o as any).R ?? Math.max(...prof.map(p => p[1])),
-      runs = [],
+      R = (o as any).R ?? Math.max(...prof.map((p: any) => p[1])),
+      runs: any[] = [],
       I = this.o;
     if (typeof cross === 'number') {
       const a0 = (o as any).a0 ?? 0,
         a1 = (o as any).a1 ?? armoryTau,
-        r = [];
+        r: any[] = [];
       for (let i = 0; i <= cross; i++) {
         const a = a0 + ((a1 - a0) * i) / cross;
         r.push([Math.cos(a), Math.sin(a), Math.cos(a), Math.sin(a), a, 0]);
@@ -391,7 +410,7 @@ export class armoryKit {
           d = -1;
         for (const c of run) {
           const h = c[0] * c[2] + c[1] * c[3],
-            f = (g, ss) =>
+            f = (g: any, ss: number) =>
               this.v(
                 g.x,
                 g.y * c[0],
@@ -421,7 +440,7 @@ export class armoryKit {
     }
     if (typeof cross === 'number' && (o as any).a1 != null) {
       // 弧形件兩端封口
-      const P = [];
+      const P: any[] = [];
       for (const [p] of S) P.push([p.x, p.y]);
       const T = armoryEars(P);
       for (const [a, g] of [
@@ -437,18 +456,18 @@ export class armoryKit {
     }
     return this;
   }
-  rev(prof, o = {}) {
+  rev(prof: any, o = {}) {
     return this.loft((o as any).s ?? 32, prof, o);
   }
   // 擠出：XY 平面多邊形沿 Z 擠出，四周與端面都倒角
-  prism(poly, d, o = {}) {
+  prism(poly: any, d: number, o = {}) {
     this.seed();
     const b = Math.min((o as any).b ?? 0.008, d * 0.45),
       p = armoryCW(poly),
       n = p.length,
       h = d / 2,
       I = this.o,
-      Q = [];
+      Q: any = [];
     for (let i = 0; i < n; i++) {
       const a = p[(i + n - 1) % n],
         c = p[i],
@@ -464,7 +483,7 @@ export class armoryKit {
         k = b / Math.max(0.35, 1 + A[0] * B[0] + A[1] * B[1]);
       Q.push([c[0] - (A[0] + B[0]) * k, c[1] - (A[1] + B[1]) * k]);
     }
-    const near = (x, y) => {
+    const near = (x: number, y: number) => {
       let m = 1e9,
         r = Q[0];
       for (const q of Q) {
@@ -484,7 +503,7 @@ export class armoryKit {
         qa = mid ? near((a.x + c.x) / 2, (a.y + c.y) / 2) : [a.x - a.n[0] * b, a.y - a.n[1] * b],
         qc = mid ? qa : [c.x - c.n[0] * b, c.y - c.n[1] * b],
         z = h - b;
-      const V = (g, zz, nz, uu, E) =>
+      const V = (g: any, zz: number, nz: number, uu: number, E: number) =>
         this.v(g.x, g.y, zz, nz ? 0 : g.n[0], nz ? 0 : g.n[1], nz, -zz, uu, 0.5, t[0], t[1], 0, E);
       if (z > 1e-5) {
         const A = V(a, z, 0, u, a.E),
@@ -511,13 +530,13 @@ export class armoryKit {
     }
     const T = armoryEars(Q);
     for (const g of [1, -1]) {
-      const V = Q.map(q => this.v(q[0], q[1], h * g, 0, 0, g, q[1] * g, q[0], 0.5, 1, 0, 0, 0.12));
+      const V = Q.map((q: any) => this.v(q[0], q[1], h * g, 0, 0, g, q[1] * g, q[0], 0.5, 1, 0, 0, 0.12));
       for (let i = 0; i < T.length; i += 3)
         g > 0 ? I.tri(V[T[i]], V[T[i + 1]], V[T[i + 2]]) : I.tri(V[T[i]], V[T[i + 2]], V[T[i + 1]]);
     }
     return this;
   }
-  box(w, h, d, b = 0.008) {
+  box(w: number, h: number, d: any, b = 0.008) {
     return this.prism(
       [
         [-w / 2, -h / 2],
@@ -530,20 +549,20 @@ export class armoryKit {
     );
   }
   // 管線：控制點經 Catmull-Rom 平滑，平行移動標架避免扭轉
-  tube(pts, r, o = {}) {
+  tube(pts: any, r: number, o = {}) {
     this.seed();
     const n = (o as any).n ?? pts.length * 5,
       s = (o as any).s ?? 8,
       c = (o as any).closed,
       N = pts.length,
-      G = [],
+      G: any = [],
       V = THREE.Vector3,
       I = this.o;
     for (let i = 0; i <= n; i++) {
       const f = (i / n) * (c ? N : N - 1),
         j = Math.min(Math.floor(f), c ? N - 1 : N - 2),
         t = f - j,
-        g = k => pts[c ? ((k % N) + N) % N : Math.max(0, Math.min(N - 1, k))],
+        g = (k: number) => pts[c ? ((k % N) + N) % N : Math.max(0, Math.min(N - 1, k))],
         a = g(j - 1),
         b = g(j),
         d = g(j + 1),
@@ -561,7 +580,7 @@ export class armoryKit {
         ),
       );
     }
-    const T = G.map((_, i) => new V().subVectors(G[Math.min(n, i + 1)], G[Math.max(0, i - 1)]).normalize());
+    const T = G.map((_: any, i: any) => new V().subVectors(G[Math.min(n, i + 1)], G[Math.max(0, i - 1)]).normalize());
     let U = new V(0, 1, 0);
     if (Math.abs(T[0].y) > 0.9) U.set(0, 0, 1);
     U.addScaledVector(T[0], -U.dot(T[0])).normalize();
@@ -572,7 +591,7 @@ export class armoryKit {
       const W = new V().crossVectors(T[i], U),
         R = r * ((o as any).rf ? (o as any).rf(i / n) : 1);
       if (i) L += G[i].distanceTo(G[i - 1]);
-      const row = [];
+      const row: any[] = [];
       for (let j = 0; j <= s; j++) {
         const a = (j / s) * armoryTau,
           C = Math.cos(a),
@@ -609,7 +628,7 @@ export class armoryKit {
     return this;
   }
   // 軟管＋兩端金屬接頭
-  hose(pts, r, o = {}) {
+  hose(pts: any, r: number, o = {}) {
     const k = this.k,
       w = this.w;
     this.tube(pts, r, o);
@@ -637,7 +656,7 @@ export class armoryKit {
     this.w = w;
     return this;
   }
-  bolt(r, h = r * 0.9) {
+  bolt(r: number, h = r * 0.9) {
     return this.loft(
       armoryNg(6),
       [
@@ -649,7 +668,7 @@ export class armoryKit {
     );
   }
   // 法蘭面上一圈螺栓（沿 X）或徑向螺栓
-  bolts(n, R, x, r, a0 = 0, dir = 1) {
+  bolts(n: any, R: any, x: any, r: any, a0 = 0, dir = 1) {
     const k = this.k,
       w = this.w;
     this.mat('STEEL');
@@ -666,12 +685,12 @@ export class armoryKit {
     return this;
   }
   // 起伏岩體：細分二十面體後位移，附撞擊坑
-  rock(R, d, f) {
+  rock(R: number, d: number, f: any) {
     this.seed();
-    const V = [],
+    const V: any = [],
       t = (1 + Math.sqrt(5)) / 2,
       o = this.o,
-      add = (x, y, z) => {
+      add = (x: number, y: any, z: any) => {
         const l = Math.sqrt(x * x + y * y + z * z);
         V.push([x / l, y / l, z / l]);
         return V.length - 1;
@@ -697,7 +716,7 @@ export class armoryKit {
     ];
     for (let i = 0; i < d; i++) {
       const M = new Map(),
-        mid = (a, b) => {
+        mid = (a: number, b: number) => {
           const k = a < b ? a * 1e5 + b : b * 1e5 + a;
           let m = M.get(k);
           if (m == null) {
@@ -708,7 +727,7 @@ export class armoryKit {
           }
           return m;
         },
-        N = [];
+        N: any[] = [];
       for (let j = 0; j < T.length; j += 3) {
         const [a, b, c] = [T[j], T[j + 1], T[j + 2]],
           x = mid(a, b),
@@ -718,7 +737,7 @@ export class armoryKit {
       }
       T = N;
     }
-    const P = V.map(v => {
+    const P = V.map((v: any) => {
         const r = R * f(v);
         return [v[0] * r, v[1] * r, v[2] * r];
       }),
@@ -737,7 +756,7 @@ export class armoryKit {
       for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) Nn[T[j + k]][q] += n[q];
     }
     const b0 = o.n;
-    P.forEach((p, i) =>
+    P.forEach((p: any, i: any) =>
       this.v(...(p as [any, any, any]), ...(Nn[i] as [any, any, any]), ...(p as [any, any, any]), 0, 1, 0, 0),
     );
     for (let i = 0; i < T.length; i += 3) o.tri(b0 + T[i], b0 + T[i + 1], b0 + T[i + 2]);

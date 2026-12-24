@@ -9,7 +9,7 @@ import PARTICLE_FRAG from '../shaders/particle.frag';
 import PARTICLE_VERT from '../shaders/particle.vert';
 
 export const phys = { solid: true },
-  wells = []; // 重力井（黑洞／反物質內爆）：{p:V3, g:強度, eat:半徑}
+  wells: any[] = []; // 重力井（黑洞／反物質內爆）：{p:V3, g:強度, eat:半徑}
 export const K = { SPARK: 0, FIRE: 1, SMOKE: 2, GLOW: 3, MOTE: 4, TRAIL: 5 },
   KP = [
     [0.7, 1.7],
@@ -29,7 +29,7 @@ export const parts = new (class {
   declare at: any;
   declare g: any;
   declare mesh: Mesh3;
-  constructor(max) {
+  constructor(max: number) {
     this.max = max;
     this.n = 0;
     this.A = new Float32Array(max * 4);
@@ -43,7 +43,7 @@ export const parts = new (class {
     );
     g.setIndex([0, 1, 2, 0, 2, 3]);
     this.at = ['A', 'B', 'C'].map(k => {
-      const a = new THREE.InstancedBufferAttribute(this[k], 4).setUsage(THREE.DynamicDrawUsage);
+      const a = new THREE.InstancedBufferAttribute((this as any)[k], 4).setUsage(THREE.DynamicDrawUsage);
       g.setAttribute('a' + k, a);
       return a;
     });
@@ -63,7 +63,20 @@ export const parts = new (class {
     );
     setStage(this.mesh, 6);
   }
-  emit(k, x, y, z, vx, vy, vz, life, size, r, g, b) {
+  emit(
+    k: number,
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    life: number,
+    size: number,
+    r: number,
+    g: any,
+    b: any,
+  ) {
     const i = this.n < this.max ? this.n++ : (Math.random() * this.max) | 0,
       q = i * 4;
     this.A[q] = x;
@@ -80,7 +93,7 @@ export const parts = new (class {
     this.C[q + 3] = k;
     this.L[i] = 1 / life;
   }
-  update(dt) {
+  update(dt: number) {
     const { A, B, C, L } = this;
     for (let i = 0; i < this.n; i++) {
       const q = i * 4;
@@ -156,7 +169,7 @@ export const rocks = new (class {
   declare m: M4;
   declare sc: V3;
   declare dq: Quat;
-  constructor(max) {
+  constructor(max: number) {
     this.max = max;
     this.list = [];
     const g = new THREE.IcosahedronGeometry(1, 1),
@@ -198,7 +211,7 @@ export const rocks = new (class {
     this.free.push(...this.list);
     this.list.length = 0;
   }
-  emit(p, v, s, h = 1, land = false) {
+  emit(p: any, v: any, s: number, h = 1, land = false) {
     const o = this.free.pop();
     if (!o) return;
     o.p.copy(p);
@@ -210,7 +223,7 @@ export const rocks = new (class {
     o.w.copy(rvec(rnd(2, 9)));
     this.list.push(o);
   }
-  update(dt) {
+  update(dt: number) {
     const L = this.list;
     for (let i = L.length - 1; i >= 0; i--) {
       const o = L[i];
@@ -347,11 +360,12 @@ export const fx: FxShape = {
   },
 };
 
-export const toWorld = (n, r = 1) => new V3().copy(n).applyQuaternion(world.getWorldQuaternion(_q)).multiplyScalar(r),
+export const toWorld = (n: any, r = 1) =>
+    new V3().copy(n).applyQuaternion(world.getWorldQuaternion(_q)).multiplyScalar(r),
   _q = new THREE.Quaternion();
-export const toLocal = p => new V3().copy(p).applyQuaternion(world.getWorldQuaternion(_q).invert()).normalize();
+export const toLocal = (p: any) => new V3().copy(p).applyQuaternion(world.getWorldQuaternion(_q).invert()).normalize();
 export function burst(
-  n,
+  n: any,
   {
     sparks = 0,
     fire = 0,
@@ -363,7 +377,7 @@ export function burst(
     glow = 0,
     axis = null,
     land = 0,
-  },
+  }: any,
 ) {
   // n：世界座標法線
   const q = TUNE.parts;
@@ -372,7 +386,7 @@ export function burst(
   smoke *= q as any;
   debris *= q as any;
   const p = n.clone().multiplyScalar(1.005),
-    o = (a, b, sp) => {
+    o = (a: number, b: number, sp: any) => {
       const d = rvec(sp).addScaledVector(n, rnd(a, b));
       if (axis) d.addScaledVector(axis, rnd(0, 0.9) * b * 0.6);
       return d.multiplyScalar(v);

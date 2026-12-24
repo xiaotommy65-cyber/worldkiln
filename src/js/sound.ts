@@ -6,12 +6,12 @@ import { music } from './music';
 
 export const SR = 44100;
 export const synth = {
-  async render(d, build) {
+  async render(d: number, build: any) {
     const c = new OfflineAudioContext(2, Math.ceil(d * SR), SR);
     build(c, c.destination);
     return c.startRendering();
   },
-  noise(c, d = 2) {
+  noise(c: any, d = 2) {
     const b = c.createBuffer(2, d * SR, SR);
     for (let k = 0; k < 2; k++) {
       const x = b.getChannelData(k);
@@ -22,7 +22,7 @@ export const synth = {
     s.loop = true;
     return s;
   },
-  env(c, g, t, d, a) {
+  env(c: any, g: any, t: number, d: any, a: number) {
     const v = c.createGain();
     v.gain.setValueAtTime(1e-4, 0);
     v.gain.setValueAtTime(1e-4, t);
@@ -30,7 +30,7 @@ export const synth = {
     v.gain.exponentialRampToValueAtTime(1e-4, t + d);
     return v;
   },
-  tone(c, o, { type = 'sine', f0, f1 = f0, t = 0, d, g, a = 0.004 }) {
+  tone(c: any, o: any, { type = 'sine', f0, f1 = f0, t = 0, d, g, a = 0.004 }: any) {
     const s = c.createOscillator(),
       v = this.env(c, g, t, d, a);
     s.type = type;
@@ -40,7 +40,7 @@ export const synth = {
     s.start(t);
     s.stop(t + d);
   },
-  hiss(c, o, { type = 'lowpass', f0, f1 = f0, q = 0.7, t = 0, d, g, a = 0.003 }) {
+  hiss(c: any, o: any, { type = 'lowpass', f0, f1 = f0, q = 0.7, t = 0, d, g, a = 0.003 }: any) {
     const s = this.noise(c),
       f = c.createBiquadFilter(),
       v = this.env(c, g, t, d, a);
@@ -52,7 +52,7 @@ export const synth = {
     s.start(t);
     s.stop(t + d);
   },
-  drive(c, o, k) {
+  drive(c: any, o: any, k: number) {
     const w = c.createWaveShaper(),
       x = new Float32Array(1024);
     for (let i = 0; i < 1024; i++) x[i] = Math.tanh((i / 512 - 1) * k);
@@ -60,7 +60,7 @@ export const synth = {
     w.connect(o);
     return w;
   },
-  crackle(c, o, { t, d, n, g }) {
+  crackle(c: any, o: any, { t, d, n, g }: any) {
     for (let i = 0; i < n; i++) {
       const u = Math.pow(Math.random(), 1.6);
       this.hiss(c, o, {
@@ -75,10 +75,10 @@ export const synth = {
   },
   // 持續高熱嗡鳴：所有成分皆為 2 秒週期，取第二個週期 → 無縫循環
   async laser() {
-    const b = await this.render(4, (c, o) => {
+    const b = await this.render(4, (c: any, o: any) => {
       const lp = c.createBiquadFilter(),
         am = c.createGain(),
-        osc = (f, g, dst, type = 'sine') => {
+        osc = (f: number, g: number, dst: any, type = 'sine') => {
           const s = c.createOscillator(),
             v = c.createGain();
           s.type = type;
@@ -119,7 +119,7 @@ export const synth = {
   },
   // 0–0.85 秒蓄能 → 躍遷轟鳴
   jump() {
-    return this.render(3.6, (c, o) => {
+    return this.render(3.6, (c: any, o: any) => {
       const x = this.drive(c, o, 2);
       this.tone(c, o, { type: 'sawtooth', f0: 48, f1: 420, d: 0.84, g: 0.15, a: 0.55 });
       this.tone(c, o, { f0: 90, f1: 900, d: 0.84, g: 0.2, a: 0.6 });
@@ -130,7 +130,7 @@ export const synth = {
     });
   },
   missile() {
-    return this.render(1.7, (c, o) => {
+    return this.render(1.7, (c: any, o: any) => {
       const x = this.drive(c, o, 2.2);
       this.tone(c, x, { f0: 135, f1: 34, d: 0.75, g: 0.9 });
       this.hiss(c, x, { f0: 2600, f1: 110, d: 0.9, g: 0.62 });
@@ -139,7 +139,7 @@ export const synth = {
     });
   },
   asteroid() {
-    return this.render(3.8, (c, o) => {
+    return this.render(3.8, (c: any, o: any) => {
       const x = this.drive(c, o, 3);
       this.tone(c, x, { f0: 88, f1: 21, d: 2.1, g: 1 });
       this.tone(c, x, { type: 'triangle', f0: 170, f1: 30, d: 0.55, g: 0.7 });
@@ -150,7 +150,7 @@ export const synth = {
   },
   // 0–0.27 秒抽氣 → 極短真空 → 0.35 秒引爆
   antimatter() {
-    return this.render(4, (c, o) => {
+    return this.render(4, (c: any, o: any) => {
       const s = this.noise(c),
         f = c.createBiquadFilter(),
         v = c.createGain();
@@ -185,7 +185,7 @@ export const synth = {
     });
   },
   blackhole() {
-    return this.render(4.7, (c, o) => {
+    return this.render(4.7, (c: any, o: any) => {
       const m = c.createGain();
       m.gain.setValueAtTime(1e-3, 0);
       m.gain.exponentialRampToValueAtTime(0.5, 0.6);
@@ -228,7 +228,7 @@ export const synth = {
   },
   // 快門：鋼板撞擊與殘響，接著液壓洩氣打開
   shutter() {
-    return this.render(1.9, (c, o) => {
+    return this.render(1.9, (c: any, o: any) => {
       const x = this.drive(c, o, 2.6);
       this.tone(c, x, { f0: 120, f1: 30, t: 0.08, d: 0.5, g: 1 });
       this.hiss(c, x, { f0: 5200, f1: 180, t: 0.08, d: 0.22, g: 0.8 });
@@ -247,7 +247,7 @@ export const synth = {
   },
   // 變形：伺服馬達拉升、一連串鎖扣咬合、最後重重卡定
   morph() {
-    return this.render(1.9, (c, o) => {
+    return this.render(1.9, (c: any, o: any) => {
       const x = this.drive(c, o, 1.8);
       this.tone(c, o, { type: 'sawtooth', f0: 70, f1: 310, d: 0.76, g: 0.12, a: 0.1 });
       this.tone(c, o, { type: 'triangle', f0: 140, f1: 620, d: 0.76, g: 0.12, a: 0.16 });
@@ -268,7 +268,7 @@ export const synth = {
   },
   // 低空風聲：兩層濾過的噪音，取第二個週期 → 無縫循環
   async wind() {
-    const b = await this.render(4, (c, o) => {
+    const b = await this.render(4, (c: any, o: any) => {
       for (const [f, q, g, lf, ld] of [
         [320, 0.8, 0.9, 0.5, 120],
         [1500, 1.6, 0.34, 1, 500],
@@ -296,7 +296,7 @@ export const synth = {
   },
   // 衝刺：短促的噴發加上往上竄的氣流
   dash() {
-    return this.render(1.1, (c, o) => {
+    return this.render(1.1, (c: any, o: any) => {
       const x = this.drive(c, o, 2);
       this.tone(c, x, { f0: 150, f1: 44, d: 0.45, g: 0.8 });
       this.hiss(c, x, { f0: 5200, f1: 420, d: 0.75, g: 0.7, a: 0.012 });
@@ -305,7 +305,7 @@ export const synth = {
   },
   // 機甲瞬間噴射：極短的爆氣，尾巴收得很快
   boost() {
-    return this.render(0.6, (c, o) => {
+    return this.render(0.6, (c: any, o: any) => {
       const x = this.drive(c, o, 2.4);
       this.hiss(c, x, { type: 'highpass', f0: 2400, d: 0.05, g: 0.6 });
       this.hiss(c, x, { f0: 6800, f1: 300, d: 0.3, g: 0.8, a: 0.004 });
@@ -316,7 +316,7 @@ export const synth = {
   },
   // 武裝重組：伺服馬達一聲，接著「喀、喀、鏘」三段卡榫，時間對上零件就位
   rack() {
-    return this.render(0.75, (c, o) => {
+    return this.render(0.75, (c: any, o: any) => {
       const x = this.drive(c, o, 2);
       this.tone(c, o, { type: 'sawtooth', f0: 240, f1: 760, d: 0.2, g: 0.07, a: 0.02 });
       this.hiss(c, o, { type: 'bandpass', f0: 1400, f1: 4200, q: 3, d: 0.18, g: 0.16, a: 0.03 });
@@ -333,7 +333,7 @@ export const synth = {
   },
   // 光刃：劃破空氣的尖嘯加上金屬餘音
   blade() {
-    return this.render(1.3, (c, o) => {
+    return this.render(1.3, (c: any, o: any) => {
       const x = this.drive(c, o, 2);
       this.hiss(c, o, { type: 'bandpass', f0: 700, f1: 7200, q: 1.6, d: 0.17, g: 0.9, a: 0.07 });
       this.hiss(c, o, { type: 'bandpass', f0: 6800, f1: 900, q: 1.8, t: 0.13, d: 0.4, g: 0.7 });
@@ -346,7 +346,7 @@ export const synth = {
   },
   // 敵彈：乾而短的「啪」一聲往下掉
   bolt() {
-    return this.render(0.5, (c, o) => {
+    return this.render(0.5, (c: any, o: any) => {
       const x = this.drive(c, o, 2.4);
       this.tone(c, x, { type: 'square', f0: 1350, f1: 170, d: 0.16, g: 0.35 });
       this.tone(c, x, { f0: 420, f1: 70, d: 0.22, g: 0.6 });
@@ -355,7 +355,7 @@ export const synth = {
   },
   // 被瞄準：兩聲急促的簧片
   warn() {
-    return this.render(0.6, (c, o) => {
+    return this.render(0.6, (c: any, o: any) => {
       for (const t of [0, 0.16]) {
         this.tone(c, o, { type: 'square', f0: 740, f1: 735, t, d: 0.1, g: 0.28, a: 0.006 });
         this.tone(c, o, { type: 'triangle', f0: 1480, f1: 1475, t, d: 0.1, g: 0.3, a: 0.006 });
@@ -365,7 +365,7 @@ export const synth = {
   // 護盾中彈：悶響外面裹一層玻璃般的泛音
   // 警報：兩個音高交替，帶一點喇叭的破音
   siren() {
-    return this.render(2.6, (c, o) => {
+    return this.render(2.6, (c: any, o: any) => {
       const bp = c.createBiquadFilter(),
         v = c.createGain();
       bp.type = 'bandpass';
@@ -382,7 +382,7 @@ export const synth = {
   },
   // 主砲蓄力：低頻往上爬，最後 0.6 秒開始抖
   charge() {
-    return this.render(3.5, (c, o) => {
+    return this.render(3.5, (c: any, o: any) => {
       this.tone(c, o, { f0: 38, f1: 150, d: 3.45, g: 0.5, a: 3 });
       this.tone(c, this.drive(c, o, 1.5), { type: 'sawtooth', f0: 57, f1: 228, d: 3.45, g: 0.09, a: 3.2 });
       this.hiss(c, o, { type: 'bandpass', f0: 300, f1: 5200, q: 3, d: 3.45, g: 0.22, a: 3.1 });
@@ -391,7 +391,7 @@ export const synth = {
   },
   // 大型機的分段爆炸：三次爆裂，一次比一次低，最後是碎片
   burst() {
-    return this.render(2.4, (c, o) => {
+    return this.render(2.4, (c: any, o: any) => {
       const dr = this.drive(c, o, 2.2);
       [
         [0, 1700, 0.55],
@@ -405,7 +405,7 @@ export const synth = {
     });
   },
   shield() {
-    return this.render(1.4, (c, o) => {
+    return this.render(1.4, (c: any, o: any) => {
       const x = this.drive(c, o, 2);
       this.tone(c, x, { f0: 170, f1: 42, d: 0.45, g: 1 });
       this.hiss(c, x, { f0: 2400, f1: 240, d: 0.3, g: 0.5 });
@@ -415,13 +415,13 @@ export const synth = {
     });
   },
   // 持續音的共用做法：所有成分都以 2 秒為週期，算 4 秒只取後半，接起來沒有縫
-  async loop(build) {
+  async loop(build: any) {
     const b = await this.render(4, build),
       r = new AudioBuffer({ numberOfChannels: 2, length: 2 * SR, sampleRate: SR });
     for (let k = 0; k < 2; k++) r.copyToChannel(b.getChannelData(k).subarray(2 * SR, 4 * SR), k);
     return r;
   },
-  osc(c, dst, type, f, g) {
+  osc(c: any, dst: any, type: string, f: number, g: number) {
     const s = c.createOscillator(),
       v = c.createGain();
     s.type = type;
@@ -431,7 +431,7 @@ export const synth = {
     s.start();
     return s;
   },
-  band(c, dst, type, f, q, g) {
+  band(c: any, dst: any, type: string, f: number, q: number, g: number) {
     const n = this.noise(c),
       b = c.createBiquadFilter(),
       v = c.createGain();
@@ -445,7 +445,7 @@ export const synth = {
   },
   // 穿甲棒：一記乾裂的音爆，接著整根鎢棒貫入地殼的金屬長鳴
   rod() {
-    return this.render(2.6, (c, o) => {
+    return this.render(2.6, (c: any, o: any) => {
       const x = this.drive(c, o, 3);
       this.hiss(c, x, { type: 'highpass', f0: 5200, f1: 1800, d: 0.045, g: 1, a: 0.001 });
       this.tone(c, x, { f0: 520, f1: 30, d: 0.5, g: 1, a: 0.002 });
@@ -463,7 +463,7 @@ export const synth = {
   },
   // 切割環：鋸齒咬岩的顆粒感，上面壓一層緊繃的金屬尖鳴
   cutter() {
-    return this.loop((c, o) => {
+    return this.loop((c: any, o: any) => {
       const x = this.drive(c, o, 2),
         am = c.createGain();
       am.gain.value = 0.55;
@@ -481,7 +481,7 @@ export const synth = {
   },
   // 冰凍射線：高而薄的玻璃共鳴、寒氣的嘶聲，夾著細碎的結冰聲
   freeze() {
-    return this.loop((c, o) => {
+    return this.loop((c: any, o: any) => {
       [1568, 2093.5, 2637, 3951].forEach((f, i) => {
         const g = c.createGain();
         g.gain.value = 0.1 / (1 + i * 0.4);
@@ -504,7 +504,7 @@ export const synth = {
   },
   // 旋管機砲：馬達低鳴加上一秒十六發的連擊，每一發都有乾脆的起頭
   gatling() {
-    return this.loop((c, o) => {
+    return this.loop((c: any, o: any) => {
       const x = this.drive(c, o, 2.6);
       this.osc(c, o, 'sawtooth', 116, 0.05);
       this.osc(c, o, 'sine', 58, 0.14);
@@ -522,7 +522,7 @@ export const synth = {
   },
   // 震盪樁：液壓一沉、重錘砸下，地底傳回來的悶響
   quake() {
-    return this.render(1.9, (c, o) => {
+    return this.render(1.9, (c: any, o: any) => {
       const x = this.drive(c, o, 2.8);
       this.tone(c, x, { f0: 112, f1: 22, d: 1.2, g: 1, a: 0.002 });
       this.tone(c, x, { type: 'square', f0: 240, f1: 52, d: 0.13, g: 0.4, a: 0.001 });
@@ -536,7 +536,7 @@ export const synth = {
   },
   // 裂縫連鎖噴發：一串由近到遠的爆裂，底下是持續的地鳴
   erupt() {
-    return this.render(3.4, (c, o) => {
+    return this.render(3.4, (c: any, o: any) => {
       const x = this.drive(c, o, 2.6);
       this.tone(c, x, { f0: 62, f1: 19, d: 3, g: 0.8, a: 0.03 });
       this.hiss(c, x, { f0: 900, f1: 60, d: 3.1, g: 0.6, a: 0.05 });
@@ -551,7 +551,7 @@ export const synth = {
   },
   // 日冕：電漿從遠處落下的滑音，抵達後變成翻滾的咆哮，最後斷開
   flare() {
-    return this.render(4.3, (c, o) => {
+    return this.render(4.3, (c: any, o: any) => {
       const x = this.drive(c, o, 2);
       this.tone(c, o, { f0: 1650, f1: 210, d: 0.85, g: 0.16, a: 0.4 });
       this.hiss(c, o, { type: 'bandpass', f0: 5200, f1: 700, q: 1.6, d: 0.9, g: 0.4, a: 0.6 });
@@ -577,7 +577,7 @@ export const synth = {
   },
   // 獵機離架：小渦輪拉高轉速
   drone() {
-    return this.render(0.8, (c, o) => {
+    return this.render(0.8, (c: any, o: any) => {
       this.tone(c, o, { type: 'sawtooth', f0: 240, f1: 1180, d: 0.42, g: 0.2, a: 0.03 });
       this.tone(c, o, { type: 'triangle', f0: 480, f1: 2350, d: 0.42, g: 0.16, a: 0.03 });
       this.hiss(c, o, { type: 'bandpass', f0: 1200, f1: 5200, q: 1.4, d: 0.5, g: 0.5, a: 0.02 });
@@ -587,9 +587,9 @@ export const synth = {
   },
   // 0–1.8 秒臨界升壓 → 超新星
   collapse() {
-    return this.render(8, (c, o) => {
+    return this.render(8, (c: any, o: any) => {
       const x = this.drive(c, o, 3),
-        R = (type, f0, f1, g) => {
+        R = (type: string, f0: number, f1: number, g: number) => {
           const s = c.createOscillator(),
             v = c.createGain();
           s.type = type;
@@ -659,7 +659,7 @@ export const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
     siren: 0.44,
   };
 // 錄音檔變速太多會像塑膠玩具：0.7–1.42 倍照原樣，再遠就慢慢收住，最多到 0.58 與 1.73 倍
-const tame = r => {
+const tame = (r: number) => {
   const x = Math.log(r),
     a = Math.abs(x);
   return a <= 0.35 ? r : Math.exp(Math.sign(x) * (0.35 + 0.2 * Math.tanh((a - 0.35) / 0.2)));
@@ -767,8 +767,8 @@ export class SoundManager {
     await Promise.all([lane(), lane()]);
     await files;
   }
-  async _synth(n) {
-    const b = await synth[n]();
+  async _synth(n: string) {
+    const b = await (synth as any)[n]();
     if (this.source[n] === 'file') return;
     let m = 1e-4;
     for (let k = 0; k < b.numberOfChannels; k++) for (const x of b.getChannelData(k)) m = Math.max(m, Math.abs(x));
@@ -782,8 +782,8 @@ export class SoundManager {
   // 用 Worker 抓檔：缺檔的 404 不會在主控台留下錯誤。file:// 下瀏覽器禁止讀取鄰檔，會直接降級；
   // 若要在 file:// 使用自備 ogg，網址加 ?sfx=1 改走 <audio>（缺檔時瀏覽器會自行列出找不到檔案）。
   async _files() {
-    const out = {},
-      url = (n, x = 'ogg') => new URL(`${this.dir}${n}.${x}`, document.baseURI).href;
+    const out: Record<string, any> = {},
+      url = (n: string, x = 'ogg') => new URL(`${this.dir}${n}.${x}`, document.baseURI).href;
     if (location.protocol === 'file:') {
       if (Q.get('sfx') === '1')
         await Promise.all(
@@ -835,7 +835,7 @@ export class SoundManager {
   }
   // 循環音只留 2 秒：去掉 m4a 在頭尾多塞的空白，再把結尾 6 毫秒慢慢推到和開頭一樣高，
   // 否則每繞一圈會「喀」一聲
-  _loop(b) {
+  _loop(b: any) {
     const N = 2 * SR,
       D = Array.from({ length: b.numberOfChannels }, (_, k) => b.getChannelData(k));
     if (b.length < N) return b;
@@ -858,7 +858,7 @@ export class SoundManager {
       const A = window.AudioContext || (window as any).webkitAudioContext;
       if (!A) return;
       const c = (this.ctx = new A()),
-        g = v => {
+        g = (v: number) => {
           const n = c.createGain();
           n.gain.value = v;
           return n;
@@ -895,9 +895,9 @@ export class SoundManager {
       });
       this.clean.connect(cap).connect(g(0.5)).connect(soft).connect(c.destination);
       // 每條各分一般與優先；優先的不會被 duck 壓下去
-      const line = (...to) => {
+      const line = (...to: any) => {
         const n = g(1);
-        to.forEach(x => n.connect(x));
+        to.forEach((x: any) => n.connect(x));
         return n;
       };
       this.lines = {
@@ -907,16 +907,16 @@ export class SoundManager {
     }
     if (this.ctx.state !== 'running' && !this.paused) this.ctx.resume();
   }
-  _can(name) {
+  _can(name: any) {
     return this.buffers[name] && this.ctx && this.live.length < 26;
   }
   // 讓位：同一種聲音最多三個、全部最多十六個，滿了就把最舊的快速淡出，剛開火的聲音才不會被吃掉。
   // 同一種在 45 毫秒內重複就不再疊（疊了只會變糊），除非新的明顯更大聲。回傳 false 是這次不用播
-  _room(name, gain, prio, t) {
+  _room(name: any, gain: number, prio: boolean, t: number) {
     const L = this.live,
       same = L.filter(v => v.name === name && !v.loop),
       last = same.at(-1),
-      cut = v => {
+      cut = (v: any) => {
         L.splice(L.indexOf(v), 1);
         v.stop(0.025);
       };
@@ -929,14 +929,14 @@ export class SoundManager {
     return true;
   }
   // 持續音每幀呼叫：h 是上一幀拿到的。聲音還沒解鎖或還沒載好時拿到的是空的，等能播了再補上
-  hold(h, name, o) {
+  hold(h: any, name: string, o: any) {
     return h && !(h.idle && this._can(name)) ? h : this.play(name, o);
   }
-  play(name, { gain = 1, rate = 1, pan = 0, loop = false, offset = 0, prio = false, exact = false } = {}) {
+  play(name: string, { gain = 1, rate = 1, pan = 0, loop = false, offset = 0, prio = false, exact = false } = {}) {
     gain *= TUNE.vol as any;
     const file = this.source[name] === 'file',
-      level = file ? (BALANCE[name] ?? 0.7) : 1,
-      fit = v => (file && !exact ? tame(v) : v); // exact：要和畫面同步的慢動作，照給的倍速放
+      level = file ? ((BALANCE as any)[name] ?? 0.7) : 1,
+      fit = (v: number) => (file && !exact ? tame(v) : v); // exact：要和畫面同步的慢動作，照給的倍速放
     gain *= level;
     const jitter = 1 + (Math.random() * 2 - 1) * 0.08,
       r = fit(rate * jitter),
@@ -986,10 +986,10 @@ export class SoundManager {
       prio,
       t,
       rate: r,
-      vol(v) {
+      vol(v: number) {
         g.gain.setTargetAtTime(v * level * (TUNE.vol as any), c.currentTime, 0.12);
       },
-      set(k) {
+      set(k: number) {
         s.playbackRate.value = fit(rate * jitter * k);
       },
       stop(f = 0.1) {
@@ -1010,10 +1010,10 @@ export class SoundManager {
     return v;
   }
   // 有專屬錄音就播它，沒有就照原本的頂替方式
-  own(name, opts, stand) {
+  own(name: string, opts: any, stand: any) {
     return this.source[name] === 'file' ? this.play(name, opts) : stand?.();
   }
-  duck(sec) {
+  duck(sec: number) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     for (const k in this.lines) {
@@ -1023,16 +1023,16 @@ export class SoundManager {
       g.setTargetAtTime(1, t + sec, 0.07);
     }
   }
-  pause(on) {
+  pause(on: boolean) {
     this.paused = on;
     if (this.ctx) on ? this.ctx.suspend() : this.ctx.resume();
   }
   // 切到別的 App 時整個靜下來：主迴圈那時是停的，持續音沒人會去關
-  hide(on) {
+  hide(on: boolean) {
     music.hide(on);
     if (this.ctx) on ? this.ctx.suspend() : this.paused || this.ctx.resume();
   }
-  mute(on) {
+  mute(on: boolean) {
     this.muted = on;
     if (this.ctx)
       for (const g of [this.master, this.clean]) g.gain.setTargetAtTime(on ? 0 : 0.8, this.ctx.currentTime, 0.03);

@@ -70,7 +70,7 @@ const live: ConstructorParameters<typeof Sim.Range>[0] = {
   later: (t, f) => react.at(t, f),
   dig: (n, o, base) => react.dig(n, o, base),
   hit(n, w, h, axis) {
-    h.waves.forEach(o => fx.wave(n, o));
+    h.waves!.forEach(o => fx.wave(n, o));
     fx.light(n, h.light);
     burst(w, { ...h.fx, axis } as any);
     fx.punch(...(h.punch as [any, any, any]));

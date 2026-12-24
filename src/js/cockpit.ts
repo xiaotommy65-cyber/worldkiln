@@ -128,11 +128,11 @@ export const cockpit = new (class {
     this.nd = [0, 1, 2].map(() => spring(2.2, 0.42));
   }
   // 錶面：只畫一次，指針是另外的立體零件
-  face(i) {
+  face(i: number) {
     const N = 256,
       c = document.createElement('canvas');
     c.width = c.height = N;
-    const x = c.getContext('2d'),
+    const x = c.getContext('2d')!,
       C = N / 2;
     x.fillStyle = '#0b0f11';
     x.fillRect(0, 0, N, N);
@@ -174,7 +174,7 @@ export const cockpit = new (class {
     return this.on && !ui.on && !ui.title && !blade.act && blade.k < 0.05 && game.mode !== 'critical';
   }
   /* 搭建座艙。kind 0 星艦 1 機甲 */
-  build(kind) {
+  build(kind: number) {
     const asp = camera.aspect,
       lf = ui.lift / innerHeight,
       tall = TALL.matches,
@@ -188,16 +188,16 @@ export const cockpit = new (class {
     }
     const T = Math.tan((PI * 25) / 180),
       W = T * asp,
-      at = y => (0.5 - lf - y) * 2 * T,
+      at = (y: number) => (0.5 - lf - y) * 2 * T,
       top = at(0),
       bot = at(1),
       rim = at(tall ? 0.626 : low ? 0.86 : 0.815),
       r = tall ? 0.04 : low ? 0.052 : 0.046,
-      P = [],
-      M = [],
-      A = [], // 每個頂點屬於哪個會動的零件
-      Q = [], // 錶面上的位置，其他零件用不到
-      seal = k => {
+      P: any = [],
+      M: any = [],
+      A: any = [], // 每個頂點屬於哪個會動的零件
+      Q: any = [], // 錶面上的位置，其他零件用不到
+      seal = (k: number) => {
         while (A.length < M.length) {
           A.push(k);
           Q.push(0, 0);
@@ -207,7 +207,7 @@ export const cockpit = new (class {
       m4 = new THREE.Matrix4(),
       q = new THREE.Quaternion(),
       e = new THREE.Euler();
-    const push = (g, mat, mx) => {
+    const push = (g: any, mat: number, mx: any) => {
         if (g.index) g = g.toNonIndexed();
         const a = g.attributes.position;
         for (let i = 0; i < a.count; i++) {
@@ -216,10 +216,10 @@ export const cockpit = new (class {
           M.push(mat);
         }
       },
-      add = (g, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) =>
+      add = (g: any, mat: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) =>
         push(g, mat, m4.compose(new V3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), new V3(sx, sy, sz))),
       // 樑：a 到 b，寬 w 深 d，切角截面；tw 讓兩端粗細不同
-      bar = (a, b, w, d, mat, tw = 1) => {
+      bar = (a: number[], b: number[], w: number, d: number, mat: number, tw = 1) => {
         const A = new V3(...a),
           B = new V3(...b),
           Y = B.clone().sub(A),
@@ -238,8 +238,8 @@ export const cockpit = new (class {
         );
       },
       box = new THREE.BoxGeometry(1, 1, 1),
-      cy = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n),
-      quad = (a, b, c, d, mat) => {
+      cy = (a: any, b: any, h: any, n = 14) => new THREE.CylinderGeometry(a, b, h, n),
+      quad = (a: any, b: any, c: any, d: any, mat: any) => {
         for (const p of [a, b, c, a, c, d]) {
           P.push(...p);
           M.push(mat);
@@ -285,7 +285,7 @@ export const cockpit = new (class {
         0,
       );
       const N = 28,
-        row = x => {
+        row = (x: number) => {
           const u = x / W,
             h = 0.03 * Math.exp(-Math.pow(x / (dx * 1.5 + r), 4)) + Math.pow(Math.abs(u), 3) * 0.035;
           return [
@@ -339,7 +339,7 @@ export const cockpit = new (class {
         ],
         cx = 0,
         cyy = (ty + by) / 2,
-        ringP = (k, z) => pts.map(([x, y]) => [cx + (x - cx) * k, cyy + (y - cyy) * k, z]),
+        ringP = (k: number, z: number) => pts.map(([x, y]) => [cx + (x - cx) * k, cyy + (y - cyy) * k, z]),
         R = [
           [1.0, -1.06, 0],
           [0.992, -1.03, 1],
@@ -353,7 +353,7 @@ export const cockpit = new (class {
       for (let j = 0; j + 1 < R.length; j++)
         for (let i = 0; i < pts.length; i++) {
           const n = (i + 1) % pts.length;
-          quad(R[j][0][i], R[j][0][n], R[j + 1][0][n], R[j + 1][0][i], R[j][1]);
+          quad((R[j][0] as any)[i], (R[j][0] as any)[n], (R[j + 1][0] as any)[n], (R[j + 1][0] as any)[i], R[j][1]);
         }
       for (const s of [-1, 1]) {
         for (let i = 0; i < 4; i++)
@@ -397,7 +397,7 @@ export const cockpit = new (class {
       add(cy(r * 0.13, r * 0.15, 0.01, 14), 1, x, y, z + 0.01, PI / 2);
     });
     seal(0);
-    const at0 = (i, z) => new V3(X[i], dy + (i === 1 ? 0 : -r * 0.12), dz + z);
+    const at0 = (i: number, z: number) => new V3(X[i], dy + (i === 1 ? 0 : -r * 0.12), dz + z);
     this.nm = X.map((_, i) => {
       push(this.needle(r), 6, m4.identity());
       seal(1 + i);
@@ -416,7 +416,7 @@ export const cockpit = new (class {
     // 星艦：左手油門桿、右手操縱桿會跟著動
     this.lev = null;
     if (!kind && !tall) {
-      const L = (knob, k) => {
+      const L = (knob: boolean, k: number) => {
           add(cy(0.0065, 0.0085, 0.1, 10), 2, 0, 0.05, 0);
           add(cy(0.02, 0.024, 0.014, 16), 1, 0, 0, 0);
           if (knob) {
@@ -460,7 +460,7 @@ export const cockpit = new (class {
     const K = this.bu.uKeep.value.fill(0);
     for (const i of kind ? [2, 3, 11, 12, 13, 14, 19, 28, 29] : [0, 2, 3]) K[i] = 1;
   }
-  needle(r) {
+  needle(r: number) {
     return loft([
       [-r * 0.18, r * 0.045, 0.0014, 0.3],
       [r * 0.1, r * 0.05, 0.0016, 0.3],
@@ -471,7 +471,7 @@ export const cockpit = new (class {
   at() {
     return ship.m > 0.5 ? this.eye.set(0, 0.016, -0.012).applyMatrix4(mecha.M[10]) : this.eye.set(0, 0.031, -0.034);
   }
-  update(rd) {
+  update(rd: number) {
     this.k = clamp(this.k + ((this.want() ? 1 : -1) * rd) / (CALM ? 0.05 : 0.34), 0, 1);
     if (this.k <= 0) {
       ship.hull.visible = ship.flame.visible = true;
@@ -489,7 +489,7 @@ export const cockpit = new (class {
   }
   // 畫世界之前先擺好座艙，並把它擋住的地方佔起來。視角切換時整個座艙從畫面外滑進來
   ready = false;
-  prep(cam) {
+  prep(cam: any) {
     this.ready = false;
     const e = sstep(0.35, 1, this.k);
     if (e <= 0 || ship.g.visible === false) return;

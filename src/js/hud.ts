@@ -18,13 +18,19 @@ import { FAN, guide, ui } from './ui';
 import { bay } from './bay';
 import { pwa, stick, taps, wheel } from './touch';
 
-export const fmt = n =>
+export const fmt = (n: number) =>
   n >= 1e8
     ? (n / 1e8).toFixed(3) + ' 億'
     : n >= 1e4
       ? (n / 1e4).toLocaleString('zh-TW', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' 萬'
       : Math.round(n).toLocaleString('zh-TW');
 interface HudShape {
+  [more: string]: any; // nav.ts 併進來的導航介面
+  bc?: any;
+  marks?: any;
+  q?: any;
+  fr?: any;
+  initNav?: any;
   lastT: number;
   say: number;
   init(): void;
@@ -77,12 +83,12 @@ export const hud: HudShape = {
     this.initNav();
     $('#bMech').onclick = () => ship.morph();
     $('#bView').onclick = () => cockpit.toggle();
-    $('#bSlash').addEventListener('pointerdown', e => {
+    $('#bSlash').addEventListener('pointerdown', (e: any) => {
       e.preventDefault();
       input.touch = e.pointerType === 'touch';
       blade.go();
     });
-    $('#bSlash').onclick = e => {
+    $('#bSlash').onclick = (e: any) => {
       if (!e.detail) blade.go();
     };
     wheel.init();
@@ -99,7 +105,7 @@ export const hud: HudShape = {
     if (!c) return;
     const W = 512,
       H = 256,
-      rd = rt => renderer.readRenderTargetPixelsAsync(rt, 0, 0, W, H, new Uint8Array(W * H * 4)),
+      rd = (rt: any) => renderer.readRenderTargetPixelsAsync(rt, 0, 0, W, H, new Uint8Array(W * H * 4)),
       got = await Promise.all([rd(far.a), rd(far.b)]).catch(() => null);
     if (!got || P.btn?.firstChild !== c) return; // 顯示卡中斷，或已經離開這個恆星系
     const [a, b] = got,
@@ -144,7 +150,7 @@ export const hud: HudShape = {
     this.slots = WEAPONS.map((_, i) => i);
     $('#arms').innerHTML =
       this.slots
-        .map((i, k) => {
+        .map((i: number, k: any) => {
           const w = WEAPONS[i],
             n = this.key(k);
           return `<button class="arm" data-w="${i}" aria-label="${w.name}${n ? `（${n}）` : ''}" aria-pressed="${i === game.weapon}"><img alt="" src="${bay.thumb(w.id)}"><kbd>${n}</kbd><em>${w.name}</em><small>${w.desc}</small></button>`;
@@ -174,7 +180,7 @@ export const hud: HudShape = {
       mid = top + room / 2,
       R = Math.max(H * 0.8, W * 0.5),
       y0 = mid - ((row + 1.15) * st) / 2 + st / 2,
-      off = y => (two ? 0 : R - Math.sqrt(Math.max(0, R * R - (y - H / 2) ** 2)));
+      off = (y: number) => (two ? 0 : R - Math.sqrt(Math.max(0, R * R - (y - H / 2) ** 2)));
     A.classList.toggle('two', two);
     A.style.setProperty('--at', mid.toFixed(1) + 'px');
     A.style.setProperty('--gh', st.toFixed(1) + 'px');
@@ -194,8 +200,8 @@ export const hud: HudShape = {
     c.style.marginTop = 0;
     const x = c.getContext('2d');
     x.scale(dp, dp);
-    const P = y => [w - off(y) - 5, y - t0],
-      line = (dx, s, lw) => {
+    const P = (y: number) => [w - off(y) - 5, y - t0],
+      line = (dx: number, s: string, lw: number) => {
         x.strokeStyle = s;
         x.lineWidth = lw;
         x.beginPath();
@@ -261,7 +267,7 @@ export const hud: HudShape = {
       S = r + o + 16,
       dp = Math.min(devicePixelRatio || 1, 2);
     if (!B) return;
-    const at = i => ((i / (n - 1)) * PI) / 2;
+    const at = (i: number) => ((i / (n - 1)) * PI) / 2;
     B.style.setProperty('--ax', o + r + 'px');
     B.style.setProperty('--ay', o + 'px');
     wheel.lay(true);
@@ -272,7 +278,7 @@ export const hud: HudShape = {
     const x = c.getContext('2d');
     x.scale(dp, dp);
     const X = S - o,
-      line = (d, s, w) => {
+      line = (d: number, s: string, w: number) => {
         x.strokeStyle = s;
         x.lineWidth = w;
         x.beginPath();

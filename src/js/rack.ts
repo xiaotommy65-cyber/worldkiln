@@ -23,13 +23,13 @@ export const RACK = (() => {
   const H = -PI / 2,
     // 收在身上時的位置：光環在背後、雙叉掛在腰側像兩把刀、彈艙在肩上、背翼半收
     ring = ['C', [0, 0.05, 0.05], [-0.1, 0, 0], 0.66],
-    hip = s => ['P', [s * 0.047, 0.006, 0.004], [-2.38, s * 0.16, 0], 0.8],
-    pod = s => ['C', [s * 0.066, 0.112, 0.014], [0.1, 0, -s * 0.1], 0.8],
-    fin = s => ['C', [s * 0.034, 0.05, 0.048], [0.2, -s * 0.6, s * 0.6], 1.25], // 往兩側斜張，不擋住頭
+    hip = (s: number) => ['P', [s * 0.047, 0.006, 0.004], [-2.38, s * 0.16, 0], 0.8],
+    pod = (s: number) => ['C', [s * 0.066, 0.112, 0.014], [0.1, 0, -s * 0.1], 0.8],
+    fin = (s: number) => ['C', [s * 0.034, 0.05, 0.048], [0.2, -s * 0.6, s * 0.6], 1.25], // 往兩側斜張，不擋住頭
     stow = { 1: ring, 2: hip(-1), 3: hip(1), 4: pod(-1), 5: pod(1), 6: fin(-1), 7: fin(1) },
-    set = p => ({ ...stow, ...p }),
+    set = (p: any) => ({ ...stow, ...p }),
     // 雙叉並排在武器上，g 是兩叉的間距
-    twin = (g, z = -0.012, s = 0.86, y = 0) => ({
+    twin = (g: number, z = -0.012, s = 0.86, y = 0) => ({
       2: ['W', [-g, y, z], [0, 0, 0], s],
       3: ['W', [g, y, z], [0, 0, 0], s],
     }),
@@ -547,11 +547,11 @@ export const RACK = (() => {
     },
     k: { z: 0.2, p: 0, b: 1.4, y: -0.6 },
     hot: [0, 0],
-    out: [], // 擲出去時機體上沒有零件離手，不見的是那支槍
+    out: [] as any[], // 擲出去時機體上沒有零件離手，不見的是那支槍
     snd: 0.9,
   };
   for (const k in T) {
-    const o = T[k];
+    const o = (T as any)[k];
     // 雙叉有沒有拿在手上：收在腰側的不發亮
     o.hot ||= [2, 3].map(i => (o.p[i][0] === 'P' ? 0 : 1));
     o.a ||= [0.03, -0.05, -0.05];
@@ -564,7 +564,7 @@ export const RACK = (() => {
 })();
 
 export const rack = {
-  F: null, // 武器座標這一幀在哪（艦體座標）
+  F: null as any, // 武器座標這一幀在哪（艦體座標）
   id: '',
   R: RACK.laser,
   t: 9,
@@ -581,9 +581,9 @@ export const rack = {
     6: [-0.024, -0.014, 0.105],
     7: [0.024, -0.014, 0.105],
   },
-  from: {}, // 出發時的位置（胸口座標）
-  live: {}, // 這次換裝會動到的零件
-  now: {}, // 這一幀的位置（艦體座標）
+  from: {} as Record<string, any>, // 出發時的位置（胸口座標）
+  live: {} as Record<string, any>, // 這次換裝會動到的零件
+  now: {} as Record<string, any>, // 這一幀的位置（艦體座標）
   gone: 0, // 光環丟出去多久了
   hide: 0, // 長槍擲出去了：1＝手上沒有
   n: 0,
@@ -602,9 +602,9 @@ export const rack = {
     return ship.m < 1 || !this.id || (this.t >= this.OPEN && this.id === WEAPONS[game.weapon]?.id);
   },
   // 選了另一把：記住零件現在在哪，從那裡直接飛往新位置（還沒裝完就再換也一樣）
-  swap(id, quiet) {
+  swap(id: string, quiet: boolean) {
     const old = this.R,
-      R = RACK[id] || RACK.laser;
+      R = (RACK as any)[id] || RACK.laser;
     this.id = id;
     this.R = R;
     if (quiet) {
@@ -629,14 +629,14 @@ export const rack = {
     sfx.play('rack', { gain: 0.55, rate: R.snd });
     buzz([6, 40, 6, 40, 16]);
   },
-  step(rd) {
+  step(rd: number) {
     const id = WEAPONS[game.weapon]?.id || 'laser';
     if (id !== this.id) this.swap(id, !this.id || ship.m < 1 || rd <= 0);
     const t0 = this.t;
     this.t += rd;
     if (this.t < 1 && t0 < this.SWAP)
       for (const i in this.live) {
-        const e = this.D[i][0] + this.D[i][1] * 0.82;
+        const e = (this.D as any)[i][0] + (this.D as any)[i][1] * 0.82;
         if (t0 < e && this.t >= e) this.clack(+i);
       }
     this.hide = lance.out && this.R.out ? 1 : Math.max(0, this.hide - rd / 0.07);
@@ -646,7 +646,7 @@ export const rack = {
     }
   },
   // 一塊零件卡進定位：小火花、身體跟著震一下
-  clack(i) {
+  clack(i: number) {
     const k = i === 1 ? 1 : 0.45,
       q = mecha.q;
     q.gz.v += 0.16 * k;
@@ -683,16 +683,20 @@ export const rack = {
     if (R.away) this.gone = 1e-4;
   },
   /* 算出零件 i 這一幀在哪。F 是各個座標的矩陣，結果寫進 now[i] */
-  put(i, F, tgt) {
+  put(i: number, F: any, tgt: any) {
     const [at, p, r, s] = this.R.p[i],
-      c = this.C[i],
+      c = (this.C as any)[i],
       M = (this.now[i] ||= new THREE.Matrix4()),
       m = this._m;
-    M.compose(this._p.set(...p), this._q.setFromEuler(this._e.set(...r)), this._s.setScalar(s));
+    M.compose(
+      this._p.set(...(p as [number, number, number])),
+      this._q.setFromEuler(this._e.set(...(r as [number, number, number]))),
+      this._s.setScalar(s),
+    );
     M.premultiply(F[at]);
     if (i === 1 && this.gone) this.fly(M, tgt);
     if (this.hide && this.R.out?.includes(i)) M.scale(this._s.setScalar(Math.max(1e-3, 1 - this.hide)));
-    const [d, T] = this.D[i],
+    const [d, T] = (this.D as any)[i],
       u = this.live[i] ? clamp((this.t - d) / T, 0, 1) : 1;
     if (u < 1) {
       // 飛行：先往外繞開身體，最後一小段衝過頭再卡回來
@@ -700,7 +704,7 @@ export const rack = {
         e = u <= 0 ? 0 : 1 + 2.4 * x * x * x + 1.4 * x * x,
         A = m.copy(this.from[i]).premultiply(F.C);
       // from 已經扣掉樞紐偏移，這裡補回來才能和新位置用同一個點內插
-      A.multiply(this._i.makeTranslation(...c));
+      A.multiply(this._i.makeTranslation(...(c as [number, number, number])));
       A.decompose(this._p2, this._q2, this._s2);
       M.decompose(this._p, this._q, this._s);
       const o = this._o.copy(this._p2).add(this._p).multiplyScalar(0.5);
@@ -716,7 +720,7 @@ export const rack = {
     return M;
   },
   // 切割環離手：沿著瞄準方向飛遠縮小，時間到再從前方飛回手上
-  fly(M, tgt) {
+  fly(M: any, tgt: any) {
     const T = this.R.away,
       g = this.gone,
       out = 0.3,

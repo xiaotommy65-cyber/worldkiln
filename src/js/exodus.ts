@@ -35,8 +35,8 @@ export const exodus = new (class {
   constructor() {
     const low = GFX === QUALITY.low,
       K = low ? 12 : 22,
-      P = [],
-      I = [];
+      P: any[] = [],
+      I: any[] = [];
     this.max = low ? 40 : 96;
     for (let i = 0; i <= K; i++) P.push(i / K, -1, 0, i / K, 1, 0);
     for (let i = 0; i < K; i++) {
@@ -95,13 +95,13 @@ export const exodus = new (class {
     this.at[0].needsUpdate = true;
   }
   // 依人口密度挑出一批城市。只在換星球時做一次
-  enter(p) {
+  enter(p: any) {
     this.p = p;
     this.clear();
     this.city = [];
     this.a0 = game.alive;
     if (p.pop < 1e4) return;
-    const L = [];
+    const L: any[] = [];
     let sum = 0;
     for (let k = 0; k < 9000; k++) {
       const o = (Math.random() * DW * DH) | 0,
@@ -123,11 +123,11 @@ export const exodus = new (class {
       this.city.push({ o, n: new V3(-scars.gD.c[0][i] * s, scars.gD.r[0][j], scars.gD.c[1][i] * s) });
     }
   }
-  up(c) {
+  up(c: any) {
     return scars.lit(c.o);
   }
   // 挑一座還在的城市：看得到的那一面，靠近剛被打中的地方優先
-  pick(near?) {
+  pick(near?: any) {
     const C = this.city;
     let best = null,
       bs = -9;
@@ -144,7 +144,7 @@ export const exodus = new (class {
     }
     return best;
   }
-  put(n, t, life, arc, high, kind) {
+  put(n: any, t: any, life: number, arc: number, high: number, kind: number) {
     const i = this.i;
     this.i = (i + 1) % this.max;
     this.at[0].setXYZW(i, n.x, n.y, n.z, this.t);
@@ -172,7 +172,7 @@ export const exodus = new (class {
     this.x.copy(b.n).addScaledVector(a.n, -d).normalize();
     this.put(a.n, this.x, 6 + w * 22, w, 0.008 + w * 0.022, 1);
   }
-  update(dt) {
+  update(dt: number) {
     const p = univ.focus,
       on = p && baked === p && (game.mode === 'play' || game.mode === 'critical');
     this.mesh.visible = !!on && this.busy > this.t;

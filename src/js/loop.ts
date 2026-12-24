@@ -33,7 +33,7 @@ const canvasAt: any = {};
 export let scale = GFX.scale,
   fitD = 3.4;
 const forced = gfxPref !== 'auto';
-export function resize(refit?) {
+export function resize(refit?: any) {
   ui.fit();
   hud.arc();
   const w = innerWidth,
@@ -78,20 +78,20 @@ export const pace = {
   })(),
   hz: 60,
   was: 0,
-  d: [],
+  d: [] as any[],
   p: 0,
   last: 0,
   act: 0,
   lock: false,
   rest: false,
-  set(v) {
+  set(v: string) {
     this.pref = v;
     this.lock = false;
     try {
       localStorage.setItem('worldkiln.fps', v);
     } catch {}
   },
-  div(rest) {
+  div(rest: boolean) {
     const T = rest || this.pref === '30' ? 30 : this.pref === '60' || this.lock ? 60 : 0;
     return T ? Math.max(1, Math.round(this.hz / T)) : 1;
   },
@@ -99,7 +99,7 @@ export const pace = {
     return this.hz / this.div(false);
   },
   // 取較短的那些間隔來算：偶爾掉幀只會讓間隔變長，不會變短。沒掉幀的 60 以下螢幕（省電模式）一律當 60，交給自動解析度判斷
-  feed(now) {
+  feed(now: number) {
     const v = now - this.p;
     this.p = now;
     if (v < 2 || v > 60) return;
@@ -121,7 +121,7 @@ export const pace = {
     if (hz === this.was) this.hz = hz;
     this.was = hz;
   },
-  skip(now) {
+  skip(now: number) {
     this.rest = !map.on && !bench.on && (ui.on || (!game.time && now - this.act > 1200));
     const n = this.div(this.rest);
     if (n > 1 && now - this.last < ((n - 0.5) * 1000) / this.hz) return true;
@@ -136,13 +136,15 @@ for (const t of ['pointerdown', 'pointermove', 'wheel', 'keydown'])
    - 降到底還是一樣慢，代表瓶頸不在解析度（例如省電模式鎖在 30 FPS），就還給玩家清楚的畫面，除非之後又明顯變慢。
    畫布固定在螢幕解析度，調整的只有 3D 的內部解析度；一樣記下 due，等下一幀開畫前才套用。 */
 export const perf = {
+  locked: undefined as any,
+  ms: undefined as any,
   t: 0,
   n: 0,
   cpu: 0,
   fps: 60,
   wait: 0,
   low: 48,
-  from: null,
+  from: null as any,
   gap: false,
   due: false,
   miss: 0,
@@ -150,7 +152,7 @@ export const perf = {
     this.t = this.n = this.cpu = 0;
     this.wait = Math.max(this.wait, 1);
   },
-  tick(rd, cpu) {
+  tick(rd: number, cpu: number) {
     const gap = rd > 0.25;
     if (rd > 2 || (gap && !this.gap)) {
       this.gap = true;
@@ -208,7 +210,7 @@ export const perf = {
 let last = performance.now();
 export let clock = 0; // 畫面時間：暫停、慢動作時照走
 const _rp = new V3();
-export function advance(rd) {
+export function advance(rd: number) {
   let ts = game.time * game.slow;
   if (fx.stop > 0) {
     fx.stop -= rd;
@@ -280,7 +282,7 @@ export function begin(t: number) {
   last = t;
   frame(t);
 }
-function frame(now) {
+function frame(now: number) {
   requestAnimationFrame(frame);
   pace.feed(now);
   if (pace.skip(now)) return;

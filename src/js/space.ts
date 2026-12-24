@@ -5,7 +5,7 @@ import { V3 } from './core';
 import { SUN } from './render';
 import { U } from './planet';
 
-export const quadGeo = n => {
+export const quadGeo = (n: number) => {
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);

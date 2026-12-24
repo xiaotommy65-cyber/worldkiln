@@ -2,7 +2,7 @@
 export class Pool {
   declare make: any;
   declare idle: any[];
-  constructor(make) {
+  constructor(make: any) {
     this.make = make;
     this.idle = [];
   }
@@ -11,7 +11,7 @@ export class Pool {
     o.visible = true;
     return o;
   }
-  put(o) {
+  put(o: any) {
     o.visible = false;
     this.idle.push(o);
   }

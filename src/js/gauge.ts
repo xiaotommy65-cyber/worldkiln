@@ -4,9 +4,11 @@
 import { $, PI, TAU, prng } from './core';
 
 export const gauge = {
+  base: undefined as any,
+  dp: undefined as any,
   I: -1,
   S: 0,
-  cr: null,
+  cr: null as any,
   size() {
     const c = $('#gauge'),
       s = c.clientWidth || 0;
@@ -18,11 +20,11 @@ export const gauge = {
     this.dp = dp;
     const b = (this.base = document.createElement('canvas'));
     b.width = b.height = s * dp;
-    const x = b.getContext('2d');
+    const x = b.getContext('2d')!;
     x.scale((dp * s) / 200, (dp * s) / 200);
-    const ring = (r0, r1, stops) => {
+    const ring = (r0: number, r1: number, stops: any) => {
       const g = x.createLinearGradient(40, 20, 160, 184);
-      stops.forEach(([a, k]) => g.addColorStop(a, k));
+      stops.forEach(([a, k]: any) => g.addColorStop(a, k));
       x.fillStyle = g;
       x.beginPath();
       x.arc(100, 100, r1, 0, TAU);
@@ -77,7 +79,7 @@ export const gauge = {
     x.fill();
     if (!this.cr) {
       const R = prng(31),
-        L = [];
+        L: any[] = [];
       for (let k = 0; k < 15; k++) {
         let a = R() * TAU,
           X = 118,
@@ -96,7 +98,7 @@ export const gauge = {
       this.cr = L;
     }
   },
-  draw(I) {
+  draw(I: number) {
     this.size();
     const v = Math.round(I * 2) / 2;
     if (v === this.I || !this.S) return;
@@ -143,7 +145,7 @@ export const gauge = {
         x.strokeStyle = s;
         x.lineWidth = w;
         x.beginPath();
-        p.forEach(([X, Y], j) => (j ? x.lineTo(X + o, Y + o) : x.moveTo(X + o, Y + o)));
+        p.forEach(([X, Y]: any, j: any) => (j ? x.lineTo(X + o, Y + o) : x.moveTo(X + o, Y + o)));
         x.stroke();
       }
     }

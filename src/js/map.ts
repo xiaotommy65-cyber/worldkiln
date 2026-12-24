@@ -9,7 +9,7 @@ import { hud } from './hud';
 import { chime, ui } from './ui';
 
 /* 奇觀的圖示：星圖與清單共用，畫在 24×24 裡 */
-const ODDI = {
+const ODDI: Record<string, string> = {
   hole: 'M12 7.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 1 0 0-9M2.500 15.500C5 19.500 19 14 21.500 8.500',
   pulsar:
     'M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 1 0 0-5M14.500 9.500 20 2.500M16.500 11 22 6M9.500 14.500 4 21.500M7.500 13 2 18',
@@ -18,8 +18,8 @@ const ODDI = {
   dwarf: 'M12 11a1 1 0 1 0 0 2 1 1 0 1 0 0-2M12 4.500a7.500 7.500 0 1 0 0 15 7.500 7.500 0 1 0 0-15',
   magnetar: 'M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4M12 10C8 1 1 7 3 12s7 5 9 2M12 10c4-9 11-3 9 2s-7 5-9 2',
 };
-const oddP = {},
-  oddPath = k => (oddP[k] ||= new Path2D(ODDI[k]));
+const oddP: Record<string, any> = {},
+  oddPath = (k: any) => (oddP[k] ||= new Path2D((ODDI as any)[k]));
 /* 銀河星圖：底圖直接計算密度公式；放大到看得見個別恆星時，用同一套雜湊網格列出來 */
 export const map = new (class {
   declare el: any;
@@ -48,7 +48,7 @@ export const map = new (class {
       pt = new Map();
     let mv = 0,
       pd = 0;
-    c.addEventListener('pointerdown', e => {
+    c.addEventListener('pointerdown', (e: any) => {
       const g = this.g;
       if (g.r && Math.hypot(e.clientX - g.x, e.clientY - g.y) > g.r) return;
       c.setPointerCapture(e.pointerId);
@@ -56,7 +56,7 @@ export const map = new (class {
       mv = 0;
       pd = 0;
     });
-    c.addEventListener('pointermove', e => {
+    c.addEventListener('pointermove', (e: any) => {
       const p = pt.get(e.pointerId);
       if (!p) return;
       const dx = e.clientX - p[0],
@@ -77,7 +77,7 @@ export const map = new (class {
         this.draw();
       }
     });
-    const up = e => {
+    const up = (e: any) => {
       if (!pt.delete(e.pointerId)) return;
       if (e.type === 'pointerup' && mv <= 5 && !pt.size) {
         const r = c.getBoundingClientRect();
@@ -88,16 +88,16 @@ export const map = new (class {
     c.addEventListener('pointercancel', up);
     c.addEventListener(
       'wheel',
-      e => {
+      (e: any) => {
         e.preventDefault();
         this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0022), e.clientX, e.clientY);
       },
       { passive: false },
     );
-    this.el.querySelectorAll('[data-z]').forEach(b => (b.onclick = () => this.zoom(+b.dataset.z)));
+    this.el.querySelectorAll('[data-z]').forEach((b: any) => (b.onclick = () => this.zoom(+b.dataset.z)));
     $('#mx').onclick = () => this.open(false);
     this.odd = false;
-    $('#mflt').onclick = e => {
+    $('#mflt').onclick = (e: any) => {
       this.odd = !this.odd;
       e.currentTarget.setAttribute('aria-pressed', this.odd);
       if (this.odd) this.span = Math.min(420, 2.7 * Math.max(40, ...stars.wonders(univ.gal).map(w => (w as any).d)));
@@ -113,7 +113,7 @@ export const map = new (class {
       this.draw();
     };
   }
-  open(v) {
+  open(v: boolean) {
     if ((v && rig.mode === 'warp') || v === this.on) return;
     this.on = v;
     this.el.hidden = !v;
@@ -143,7 +143,7 @@ export const map = new (class {
       for (const n of W) {
         const li = document.createElement('li'),
           b = document.createElement('button');
-        b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ODDI[info((n as any).s).kind]}"/></svg><b>${info((n as any).s).cls} ${info((n as any).s).name}</b><small>${hud.dist((n as any).d * LY)}</small>`;
+        b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ODDI[info((n as any).s).kind!]}"/></svg><b>${info((n as any).s).cls} ${info((n as any).s).name}</b><small>${hud.dist((n as any).d * LY)}</small>`;
         b.onclick = () => {
           this.span = Math.max(12, Math.min(this.span, (n as any).d * 3));
           this.select((n as any).s);
@@ -155,7 +155,7 @@ export const map = new (class {
       }
     }
   }
-  center(s) {
+  center(s: any) {
     this.cx = s.x;
     this.cz = s.z;
     this.draw();
@@ -176,7 +176,7 @@ export const map = new (class {
     let O;
     if (tall) {
       const h = Math.round(H * 0.44 + 58 + sf.b);
-      O = { w: W, h, dp, wr: 0, wx: 0, wy: 0, cols: [], horizon: true, head: 44, light: [0.62, 0.72, 1] };
+      O = { w: W, h, dp, wr: 0, wx: 0, wy: 0, cols: [] as any[], horizon: true, head: 44, light: [0.62, 0.72, 1] };
       this.g = { x: innerWidth / 2, y: ((H - h + 40) * z) / 2, r: 0 };
       s.setProperty('--mh', h + 'px');
     } else {
@@ -209,7 +209,7 @@ export const map = new (class {
   mid() {
     return [this.g.x, this.g.y];
   }
-  zoom(f, px = this.mid()[0], py = this.mid()[1]) {
+  zoom(f: number, px = this.mid()[0], py = this.mid()[1]) {
     const [ox, oz] = this.mid(),
       s = clamp(this.span * f, 40, 1.6e5),
       r = s / this.span,
@@ -220,7 +220,7 @@ export const map = new (class {
     this.span = s;
     this.draw();
   }
-  select(s) {
+  select(s: any) {
     this.sel = s;
     const S = info(s),
       ps = systemOf(s),
@@ -256,12 +256,12 @@ export const map = new (class {
     if (!here) univ.aim(s);
     this.draw();
   }
-  go(t) {
+  go(t: any) {
     univ.aim(t);
     this.open(false);
     univ.jump(t);
   }
-  pick(x, y) {
+  pick(x: number, y: number) {
     let b = null,
       bd = 26;
     for (const h of this.hits) {
@@ -286,8 +286,8 @@ export const map = new (class {
       x = this.x,
       k = (this.k = this.span / (this.g.r ? this.g.r * 2.05 : Math.min(W, H))),
       [ox, oz] = this.mid(),
-      X = v => (v - this.cx) / k + ox,
-      Z = v => (v - this.cz) / k + oz;
+      X = (v: number) => (v - this.cx) / k + ox,
+      Z = (v: number) => (v - this.cz) / k + oz;
     c.width = W * dp;
     c.height = H * dp;
     const bw = 300,
@@ -296,7 +296,7 @@ export const map = new (class {
       q = bw / W;
     bg.width = bw;
     bg.height = bh;
-    const y = bg.getContext('2d'),
+    const y = bg.getContext('2d')!,
       im = y.createImageData(bw, bh),
       dim = 0.35 + 0.65 * sstep(300, 9000, this.span);
     for (let j = 0; j < bh; j++)
@@ -318,7 +318,7 @@ export const map = new (class {
     x.imageSmoothingQuality = 'high';
     x.drawImage(bg, 0, 0, W, H);
     this.hits = [];
-    const L = [];
+    const L: any = [];
     for (const v of LV) {
       const cell = v.S / k,
         l = LV.indexOf(v);
@@ -335,7 +335,7 @@ export const map = new (class {
           for (let h = v.flat ? 0 : -1; h <= (v.flat ? 0 : 1); h++) cellStars(l, i, iy + h, j, L);
     }
     L.push(HOME);
-    const O = [];
+    const O: any[] = [];
     for (const s of L) {
       const px = X(s.x),
         pz = Z(s.z);
@@ -370,7 +370,7 @@ export const map = new (class {
     }
     x.font = '15px "WK Head","Microsoft JhengHei",sans-serif';
     x.textBaseline = 'middle';
-    const lab = (px, pz, t, col, r) => {
+    const lab = (px: number, pz: number, t: string, col: string, r: number) => {
       x.strokeStyle = x.fillStyle = col;
       x.lineWidth = 2;
       x.beginPath();

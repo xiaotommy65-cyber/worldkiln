@@ -30,14 +30,14 @@ export const motion = {
   ang: 0,
   pf: 0,
   ps: 0,
-  act: null,
+  act: null as any,
   roll: 0,
   // 各種姿勢目前佔多少（0–1）。dash 衝刺 brake 急煞 dodge 側閃 hit 受擊 stun 失控 coil 躍遷蓄力 warp 躍遷中 turn 躍遷後半段減速
   w: { dash: 0, brake: 0, dodge: 0, hit: 0, stun: 0, coil: 0, warp: 0, turn: 0 },
   sd: 1,
   LEN: { dash: 0.75, brake: 0.8, dodge: 0.62, hit: 0.4 },
-  play(id, side = 1) {
-    this.act = { id, t: 0, T: this.LEN[id] };
+  play(id: string, side = 1) {
+    this.act = { id, t: 0, T: (this.LEN as any)[id] };
     this.sd = side;
     // 機甲有自己的時間軸招式；星艦只用這裡的姿勢權重
     if (ship.mech) {
@@ -52,25 +52,25 @@ export const motion = {
   },
   // 噴射時機體先衝出去，鏡頭慢半拍才追上；x 右 y 上 z 前
   jump: [spring(2, 0.5), spring(2, 0.5), spring(2, 0.5)],
-  leap(x, y, z) {
+  leap(x: number, y: number, z: number) {
     const k = CALM ? 1 : 3.4;
     this.jump[0].v += x * k;
     this.jump[1].v += y * k * 0.8;
     this.jump[2].v += z * k;
   },
-  open(s) {
+  open(s: number) {
     this.hold[s > 0 ? 1 : 0] = 0.9;
   },
   /* yaw、pit：這一幀機頭實際轉了多快；steer：玩家推桿的方向，比實際轉向早到，所以會先傾身再轉彎；nf、ns：前進與側向速度（正規化） */
-  update(rd, { yaw, pit, steer, roll, nf, ns }) {
+  update(rd: number, { yaw, pit, steer, roll, nf, ns }: any) {
     if (rd <= 0) return;
     const a = this.act,
       W = this.w,
-      go = n => 1 - Math.exp(-rd * n),
+      go = (n: number) => 1 - Math.exp(-rd * n),
       R = rig,
       w = R.w;
     if (a && (a.t += rd) >= a.T) this.act = null;
-    const on = id => (this.act?.id === id ? 1 : 0),
+    const on = (id: string) => (this.act?.id === id ? 1 : 0),
       wp = R.mode === 'warp';
     const T = {
       dash: on('dash') || (R.dash > 0 ? 1 : 0),
@@ -83,8 +83,10 @@ export const motion = {
       turn: wp && w && w.t >= w.ta && w.t < w.T - 0.55 ? 1 : 0,
     };
     for (const k in W) {
-      W[k] += (T[k] - W[k]) * go(k === 'coil' ? 6 : k === 'turn' ? 3.2 : k === 'stun' ? 5 : T[k] > W[k] ? 13 : 6);
-      if (W[k] < 1e-3) W[k] = 0;
+      (W as any)[k] +=
+        ((T as any)[k] - (W as any)[k]) *
+        go(k === 'coil' ? 6 : k === 'turn' ? 3.2 : k === 'stun' ? 5 : (T as any)[k] > (W as any)[k] ? 13 : 6);
+      if ((W as any)[k] < 1e-3) (W as any)[k] = 0;
     }
     // 加速度：前進速度變化推著身體前後晃，側向速度變化推著身體左右晃
     const af = clamp((nf - this.pf) / rd, -5, 5),
@@ -131,7 +133,7 @@ export const motion = {
     this.roll = this.act?.id === 'dodge' ? -this.sd * TAU * sstep(0, 1, Math.min(1, a.t / (a.T * 0.86))) : 0;
   },
   // 艦上零件的局部動作：i 是骨頭編號，回傳是否需要轉動
-  part(i, E, C) {
+  part(i: number, E: any, C: any) {
     const s = i % 2 ? 1 : -1,
       W = this.w;
     switch (i) {

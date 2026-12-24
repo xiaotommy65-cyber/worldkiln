@@ -66,7 +66,7 @@ export const input: InputShape = {
 const TAP = 280,
   _tap = { k: '', t: 0 };
 const _ray = { o: new V3(), d: new V3() };
-export function ray(x, y?) {
+export function ray(x: number, y?: any) {
   const r = canvas.getBoundingClientRect();
   _ray.o.copy(camera.position);
   _ray.d
@@ -76,7 +76,7 @@ export function ray(x, y?) {
     .normalize();
   return _ray;
 }
-export function pick(x, y) {
+export function pick(x: number, y: number) {
   if (!univ.focus) return null;
   const { o, d } = ray(x, y),
     b = o.dot(d),
@@ -94,7 +94,7 @@ export function pick(x, y) {
 }
 /* 飛行時的瞄準：低空平飛，畫面中央多半在地平線上方，直射什麼都打不到。
    所以準心落在地平線上方一小段時，改打正前方的地面；越靠近地平線打得越遠。手指比滑鼠不準，容許範圍比較大。 */
-function ground(o, d) {
+function ground(o: any, d: any) {
   const r = o.length(),
     u = o.clone().divideScalar(r),
     s = d.dot(u),
@@ -108,20 +108,20 @@ function ground(o, d) {
   const a = H * lerp(0.9, 0.55, clamp(e / lim, 0, 1));
   return u.multiplyScalar(Math.cos(a)).addScaledVector(t.divideScalar(l), Math.sin(a)).normalize();
 }
-export function hitAt(x, y?) {
+export function hitAt(x: number, y?: any) {
   const h = pick(x, y);
   if (h || rig.mode !== 'flight' || !univ.focus) return h;
   const { o, d } = ray(x, y);
   return ground(o, d);
 }
-export function setPos(e) {
+export function setPos(e: any) {
   input.x = e.clientX;
   input.y = e.clientY;
   input.nx = (e.clientX / innerWidth) * 2 - 1;
   input.ny = 1 - (e.clientY / innerHeight) * 2;
 }
 // 自由飛行的轉向：右鍵拖曳。和環繞星球時一樣，景物跟著手走：往右拖，景物往右、機頭往左。觸控在 82-touch.ts 的 hand
-function steer(e) {
+function steer(e: any) {
   if (rig.mode !== 'flight') return;
   input.sx = clamp(input.sx + (e.clientX - input.lx) * 0.02, -3, 3);
   input.sy = clamp(input.sy + (e.clientY - input.ly) * 0.02, -3, 3);
@@ -130,7 +130,7 @@ function steer(e) {
 export const mid = () => [innerWidth / 2, innerHeight / 2 - ui.lift],
   aimAt = () => (input.touch && (!input.down || input.aim) ? mid() : [input.x, input.y]);
 // 手機震動：動態效果關掉時不震
-export const buzz = p => {
+export const buzz = (p: any) => {
   if (!CALM && (TUNE.shake as any) > 0 && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(p);
 };
 export function press() {
@@ -138,7 +138,7 @@ export function press() {
   input.cd = 0;
   hud.quiet();
 }
-canvas.addEventListener('pointerdown', e => {
+canvas.addEventListener('pointerdown', (e: any) => {
   sfx.unlock();
   if (e.pointerType === 'touch') return hand.down(e);
   setPos(e);
@@ -149,7 +149,7 @@ canvas.addEventListener('pointerdown', e => {
     press();
   } else if (e.button === 2) input.look = true;
 });
-canvas.addEventListener('pointermove', e => {
+canvas.addEventListener('pointermove', (e: any) => {
   if (e.pointerType === 'touch') return hand.move(e);
   if (input.look) steer(e);
   else input.still = false;
@@ -159,7 +159,7 @@ canvas.addEventListener('pointermove', e => {
   setPos(c?.length ? c[c.length - 1] : e);
   input.over = true;
 });
-const release = e => {
+const release = (e: any) => {
   if (e.pointerType === 'touch') return hand.up(e);
   if (e.type !== 'pointerup' || e.button === 0) input.down = false;
   if (e.type !== 'pointerup' || e.button === 2) {
@@ -176,10 +176,10 @@ addEventListener('blur', () => {
   hand.mode = '';
 });
 canvas.addEventListener('pointerleave', () => (input.over = false));
-canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('contextmenu', (e: any) => e.preventDefault());
 canvas.addEventListener(
   'wheel',
-  e => {
+  (e: any) => {
     if (rig.mode === 'flight') {
       e.preventDefault();
       rig.hold = clamp(Math.round(rig.hold * 10 - Math.sign(e.deltaY)) / 10, 0, 1);
@@ -214,7 +214,7 @@ export function fire() {
     if (f) n.foe = f;
     store.shot(w.id);
     rack.shot();
-    w.fire(n);
+    w.fire!(n);
   }
 }
 addEventListener('keyup', e => {
@@ -317,10 +317,13 @@ scene.add(reticle);
 
 /* 機甲推進格數：畫在準心下方，只有用掉時才看得到 */
 export const thrust = {
+  vis: undefined as any,
+  g: undefined as any,
+  v: undefined as any,
   e: $('#thr'),
   k: 0,
   init() {
-    const at = (a, r = 47) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
+    const at = (a: number, r = 47) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
     this.e.innerHTML = [2, 1, 0]
       .map(i => {
         const c = PI / 2 + (i - 1) * 0.31,
@@ -333,7 +336,7 @@ export const thrust = {
     this.v = [...this.e.querySelectorAll('.v')];
     this.g = this.e.querySelector('g');
   },
-  tick(rd) {
+  tick(rd: number) {
     const q = flight.qn,
       ch = lance.on && !lance.tap,
       on =
@@ -349,7 +352,7 @@ export const thrust = {
     this.e.style.transform = `translate(${(x - 60).toFixed(1)}px,${(y - 60).toFixed(1)}px)`;
     this.e.style.opacity = (this.k * 0.85).toFixed(2);
     this.g.style.display = ch ? '' : 'none';
-    this.v.forEach((p, i) => {
+    this.v.forEach((p: any, i: number) => {
       const f = i > 2 ? lance.e / 3 : clamp(q - i, 0, 1);
       p.style.strokeDasharray = `${f.toFixed(3)} 2`;
       p.style.opacity = f < 1 ? 0.5 : 1;
@@ -361,10 +364,10 @@ thrust.init();
 /* 飛行準心：畫在螢幕上，不貼在地面，低空掃射時才看得清楚。觸控時固定在畫面中央，滑鼠時跟著游標 */
 export const aim = {
   e: $('#sight'),
-  on: null,
-  hot: null,
+  on: null as any,
+  hot: null as any,
   k: 0,
-  tick(rd, fly, h) {
+  tick(rd: number, fly: boolean, h: any) {
     const on = fly && (input.touch || input.over) && !ui.on && !ui.title;
     if (on !== this.on) {
       this.on = on;

@@ -25,12 +25,12 @@ export const tuner = {
         'beforeend',
         `<label data-k="${id}"><span>${name}</span><output></output><input id="t-${id}" type="range" min="${lo}" max="${hi}" step=".05"></label>`,
       );
-      $('#t-' + id).addEventListener('input', e => {
+      $('#t-' + id).addEventListener('input', (e: any) => {
         TUNE[id] = +e.target.value;
         this.save();
       });
     }
-    $('#tune').addEventListener('keydown', e => {
+    $('#tune').addEventListener('keydown', (e: any) => {
       const k = e.key.toLowerCase();
       if (k === 'escape' || k === 'p') this.open(false);
       e.stopPropagation();
@@ -68,10 +68,10 @@ export const tuner = {
     }
     $('#bTune').setAttribute('aria-pressed', Object.keys(this.diff()).length > 0);
   },
-  say(s) {
+  say(s: string) {
     $('#tmsg').textContent = s;
   },
-  copy(s, what) {
+  copy(s: string, what: string) {
     const o = $('#tout');
     o.hidden = false;
     o.value = s;
@@ -90,6 +90,17 @@ export const tuner = {
 // 固定流程：靜止 5 秒 → 快速縮放 4 秒 → 轟炸 9 秒 → 躍遷到下一顆行星 → 抵達後 2 秒 → 低空 5 秒 → 小行星帶 5 秒 → 換到隔壁恆星系 → 飛回來。
 // 記錄每一幀的實際間隔、繪圖指令數，以及換星系前後的著色器、模型與貼圖數量
 export const bench = {
+  report: undefined as any,
+  mem: undefined as any,
+  z0: undefined as any,
+  home: undefined as any,
+  s0: undefined as any,
+  cpu: undefined as any,
+  n: undefined as any,
+  all: undefined as any,
+  t: undefined as any,
+  ph: undefined as any,
+  f: undefined as any,
   on: false,
   run() {
     if (this.on) return;
@@ -112,20 +123,20 @@ export const bench = {
   },
   stock() {
     const { memory: m, programs: p } = renderer.info;
-    return { geo: m.geometries, tex: m.textures, prog: p.length };
+    return { geo: m.geometries, tex: m.textures, prog: p!.length };
   },
-  next(p) {
+  next(p: string) {
     this.ph = p;
     this.t = 0;
   },
-  tick(ms, cpu) {
+  tick(ms: number, cpu: number) {
     if (!this.on) return;
     const c = this.cpu;
     this.cpu = cpu;
     if (document.hidden) return this.end('分頁被切到背景，測試已取消');
     this.t += ms / 1000;
     this.all += ms / 1000;
-    this.f.push([this.ph, ms, c, this.all, renderer.info.render.calls, renderer.info.programs.length]);
+    this.f.push([this.ph, ms, c, this.all, renderer.info.render.calls, renderer.info.programs!.length]);
     renderer.info.reset();
     if (this.all > 240) return this.end('測試超時，已取消');
     if (this.ph === '靜止') {
@@ -144,7 +155,7 @@ export const bench = {
           [x, y] = mid(),
           h = pick(x + Math.cos(a) * innerHeight * 0.2, y + Math.sin(a) * innerHeight * 0.2);
         this.n++;
-        if (h && game.mode === 'play') WEAPONS[w].fire(toLocal(h));
+        if (h && game.mode === 'play') WEAPONS[w].fire!(toLocal(h));
       }
       if (this.t > 9) {
         const L = univ.planets;
@@ -177,7 +188,7 @@ export const bench = {
     }
   },
   // 飛進小行星帶最密的地方，順著帶子往前
-  drift(b) {
+  drift(b: any) {
     if (univ.focus) univ.undock();
     univ.dropFocus();
     const a = belt.ang + 0.6;
@@ -206,7 +217,7 @@ export const bench = {
     camera.up.set(0, 1, 0);
     rig.thr = 0.35;
   },
-  end(err) {
+  end(err?: any) {
     this.on = false;
     renderer.info.autoReset = true;
     $('#tbench').disabled = false;
@@ -225,36 +236,40 @@ export const bench = {
         `流暢度：螢幕每秒更新 ${pace.hz} 次，目標 ${Math.round(pace.goal())}（設定「${{ auto: '跟著螢幕', 60: '約 60', 30: '約 30' }[pace.pref]}」${pace.lock ? '，撐不住已自動降低' : ''}）`,
       ];
     for (const p of ['靜止', '縮放', '轟炸', '躍遷', '抵達', '低空', '小行星帶', '換星系', '回程']) {
-      const a = F.filter(f => f[0] === p)
-        .map(f => f[1])
-        .sort((a, b) => a - b);
+      const a = F.filter((f: string[]) => f[0] === p)
+        .map((f: any) => f[1])
+        .sort((a: number, b: number) => a - b);
       if (a.length)
         out.push(
-          `${p}：平均 ${((1000 * a.length) / a.reduce((x, y) => x + y)).toFixed(0)} FPS，最慢 1% ${a[Math.min(a.length - 1, (a.length * 0.99) | 0)].toFixed(0)} ms，最慢一幀 ${a[a.length - 1].toFixed(0)} ms，超過 50 ms 共 ${a.filter(v => v > 50).length} 次`,
+          `${p}：平均 ${((1000 * a.length) / a.reduce((x: any, y: any) => x + y)).toFixed(0)} FPS，最慢 1% ${a[Math.min(a.length - 1, (a.length * 0.99) | 0)].toFixed(0)} ms，最慢一幀 ${a[a.length - 1].toFixed(0)} ms，超過 50 ms 共 ${a.filter((v: number) => v > 50).length} 次`,
         );
     }
-    const w = F.filter(f => f[1] > 50)
-      .sort((a, b) => b[1] - a[1])
+    const w = F.filter((f: number[]) => f[1] > 50)
+      .sort((a: number[], b: number[]) => b[1] - a[1])
       .slice(0, 6);
     out.push(
       w.length
         ? '最大的卡頓：' +
-            w.map(f => `${f[0]} ${f[3].toFixed(1)} 秒處 ${f[1].toFixed(0)} ms（程式 ${f[2].toFixed(0)} ms）`).join('；')
+            w
+              .map(
+                (f: number[]) => `${f[0]} ${f[3].toFixed(1)} 秒處 ${f[1].toFixed(0)} ms（程式 ${f[2].toFixed(0)} ms）`,
+              )
+              .join('；')
         : '沒有超過 50 ms 的卡頓',
     );
     out.push(
       G && Object.keys(G).length
         ? '顯示卡耗時：' +
             Object.entries(G)
-              .map(([n, v]) => `${n} 平均 ${(v[0] / v[1]).toFixed(1)} ms（最高 ${v[2].toFixed(1)}）`)
+              .map(([n, v]: [string, any]) => `${n} 平均 ${(v[0] / v[1]).toFixed(1)} ms（最高 ${v[2].toFixed(1)}）`)
               .join('；')
         : '顯示卡耗時：這個瀏覽器不開放測量',
     );
     const m = this.mem,
       e = this.stock(),
-      t = F.filter(f => f[0] === '換星系' || f[0] === '回程');
+      t = F.filter((f: string[]) => f[0] === '換星系' || f[0] === '回程');
     out.push(
-      `繪圖指令：每幀最多 ${Math.max(...F.map(f => f[4]))} 道，平均 ${(F.reduce((a, f) => a + f[4], 0) / F.length).toFixed(0)} 道`,
+      `繪圖指令：每幀最多 ${Math.max(...F.map((f: any) => f[4]))} 道，平均 ${(F.reduce((a: any, f: any) => a + f[4], 0) / F.length).toFixed(0)} 道`,
       `換星系時新增的著色器：${t.length ? t[t.length - 1][5] - t[0][5] : 0} 支${gpu.full ? '' : '（背景編譯還沒做完或不支援）'}`,
       `模型 ${m.geo} → ${e.geo}，貼圖 ${m.tex} → ${e.tex}`,
     );

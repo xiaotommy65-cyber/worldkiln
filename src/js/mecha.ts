@@ -48,7 +48,7 @@ export const mecha = new (class {
   constructor() {
     this.N = 32;
     this.M = Array.from({ length: 32 }, () => new THREE.Matrix4());
-    const G = (p?, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => {
+    const G = (p?: any, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => {
         const g = new THREE.Group();
         g.position.set(x, y, z);
         g.rotation.set(rx, ry, rz);
@@ -56,7 +56,8 @@ export const mecha = new (class {
         p?.add(g);
         return g;
       },
-      hang = (p, at, rot, s, c) => G(G(p, ...at, ...rot, s), -c[0], -c[1], -c[2]); // 把艦上以 c 為中心的零件掛到 at
+      hang = (p: any, at: number[], rot: number[], s: any, c: number[]) =>
+        G(G(p, ...at, ...rot, s), -c[0], -c[1], -c[2]); // 把艦上以 c 為中心的零件掛到 at
     const J = (this.J = { root: G() });
     (J as any).pel = G(J.root);
     (J as any).waist = G((J as any).pel, 0, 0.006);
@@ -66,13 +67,13 @@ export const mecha = new (class {
       [-1, 'L'],
       [1, 'R'],
     ]) {
-      J['up' + k] = G((J as any).chest, (s as any) * 0.05, 0.072);
-      J['fo' + k] = G(J['up' + k], 0, -0.052);
-      J['pa' + k] = G((J as any).chest, (s as any) * 0.05, 0.072);
-      J['ha' + k] = G(J['fo' + k], 0, -0.055);
-      J['th' + k] = G((J as any).pel, (s as any) * 0.021, -0.008);
-      J['sh' + k] = G(J['th' + k], 0, -0.074);
-      J['an' + k] = G(J['sh' + k], 0, -0.084);
+      (J as any)['up' + k] = G((J as any).chest, (s as any) * 0.05, 0.072);
+      (J as any)['fo' + k] = G((J as any)['up' + k], 0, -0.052);
+      (J as any)['pa' + k] = G((J as any).chest, (s as any) * 0.05, 0.072);
+      (J as any)['ha' + k] = G((J as any)['fo' + k], 0, -0.055);
+      (J as any)['th' + k] = G((J as any).pel, (s as any) * 0.021, -0.008);
+      (J as any)['sh' + k] = G((J as any)['th' + k], 0, -0.074);
+      (J as any)['an' + k] = G((J as any)['sh' + k], 0, -0.084);
     }
     (J as any).blade = G((J as any).haL, 0, -0.006, -0.004, 1.05);
     // 1–7 號（光環、雙叉、彈艙、背翼）掛在哪由 53-rack.ts 決定
@@ -153,7 +154,7 @@ export const mecha = new (class {
       gc: [4.4, 0.5],
     };
     this.q = {};
-    for (const k in Z) this.q[k] = spring(...Z[k]);
+    for (const k in Z) this.q[k] = spring(...(Z as any)[k]);
     this.g = {};
     this.E = new THREE.Euler();
     this.C = new V3();
@@ -176,7 +177,7 @@ export const mecha = new (class {
       Rq: new THREE.Quaternion(),
     }; // 換武器時平滑移動的握法
     for (const k of ['L', 'R']) {
-      J['up' + k].rotation.order = J['th' + k].rotation.order = 'XZY'; // 最後才扭轉，扭的是手臂自己的軸
+      (J as any)['up' + k].rotation.order = (J as any)['th' + k].rotation.order = 'XZY'; // 最後才扭轉，扭的是手臂自己的軸
     }
     this._a = new V3();
     this._b = new V3();
@@ -205,12 +206,12 @@ export const mecha = new (class {
     };
   }
   // 每個角的縫隙陰影：照站直時的樣子，連背包一起算，存成 0–255。own 之前是星艦的零件，不算
-  shade(P, N, B, own) {
+  shade(P: any, N: any, B: any, own: number) {
     this.J.root.updateMatrixWorld(true);
     const Q = new Float32Array(P.length),
       R = new Float32Array(P.length),
       v = this._a,
-      mine = i => i >= own && B[i] !== 19;
+      mine = (i: number) => i >= own && B[i] !== 19;
     for (let i = 0; i < B.length; i++) {
       if (!mine(i) && B[i]) continue;
       const M = this.B[B[i]].matrixWorld;
@@ -221,14 +222,14 @@ export const mecha = new (class {
         .transformDirection(M)
         .toArray(R, i * 3);
     }
-    const A = facet.shade(Q, R, mine, i => mine(i) || !B[i]);
+    const A = facet.shade(Q, R, mine, (i: any) => mine(i) || !B[i]);
     return Uint8Array.from(A, x => Math.round(x * 255));
   }
   // 胸、頭、左臂的造型在 48-armor.ts。材質：0 白漆裝甲 1 青綠 2 窯火 3 噴口 5 骨架金屬 6 橘漆 7 目鏡 8 光刃 9 拋光金屬
-  build(add, on) {
-    const L = (m, S, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => add(loft(S), m, x, y, z, rx, ry, rz),
-      B = (S, b = 0.0022) => Object.assign(S, { b }), // 大塊裝甲：上下緣倒角
-      cy = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n),
+  build(add: any, on: any) {
+    const L = (m: number, S: any, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => add(loft(S), m, x, y, z, rx, ry, rz),
+      B = (S: any, b = 0.0022) => Object.assign(S, { b }), // 大塊裝甲：上下緣倒角
+      cy = (a: any, b: any, h: any, n = 12) => new THREE.CylinderGeometry(a, b, h, n),
       H = PI / 2;
     on(8);
     L(5, [
@@ -858,7 +859,7 @@ export const mecha = new (class {
     },
   };
   // 後座力：武器往後退、槍口往上跳，再經過肩膀傳到腰。輕重由武器表決定
-  jolt(k, hit?) {
+  jolt(k: number, hit?: any) {
     const q = this.q,
       R = hit ? { z: 0.5, p: 0.4, b: 1.2, y: Math.sign(k) } : rack.R.k,
       a = Math.abs(k);
@@ -879,7 +880,7 @@ export const mecha = new (class {
     motion.surge.v -= 1.5 * a * R.b;
   }
   /* 兩段式手臂：手腕要到 T、手掌朝 Q，手肘偏向 pole，反推上臂與前臂的角度；w 是採用多少（0＝照姿勢，1＝完全握住） */
-  reach(k, T, Q, pole, w) {
+  reach(k: string, T: any, Q: any, pole: any, w: number) {
     const J = this.J,
       U = J['up' + k],
       f = J['fo' + k],
@@ -913,7 +914,7 @@ export const mecha = new (class {
   /* 每幀：把「站姿＋武器架勢＋正在出的招＋身體的慣性」加成每個關節的目標角度，交給彈簧去追；
      再讓雙手去握武器、把艦上零件掛到武器該在的地方，最後算成骨頭矩陣。
      m 變形進度 0–1，fly 飛行程度，t 時間，tgt 瞄準方向（艦體座標），aim 是否舉槍，cut 揮刀中 */
-  pose(rd, { eye, m, fly, t, tgt, aim, kick, cut }) {
+  pose(rd: number, { eye, m, fly, t, tgt, aim, kick, cut }: any) {
     const q = this.q,
       J = this.J,
       X = motion,
@@ -921,11 +922,11 @@ export const mecha = new (class {
       o = this.g,
       F = fly,
       T = this.T,
-      sm = n => 1 - Math.exp(-rd * n),
+      sm = (n: number) => 1 - Math.exp(-rd * n),
       b = Math.sin(t * 1.3),
       sh = Math.sin(t * 0.43) * (1 - F),
       fp = eye > 0.5 && !cut,
-      L = (a, c) => a + (c - a) * F;
+      L = (a: number, c: number) => a + (c - a) * F;
     rack.step(rd);
     moves.step(rd);
     const R = rack.R;
@@ -976,7 +977,7 @@ export const mecha = new (class {
       gb: 0,
       gc: 0,
     });
-    const mix = (P, w) => {
+    const mix = (P: any, w: number) => {
       if (w > 0) for (const k in P) o[k] += (P[k] - o[k]) * w;
     };
     // 武器架勢：沒舉槍時也看得出一點，舉槍時完全擺開
@@ -1002,7 +1003,7 @@ export const mecha = new (class {
         rig.mode === 'orbit' ? THRUST[mv.y > 0 ? 'up' : 'down'] : THRUST[mv.y > 0 ? 'fwd' : 'back'],
         Math.abs(mv.y) * mk,
       );
-    for (const k of ['warp', 'turn', 'coil', 'stun']) mix(this.P[k], W[k]);
+    for (const k of ['warp', 'turn', 'coil', 'stun']) mix((this.P as any)[k], (W as any)[k]);
     moves.at(o);
     if (fp) mix(this.P.eye, 1); // 第一人稱：身體擺正，手臂由武器決定
     // 慣性：軀幹先傾、頭看向彎內、腿和手被甩向外側；加速時手腳往後飄，煞車時往前甩
@@ -1071,7 +1072,7 @@ export const mecha = new (class {
       wv = this.wv,
       gl = rack.t > 8 || !this.set ? 1 : sm(24),
       E = T.eu,
-      eu = (a, to) => to.setFromEuler(E.set(a[0], a[1], a[2], 'XYZ'));
+      eu = (a: any, to: any) => to.setFromEuler(E.set(a[0], a[1], a[2], 'XYZ'));
     this.set = true;
     wv.a.lerp(this._a.set(...(R.a as [number, number, number])), gl);
     wv.c.lerp(this._a.set(...(R.c as [number, number, number])), gl);
@@ -1146,14 +1147,14 @@ export const mecha = new (class {
         T.qh.copy(qw).multiply(wv[h + 'q']);
         this._o2 ||= new V3();
         this.reach(
-          h,
+          h as string,
           T.t,
           T.qh,
           this._o2
             .set((sx as any) * 0.75, -1, 0.3)
             .applyQuaternion(qc)
             .normalize(),
-          w,
+          w as number,
         );
       }
     for (const [k, a, sx] of [
@@ -1215,7 +1216,7 @@ export const mecha = new (class {
     }
   }
   // 艦上零件繞著自己的樞紐轉；角度全是 0 時不動矩陣，零件精準回到原位
-  turn(i, M) {
+  turn(i: number, M: any) {
     const E = this.E,
       C = this.C;
     if (!motion.part(i, E, C) || (!E.x && !E.y && !E.z)) return;

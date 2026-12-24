@@ -7,7 +7,7 @@
 import { TAU, clamp, lerp, sstep } from './core';
 import { mecha } from './mecha';
 
-const LAG = {
+const LAG: Record<string, number> = {
   hx: 0.006,
   hy: 0.006,
   hz: 0.01,
@@ -133,7 +133,7 @@ export const THRUST = {
   },
 };
 // 往側面噴：上身倒向去的方向，腰往回扭，離去的那條腿伸直拖在後面
-const lateral = s => {
+const lateral = (s: number) => {
   const r = s > 0;
   return {
     rx: -0.34,
@@ -342,12 +342,12 @@ const SLASH = [
 ];
 
 export const moves = {
-  cur: null,
+  cur: null as any,
   t: 0,
   // 每一招回傳 { T 全長, k 出力時關節要追多緊, hot 出力到幾秒, free 放開的手, keys 關鍵格 }
   LIST: {
     // 長槍突刺
-    lunge({ i, w }) {
+    lunge({ i, w }: any) {
       // 整個人拉成一直線，槍在最前面
       const P = {
         ...THRUST.fwd,
@@ -382,7 +382,7 @@ export const moves = {
       };
     },
     // d＝方向（右、上、前）
-    boost(d) {
+    boost(d: number[]) {
       const P = moves.sum([
         [lateral(Math.sign(d[0]) || 1), Math.abs(d[0])],
         [d[1] > 0 ? THRUST.up : THRUST.down, Math.abs(d[1])],
@@ -419,7 +419,7 @@ export const moves = {
         ],
       };
     },
-    hit(s) {
+    hit(s: number) {
       const P = moves.sum([
         [mecha.P.hit, 1],
         [{ rz: s * 0.4, tw: s * 0.5, tr: -s * 0.3 }, 1],
@@ -439,7 +439,7 @@ export const moves = {
       };
     },
     // 換裝：雙手往後一伸接住零件，再帶到身前
-    draw(s) {
+    draw(s: number) {
       const P = {
         rx: 0.08,
         wx: 0.1,
@@ -529,7 +529,7 @@ export const moves = {
       };
     },
     // a：第幾刀、預備多久、揮多久
-    cut({ c, i, w }) {
+    cut({ c, i, w }: any) {
       const { up, dn } = SLASH[c];
       return {
         T: i + w + 0.5,
@@ -551,14 +551,14 @@ export const moves = {
       };
     },
     // 投擲類武器：keys 寫在 53-rack.ts 的武器表裡
-    fire(f) {
+    fire(f: any) {
       return { T: f.T, k: f.k || 3.2, hot: f.hot || 0.2, free: f.free, keys: f.keys, spin: f.spin };
     },
   },
   // 把幾個姿勢按比例加起來：回傳「目標＝A－B×站姿」的形式，缺的關節就當作不動
-  sum(L) {
-    const A = {},
-      B = {};
+  sum(L: any) {
+    const A: Record<string, any> = {},
+      B: Record<string, any> = {};
     for (const [P, w] of L)
       if (w)
         for (const k in P) {
@@ -567,17 +567,17 @@ export const moves = {
         }
     return { A, B };
   },
-  play(id, a?) {
-    const m = this.LIST[id](a);
+  play(id: string, a?: any) {
+    const m = (this.LIST as any)[id](a);
     m.id = id;
     this.cur = m;
     this.t = 0;
     return m;
   },
-  stop(id) {
+  stop(id: string) {
     if (!id || this.cur?.id === id) this.cur = null;
   },
-  step(rd) {
+  step(rd: number) {
     if (this.cur && (this.t += rd) > this.cur.T + 0.08) this.cur = null;
   },
   // 關節要追多緊：出力時緊，收勢時放鬆
@@ -586,7 +586,7 @@ export const moves = {
     return m ? lerp(m.k, 1.15, sstep(m.hot, m.hot + 0.22, this.t)) : 1;
   },
   // 這隻手現在有多少不扶武器
-  free(h) {
+  free(h: string) {
     const m = this.cur;
     if (!m?.free) return 0;
     const e = m.end ?? m.hot;
@@ -600,7 +600,7 @@ export const moves = {
     return u >= 1 ? 0 : TAU * u * u * (3 - 2 * u);
   },
   /* 把目前這一招疊到目標角度 o 上 */
-  at(o) {
+  at(o: any) {
     const m = this.cur;
     if (!m) return;
     const K = m.keys;
@@ -609,12 +609,12 @@ export const moves = {
       const P = q[1];
       if (P) for (const k in P.A || P) this.seen.add(k);
     }
-    const val = (q, k, b) => {
+    const val = (q: any[], k: string, b: number) => {
       const P = q[1],
         w = q[2] ?? 1;
       if (!P) return b;
-      if (P.A) return k in P.A ? b + (P.A[k] - P.B[k] * b) * w : b;
-      return k in P ? b + (P[k] - b) * w : b;
+      if ((P as any).A) return k in (P as any).A ? b + ((P as any).A[k] - (P as any).B[k] * b) * w : b;
+      return k in P ? b + ((P as any)[k] - b) * w : b;
     };
     for (const k of this.seen) {
       const b = o[k] || 0,
@@ -633,20 +633,20 @@ export const moves = {
       o[k] = lerp(val(p, k, b), val(n, k, b), e);
     }
   },
-  seen: new Set(),
+  seen: new Set<string>(),
 };
 
 /* 按早了先記住：動作還沒做完時按下的噴射、揮刀、開火，0.2 秒內一旦可以動就立刻執行。只記最後一個 */
 export const soon = {
-  f: null,
+  f: null as any,
   t: 0,
   busy: false,
-  put(f, T = 0.2) {
+  put(f: any, T = 0.2) {
     if (this.busy) return;
     this.f = f;
     this.t = T;
   },
-  tick(rd) {
+  tick(rd: number) {
     if (!this.f) return;
     this.busy = true;
     const ok = this.f();
