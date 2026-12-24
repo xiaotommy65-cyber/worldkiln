@@ -112,8 +112,7 @@ const exodus = new (class {
     }
   }
   up(c) {
-    const S = scars.scar.d;
-    return S[c.o * 4] < 110 && S[c.o * 4 + 2] < 110;
+    return scars.lit(c.o);
   }
   // 挑一座還在的城市：看得到的那一面，靠近剛被打中的地方優先
   pick(near?) {

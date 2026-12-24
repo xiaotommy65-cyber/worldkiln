@@ -25,10 +25,15 @@ const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
 const plain = code => esbuild ? esbuild.transformSync(code, { loader: 'ts', target: 'esnext', charset: 'utf8', legalComments: 'inline', tsconfigRaw: {} }).code : code;
 // 組裝前先檢查語法，直接指出是哪個檔案哪一行；最後再整包檢查一次，抓出不同檔案重複宣告同一個名字
 const lint = (code, file) => { try { new vm.Script(`(async()=>{${plain(code)}\n})`, { filename: file }); } catch (e) { throw new Error(`語法錯誤：${e.message}\n${String(e.stack).split('\n').slice(0, 1)[0]}`); } return code; };
+// 純邏輯（src/sim 與 src/data）是正規的模組，先打包成一個叫 Sim 的物件，放在最前面
+export const engine = () => {
+  if (!esbuild) throw new Error('缺少 esbuild。請先在專案資料夾執行 npm ci');
+  return esbuild.buildSync({ entryPoints: [path.join(SRC, 'sim/index.ts')], bundle: true, write: false, format: 'iife', globalName: 'Sim', target: 'esnext', charset: 'utf8', legalComments: 'none', tsconfigRaw: {} }).outputFiles[0].text;
+};
 // raw：不壓縮，給展示間與除錯用；sizes：傳入空物件，會填上各部分的位元組數
 export function build(head = '', { raw = false, sizes = null } = {}) {
   const all = new Set(fs.readdirSync(path.join(SRC, 'shaders'))), used = new Set(); let glsl = 0;
-  const js = lint(fs.readdirSync(path.join(SRC, 'js')).filter(f => f.endsWith('.ts') && !f.endsWith('.d.ts')).sort().map(f => lint(read('js/' + f).replace(/^export \{\};.*\n/, ''), 'src/js/' + f).replace(/\/\*@glsl ([\w.-]+)\*\//g, (_, n) => {
+  const sim = engine(), js = sim + lint(fs.readdirSync(path.join(SRC, 'js')).filter(f => f.endsWith('.ts') && !f.endsWith('.d.ts')).sort().map(f => lint(read('js/' + f).replace(/^export \{\};.*\n/, ''), 'src/js/' + f).replace(/\/\*@glsl ([\w.-]+)\*\//g, (_, n) => {
     if (!all.has(n)) throw new Error(`src/js/${f} 引用了不存在的著色器 ${n}`);
     used.add(n); const s = read('shaders/' + n); if (s.includes('`')) throw new Error(`src/shaders/${n} 不能含有反引號`); const t = raw ? s : squeeze(s); glsl += Buffer.byteLength(t); return t;
   })).join(''), '整包');

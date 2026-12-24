@@ -20,11 +20,11 @@ const gpu = {
   },
   ready: m => (renderer.properties.get(m) as any).currentProgram?.isReady(),
   // 這型星球的這幾層編好了嗎？還沒送出就送出
-  baked(type, ks) {
+  baked(p, ks) {
     if (!this.side) return true;
     return ks
       .map(k => {
-        const m = bakeMat(type, k);
+        const m = bakeMat(typeOf(p).surface, k);
         if (!(renderer.properties.get(m) as any).currentProgram) this.send([new THREE.Mesh(quad.geometry, m)]);
         return this.ready(m);
       })
@@ -35,7 +35,7 @@ const gpu = {
     if (!this.side) return;
     const q = m => new THREE.Mesh(quad.geometry, m),
       L = [detail.m, air.m, skyBake, post.down, post.up, post.meter, post.comp, post.upx].map(q);
-    for (const k of [0, 1, 2, 3]) L.push(q(bakeMat(p.type, k)));
+    for (const k of [0, 1, 2, 3]) L.push(q(bakeMat(typeOf(p).surface, k)));
     L.push(new THREE.Mesh(farGeo, farMat(p)) as any);
     scene.traverseVisible(o => (o as any).material && L.push(o as any));
     armory.get(WEAPONS[0].id).traverse(o => o.material && L.push(o));

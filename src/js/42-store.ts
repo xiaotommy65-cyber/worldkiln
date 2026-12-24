@@ -3,7 +3,8 @@
    星球本體由種子重建，所以只存「被改變的部分」。瀏覽器不允許儲存時照常遊玩，只是不會保留。 */
 const STAT0 = {
   time: 0,
-  react: 0, // 看過哪幾型星球的反應（位元）
+  react: 0, // 看過最早八型星球的反應（位元，舊存檔用）
+  ev: {}, // 看過哪些事件：事件 id → 1
   shots: 0,
   kills: 0,
   dead: 0,
@@ -36,39 +37,8 @@ const STAT0 = {
   clean: 0,
   slots: null,
 };
-// PackBits：0–127＝接下來 n+1 個原始位元組，128–255＝下一個位元組重複 n−125 次
-function packScar(im) {
-  const d = im.data,
-    N = im.width * im.height,
-    o = new Uint8Array(N * 3 + ((N * 3) >> 6) + 64);
-  let k = 0;
-  for (let c = 0; c < 3; c++) {
-    let i = 0;
-    while (i < N) {
-      const v = d[i * 4 + c];
-      let n = 1;
-      while (n < 130 && i + n < N && d[(i + n) * 4 + c] === v) n++;
-      if (n > 2) {
-        o[k++] = n + 125;
-        o[k++] = v;
-        i += n;
-        continue;
-      }
-      const s = k++;
-      let m = 0;
-      while (m < 128 && i < N) {
-        const a = d[i * 4 + c];
-        if (i + 2 < N && d[i * 4 + 4 + c] === a && d[i * 4 + 8 + c] === a) break;
-        o[k++] = a;
-        m++;
-        i++;
-      }
-      o[s] = m - 1;
-    }
-  }
-  return o.slice(0, k);
-}
 // 前面補上 const packScar=，因為成品壓縮後函式會改名。壓縮放到背景執行緒做，畫面不會頓。瀏覽器不支援、或出錯時，pack 會回傳 false，由呼叫的人當場壓縮
+const { packScar, unpackScar } = Sim;
 const packer = {
   w: null,
   n: 0,
@@ -108,24 +78,6 @@ const packer = {
     return true;
   },
 };
-function unpackScar(z, w = DW / 2, h = DH / 2) {
-  const im = new ImageData(w, h),
-    d = im.data,
-    N = w * h;
-  d.fill(255);
-  let k = 0;
-  for (let c = 0; c < 3; c++) {
-    let i = 0;
-    while (i < N) {
-      const t = z[k++];
-      if (t > 127) {
-        const v = z[k++];
-        for (let n = t - 125; n--;) d[i++ * 4 + c] = v;
-      } else for (let n = t + 1; n--;) d[i++ * 4 + c] = z[k++];
-    }
-  }
-  return im;
-}
 const store = new (class {
   declare s: any;
   declare pl: Map<any, any>;

@@ -400,16 +400,6 @@ class Score {
   }
 }
 // 每型星球的音色：鋪底有多亮、主題高幾度
-const TINT = [
-  [1400, 0],
-  [780, -12],
-  [2600, 12],
-  [950, 0],
-  [1150, -12],
-  [1500, 0],
-  [3200, 12],
-  [1900, 0],
-];
 /* 自己用一個音訊環境：開選單時音效會整個暫停，配樂則改成隔著門板的悶聲繼續播，調音量才聽得到 */
 const music = {
   Score,
@@ -516,7 +506,7 @@ const music = {
     if (!v) return;
     const S = (this.score ||= new Score(c, this.master, this.wet, this.inst)),
       s = univ.star.home ? 0 : univ.star.seed | 0,
-      T = TINT[univ.focus ? univ.focus.type : 0];
+      T = typeOf(univ.focus || { type: 0 }).music;
     if (S.seed !== s) S.count ? (S.next = s) : S.key(s);
     if (S.tone !== T) {
       S.tone = T;

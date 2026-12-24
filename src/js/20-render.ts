@@ -45,7 +45,7 @@ function bake(rt, p, k, s = 0, n = 1) {
   const h = rt.height / n;
   rt.scissorTest = n > 1;
   rt.scissor.set(0, s * h, rt.width, h);
-  blit(bakeMat(p.type, k), rt);
+  blit(bakeMat(typeOf(p).surface, k), rt);
   rt.scissorTest = false;
   renderer.setRenderTarget(null);
 }

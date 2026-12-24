@@ -15,18 +15,9 @@ const game = {
 function damage(r, base = 0) {
   // r：stamp() 回傳的受損面積／深度／死亡人口
   if (game.mode !== 'play') return;
-  const i0 = game.integrity;
-  game.integrity = Math.max(
-    0,
-    game.integrity -
-      (((r.area + r.deep) * 62 + base) * (TUNE.damage as any) * foes.mult * (fort.on ? 0.25 : 1)) / game.planet.tough,
-  );
-  react.feel(i0 - game.integrity);
-  const a0 = game.alive,
-    cap = game.total * clamp(game.integrity / 24, 0, 1);
-  game.alive = Math.max(0, Math.min(game.alive - r.kill, cap));
-  if (r.kill > game.total * 2e-5) hud.hit();
-  if (game.integrity <= 0) game.alive = 0;
-  store.s.kills += a0 - game.alive;
-  if (game.integrity <= 0) collapse();
+  const o = Sim.settle(game, r, base, (TUNE.damage * foes.mult * (fort.on ? 0.25 : 1)) / game.planet.tough);
+  react.feel(o.lost);
+  if (o.mass) hud.hit();
+  store.s.kills += o.killed;
+  if (o.broken) collapse();
 }

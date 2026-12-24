@@ -122,30 +122,7 @@ const belt = new (class {
   }
   // 哪些恆星系有小行星帶：母星系固定有，其他由獨立雜湊決定，只放在夠寬的行星間隙
   of(s) {
-    const y = systemOf(s),
-      r = prng(mix32(s.seed, 3, 17, 23, 41));
-    if (!s.home && r() > 0.42) return null;
-    let b = null;
-    const at = r();
-    y.slice(0, -1).forEach((p, i) => {
-      const n = y[i + 1],
-        lo = p.a * (1 + p.e) * 1.09,
-        hi = n.a * (1 - n.e) * 0.91;
-      if (hi / lo < 1.16) return;
-      const o = { i, R: Math.sqrt(lo * hi), w: Math.min(0.17, ((hi - lo) / (hi + lo)) * 0.92) },
-        z = s.home ? (i === 2 ? 0 : 9) : Math.abs(i / (y.length - 1) - at);
-      if (!b || z < b.z) {
-        b = o;
-        b.z = z;
-      }
-    });
-    if (b) {
-      b.T = 43200 * Math.pow(b.R / AU, 1.5);
-      b.h = b.R * b.w * 0.13;
-      b.a0 = r() * TAU;
-      b.seed = mix32(s.seed, 5, 9, 2, 61);
-    }
-    return b;
+    return Sim.beltOf(s, systemOf(s));
   }
   enter(s) {
     this.def = this.of(s);

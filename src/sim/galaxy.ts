@@ -1,0 +1,441 @@
+/* 銀河、恆星、行星系的生成：種子進、資料出，沒有任何畫面。
+   舊存檔靠固定的亂數順序對得上：改這裡時不能動既有 r() 的取用順序，新東西一律用獨立的雜湊（mix32）。 */
+import { type P3, type Rand, TAU, clamp, lerp, mix32, prng, sstep, unit } from './math';
+import type { PlanetType, RGB } from './planet-type';
+
+export const AU = 23481,
+  LY = 1.48496e9;
+export interface Star {
+  id: string;
+  home?: boolean;
+  /** 尺度層 0–7，越大越亮 */
+  l: number;
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  seed: number;
+  i?: Sun;
+}
+export interface Sun {
+  T: number;
+  col: RGB;
+  /** 不能靠近的半徑 */
+  R: number;
+  cls: string;
+  name: string;
+  kind?: string;
+  /** 原本那顆恆星的半徑，行星軌道由它推算 */
+  R0?: number;
+  a0?: number;
+  sh?: number;
+  two?: { sep: number; ra: number; rb: number; ma: number; T: number; col: RGB; P: number; n: P3; w: number };
+}
+export interface Orbit {
+  a: number;
+  e: number;
+  inc: number;
+  w: number;
+  M0: number;
+  T: number;
+}
+export interface Planet extends Orbit {
+  star: Star;
+  /** 在 PLANETS 裡的位置 */
+  type: number;
+  name: string;
+  kind: string;
+  R: number;
+  seed: RGB;
+  atm: number[];
+  city: number[];
+  tint: number[];
+  cloud: number;
+  lava: number;
+  ring: boolean;
+  pop: number;
+  tilt: number;
+  spin: number;
+  rot: number;
+  tough: number;
+  v: number;
+  st: { integrity: number; alive: number; dead: boolean; snap: unknown; [k: string]: unknown };
+}
+
+// 銀河密度：指數盤 × 對數螺旋臂 ＋ 核球（與天空著色器同一公式）
+export const galaxy = (x: number, y: number, z: number) => {
+  const r = Math.hypot(x, z) / 1e3,
+    h = Math.abs(y) / 1e3;
+  if (r > 60) return 0;
+  const a = Math.atan2(z, x) - Math.log(Math.max(r, 0.6) / 4) / 0.2236;
+  return (
+    11 *
+    (Math.exp(-r / 9.5 - h / (0.3 + 0.008 * r)) *
+      sstep(58, 42, r) *
+      (0.22 + 0.95 * Math.pow(0.5 + 0.5 * Math.cos(2 * a), 3) + 0.45 * Math.pow(0.5 + 0.5 * Math.cos(4 * a + 1.3), 4)) +
+      0.9 * Math.exp(-(r * r + h * h * 2.4) / 6.5))
+  );
+};
+
+/* 恆星：八層尺度網格，每格由座標雜湊決定，不儲存任何星表 */
+export const LV = Array.from({ length: 8 }, (_, l) => ({ S: 14 * 3 ** l, flat: l > 3, m: l > 3 ? 24 : 10 }));
+export const CLS = ['紅矮星', '橙矮星', '黃矮星', '白色主序星', '藍白亮星', '橙巨星', '藍巨星', '超巨星'];
+const N1 = '青赤玄素霽紺緋墨黛縹茜蒼琥銀曜霜煙金',
+  N2 = '釉窯瓷陶胎甕盞壺盤坯砂紋燼磬簋罍';
+export function cellStars(l: number, ix: number, iy: number, iz: number, out: Star[]) {
+  const { S, flat, m } = LV[l],
+    r = prng(mix32(l + 1, ix, iy, iz, 77));
+  for (let k = 0; k < m; k++) {
+    const x = (ix + r()) * S,
+      v = r(),
+      z = (iz + r()) * S,
+      u = r(),
+      w = r();
+    let y: number;
+    if (flat) {
+      const q = v * 2 - 1;
+      y = -Math.sign(q) * Math.log(1 - Math.abs(q) * 0.98) * 260;
+    } else y = (iy + v) * S;
+    if (u < galaxy(x, flat ? 0 : y, z) * 0.6)
+      out.push({ id: `${l}:${ix}:${iy}:${iz}:${k}`, l, x, y, z, w, seed: mix32(l, ix, iy, iz, k + 991) });
+  }
+  return out;
+}
+export const tint = (T: number): RGB => {
+  const k = [
+    [2600, 1, 0.42, 0.2],
+    [4000, 1, 0.62, 0.36],
+    [5800, 1, 0.9, 0.74],
+    [7600, 0.92, 0.95, 1],
+    [12000, 0.68, 0.8, 1],
+    [26000, 0.52, 0.68, 1],
+  ];
+  let i = 0;
+  while (i < 4 && T > k[i + 1][0]) i++;
+  const f = clamp((T - k[i][0]) / (k[i + 1][0] - k[i][0]), 0, 1);
+  return [1, 2, 3].map(c => lerp(k[i][c], k[i + 1][c], f)) as RGB;
+};
+/* 奇特的恆星。脈衝星與黑洞沿用舊的抽籤；其餘四種另外用獨立的雜湊決定，不動原本的亂數順序，所以舊存檔的星球與軌道都不變。
+   R 是「不能靠近的半徑」（雙星取兩顆都包住的大小），R0 是原本那顆恆星的半徑，行星軌道一律由 R0 推算 */
+export const ODD = ['脈衝星', '黑洞', '雙星', '紅巨星', '白矮星', '磁星'];
+export const orbit0 = (S: Sun) => S.a0 || Math.max(0.34 * AU * Math.sqrt((S.R0 || S.R) / 109), (S.R0 || S.R) * 11);
+function odd(s: Star, i: Sun) {
+  const l = s.l;
+  if (s.home || l > 5 || i.kind) return;
+  const r = prng(mix32(s.seed, 7, 31, 5, 9)),
+    q = r(),
+    v = r(),
+    R0 = i.R,
+    a = orbit0(i);
+  if (q < 0.075 && l > 0) {
+    const c = l > 1 && l !== 5,
+      T = c ? 3100 + v * 500 : 10500 + v * 5000,
+      ra = R0,
+      rb = R0 * (c ? 1.15 + v * 0.4 : 0.5 + v * 0.2),
+      sep = (ra + rb) * (1.55 + v * 0.3),
+      ma = c ? 0.4 : 0.66;
+    Object.assign(i, {
+      kind: 'binary',
+      cls: '雙星',
+      R0,
+      R: Math.max(sep * (1 - ma) + ra, sep * ma + rb),
+      two: {
+        sep,
+        ra,
+        rb,
+        ma,
+        T,
+        col: tint(T),
+        P: 28000 * Math.pow(sep / AU, 1.5),
+        n: unit({ x: (r() - 0.5) * 0.5, y: 1, z: (r() - 0.5) * 0.5 }),
+        w: r() * TAU,
+      },
+    });
+  } else if (q > 0.075 && q < 0.125 && l > 0 && l < 5)
+    Object.assign(i, { kind: 'giant', cls: '紅巨星', R0, R: a * (0.17 + v * 0.05), T: 3200, col: [1, 0.5, 0.24] });
+  else if (q > 0.125 && q < 0.17 && l < 4)
+    Object.assign(i, {
+      kind: 'dwarf',
+      cls: '白矮星',
+      R0,
+      R: 3,
+      T: 15000,
+      col: [0.7, 0.84, 1],
+      sh: (a * (0.3 + v * 0.1)) / 3,
+    });
+  else if (q > 0.17 && q < 0.2)
+    Object.assign(i, { kind: 'magnetar', cls: '磁星', R0, R: 8, T: 11000, col: [0.74, 1, 0.84] });
+}
+export function info(s: Star): Sun {
+  if (s.i) return s.i;
+  const r = prng(s.seed),
+    l = s.l,
+    t = r(),
+    T = s.home
+      ? 5750
+      : [
+          2700 + t * 900,
+          3800 + t * 1100,
+          5100 + t * 1000,
+          7200 + t * 2400,
+          10000 + t * 9000,
+          3500 + t * 1000,
+          16000 + t * 12000,
+          t < 0.5 ? 3400 : 21000,
+        ][l];
+  const i: Sun = (s.i = {
+    T,
+    col: tint(T),
+    R: 109 * [0.35, 0.62, 1, 1.6, 3, 9, 16, 38][l] * (0.8 + r() * 0.5),
+    cls: CLS[l],
+    name: '',
+  });
+  const q = prng(s.seed ^ 0x3c6ef372)();
+  if (!s.home && l < 6 && q < 0.07)
+    Object.assign(
+      i,
+      q < 0.035
+        ? { kind: 'pulsar', cls: '脈衝星', T: 28000, col: [0.62, 0.8, 1], R: 8, a0: 560 }
+        : { kind: 'hole', cls: '黑洞', T: 9000, col: [1, 0.72, 0.45], R: 50, a0: 820 },
+    );
+  odd(s, i);
+  i.name = s.home
+    ? '爐心'
+    : l > 3
+      ? N1[(r() * 18) | 0] + N1[(r() * 18) | 0] + '宿'
+      : N1[(r() * 18) | 0] + '-' + (100 + ((r() * 8900) | 0));
+  return i;
+}
+export const HOME: Star = {
+  id: 'home',
+  home: true,
+  l: 2,
+  x: 27000 * Math.cos(2.257),
+  y: 40,
+  z: 27000 * Math.sin(2.257),
+  w: 0.6,
+  seed: 20261222,
+};
+
+/* 星球型態清單。內容從 src/data 送進來，這裡不認得任何一種星球 */
+export const TYPES: PlanetType[] = [];
+export const typeOf = (p: { type: number }) => TYPES[p.type];
+const at = (id: string) => TYPES.findIndex(t => t.id === id);
+/** 前五種直接生成，抽籤時各占一格 */
+const BASE = 5;
+
+function make(star: Star, type: number, name: string, a: number, r: Rand, o: Partial<Planet> = {}): Planet {
+  const D = TYPES[type],
+    j = () => 0.82 + r() * 0.36,
+    R = D.R[0] + r() * D.R[1],
+    seed: RGB = [r() * 40, r() * 40, r() * 40],
+    atm = D.atm.map(c => c * j()),
+    tint = type === 0 ? [j(), 1, j()] : [j() * 1.05, j(), j()],
+    ring = !!D.ring && r() < D.ring,
+    crowd = Array.from({ length: BASE }, r)[type]; // 每種都抽、只用一個：舊存檔的亂數順序就是這樣
+  const p: Planet = {
+    star,
+    type,
+    name,
+    a,
+    R,
+    seed,
+    atm,
+    city: D.city,
+    tint,
+    cloud: D.cloud,
+    lava: D.lava || 0,
+    ring,
+    pop: D.pop[0] + crowd * D.pop[1],
+    e: r() * r() * 0.22,
+    inc: (r() - 0.5) * 0.09,
+    w: r() * TAU,
+    M0: r() * TAU,
+    tilt: 0.05 + r() * 0.4,
+    spin: 0.012 + r() * 0.02,
+    rot: r() * 6,
+    tough: D.tough || 1,
+    v: r() * 2 - 1,
+    st: { integrity: 100, alive: -1, dead: false, snap: null },
+    kind: '',
+    T: 43200 * Math.pow(a / AU, 1.5),
+    ...o,
+  };
+  p.kind = p.kind || (p.ring && D.ringName) || D.name;
+  p.st.alive = p.pop;
+  return p;
+}
+/* 從 base 型改型的抽籤表。最早的三種（編號 5–7）機率固定；之後加的分剩下的機會，加再多也不會擠掉它們 */
+const OLD = 8;
+export function odds(base: number): [type: number, chance: number][] {
+  const id = TYPES[base].id,
+    L = TYPES.map((t, i): [number, number] => [i, t.from?.[id] || 0]).filter(x => x[1] > 0),
+    sum = (f: (i: number) => boolean) => L.reduce((n, x) => n + (f(x[0]) ? x[1] : 0), 0),
+    k = Math.min(1, (1 - sum(i => i < OLD)) / (sum(i => i >= OLD) || 1));
+  return L.map(([i, w]) => [i, i < OLD ? w : w * k]);
+}
+/* 行星照舊生成完，再用獨立的雜湊挑幾顆改型，所以既有亂數順序、其他星球都不受影響。
+   old：這顆在存檔裡的型態，沒打過就是 undefined。打過的星球永遠維持當時的型態 */
+function turn(p: Planet, s: Star, i: number, old?: number) {
+  const r = prng(mix32(s.seed, i, p.type, 5021, 3));
+  let x = r(),
+    T = 0;
+  for (const [t, w] of odds(p.type)) {
+    if (x < w) {
+      T = t;
+      break;
+    }
+    x -= w;
+  }
+  if (old !== undefined) T = old >= BASE && TYPES[old] ? old : 0;
+  if (!T) return;
+  const D = TYPES[T],
+    j = () => 0.88 + r() * 0.24;
+  p.type = T;
+  p.atm = D.atm.map(c => c * j());
+  p.city = D.city;
+  p.tint = [j(), j(), j()];
+  p.cloud = D.cloud;
+  p.lava = D.lava || 0;
+  p.R = D.R[0] + r() * D.R[1];
+  p.pop = D.pop[0] + r() * D.pop[1];
+  p.ring = r() < (D.ring || 0);
+  p.kind = (p.ring && D.ringName) || D.name;
+  p.tough = D.tough || 1;
+  p.st.alive = p.pop;
+}
+/** 一顆恆星的所有行星。saved(第幾顆) 回傳存檔裡的型態編號 */
+export function planetsOf(s: Star, saved: (i: number) => number | undefined = () => undefined): Planet[] {
+  const r = prng(s.seed ^ 0x5bd1e995),
+    S = info(s);
+  if (s.home) return homeSystem(s, r);
+  const y: Planet[] = [],
+    n = 3 + ((r() * 6) | 0);
+  let a = orbit0(S);
+  for (let k = 0; k < n; k++) {
+    if (k) a *= 1.42 + r() * 0.7;
+    const t = k / (n - 1),
+      q = r(),
+      type = t < 0.28 ? (q < 0.6 ? 1 : 3) : t < 0.62 ? (q < 0.68 ? 0 : q < 0.85 ? 3 : 1) : q < 0.52 ? 4 : 2;
+    y.push(make(s, type, N1[(r() * 18) | 0] + N2[(r() * 16) | 0], a, r));
+  }
+  y.forEach((p, i) => turn(p, s, i, saved(i)));
+  return y;
+}
+function homeSystem(s: Star, r: Rand): Planet[] {
+  return [
+    make(s, at('lava'), '赤窯', 0.42 * AU, r, {
+      R: 0.92,
+      v: 0,
+      seed: [11.3, 2.4, 8.8],
+      pop: 4.73e7,
+      atm: [1, 0.36, 0.15],
+      tint: [1, 1, 1],
+      spin: 0.028,
+      ring: false,
+    }),
+    make(s, at('terra'), '青釉', AU, r, {
+      R: 1,
+      v: 0,
+      seed: [3.1, 7.7, 1.9],
+      pop: 8.264e9,
+      atm: [0.22, 0.58, 1],
+      tint: [1, 1, 1],
+      tilt: 0.16,
+      rot: 0,
+      spin: 0.02,
+      w: 0,
+      M0: 2.2,
+      e: 0.017,
+    }),
+    make(s, at('rock'), '灰胎', 1.55 * AU, r),
+    make(s, at('gas'), '大甕', 4.8 * AU, r, { ring: false, R: 10.4 }),
+    make(s, at('ice'), '霜環', 9.2 * AU, r, {
+      R: 1.3,
+      v: 0,
+      seed: [5.6, 14.2, 6.1],
+      pop: 9.12e8,
+      atm: [0.42, 0.8, 1],
+      tint: [1, 1, 1],
+      ring: true,
+      tilt: 0.16,
+      spin: 0.016,
+    }),
+  ];
+}
+// 克卜勒方程 M=E−e·sinE：Danby 初值 ＋ 牛頓法
+export function orbitAt(p: Orbit, t: number): P3 {
+  const m = (p.M0 + (TAU * t) / p.T) % TAU;
+  let E = m + 0.85 * p.e * Math.sign(Math.sin(m));
+  for (let i = 0; i < 6; i++) {
+    const d = (E - p.e * Math.sin(E) - m) / (1 - p.e * Math.cos(E));
+    E -= d;
+    if (Math.abs(d) < 1e-10) break;
+  }
+  const x = p.a * (Math.cos(E) - p.e),
+    z = p.a * Math.sqrt(1 - p.e * p.e) * Math.sin(E),
+    c = Math.cos(p.w),
+    s = Math.sin(p.w),
+    X = x * c - z * s,
+    Z = x * s + z * c;
+  return { x: X, y: Z * Math.sin(p.inc), z: Z * Math.cos(p.inc) };
+}
+
+/** 衛星有幾顆、多大、長什麼樣。i 是行星在恆星系裡的順序 */
+export function moonsOf(p: Planet, i: number) {
+  const r = prng(mix32(p.star.seed, 83, i, 29, 11)),
+    q = r(),
+    D = typeOf(p),
+    cut = D.moons || [0.3, 0.82],
+    k = cut.findIndex(m => q < m),
+    n = p.star.home ? [0, 1, 1, 2, 1][i] : k < 0 ? cut.length : k;
+  return Array.from({ length: n }, (_, k) => {
+    const s = r(),
+      big = k ? 0 : 1,
+      c = r();
+    return {
+      i: k,
+      seed: (r() * 1e9) | 0,
+      R: (big ? 0.27 + 0.13 * s : 0.13 + 0.07 * s) * (D.moonSize || 1),
+      orb: big ? 6.1 + 0.5 * r() : 7.9 + 0.8 * r(),
+      col: p.star.home && i === 1 ? 0 : c < 0.5 ? 0 : c < 0.72 ? 1 : c < 0.9 ? 2 : 3,
+      lump: big ? 0.03 : 0.3, // 小衛星重力不夠，長得像馬鈴薯
+    };
+  });
+}
+export interface Belt {
+  i: number;
+  R: number;
+  w: number;
+  z: number;
+  T: number;
+  h: number;
+  a0: number;
+  seed: number;
+}
+/** 小行星帶在哪兩顆行星之間；沒有就是 null */
+export function beltOf(s: Star, y: Planet[]): Belt | null {
+  const r = prng(mix32(s.seed, 3, 17, 23, 41));
+  if (!s.home && r() > 0.42) return null;
+  let b: { i: number; R: number; w: number; z: number } | null = null;
+  const at = r();
+  for (let i = 0; i < y.length - 1; i++) {
+    const p = y[i],
+      n = y[i + 1],
+      lo = p.a * (1 + p.e) * 1.09,
+      hi = n.a * (1 - n.e) * 0.91;
+    if (hi / lo < 1.16) continue;
+    const z = s.home ? (i === 2 ? 0 : 9) : Math.abs(i / (y.length - 1) - at);
+    if (!b || z < b.z) b = { i, R: Math.sqrt(lo * hi), w: Math.min(0.17, ((hi - lo) / (hi + lo)) * 0.92), z };
+  }
+  if (!b) return null;
+  return {
+    ...b,
+    T: 43200 * Math.pow(b.R / AU, 1.5),
+    h: b.R * b.w * 0.13,
+    a0: r() * TAU,
+    seed: mix32(s.seed, 5, 9, 2, 61),
+  };
+}
+/** 聯邦駐軍守哪一顆 */
+export const fortOf = (s: Star, y: Planet[]) => (s.home ? y[4] : y[mix32(s.seed, 61, 7, 19, 3) % y.length]);

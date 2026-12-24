@@ -19,8 +19,8 @@
     "test:smoke": "node tests/verify.mjs core render",
     "gallery": "node tools/gallery.mjs",
     "shots": "node tools/shots.mjs",
-    "types": "tsc --noEmit",
-    "format": "prettier --write \"src/js/*.ts\"",
+    "types": "tsc --noEmit && tsc -p src/sim",
+    "format": "prettier --write \"src/{js,sim,data}/*.ts\"",
     "cost": "node tools/cost.mjs",
     "setup:test": "playwright install chromium"
   },

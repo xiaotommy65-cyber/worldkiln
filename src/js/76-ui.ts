@@ -454,7 +454,7 @@ const ui: UiShape = {
        v = Math.min(f.goal, f.val(s));
      return `<div class="feat${d ? ' done' : ''}">${sealOf(f, d)}<span><b>${f.name}</b><small>${f.desc}${d || f.goal < 3 ? '' : `　<u>${fmt(v)}／${fmt(f.goal)}</u>`}</small></span></div>`;
    }).join('')}</div>
-   <h3>星球</h3><div class="orbs">${KIND.map((k, i) => `<div class="${s.seen[i] ? '' : 'no'}">${s.seen[i] && s.th[i] ? `<img class="orb" alt="" src="${s.th[i]}">` : '<i class="orb"></i>'}<b>${s.seen[i] ? k : '未發現'}</b><small>${s.seen[i] ? `毀滅 ${s.broke[i] || 0} 顆` : '躍遷去找'}</small></div>`).join('')}</div>
+   <h3>星球</h3><div class="orbs">${PLANETS.map((k, i) => `<div class="${s.seen[i] ? '' : 'no'}">${s.seen[i] && s.th[i] ? `<img class="orb" alt="" src="${s.th[i]}">` : '<i class="orb"></i>'}<b>${s.seen[i] ? k.name : '未發現'}</b><small>${s.seen[i] ? `毀滅 ${s.broke[i] || 0} 顆` : '躍遷去找'}</small></div>`).join('')}</div>
    <h3>恆星</h3><div class="orbs">${cls
      .map((k, i) => {
        const T = [3100, 4300, 5700, 8400, 15000, 4000, 22000, 3400, 28000, 0, 5600, 3000, 17000, 7600][i],

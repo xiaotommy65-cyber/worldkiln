@@ -246,25 +246,7 @@ const moon = new (class {
 
   /* ── 哪些星球有、長什麼樣子 ── */
   of(p) {
-    const y = systemOf(p.star),
-      i = y.indexOf(p),
-      r = prng(mix32(p.star.seed, 83, i, 29, 11)),
-      q = r();
-    let n = p.type === 4 ? (q < 0.25 ? 1 : 2) : q < 0.3 ? 0 : q < 0.82 ? 1 : 2;
-    if (p.star.home) n = [0, 1, 1, 2, 1][i];
-    return Array.from({ length: n }, (_, k) => {
-      const s = r(),
-        big = k ? 0 : 1,
-        c = r();
-      return {
-        i: k,
-        seed: (r() * 1e9) | 0,
-        R: (big ? 0.27 + 0.13 * s : 0.13 + 0.07 * s) * (p.type === 4 ? 0.8 : 1),
-        orb: big ? 6.1 + 0.5 * r() : 7.9 + 0.8 * r(),
-        col: p.star.home && i === 1 ? 0 : c < 0.5 ? 0 : c < 0.72 ? 1 : c < 0.9 ? 2 : 3,
-        lump: big ? 0.03 : 0.3, // 小衛星重力不夠，長得像馬鈴薯
-      };
-    });
+    return Sim.moonsOf(p, systemOf(p.star).indexOf(p));
   }
   // 隕石坑貼圖：紅綠是坡度、藍是深淺、透明度是高度。分好幾幀做，畫面不會頓
   *paint(M, m) {
@@ -493,7 +475,7 @@ const moon = new (class {
       }
     }
     if (!this.staged && rig.mode === 'orbit') this.stage(camera.position);
-    const G = GROUND[f.type];
+    const G = typeOf(f).ground;
     for (let i = this.L.length - 1; i >= 0; i--) {
       const M = this.L[i],
         u = M.m.u,

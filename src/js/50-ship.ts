@@ -317,13 +317,13 @@ const ship = new (class {
     const C = camera.position;
     u.uC0.value.set(C.x, C.y, C.z, on ? 1 : 0);
     if (!on) return;
-    const G = GROUND[f.type],
+    const G = typeOf(f).ground,
       t = f.tint || [1, 1, 1],
       s = 1 - U.uFrac.value * 0.5,
       d = U.uFrac.value;
     u.uGnd.value.set(G[0] * t[0] * s, G[1] * t[1] * s, G[2] * t[2] * s);
     u.uGlow.value.set(G[3] + d * 0.22, G[4] + d * 0.055, G[5] + d * 0.008);
-    u.uAirC.value.set(...f.atm).multiplyScalar(LOOKS[f.type].air * 0.8);
+    u.uAirC.value.set(...f.atm).multiplyScalar(typeOf(f).look.air * 0.8);
   }
   at(x, y, z) {
     return new V3(x, y, z).applyMatrix4(this.g.matrixWorld);

@@ -54,8 +54,7 @@ const fort = new (class {
   }
   /* ── 哪一顆、還在不在 ── */
   of(s) {
-    const L = systemOf(s);
-    return s.home ? L[4] : L[mix32(s.seed, 61, 7, 19, 3) % L.length];
+    return Sim.fortOf(s, systemOf(s));
   }
   // 這顆星球現在有沒有駐軍
   held(p) {

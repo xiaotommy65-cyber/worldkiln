@@ -1,309 +1,15 @@
 /* ═════════════════════ 宇宙 ═════════════════════
    座標：銀河座標（光年，雙精度）＋恆星系座標（u＝6371 km，雙精度）。
    渲染：有焦點星球時，原點＝星球中心、單位＝星球半徑；否則原點＝鏡頭。GPU 永遠只拿到小數字。 */
-const AU = 23481,
-  LY = 1.48496e9,
-  LIGHT = 47.06,
+const { AU, LY, LV, CLS, ODD, HOME, galaxy, cellStars, tint, info, orbitAt } = Sim; // 生成的規則在 src/sim/galaxy.ts
+const LIGHT = 47.06,
   FOV = 38;
-const mix32 = (a, b, c, d, e) => {
-  let h = (0x9e3779b9 ^ Math.imul(a, 0x27d4eb2d)) | 0;
-  for (const v of [b, c, d, e]) {
-    h = Math.imul(h ^ (v | 0), 0x85ebca6b);
-    h ^= h >>> 13;
-    h = Math.imul(h, 0xc2b2ae35);
-    h = ((h ^ (h >>> 16)) + 0x6d2b79f5) | 0;
-  }
-  return h >>> 0;
-};
-const prng = s => () => {
-  s = (s + 0x6d2b79f5) | 0;
-  let t = Math.imul(s ^ (s >>> 15), 1 | s);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-// 銀河密度：指數盤 × 對數螺旋臂 ＋ 核球（與天空著色器同一公式）
-const galaxy = (x, y, z) => {
-  const r = Math.hypot(x, z) / 1e3,
-    h = Math.abs(y) / 1e3;
-  if (r > 60) return 0;
-  const a = Math.atan2(z, x) - Math.log(Math.max(r, 0.6) / 4) / 0.2236;
-  return (
-    11 *
-    (Math.exp(-r / 9.5 - h / (0.3 + 0.008 * r)) *
-      sstep(58, 42, r) *
-      (0.22 + 0.95 * Math.pow(0.5 + 0.5 * Math.cos(2 * a), 3) + 0.45 * Math.pow(0.5 + 0.5 * Math.cos(4 * a + 1.3), 4)) +
-      0.9 * Math.exp(-(r * r + h * h * 2.4) / 6.5))
-  );
-};
 const GN = new V3(0.35, 0.86, -0.36).normalize(),
   GA = new V3().crossVectors(GN, new V3(0, 0, 1)).normalize(),
   GB = new V3().crossVectors(GA, GN);
 const G2W = new THREE.Matrix3().set(GA.x, GN.x, GB.x, GA.y, GN.y, GB.y, GA.z, GN.z, GB.z),
   W2G = G2W.clone().transpose();
 
-/* 恆星：八層尺度網格，每格由座標雜湊決定，不儲存任何星表 */
-const LV = Array.from({ length: 8 }, (_, l) => ({ S: 14 * 3 ** l, flat: l > 3, m: l > 3 ? 24 : 10 }));
-const CLS = ['紅矮星', '橙矮星', '黃矮星', '白色主序星', '藍白亮星', '橙巨星', '藍巨星', '超巨星'];
-const N1 = '青赤玄素霽紺緋墨黛縹茜蒼琥銀曜霜煙金',
-  N2 = '釉窯瓷陶胎甕盞壺盤坯砂紋燼磬簋罍';
-function cellStars(l, ix, iy, iz, out) {
-  const { S, flat, m } = LV[l],
-    r = prng(mix32(l + 1, ix, iy, iz, 77));
-  for (let k = 0; k < m; k++) {
-    const x = (ix + r()) * S,
-      v = r(),
-      z = (iz + r()) * S,
-      u = r(),
-      w = r();
-    let y;
-    if (flat) {
-      const q = v * 2 - 1;
-      y = -Math.sign(q) * Math.log(1 - Math.abs(q) * 0.98) * 260;
-    } else y = (iy + v) * S;
-    if (u < galaxy(x, flat ? 0 : y, z) * 0.6)
-      out.push({ id: `${l}:${ix}:${iy}:${iz}:${k}`, l, x, y, z, w, seed: mix32(l, ix, iy, iz, k + 991) });
-  }
-  return out;
-}
-const tint = T => {
-  const k = [
-    [2600, 1, 0.42, 0.2],
-    [4000, 1, 0.62, 0.36],
-    [5800, 1, 0.9, 0.74],
-    [7600, 0.92, 0.95, 1],
-    [12000, 0.68, 0.8, 1],
-    [26000, 0.52, 0.68, 1],
-  ];
-  let i = 0;
-  while (i < 4 && T > k[i + 1][0]) i++;
-  const f = clamp((T - k[i][0]) / (k[i + 1][0] - k[i][0]), 0, 1);
-  return [1, 2, 3].map(c => lerp(k[i][c], k[i + 1][c], f));
-};
-/* 奇特的恆星。脈衝星與黑洞沿用舊的抽籤；其餘四種另外用獨立的雜湊決定，不動原本的亂數順序，所以舊存檔的星球與軌道都不變。
-   R 是「不能靠近的半徑」（雙星取兩顆都包住的大小），R0 是原本那顆恆星的半徑，行星軌道一律由 R0 推算 */
-const ODD = ['脈衝星', '黑洞', '雙星', '紅巨星', '白矮星', '磁星'];
-const orbit0 = S => S.a0 || Math.max(0.34 * AU * Math.sqrt((S.R0 || S.R) / 109), (S.R0 || S.R) * 11);
-function odd(s, i) {
-  const l = s.l;
-  if (s.home || l > 5 || i.kind) return;
-  const r = prng(mix32(s.seed, 7, 31, 5, 9)),
-    q = r(),
-    v = r(),
-    R0 = i.R,
-    a = orbit0(i);
-  if (q < 0.075 && l > 0) {
-    const c = l > 1 && l !== 5,
-      T = c ? 3100 + v * 500 : 10500 + v * 5000,
-      ra = R0,
-      rb = R0 * (c ? 1.15 + v * 0.4 : 0.5 + v * 0.2),
-      sep = (ra + rb) * (1.55 + v * 0.3),
-      ma = c ? 0.4 : 0.66;
-    Object.assign(i, {
-      kind: 'binary',
-      cls: '雙星',
-      R0,
-      R: Math.max(sep * (1 - ma) + ra, sep * ma + rb),
-      two: {
-        sep,
-        ra,
-        rb,
-        ma,
-        T,
-        col: tint(T),
-        P: 28000 * Math.pow(sep / AU, 1.5),
-        n: new V3((r() - 0.5) * 0.5, 1, (r() - 0.5) * 0.5).normalize(),
-        w: r() * TAU,
-      },
-    });
-  } else if (q > 0.075 && q < 0.125 && l > 0 && l < 5)
-    Object.assign(i, { kind: 'giant', cls: '紅巨星', R0, R: a * (0.17 + v * 0.05), T: 3200, col: [1, 0.5, 0.24] });
-  else if (q > 0.125 && q < 0.17 && l < 4)
-    Object.assign(i, {
-      kind: 'dwarf',
-      cls: '白矮星',
-      R0,
-      R: 3,
-      T: 15000,
-      col: [0.7, 0.84, 1],
-      sh: (a * (0.3 + v * 0.1)) / 3,
-    });
-  else if (q > 0.17 && q < 0.2)
-    Object.assign(i, { kind: 'magnetar', cls: '磁星', R0, R: 8, T: 11000, col: [0.74, 1, 0.84] });
-}
-function info(s) {
-  if (s.i) return s.i;
-  const r = prng(s.seed),
-    l = s.l,
-    t = r(),
-    T = s.home
-      ? 5750
-      : [
-          2700 + t * 900,
-          3800 + t * 1100,
-          5100 + t * 1000,
-          7200 + t * 2400,
-          10000 + t * 9000,
-          3500 + t * 1000,
-          16000 + t * 12000,
-          t < 0.5 ? 3400 : 21000,
-        ][l];
-  s.i = { T, col: tint(T), R: 109 * [0.35, 0.62, 1, 1.6, 3, 9, 16, 38][l] * (0.8 + r() * 0.5), cls: CLS[l] };
-  const q = prng(s.seed ^ 0x3c6ef372)();
-  if (!s.home && l < 6 && q < 0.07)
-    Object.assign(
-      s.i,
-      q < 0.035
-        ? { kind: 'pulsar', cls: '脈衝星', T: 28000, col: [0.62, 0.8, 1], R: 8, a0: 560 }
-        : { kind: 'hole', cls: '黑洞', T: 9000, col: [1, 0.72, 0.45], R: 50, a0: 820 },
-    );
-  odd(s, s.i);
-  s.i.name = s.home
-    ? '爐心'
-    : l > 3
-      ? N1[(r() * 18) | 0] + N1[(r() * 18) | 0] + '宿'
-      : N1[(r() * 18) | 0] + '-' + (100 + ((r() * 8900) | 0));
-  return s.i;
-}
-const HOME = {
-  id: 'home',
-  home: true,
-  l: 2,
-  x: 27000 * Math.cos(2.257),
-  y: 40,
-  z: 27000 * Math.sin(2.257),
-  w: 0.6,
-  seed: 20261222,
-};
-
-/* 行星系：種子 → 軌道根數、型態、人口。每顆星球的損傷狀態掛在 st 上 */
-const KIND = ['類地行星', '熔岩星', '冰封行星', '荒岩星', '氣態巨行星', '海洋星', '結晶星', '都市星'];
-function mkPlanet(star, type, name, a, r, o = {}) {
-  const j = () => 0.82 + r() * 0.36,
-    atm = [
-      [0.22, 0.58, 1],
-      [1, 0.36, 0.15],
-      [0.42, 0.8, 1],
-      [0.16, 0.13, 0.11],
-      [0.75, 0.6, 0.42],
-    ][type];
-  interface PShape {
-    star: any;
-    type: any;
-    name: any;
-    a: any;
-    R: number;
-    seed: number[];
-    atm: number[];
-    city: number[];
-    tint: number[];
-    cloud: number;
-    lava: number;
-    ring: boolean;
-    pop: number;
-    e: number;
-    inc: number;
-    w: number;
-    M0: number;
-    tilt: number;
-    spin: number;
-    rot: number;
-    tough: number;
-    v: number;
-    pos: V3;
-    prev: V3;
-    st: any;
-    kind?: any;
-    T?: any;
-  }
-  const p: PShape = {
-    star,
-    type,
-    name,
-    a,
-    R: type === 4 ? 6 + r() * 5 : type === 3 ? 0.4 + r() * 0.5 : 0.7 + r() * 0.8,
-    seed: [r() * 40, r() * 40, r() * 40],
-    atm: atm.map(c => c * j()),
-    city: [
-      [1, 0.7, 0.34],
-      [0.5, 0.92, 1],
-      [0.72, 1, 0.9],
-      [1, 0.85, 0.6],
-      [1, 0.8, 0.5],
-    ][type],
-    tint: type === 0 ? [j(), 1, j()] : [j() * 1.05, j(), j()],
-    cloud: [1, 0.5, 0.55, 0, 0.35][type],
-    lava: type === 1 ? 1 : 0,
-    ring: type === 4 ? r() < 0.5 : type === 2 && r() < 0.4,
-    pop: [1.2e9 + r() * 1.1e10, 2e7 + r() * 9e7, 1e8 + r() * 1.2e9, 1e5 + r() * 4e6, 3e5 + r() * 3e7][type],
-    e: r() * r() * 0.22,
-    inc: (r() - 0.5) * 0.09,
-    w: r() * TAU,
-    M0: r() * TAU,
-    tilt: 0.05 + r() * 0.4,
-    spin: 0.012 + r() * 0.02,
-    rot: r() * 6,
-    tough: type === 4 ? 2 : 1,
-    v: r() * 2 - 1,
-    pos: new V3(),
-    prev: new V3(),
-    st: { integrity: 100, alive: -1, dead: false, snap: null },
-    ...o,
-  };
-  p.kind = p.kind || (type === 2 && p.ring ? '冰環星' : KIND[type]);
-  p.T = 43200 * Math.pow(a / AU, 1.5);
-  p.st.alive = p.pop;
-  return p;
-}
-/* 後來才加的三種星球：行星照舊生成完，再用獨立的雜湊挑幾顆改型，所以既有亂數順序、其他星球都不受影響。
-   玩家已經打過的舊星球（存檔裡沒有型態 k，或 k 是舊型態）維持原樣 */
-const TURN = [
-    [
-      [5, 0.3],
-      [7, 0.17],
-    ],
-    [],
-    [[6, 0.3]],
-    [
-      [6, 0.24],
-      [7, 0.1],
-    ],
-    [],
-  ],
-  NEW = {
-    5: { atm: [0.13, 0.62, 0.95], city: [1, 0.84, 0.56], cloud: 1, R: [1.1, 0.9], pop: [1.4e9, 8e9], ring: 0 },
-    6: { atm: [0.44, 0.52, 1], city: [0.42, 0.95, 1], cloud: 0.14, R: [0.7, 0.6], pop: [2e6, 9e7], ring: 0.4 },
-    7: { atm: [0.62, 0.6, 0.58], city: [1, 0.71, 0.37], cloud: 0.26, R: [0.95, 0.6], pop: [3e10, 1.1e11], ring: 0.2 },
-  };
-function turn(p, s, i) {
-  const r = prng(mix32(s.seed, i, p.type, 5021, 3));
-  let x = r(),
-    T = 0;
-  for (const [t, w] of TURN[p.type]) {
-    if (x < w) {
-      T = t;
-      break;
-    }
-    x -= w;
-  }
-  const old = store.pl.get(s.id + '/' + i);
-  if (old && (old.k ?? 0) < 5) return;
-  if (!T) return;
-  const N = NEW[T],
-    j = () => 0.88 + r() * 0.24;
-  Object.assign(p, {
-    type: T,
-    atm: N.atm.map(c => c * j()),
-    city: N.city,
-    tint: [j(), j(), j()],
-    cloud: N.cloud,
-    lava: 0,
-    R: N.R[0] + r() * N.R[1],
-    pop: N.pop[0] + r() * (N.pop[1] - N.pop[0]),
-    ring: r() < N.ring,
-    kind: KIND[T],
-  });
-  p.st.alive = p.pop;
-}
 // 恆星清單每次重算都會產生新物件；凡是要記住或互相比對的恆星都先過這裡，同一編號永遠是同一個物件
 const known = new Map(),
   oneStar = s => {
@@ -317,91 +23,19 @@ function systemOf(s) {
   s = oneStar(s);
   let y = systems.get(s.id);
   if (y) return y;
-  const r = prng(s.seed ^ 0x5bd1e995),
-    S = info(s);
-  y = [];
-  if (s.home)
-    y.push(
-      mkPlanet(s, 1, '赤窯', 0.42 * AU, r, {
-        R: 0.92,
-        v: 0,
-        seed: [11.3, 2.4, 8.8],
-        pop: 4.73e7,
-        atm: [1, 0.36, 0.15],
-        tint: [1, 1, 1],
-        spin: 0.028,
-        ring: false,
-      }),
-      mkPlanet(s, 0, '青釉', AU, r, {
-        R: 1,
-        v: 0,
-        seed: [3.1, 7.7, 1.9],
-        pop: 8.264e9,
-        atm: [0.22, 0.58, 1],
-        tint: [1, 1, 1],
-        tilt: 0.16,
-        rot: 0,
-        spin: 0.02,
-        w: 0,
-        M0: 2.2,
-        e: 0.017,
-      }),
-      mkPlanet(s, 3, '灰胎', 1.55 * AU, r),
-      mkPlanet(s, 4, '大甕', 4.8 * AU, r, { ring: false, R: 10.4 }),
-      mkPlanet(s, 2, '霜環', 9.2 * AU, r, {
-        R: 1.3,
-        v: 0,
-        seed: [5.6, 14.2, 6.1],
-        pop: 9.12e8,
-        atm: [0.42, 0.8, 1],
-        tint: [1, 1, 1],
-        ring: true,
-        kind: '冰環星',
-        tilt: 0.16,
-        spin: 0.016,
-      }),
-    );
-  else {
-    const n = 3 + ((r() * 6) | 0);
-    let a = orbit0(S);
-    for (let k = 0; k < n; k++) {
-      if (k) a *= 1.42 + r() * 0.7;
-      const t = k / (n - 1),
-        q = r();
-      y.push(
-        mkPlanet(
-          s,
-          t < 0.28 ? (q < 0.6 ? 1 : 3) : t < 0.62 ? (q < 0.68 ? 0 : q < 0.85 ? 3 : 1) : q < 0.52 ? 4 : 2,
-          N1[(r() * 18) | 0] + N2[(r() * 16) | 0],
-          a,
-          r,
-        ),
-      );
-    }
-  }
-  if (!s.home) y.forEach((p, i) => turn(p, s, i));
-  y.forEach((p, i) => store.apply(p, s.id + '/' + i));
+  y = Sim.planetsOf(s, i => {
+    const old = store.pl.get(s.id + '/' + i);
+    return old ? (old.k ?? 0) : undefined;
+  });
+  y.forEach((p, i) => {
+    p.pos = new V3();
+    p.prev = new V3();
+    store.apply(p, s.id + '/' + i);
+  });
   systems.set(s.id, y);
   return y;
 }
-// 克卜勒方程 M=E−e·sinE：Danby 初值 ＋ 牛頓法
-function kepler(p, t) {
-  const m = (p.M0 + (TAU * t) / p.T) % TAU;
-  let E = m + 0.85 * p.e * Math.sign(Math.sin(m));
-  for (let i = 0; i < 6; i++) {
-    const d = (E - p.e * Math.sin(E) - m) / (1 - p.e * Math.cos(E));
-    E -= d;
-    if (Math.abs(d) < 1e-10) break;
-  }
-  const x = p.a * (Math.cos(E) - p.e),
-    z = p.a * Math.sqrt(1 - p.e * p.e) * Math.sin(E),
-    c = Math.cos(p.w),
-    s = Math.sin(p.w),
-    X = x * c - z * s,
-    Z = x * s + z * c;
-  p.pos.set(X, Z * Math.sin(p.inc), Z * Math.cos(p.inc));
-  return p.pos;
-}
+const kepler = (p, t) => p.pos.copy(orbitAt(p, t));
 
 /* 恆星場：每層一段實例緩衝；速度越快，小尺度層淡出（速度 LOD）；光行差與都卜勒在頂點著色器計算 */
 const AB = `uniform vec3 uV;uniform float uB;vec3 ab(vec3 n){float c=dot(n,uV),k=1.+uB*c;return normalize(uV*((c+uB)/k)+(n-uV*c)*(sqrt(1.-uB*uB)/k));}`;
@@ -1064,7 +698,7 @@ const univ: UnivShape = {
       this.hp = p;
       this.hang = 0;
     }
-    if (!now && !gpu.baked(p.type, ks) && this.hang < 4) return true;
+    if (!now && !gpu.baked(p, ks) && this.hang < 4) return true;
     this.hp = null;
     return false;
   },
@@ -1115,16 +749,16 @@ const univ: UnivShape = {
       s = p.st;
     U.uAtm.value.set(...(p.atm as [number, number, number]));
     {
-      const L = LOOKS[p.type];
+      const { look: L, surf, surface } = typeOf(p);
       U.uAir.value = L.air;
-      U.uLook.value.set(L.gain, L.gam, L.det * GFX.detail, p.type);
-      U.uDet.value = SURF[p.type].bump;
-      detail.pick(p.type);
+      U.uLook.value.set(L.gain, L.gam, L.det * GFX.detail, surface);
+      U.uDet.value = surf.bump;
+      detail.pick(surf.tex);
     }
     U.uCity.value.set(...(p.city as [number, number, number]));
     U.uLava.value = p.lava;
     U.uCloud.value = p.cloud;
-    U.uIce.value = SURF[p.type].ice;
+    U.uIce.value = typeOf(p).surf.ice;
     U.uHeal.value = 2;
     U.uCrit.value = 0;
     ring.visible = p.ring;
@@ -1276,7 +910,7 @@ const univ: UnivShape = {
     orbit.enabled = false;
     input.down = false;
     this.want = p;
-    gpu.baked(p.type, [0, 1, 2, 3]); // 目的地的著色器趁飛行途中先編
+    gpu.baked(p, [0, 1, 2, 3]); // 目的地的著色器趁飛行途中先編
     this.target = p;
     ship.kick(1);
     {
@@ -1500,11 +1134,11 @@ const univ: UnivShape = {
     if (f && game.mode !== 'dead') {
       const cd = camera.position.length();
       su.uFd.value.copy(camera.position).divideScalar(-cd);
-      const G = GROUND[f.type],
+      const G = typeOf(f).ground,
         k = 1 / Math.max(1, (cd - 0.6) * (cd - 0.6) * 1.4),
         dy = Math.max(0.04, 0.5 - 0.5 * su.uFd.value.dot(SUN)),
         S = su.uSunC.value,
-        a = LOOKS[f.type].air * 0.42;
+        a = typeOf(f).look.air * 0.42;
       su.uFill.value
         .set(
           (f.atm[0] * a + G[0] * 1.5) * S.x * dy + G[3] * 1.3,

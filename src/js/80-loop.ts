@@ -201,7 +201,7 @@ function advance(rd) {
   foes.update(dt, rd);
   music.update(rd);
   exodus.update(dt);
-  react.update(dt);
+  react.update(dt, univ.focus, () => game.mode === 'play');
   soon.tick(rd);
   if (input.down && game.weapon && game.time) {
     input.cd -= dt;
@@ -283,7 +283,7 @@ function frame(now) {
   C.uExpo.value = TUNE.expo;
   C.uSharp.value = lerp(0.55, 0.16, sstep(0.5, 1, scale));
   {
-    const L = univ.focus ? LOOKS[univ.focus.type] : NOLOOK,
+    const L = univ.focus ? typeOf(univ.focus).look : NOLOOK,
       g = C.uGrade.value,
       k = 0.06;
     g.x += (L.con - g.x) * k;

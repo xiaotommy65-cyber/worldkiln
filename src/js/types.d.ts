@@ -3,6 +3,8 @@ import type * as T from 'three';
 import type { OrbitControls as Orbit } from 'three/examples/jsm/controls/OrbitControls.js';
 
 declare global {
+  /** 純邏輯，內容在 src/sim */
+  const Sim: typeof import('../sim/index');
   const THREE: typeof T & { OrbitControls: typeof Orbit };
   /** 除錯與自動驗證用的入口，內容在 99-boot.ts */
   var WORLDKILN: any;

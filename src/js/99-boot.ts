@@ -116,7 +116,7 @@ window.WORLDKILN = {
   input,
   bay,
   armory,
-  LOOKS,
+  LOOKS: PLANETS.map(t => t.look),
   GFX,
   systemOf,
   info,

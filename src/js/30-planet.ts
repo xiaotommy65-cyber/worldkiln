@@ -26,8 +26,8 @@ const detail = {
     });
     renderer.setRenderTarget(null);
   },
-  pick(t) {
-    U.tG.value = this.rt[SURF[t].tex].texture;
+  pick(tex) {
+    U.tG.value = this.rt[tex].texture;
   },
 };
 const scars = new ScarField();

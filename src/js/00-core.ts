@@ -2,33 +2,15 @@ const { OrbitControls } = THREE;
 
 /* ───────────── 基本工具 ───────────── */
 const $ = (s: string): any => document.querySelector(s),
-  V3 = THREE.Vector3,
-  PI = Math.PI,
-  TAU = PI * 2;
-const rnd = (a, b?) => a + Math.random() * (b - a),
-  clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
-  lerp = (a, b, t) => a + (b - a) * t;
-const sstep = (a, b, x) => {
-  x = clamp((x - a) / (b - a), 0, 1);
-  return x * x * (3 - 2 * x);
-};
-const rvec = (s = 1) => {
-  let x, y, z, l;
-  do {
-    x = rnd(-1, 1);
-    y = rnd(-1, 1);
-    z = rnd(-1, 1);
-    l = x * x + y * y + z * z;
-  } while (l > 1 || l < 1e-4);
-  l = s / Math.sqrt(l);
-  return new V3(x * l, y * l, z * l);
-};
+  V3 = THREE.Vector3;
+const { PI, TAU, clamp, lerp, sstep, rnd, mix32, prng } = Sim; // 純邏輯在 src/sim，不碰畫面
+const rvec = (s = 1) => new V3().copy(Sim.rdir(s) as V3);
 const tangent = n => {
   const t = rvec();
   return t.addScaledVector(n, -t.dot(n)).normalize();
 };
 /* 手感倍率（P 鍵面板可即時調整）。欄位：分組、代號、名稱、預設值、最小、最大。 */
-const KNOBS = [
+const KNOBS: [string, string, string, number, number, number][] = [
   ['手感', 'crater', '坑洞大小', 1, 0.3, 3],
   ['手感', 'damage', '傷害', 1, 0.1, 5],
   ['手感', 'rate', '連發速度', 1, 0.3, 4],
@@ -52,7 +34,7 @@ const KNOBS = [
   ['聲音', 'vol', '音效音量', 1, 0, 2],
   ['聲音', 'music', '配樂音量', 1, 0, 2],
 ];
-const TUNE = Object.fromEntries(KNOBS.map(k => [k[1], k[3]]));
+const TUNE: Record<string, number> = Object.fromEntries(KNOBS.map(k => [k[1], k[3]]));
 try {
   const s = JSON.parse(localStorage.getItem('worldkiln.tune') || '{}');
   for (const k of KNOBS)
@@ -76,37 +58,5 @@ const gfxPref = (() => {
 })();
 const GFX = QUALITY[gfxPref] || (matchMedia('(pointer:coarse)').matches ? QUALITY.mid : QUALITY.high);
 
-/* 星球外觀配方，索引＝星球型態（類地、熔岩、冰封、荒岩、氣態、海洋、結晶、都市）。
-   air 大氣濃度、gain 地表亮度、gam 地表對比、det 近看細節強度、con 畫面對比、sat 畫面飽和度 */
-// 從機體上看下去，星球的平均反光色與自己發的光（熔岩）：機體的腹面與反射用
-const GROUND = [
-  [0.13, 0.19, 0.22, 0, 0, 0],
-  [0.12, 0.06, 0.04, 0.42, 0.1, 0.012],
-  [0.52, 0.62, 0.68, 0, 0, 0],
-  [0.27, 0.23, 0.2, 0, 0, 0],
-  [0.44, 0.36, 0.27, 0, 0, 0],
-  [0.05, 0.2, 0.27, 0, 0, 0],
-  [0.24, 0.27, 0.42, 0, 0, 0],
-  [0.2, 0.17, 0.14, 0.03, 0.018, 0.006],
-];
-const LOOKS = [
-  { air: 1, gain: 1, gam: 1, det: 1, con: 1.03, sat: 1.08 },
-  { air: 0.75, gain: 1, gam: 1.1, det: 1.1, con: 1.06, sat: 1.05 },
-  { air: 0.6, gain: 0.82, gam: 1.15, det: 0.9, con: 1.05, sat: 1.05 },
-  { air: 0.02, gain: 0.92, gam: 1.12, det: 1.3, con: 1.1, sat: 1 },
-  { air: 0.5, gain: 0.74, gam: 1.6, det: 1, con: 1.04, sat: 1.12 },
-  { air: 1.1, gain: 1.1, gam: 1, det: 0.9, con: 1.04, sat: 1.12 },
-  { air: 0.36, gain: 1, gam: 1.08, det: 1.1, con: 1.1, sat: 1.1 },
-  { air: 0.45, gain: 0.92, gam: 1.12, det: 1.1, con: 1.1, sat: 1.02 },
-];
-// 每型的其他外觀數值：bump 近看凹凸、ice 冷色反光（冰面、晶面、金屬板）、tex 細節貼圖（0 丘陵 1 稜線 2 街區 3 晶面）。型態 4 才是氣態，不要用「大於 3」判斷
-const SURF = [
-  { bump: 0.15, ice: 0, tex: 0 },
-  { bump: 0.18, ice: 0, tex: 1 },
-  { bump: 0.11, ice: 1, tex: 1 },
-  { bump: 0.1, ice: 0, tex: 1 },
-  { bump: 0, ice: 0, tex: 0 },
-  { bump: 0.12, ice: 0, tex: 0 },
-  { bump: 0.13, ice: 1.1, tex: 3 },
-  { bump: 0.09, ice: 0.7, tex: 2 },
-];
+/* 星球外觀配方在 src/data/planets.ts，每種星球一筆 */
+const { PLANETS, typeOf } = Sim;
