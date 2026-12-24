@@ -131,62 +131,52 @@ const whole = on => {
 whole(true);
 function collapse() {
   if (game.mode !== 'play') return;
-  game.mode = 'critical';
   store.broke(game.planet);
-  ruin.t = 0;
   input.down = false;
   missiles.list.length = 0;
-  const s = sfx.play('collapse', { gain: 1.25, prio: true });
-  ruin.snd = s;
-  ruin.dur = 1.8 / (s?.rate || 1);
-  ruin.shut = 0;
+  ruin.snd = sfx.play('collapse', { gain: 1.25, prio: true });
+  ruin.collapse(ruin.snd?.rate || 1);
   shutter.warn();
 }
 function rebuild() {
   // 只重建眼前這顆；換星球改用躍遷
   if (!['play', 'critical', 'dead'].includes(game.mode) || rig.mode === 'warp') return;
-  const was = game.mode;
   if (univ.focus) fort.reset(univ.focus);
   missiles.list.length = 0;
   shutter.cancel();
   ruin.snd?.stop(0.3);
   ruin.snd = null;
-  ruin.t = 0;
   input.down = false;
   hud.end(false);
-  game.slow = 1;
   if (!game.time) hud.time(hud.lastT);
-  if (was === 'dead') {
-    game.mode = 'reform';
-    ruin.from = Math.min(ruinT.value, 3.2);
-  } else {
-    game.mode = 'heal';
-    ruin.i0 = game.integrity;
-    ruin.a0 = game.alive;
+  ruin.rebuild();
+}
+// 時間與狀態在 src/sim/ruin.ts，這裡是爆炸、碎塊與鏡頭
+const ruin = new (class extends Sim.Ruin {
+  snd: any = null;
+  constructor() {
+    super(game, {
+      get calm() {
+        return CALM;
+      },
+      slam() {
+        shutter.slam();
+        document.body.classList.add('over');
+      },
+      nova() {
+        ruin.nova();
+        shutter.open();
+      },
+      tell: () => hud.end(rig.mode === 'orbit'),
+      fresh: full => ruin.fresh(full),
+    });
   }
-}
-interface RuinShape {
-  t: number;
-  dur: number;
-  update(dt: any, rd: any): void;
-  nova(): void;
-  fresh(glow: any): void;
-  told?: any;
-  snd?: any;
-  shut?: any;
-  from?: any;
-  i0?: any;
-  a0?: any;
-}
-const ruin: RuinShape = {
-  t: 0,
-  dur: 1.8,
   update(dt, rd) {
-    this.t += game.time ? rd : 0;
-    const t = this.t,
-      m = game.mode;
-    if (m === 'critical') {
-      const x = Math.min(1, t / this.dur);
+    const was = game.mode;
+    this.step(dt, game.time ? rd : 0);
+    const { t, x } = this;
+    if (was === 'critical') {
+      if (game.mode !== was) return;
       U.uCrit.value = x * x * 1.15;
       fx.shake = Math.max(fx.shake, 0.35 + 0.75 * x);
       body.scale.setScalar(1 - 0.055 * x * x + 0.006 * Math.sin(t * 61) * x);
@@ -209,21 +199,8 @@ const ruin: RuinShape = {
             0.8,
           );
         }
-      // 快門先關死再引爆：聲音的爆點落在門關上的瞬間，畫面留到開門時才看見
-      if (!this.shut && !CALM && t > this.dur - 0.1) {
-        this.shut = 1;
-        shutter.slam();
-        document.body.classList.add('over');
-      }
-      if (t >= this.dur + (CALM ? 0 : 0.42)) {
-        this.shut = 0;
-        this.nova();
-        shutter.open();
-      }
-    } else if (m === 'dead') {
-      ruinT.value += dt;
-      game.slow = lerp(0.28, 1, sstep(0.25, 2, t));
-      const T = ruinT.value;
+    } else if (was === 'dead') {
+      const T = (ruinT.value = this.gone);
       ember.quaternion.copy(camera.quaternion);
       if (ring.visible) {
         ringU.uFade.value = Math.max(0, 1 - T * 0.4);
@@ -239,31 +216,18 @@ const ruin: RuinShape = {
           v = rvec(rnd(0.05, 0.4));
         parts.emit(K.MOTE, w.x, w.y, w.z, v.x, v.y, v.z, rnd(1, 3), rnd(0.004, 0.009), 4, 1.8, 0.6);
       }
-      if (t > 1.9 && !this.told) {
-        this.told = true;
-        hud.end(rig.mode === 'orbit');
-      }
-    } else if (m === 'reform') {
-      const x = Math.min(1, t / 1.05);
-      ruinT.value = this.from * Math.pow(1 - x, 2.4);
+    } else if (was === 'reform') {
+      ruinT.value = this.gone;
       ember.quaternion.copy(camera.quaternion);
       const l = camera.position.length();
       if (rig.mode === 'orbit') camera.position.setLength(l + (fitD - l) * (1 - Math.exp(-rd * 4)));
-      if (x >= 1) this.fresh(0.75);
-    } else if (m === 'heal') {
-      const x = Math.min(1, t / 0.85);
+    } else if (was === 'heal' && game.mode === was) {
       U.uHeal.value = lerp(1.06, -1.06, x);
       U.uCrit.value *= Math.exp(-rd * 8);
       body.scale.setScalar(lerp(body.scale.x, 1, 1 - Math.exp(-rd * 8)));
-      game.integrity = lerp(this.i0, 100, x);
-      game.alive = lerp(this.a0, game.total, x);
-      if (x >= 1) this.fresh(0);
     }
-  },
+  }
   nova() {
-    game.mode = 'dead';
-    this.t = 0;
-    this.told = false;
     ruinT.value = 0;
     U.uCrit.value = 0;
     body.scale.setScalar(1);
@@ -290,8 +254,8 @@ const ruin: RuinShape = {
         v = w.clone().normalize().multiplyScalar(rnd(0.12, 1.1)).add(rvec(0.12));
       rocks.emit(w, v, Math.pow(Math.random(), 2.4) * 0.034 + 0.004, rnd(0.6, 1.3));
     }
-  },
-  fresh(glow) {
+  }
+  fresh(full) {
     const p = game.planet;
     scars.clear();
     Object.assign(p.st, {
@@ -308,7 +272,6 @@ const ruin: RuinShape = {
     store.s.reb++;
     store.put(p);
     surf.load(p.st);
-    game.integrity = 100;
     game.total = game.alive = game.shown = p.pop;
     ring.visible = p.ring;
     whole(true);
@@ -321,7 +284,6 @@ const ruin: RuinShape = {
     rocks.clear();
     parts.n = 0;
     fx.shake = 0;
-    if (glow) fx.punch(0.3, 0, glow, [0.6, 1, 0.85]);
-    game.mode = 'play';
-  },
-};
+    if (full) fx.punch(0.3, 0, 0.75, [0.6, 1, 0.85]);
+  }
+})();

@@ -15,10 +15,11 @@
 
 ## 檔案
 - `src/`：原始碼（TypeScript），**所有修改都在這裡做**。分三層，方向只能往下：
-  - `src/data/`：純資料。星球 `planets.ts`、探索事件 `events.ts`、敵人與編隊 `foes.ts`、旗艦零件 `flagship.ts`、命中的威力與特效份量 `hits.ts`。
-  - `src/sim/`：純邏輯。宇宙生成 `galaxy`、坑洞與傷亡 `crater`、傷害結算 `damage`、事件排程 `events`、敵人 `foes`、駐軍與旗艦 `fort`、衛星 `moon`、飛行 `glide`、玩家護盾 `pilot`。**不准用 Three.js、`document` 或任何瀏覽器的東西**，型別檢查與 `tests/sim.mjs` 都會擋；要發聲、爆炸、提示時呼叫 port，由 `src/js/` 決定怎麼演。
+  - `src/data/`：純資料。星球 `planets.ts`、探索事件 `events.ts`、敵人與編隊 `foes.ts`、旗艦零件 `flagship.ts`、武器的時間、射程與對敵威力 `arms.ts`、打在地面的威力與特效份量 `hits.ts`。
+  - `src/sim/`：純邏輯。宇宙生成 `galaxy`、坑洞與傷亡 `crater`、傷害結算 `damage`、事件排程 `events`、敵人 `foes`、駐軍與旗艦 `fort`、衛星 `moon`、飛行 `glide`、躍遷與入軌 `voyage`、崩解與重建 `ruin`、玩家護盾 `pilot`；武器是 `shots`（2–8 號）、`arms`（雷射與 9–12 號）、`melee`（光刃與長槍），都透過 `range`（靶場）碰到星球與敵人。**不准用 Three.js、`document` 或任何瀏覽器的東西**，型別檢查與 `tests/sim.mjs` 都會擋；要發聲、爆炸、提示時呼叫 port，由 `src/js/` 決定怎麼演。
   - `src/js/`：畫面、聲音、操作與介面，用全域的 `Sim` 取用上面兩層。依檔名順序串接、共用同一作用域；共用型別在 `types.d.ts`。
-  - 還沒搬進 `src/sim/` 的規則：武器各自的飛行與命中時間（`55-weapons`、`56-blade`、`58-arms`、`59-lance`）、躍遷與入軌（`45-universe`）、崩解流程（`65-ruin`）。改到時順手往下搬。
+  - 武器一次出手是一個 `Sim.Strike`：`step(dt)` 算飛行與命中，回傳 `false` 就是結束，`done` 是 `hit` 或 `off`。畫面那邊用 `run(o, draw, end)` 每幀讀它的位置來畫。`49-range.ts` 把星球、敵人、機體的現況接給 `range`。
+  - 還留在 `src/js/` 的規則：小行星帶（`46-belt`）、撤離船（`59-exodus`）、氣流與掠地（`52-flight`）、連發與換裝的節奏（`70-input`、`53-rack`）、成就（`42-store`）。改到時順手往下搬。
 - 其他原始碼：`src/shaders/` 是著色器；`src/style.css`（遊戲中介面）、`src/ui.css`（選單與開始畫面）、`src/phone.css`（安全區與手機版面）、`src/index.html` 是樣式與頁面骨架；`src/vendor/` 是產生的，不要手改。
 - `index.html`：成品，由 `node tools/build.mjs` 產生（`--watch` 存檔自動重組）。不要直接改；沒重組就跑測試會被擋下。JS 與 CSS 用 esbuild 壓縮，所以先 `npm ci`；要看沒壓縮的版本用 `--raw`（產生 `index.raw.html`，不進版本庫）。每次組裝會列出各部分體積，超過 2 MB 會警告。esbuild 版本鎖死，升級後要重新組裝並一起提交。
 - 壓縮會改變數與函式的名字：不要依賴 `函式.name`；把函式轉成文字丟給 Worker 時，要像 `42-store.ts` 的 `packer` 那樣自己補上名字。
@@ -94,7 +95,7 @@
 - 機甲和星艦是同一個網格：`49-mecha.ts` 定義 32 根骨頭（0–7 艦上零件，8–19 機甲裝甲，20–24 噴口與彈艙門，25–31 腰、肩甲、手、腳）、造型與姿勢表 `P`，`50-ship.ts` 的 `ship.m` 是變形進度。骨頭編號寫進網格，不要重排。
 - 恆星：`info(s).R` 是不可靠近的半徑，`R0` 是原恆星半徑，行星軌道一律由 `orbit0()` 用 `R0` 推算。`univ.suns` 列出目前恆星系的每顆恆星（位置、半徑、顏色、照明權重），照明、避障、推開都以它為準，不要假設只有一顆在原點。小行星帶在 `46-belt.ts`，由 `belt.of(star)` 決定。恆星清單每次重算都產生新物件，要記住或用 `===` 比對的恆星先過 `oneStar()`（`near`、`aim`、`enter`、`systemOf` 都已處理）。改宇宙生成時只能用獨立雜湊，不可動既有亂數的取用順序，否則舊存檔會對不上。
 - 機甲的招式在 `47-moves.ts`：每招是幾個關鍵格 `[秒, 姿勢, 份量, 快慢]`，`LAG` 讓力量從骨盆傳到手腕，算出目標角度後交給 `48-motion.ts` 的彈簧去追（解析解，幀率不影響結果），所以任何時候打斷都不會跳格。加新招：在招式表加一列、`motion.LEN` 加長度，再呼叫 `motion.play(id)`；不要另外寫平滑靠近。展示間的「動作台」可以放慢、逐格看。
-- `53-rack.ts` 是武裝重組：`RACK` 每把武器一列，寫零件掛在哪、雙手握哪、架勢、槍口、後座力與換裝聲（欄位說明在檔案開頭）。手用兩段式手臂計算自己去握，所以只要改零件位置；`fp` 是第一人稱時另放的位置。`59-lance.ts` 是第 13 把武器：蓄力值 `lance.e` 是 0–3，整數就是第幾段，光流畫在 `strands`，顏色一律用 `hotC()`。
+- `53-rack.ts` 是武裝重組：`RACK` 每把武器一列，寫零件掛在哪、雙手握哪、架勢、槍口、後座力與換裝聲（欄位說明在檔案開頭）。手用兩段式手臂計算自己去握，所以只要改零件位置；`fp` 是第一人稱時另放的位置。`59-lance.ts` 是第 13 把武器：蓄力值 `lance.e` 是 0–3，整數就是第幾段（節奏與擲出的軌跡在 `src/sim/melee.ts`），光流畫在 `strands`，顏色一律用 `hotC()`。
 - 長槍是獨立的模型，不用機體零件拼：造型只有一份，在 `73-armory.ts` 的 `armorySpec.lance`，展示頁、手上、第一人稱、飛出去的都是它。`52-pike.ts` 把它轉成機體的材質與邊線資料；槍頭分七塊，展開角度在 `pikePose()`。`PIKE.s` 是大小、`PIKE.x0` 是握把位置。
 - 按早了的操作用 `soon.put(fn, 秒)` 存起來，能動的瞬間會執行。
 - 機體材質：`48-facet.ts` 在組模型時算好 `aN`（平滑法線）、`aG`（跨銳邊平均的法線）、`aE`（到最近銳邊的距離），`lib-metal.glsl` 靠它們畫倒角、磨損與接縫；新模型要經過 `facet.add`／`facet.set` 才有。`aM` 整數是材質編號（9 是拋光金屬）、小數是零件深淺。
@@ -104,7 +105,7 @@
 - `51-cockpit.ts` 是第一人稱：獨立場景與鏡頭，在 `post.render` 清深度後疊畫；窗框依畫面比例重建。眼睛的位置在 `cockpit.at()`。
 - 手機移動在 `flight.drive()`：搖桿算成 `flight.mv`，環繞由 `stick.orbit()`、飛行由 `step()` 變成位移，機體的傾身與姿勢也讀它。`flight.still()` 為真代表有搖桿，放手就停、不自動巡航。環繞用 `roam()` 沿大圓走，會改 `camera.up`；離開軌道由 `level()` 還原。衝刺鍵是 `burst()`，自動導航是 `pilot()`，兩者不要混用。
 - 粒子在頂點著色器裡依鏡頭距離限制大小，低空開火才不會淹沒畫面。新武器的著色器若是用 `Pool` 建立，要加進 `gpu.warm()` 的清單。武器起點一律用 `ship.bow()` 與 `ship.pod()`，才會兩種形態都對。`56-blade.ts` 是衝刺斬擊，進行中（`blade.act`）不能開火。
-- `58-arms.ts` 是旋管機砲、地殼震盪樁、日冕導流錨、自律獵機群的主體；`WEAPONS` 裡只有配方。
+- `58-arms.ts` 是旋管機砲、地殼震盪樁、日冕導流錨、自律獵機群的畫面，規則在 `src/sim/arms.ts`；`WEAPONS` 裡只有配方。
 - `57-foes.ts` 是敵方小隊與玩家護盾。血量、編隊、動作在 `src/sim/foes.ts`，這裡只畫和演。加敵人：`src/data/foes.ts` 的 `KINDS` 加一列並放進 `SQUADS`，`HULLS` 加造型（機頭朝 -Z），`sim/foes.ts` 的 `think()` 寫動作；出手的狀態要登記在 `STRIKING`，輪流進攻與警示才會算到。敵人的向量是 `Sim.Vec3`，要給 Three.js 用時先過 `whereIs(o)`。敵人與敵彈的位置 `p` 存在「戰場座標」：以鏡頭為原點、單位是艦體大小 `foes.a`，用 `foes.out()`、`foes.into()` 換算；`o.w` 是當幀的世界座標。點到敵人時 `fire(n)` 的 `n.foe` 會有值，武器要用 `spot(n)` 取目標、`foes.boom()` 或 `foes.cross()` 造成傷害；一般 `impact()` 會自動波及附近敵人。測試預設 `?foes=0`，要測敵人時明寫 `foes=1`。
 - 低空時艦體離鏡頭只有約 0.1：任何從艦上射出的模型、鏡頭平移都要跟著 `ship.rs` 或鏡頭距離縮放，否則會糊滿畫面。
 - `79-shutter.ts` 是毀滅時的防爆快門：`ruin` 決定何時關、何時開，引爆 `nova()` 發生在開門那一刻。系統設定「減少動態效果」時不播。
@@ -121,7 +122,7 @@
 
 ## 新增內容流程
 0. **星球**：在 `src/data/planets.ts` 最後加一筆；**事件**：在 `src/data/events.ts` 最後加一筆。都不必改引擎。欄位說明在 `src/sim/planet-type.ts` 與 `src/sim/events.ts`；型別檢查與 `npm run test:sim` 會抓寫錯的資料。順序會寫進存檔，只能往後加。`surface` 只能選現有八種地表畫法，全新的地表才需要寫著色器；事件的 `do` 只能用 `59-react.ts` 的 `ACTS`。名稱用到新的字時要重跑 `tools/bundle-fonts.py`。
-1. **武器**：在 `WEAPONS` 加一列（id、kind、name、desc、hold、ret、fire、icon），並在 `73-armory.ts` 加同 id 的立體模型；新成就要在 `71-patches.ts` 的 `patchSet` 加同 id 的臂章，否則圖鑑打不開；`fire(n)` 收到星球座標的法線。一般命中在 `src/data/hits.ts` 加一筆再呼叫 `impact(n, HIT.xxx)`；持續效果用 `entities.push(dt => …)`，回傳 `false` 結束，並記得處理 `game.mode !== 'play'` 的收尾。
+1. **武器**：在 `WEAPONS` 加一列（id、kind、name、desc、hold、ret、fire、icon），並在 `73-armory.ts` 加同 id 的立體模型；新成就要在 `71-patches.ts` 的 `patchSet` 加同 id 的臂章，否則圖鑑打不開；`fire(n)` 收到星球座標的法線。時間與威力寫進 `src/data/arms.ts` 與 `hits.ts`；飛行與命中在 `src/sim/shots.ts` 寫一個 `Strike`（星球沒了就 `return this.end('off')`），畫面用 `run(o, draw, end)`。`tests/sim.mjs` 的 `ACTS` 加一筆，確認不開畫面也打得中。
 2. **特殊恆星**：在 `info()` 指定 `kind`、顏色、半徑與最內側行星軌道 `a0`，在 `EXO` 加一個著色器。
 3. 武器的拍攝時間寫在 `tools/gallery.mjs` 的 `SHOT`，恆星與星球的鏡頭在 `tools/scenes.mjs`。跑圖鑑，自己先看圖淘汰難看的，再把總覽圖給使用者選「留／改／丟」。
 4. 跑 `arsenal` 或 `exotic`。武器數量改變時，更新 `weapons` 分段的數量斷言，以及 `menu` 分段的卡片數；武器列會自動掛上全部武器並重算格距，超過 13 把時要在 `hud.keys` 補快捷鍵；還要在 `RACK` 加一列，機甲才知道怎麼拿。

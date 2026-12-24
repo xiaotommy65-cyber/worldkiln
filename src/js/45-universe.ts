@@ -473,9 +473,6 @@ interface RigShape {
   q0: Quat;
   q1: Quat;
   m: M4;
-  d0?: any;
-  dq?: any;
-  dT?: any;
   dash?: any;
   cy?: any;
   nf?: any;
@@ -484,6 +481,7 @@ interface RigShape {
   wx?: any;
   wy?: any;
   wr?: any;
+  in?: InstanceType<typeof Sim.Docking>; // 正在入軌
 }
 const rig: RigShape = {
   mode: 'orbit',
@@ -750,15 +748,13 @@ const univ: UnivShape = {
     g.integrity = s.integrity;
     g.alive = g.shown = s.alive;
     g.slow = 1;
-    U.uFrac.value = sstep(82, 6, g.integrity);
+    U.uFrac.value = Sim.cracked(g.integrity);
     if (s.dead) {
       whole(false);
-      ruinT.value = 60;
+      ruin.settle();
+      ruinT.value = ruin.gone;
       ember.quaternion.copy(camera.quaternion);
       ring.visible = false;
-      ruin.told = true;
-      ruin.t = 9;
-      g.mode = 'dead';
       hud.end(rig.mode === 'orbit');
     } else {
       whole(true);
@@ -776,7 +772,7 @@ const univ: UnivShape = {
     p.st.alive = g.alive;
     p.st.snap = p.st.dead || !scars.stamps ? (p.st.dead ? null : p.st.snap) : scars.snapshot();
     const u = p.mesh.material.uniforms;
-    u.uFr.value = p.st.dead ? 0 : sstep(82, 6, p.st.integrity);
+    u.uFr.value = p.st.dead ? 0 : Sim.cracked(p.st.integrity);
     u.uDead.value = p.st.dead ? 1 : 0;
     g.mode = 'void';
     g.slow = 1;
@@ -814,8 +810,7 @@ const univ: UnivShape = {
     this.target = t && !t.pos && !t.belt ? oneStar(t) : t;
     hud.nav(true);
   },
-  /* 對數躍遷：前半程 x=a(e^{kt}−1)，後半程鏡像；時間只隨距離的對數成長。
-    前半用起點座標、後半用終點座標計算，兩端都有完整精度。 */
+  /* 躍遷：路線、時間與閃避天體在 src/sim/voyage.ts */
   jump(t = this.target) {
     if (t?.belt) {
       if (rig.mode === 'orbit') this.undock();
@@ -838,52 +833,23 @@ const univ: UnivShape = {
           .applyMatrix3(G2W)
           .multiplyScalar(LY),
       );
-    const od = o0.clone().normalize(),
-      end = niceDir(p);
-    for (let i = 0; i < 20 && end.dot(od) < 0.3; i++) end.addScaledVector(od, 0.25).normalize();
-    const o1 = end.multiplyScalar(fitD * p.R),
-      dir = o1.clone().sub(o0),
-      D = dir.length();
-    dir.divideScalar(D);
-    const a0 = 0.5 * (this.focus?.R || 1),
-      a1 = 0.45 * p.R,
-      La = Math.log(D / 2 / a0 + 1),
-      Lb = Math.log(D / 2 / a1 + 1),
-      T = clamp(1.9 + 0.36 * Math.log(D), 3.2, 14) / (TUNE.warp as any),
-      k = (La + Lb) / T;
-    rig.w = {
+    const w = new Sim.Warp({
+      from: o0,
+      end: niceDir(p),
+      fit: fitD,
+      r0: this.focus?.R || 1,
+      r1: p.R,
+      rate: TUNE.warp as any,
+    });
+    const O = new V3();
+    if (this.focus) w.avoid(this.focus.pos, this.focus.R * 2.1, rig.pos, true);
+    w.avoid(O, info(this.star).R * 3, rig.pos, true);
+    w.avoid(O, info(p.star).R * 3, p.pos.clone().add(w.o1), false);
+    rig.w = Object.assign(w, {
       p,
-      dir,
-      D,
-      o1,
-      a0,
-      a1,
-      k,
-      ta: La / k,
-      T,
-      t: 0,
       f: this.focus,
       p0: this.focus ? rig.pos.clone().sub(this.focus.pos) : rig.pos.clone(),
-      half: false,
-      b0: [],
-      b1: [],
-    };
-    const dodge = (c, o, r, rel) => {
-      const d = dir.clone().multiplyScalar(rel),
-        x = c.clone().sub(o).dot(d),
-        n = o.clone().addScaledVector(d, x).sub(c),
-        l = n.length();
-      if (x > 0 && x < D / 2 && l < r) {
-        if (l < r * 0.05) n.copy(tangent(d));
-        n.normalize();
-        return [{ x, v: n.multiplyScalar(r - l) }];
-      }
-      return [];
-    };
-    const O = new V3();
-    if (this.focus) rig.w.b0.push(...dodge(this.focus.pos, rig.pos, this.focus.R * 2.1, 1));
-    rig.w.b0.push(...dodge(O, rig.pos, info(this.star).R * 3, 1));
-    rig.w.b1.push(...dodge(O, p.pos.clone().add(o1), info(p.star).R * 3, -1));
+    });
     rig.mode = 'warp';
     rig.t = 0;
     rig.q0.copy(camera.quaternion);
@@ -895,7 +861,7 @@ const univ: UnivShape = {
     ship.kick(1);
     {
       const s = store.s,
-        l = D / LY;
+        l = w.D / LY;
       s.warps++;
       s.ly += l;
       s.far = Math.max(s.far, l);
@@ -907,70 +873,59 @@ const univ: UnivShape = {
   },
   warp(fd) {
     const w = rig.w,
-      W = rig;
-    if ((W.t += fd) < 0.85) {
-      W.pos.copy(w.p0);
-      if (w.f) W.pos.add(w.f.pos);
-      camera.quaternion.slerpQuaternions(W.q0, qLook(W.q1, w.dir), sstep(0, 0.85, W.t));
+      W = rig,
+      first = !w.t,
+      from = () => (w.f ? w.p0.clone().add(w.f.pos) : w.p0);
+    W.t += fd;
+    const st = w.step(fd);
+    if (st === 'turn') {
+      W.pos.copy(from());
+      camera.quaternion.slerpQuaternions(W.q0, qLook(W.q1, w.dir), w.turn);
       W.speed = 0;
       return;
     }
-    const bump = (l, x) => {
-      for (const b of l) W.pos.addScaledVector(b.v, sstep(0, 1, 1 - Math.abs(x - b.x) / b.x));
-    };
-    if (!w.t) {
+    if (first) {
       fx.punch(0.4, 0, 0.18, [0.6, 1, 0.95]);
       ship.kick(1);
     }
-    w.t += fd;
-    if (w.t < w.ta) {
-      const x = w.a0 * (Math.exp(w.k * w.t) - 1);
-      W.pos.copy(w.p0).addScaledVector(w.dir, x);
-      if (w.f) W.pos.add(w.f.pos);
-      bump(w.b0, x);
-      W.speed = w.k * (x + w.a0);
+    W.speed = w.speed;
+    if (st === 'go') {
+      W.pos.copy(w.at(from()));
       camera.quaternion.slerp(flight.peek(qLook(W.q1, w.dir)), 1 - Math.exp(-fd * 6));
-    } else {
-      if (!w.half) {
-        w.half = true;
-        if (w.p.star !== this.star) {
-          if (this.focus) this.dropFocus();
-          this.enter(w.p.star);
-        }
-      }
-      const r = Math.max(0, w.a1 * (Math.exp(w.k * Math.max(0, w.T - w.t)) - 1));
-      W.pos.copy(w.p.pos).add(w.o1).addScaledVector(w.dir, -r);
-      bump(w.b1, r);
-      W.speed = w.k * (r + w.a1);
-      camera.quaternion.slerp(
-        flight.peek(qLook(W.q1, w.p.pos.clone().sub(W.pos))),
-        1 - Math.exp(-fd * (r < w.p.R * 30 ? 7 : 4)),
-      );
-      if (w.t >= w.T) {
-        if (baked !== w.p) this.finish(w.p);
-        if (this.focus !== w.p) {
-          this.dropFocus();
-          this.setFocus(w.p);
-        }
-        store.arrive(w.p);
-        W.w = null;
-        W.vel.set(0, 0, 0);
-        this.dock(true);
-        flight.whip();
-        sfx.play('jump', { gain: 0.5, rate: 0.62, offset: 0.8 });
-        fx.punch(0.3, 0, 0.1, [0.6, 1, 0.95]);
-      }
+      return;
     }
+    if (w.p.star !== this.star) {
+      // 過了中點，換到目的地的恆星系
+      if (this.focus) this.dropFocus();
+      this.enter(w.p.star);
+    }
+    W.pos.copy(w.at(w.p.pos));
+    camera.quaternion.slerp(
+      flight.peek(qLook(W.q1, w.p.pos.clone().sub(W.pos))),
+      1 - Math.exp(-fd * (w.x < w.p.R * 30 ? 7 : 4)),
+    );
+    if (st !== 'end') return;
+    if (baked !== w.p) this.finish(w.p);
+    if (this.focus !== w.p) {
+      this.dropFocus();
+      this.setFocus(w.p);
+    }
+    store.arrive(w.p);
+    W.w = null;
+    W.vel.set(0, 0, 0);
+    this.dock(true);
+    flight.whip();
+    sfx.play('jump', { gain: 0.5, rate: 0.62, offset: 0.8 });
+    fx.punch(0.3, 0, 0.1, [0.6, 1, 0.95]);
   },
   dock(nice?) {
     const F = this.focus,
-      a = (rig.d0 = rig.pos.clone().sub(F.pos).divideScalar(F.R)),
+      a = rig.pos.clone().sub(F.pos).divideScalar(F.R),
       n = a.clone().normalize(),
       d = nice ? niceDir(F) : n.clone();
     if (!nice && Math.abs(d.y) > 0.9) d.setY(0.8 * Math.sign(d.y)).normalize();
     if (!moon.staged) moon.stage(d);
-    rig.dq = new THREE.Quaternion().setFromUnitVectors(n, d);
-    rig.dT = 0.95 + n.angleTo(d) * 0.6;
+    rig.in = new Sim.Docking(a, d, fitD);
     rig.mode = 'dock';
     rig.t = 0;
     rig.vel.set(0, 0, 0);
@@ -1017,16 +972,14 @@ const univ: UnivShape = {
     else if (R.mode === 'flight') this.fly(fd);
     else {
       const F = this.focus,
-        o = R.d0.clone(),
-        l = o.length();
+        o = new V3().copy(R.in.step(fd)),
+        x = R.in.x;
       R.t += fd;
-      const x = sstep(0, R.dT, R.t);
-      o.applyQuaternion(R.q1.identity().slerp(R.dq, x)).setLength(lerp(l, fitD, sstep(0, 0.95, R.t)));
       R.pos.copy(F.pos).addScaledVector(o, F.R);
       camera.quaternion.slerpQuaternions(R.q0, qLook(R.q1, o.clone().negate()), x);
       if (flight.whipK && !CALM)
         camera.quaternion.multiply(
-          R.q1.setFromAxisAngle(R.d0.clone().set(0, 0, 1), -flight.whipS * 0.24 * Math.sin(x * PI) * (1 - x)),
+          R.q1.setFromAxisAngle(new V3(0, 0, 1), -flight.whipS * 0.24 * Math.sin(x * PI) * (1 - x)),
         );
       if (x >= 1) flight.whipK = 0;
       R.speed = 0;

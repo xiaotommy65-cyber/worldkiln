@@ -219,7 +219,7 @@ function advance(rd) {
   scars.cool(dt * (TUNE.cool as any));
   surf.sync(dt);
   fx.update(dt, rd);
-  const target = sstep(82, 6, game.integrity);
+  const target = Sim.cracked(game.integrity);
   U.uFrac.value += (target - U.uFrac.value) * (1 - Math.exp(-rd * 3));
   const fly = rig.mode === 'flight',
     sight = input.touch && ((stick.sight > 0 && rig.mode === 'orbit') || fly),
