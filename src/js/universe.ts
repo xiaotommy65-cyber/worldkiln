@@ -608,6 +608,21 @@ export const far = new (class {
   }
 })();
 
+/** 真正在遠方的東西：鏡頭離開星球很遠時（攝影無人機的拉遠運鏡），只留這些 */
+export const cosmos: Obj3[] = [
+  sky,
+  stars.mesh,
+  sunBall,
+  sunGlow,
+  sunBall2,
+  sunGlow2,
+  exo,
+  flow,
+  coils,
+  far.mesh,
+  far.ring,
+];
+
 /* 導航與躍遷 */
 interface RigShape {
   mode: string;

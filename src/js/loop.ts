@@ -233,6 +233,8 @@ let last = performance.now();
 export let clock = 0; // 畫面時間：暫停、慢動作時照走
 const _rp = new V3();
 export function advance(rd: number) {
+  const D = late.drone.now?.drone; // 拍照中：時間由無人機決定，凍結時整個世界停住
+  if (D?.on && !(rd = D.tick(rd))) return;
   let ts = game.time * game.slow;
   if (fx.stop > 0) {
     fx.stop -= rd;
@@ -362,6 +364,8 @@ function frame(now: number) {
   hud.tick(rd);
   shutter.draw();
   if (map.on) return; // 星圖是蓋滿畫面的不透明 2D 畫布，底下的 3D 不必畫
+  const D = late.drone.now?.drone;
+  if (D?.on) D.frame(shakeCam, rd);
   {
     const u = post.comp.uniforms.uRush.value,
       s = ship.g,
@@ -382,6 +386,7 @@ function frame(now: number) {
   gpu.mark('影子');
   ship.shade();
   post.render(scene, shakeCam, rd);
+  if (D?.on) D.done(shakeCam);
   pace.rest ? perf.relax() : perf.tick(raw, performance.now() - c0);
   late.tuner.now?.bench.tick(raw * 1000, performance.now() - c0);
 }

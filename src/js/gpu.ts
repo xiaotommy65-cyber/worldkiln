@@ -93,7 +93,7 @@ export const gpu = {
   },
   // 第一個畫面用不到、另外下載的部分。沒網路就先不管，真的用到時會再試
   async extra() {
-    await Promise.allSettled([bay.load(), fort.load(), late.patches.load(), late.tuner.load()]);
+    await Promise.allSettled([bay.load(), fort.load(), late.patches.load(), late.tuner.load(), late.drone.load()]);
   },
   // 武器與特效的著色器先在背景編譯好，第一次開火、第一次切視角時才不會頓一下
   async warm(now?: any) {

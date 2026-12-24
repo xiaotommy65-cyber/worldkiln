@@ -27,12 +27,20 @@ export const late = {
   gltf: part(() => import('./gltf')),
   /** 調整面板與效能測試 */
   tuner: part(() => import('./tuner')),
+  /** 攝影無人機 */
+  drone: part(() => import('./drone')),
 };
 /** 效能測試正在跑 */
 export const benching = () => !!late.tuner.now?.bench.on;
 export const openTuner = () =>
   late.tuner.load().then(
     m => m.tuner.open(),
+    () => {},
+  );
+/** 放出攝影無人機（K 或拍照鈕） */
+export const openDrone = () =>
+  late.drone.load().then(
+    m => m.drone.open(),
     () => {},
   );
 const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';

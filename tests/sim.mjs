@@ -39,6 +39,10 @@ const S0 = starsNear(Sim), before = S0.map(s => Sim.planetsOf(s));
   const back = s => { const q = new URLSearchParams(Sim.starQuery(s, 3)); return Sim.readStar(q.get('star'), q.get('p')); };
   ok([Sim.HOME, ...S0.filter((_, i) => i % 40 === 0)].every(s => { const r = back(s); return r?.star.id === s.id && r.star.seed === s.seed && r.i === 3; }), '星標網址轉一圈回來是同一顆星、同一顆行星');
   ok([null, '', 'x', '9:0:0:0:0', '2:0:0:0', '2:a:0:0:1', '2:999999:999999:999999:5', '__proto__', '2:1e9:0:0:1'].every(s => Sim.readStar(s, '1') === null) && Sim.readStar('home', '-4').i === 0, '不存在或被改壞的星標當作沒有'); }
+{ // 攝影無人機的運鏡
+  const V = f => Math.tan(Sim.lensFov(f, 1.6) * Math.PI / 360), D = new Sim.DollyZoom(35, 2); let worst = 0, r; for (let i = 0; i < 1000; i++) { r = D.step(1 / 60); worst = Math.max(worst, Math.abs(r.d * V(r.f) / (2 * V(35)) - 1)); if (r.done) break; }
+  ok(r.done && Math.abs(r.f - 135) < 1e-6 && worst < 1e-9, '希區考克變焦：機體在畫面上的大小從頭到尾不變'); ok([24, 35, 135].every(f => Math.abs(Sim.lensAt(Sim.lensPos(f)) - f) < 1e-9) && Math.abs(Sim.lensFov(24, 1.5) - 53.13) < .01, '焦段與滑桿、視角的換算正確');
+  const P = new Sim.PullOut(35, .8, 64000 * Sim.LY, 1, 40 * Sim.AU, Sim.LY); let last = 0, up = true; for (let i = 0; i < 9999; i++) { r = P.step(1 / 60); if (!(r.d >= last)) up = false; last = r.d; if (r.done) break; } ok(up && r.done && Math.abs(r.d / 64000 / Sim.LY - 1) < 1e-6 && r.aim.every(v => v === 1), '拉遠運鏡一路往外不倒退，停在銀河外'); }
 { // 存檔 v2：逐欄驗證、版本升級、備份檔
   const im = new Sim.CraterField(); im.stamp({ x: 0, y: 0, z: 1 }, { r: .3 }); const z = Sim.packScar(im.snapshot()), star = S0.find(s => !s.home && s.x < 0), J = o => JSON.parse(JSON.stringify(o));
   const meta = () => J({ v: 2, s: { ...Sim.newStats(), dead: 3, broke: { metro: 3 }, th: { metro: 'data:image/png;base64,AAAA' } }, t: 5, at: { star: { id: star.id, l: star.l, x: star.x, y: star.y, z: star.z, w: star.w, seed: star.seed }, i: 2 } }), planet = o => ({ v: 2, k: 'metro', integrity: 60, alive: 5e9, dead: false, run: { t: 3, w: { laser: 4 } }, snap: z, bores: [{ n: [0, 0, 1], r: .1, d: 1 }], frost: [], moon: 2, t: 9, ...o });

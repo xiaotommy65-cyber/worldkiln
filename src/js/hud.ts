@@ -17,6 +17,7 @@ import { gauge } from './gauge';
 import { FAN, guide, ui } from './ui';
 import { bay } from './bay';
 import { hand, pwa, stick, taps, wheel } from './touch';
+import { openDrone } from './late';
 
 export const fmt = (n: number) =>
   n >= 1e8
@@ -64,6 +65,7 @@ export const hud: HudShape = {
   init() {
     this.bar();
     ui.init();
+    $('#bShot').onclick = () => openDrone();
     foes.init();
     taps.init();
     stick.init();

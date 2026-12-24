@@ -24,7 +24,7 @@ import { ui } from './ui';
 import { map } from './map';
 import { hand } from './touch';
 import { gpu } from './gpu';
-import { openTuner } from './late';
+import { openDrone, openTuner } from './late';
 
 interface InputShape {
   x: number;
@@ -296,6 +296,7 @@ addEventListener('keydown', e => {
     e.preventDefault();
     hud.time(game.time ? 0 : hud.lastT || 1);
   } else if (k === 'p') openTuner();
+  else if (k === 'k') openDrone();
   else if (k === 'v') ship.morph();
   else if (k === 'c') cockpit.toggle();
   else if (k === 'x') blade.go();
