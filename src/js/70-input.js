@@ -305,7 +305,7 @@ const thrust = {
     this.e.style.opacity = (this.k * 0.85).toFixed(2);
     this.g.style.display = ch ? '' : 'none';
     this.v.forEach((p, i) => {
-      const f = i > 2 ? lance.k : clamp(q - i, 0, 1);
+      const f = i > 2 ? lance.e / 3 : clamp(q - i, 0, 1);
       p.style.strokeDasharray = `${f.toFixed(3)} 2`;
       p.style.opacity = f < 1 ? 0.5 : 1;
     });

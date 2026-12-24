@@ -269,7 +269,7 @@ const stick = {
     else this.sight = Math.max(0, this.sight - rd);
     const m = flight.mv,
       [ax, ay] = hand.take(rd),
-      v = 1.45 * clamp((o.length() - 1) / 1.6, 0.45, 1) * (1 + flight.run);
+      v = 1.45 * clamp((o.length() - 1) / 1.6, 0.45, 1) * (1 + flight.run) * lance.slow;
     flight.own = [m.x * v, -m.y * v]; // 自己移動造成的視角變化不算「轉彎」，機體才不會往反方向傾斜
     if (!m.x && !m.y && !ax && !ay) return;
     roam(o, m.x * v * rd + ax, m.y * v * rd - ay);

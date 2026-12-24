@@ -80,6 +80,7 @@ const gpu = {
     for (const p of [asteroids, gates, bombs, shells, holes, rods, hoops, piles, ropes, lances])
       if (!p.idle.length) p.put(p.get());
     fort.build();
+    pike.build();
     const g = new THREE.Group(),
       q = quad.geometry;
     for (const k in EXO) g.add(new THREE.Mesh(q, EXO[k].m));

@@ -40,6 +40,7 @@ const cockpit = new (class {
     const src = ship.hull.material;
     this.bu = {
       ...S,
+      uTipC: { value: new V3() }, // 座艙的座標不同，槍尖的光只用 uCh 表現
       uSunW: { value: this.sun },
       uFd: { value: this.fd },
       uE: { value: new THREE.Matrix3() },

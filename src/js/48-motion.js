@@ -107,7 +107,7 @@ const motion = {
     sprung(this.shake, 0, rd);
     for (const s of this.jump) sprung(s, 0, rd);
     sprung(this.fork, Math.min(1, ship.ch), rd);
-    sprung(this.flare, W.brake + W.turn * 0.8 + W.stun * 0.5, rd);
+    sprung(this.flare, W.brake + W.turn * 0.8 + W.stun * 0.5 + lance.open * 0.8, rd);
     sprung(this.sweep, W.dash + W.warp - W.coil * 0.7, rd);
     for (const i of [0, 1]) {
       this.hold[i] = Math.max(0, this.hold[i] - rd);

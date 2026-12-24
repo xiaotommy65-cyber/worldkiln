@@ -1,14 +1,15 @@
 /* ───────────── 特效：粒子池、碎石池、震波、光源、鏡頭 ───────────── */
 const phys = { solid: true },
   wells = []; // 重力井（黑洞／反物質內爆）：{p:V3, g:強度, eat:半徑}
-const K = { SPARK: 0, FIRE: 1, SMOKE: 2, GLOW: 3, MOTE: 4 },
+const K = { SPARK: 0, FIRE: 1, SMOKE: 2, GLOW: 3, MOTE: 4, TRAIL: 5 },
   KP = [
     [0.7, 1.7],
     [2.7, -0.06],
     [1.9, -0.03],
     [0, 0],
     [0.5, 0],
-  ]; // [阻力, 重力]
+    [0, 0],
+  ]; // [阻力, 重力]；TRAIL 是停在原地慢慢冷卻的航跡
 const parts = new (class {
   constructor(max) {
     this.max = max;

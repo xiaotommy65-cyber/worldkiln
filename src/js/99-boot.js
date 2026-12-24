@@ -108,6 +108,8 @@ window.WORLDKILN = {
   mecha,
   blade,
   lance,
+  pike,
+
   crescent,
   pwa,
   input,

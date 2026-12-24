@@ -1,4 +1,4 @@
-precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloom,uExpo,uCA,uAsp,uTime,uDim;uniform float uSharp;uniform vec2 uGrade,uPx;uniform vec3 uFlash;uniform vec4 uLens[3],uPinch,uRush;uniform sampler2D tE;uniform float uAd,uOut,uMB;uniform mat4 uMV;
+precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloom,uExpo,uCA,uAsp,uTime,uDim;uniform float uSharp;uniform vec2 uGrade,uPx;uniform vec3 uFlash,uHush;uniform vec4 uLens[3],uPinch,uRush;uniform sampler2D tE;uniform float uAd,uOut,uMB;uniform mat4 uMV;
    vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
    void main(){vec2 uv=vUv;vec2 A=vec2(uAsp,1.);float core=1.;
     for(int i=0;i<3;i++){vec4 L=uLens[i];if(L.w<=0.)continue;vec2 d=(uv-L.xy)*A;float r=length(d)/L.z;core*=mix(1.,smoothstep(.7,1.5,r),L.w);
@@ -10,7 +10,7 @@ precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloo
      if(bl>0.){float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 s=c;for(int i=0;i<${GFX.blur||1};i++)s+=min(texture2D(t,uv-v*((float(i)+j)/${GFX.blur||1}.-.5)*2.).rgb,12.);c=mix(c,s/${GFX.blur+1}.,bl);}}
     // 銳化：與四鄰平均比較，壓縮高光避免白邊
     vec3 nb=texture2D(t,uv+vec2(uPx.x,0.)).rgb+texture2D(t,uv-vec2(uPx.x,0.)).rgb+texture2D(t,uv+vec2(0.,uPx.y)).rgb+texture2D(t,uv-vec2(0.,uPx.y)).rgb;nb*=.25;c=max(c+clamp((c-nb)/(1.+nb),-.25,.25)*uSharp*(1.-bl)*(1.+c),0.);c+=texture2D(b,uv).rgb*uBloom*core;
-    c=c*uExpo*uDim*mix(1.,texture2D(tE,vec2(.5)).r,uAd);vec2 v=vUv-.5;{float q=dot(v*A,v*A);c*=1.+uFlash*1.15;c+=uFlash*(.10+.95*exp(-q*9.)+3.*max(max(uFlash.r,uFlash.g)-.55,0.));}c=aces(c*.92);c*=1.-dot(v,v)*.55;c=pow(c,vec3(1./2.2));
+    c=c*uExpo*uDim*mix(1.,texture2D(tE,vec2(.5)).r,uAd);if(uHush.z>0.)c*=mix(vec3(1.),vec3(.24,.29,.38),uHush.z*smoothstep(.07,.45,length((vUv-uHush.xy)*A)));vec2 v=vUv-.5;{float q=dot(v*A,v*A);c*=1.+uFlash*1.15;c+=uFlash*(.10+.95*exp(-q*9.)+3.*max(max(uFlash.r,uFlash.g)-.55,0.));}c=aces(c*.92);c*=1.-dot(v,v)*.55;c=pow(c,vec3(1./2.2));
     c=clamp((c-.42)*uGrade.x+.42,0.,1.);c=clamp(mix(vec3(dot(c,vec3(.3,.59,.11))),c,uGrade.y),0.,1.);
     if(uOut>.5){gl_FragColor=vec4(c,dot(c,vec3(.299,.587,.114)));return;}
     c+=(fract(sin(dot(gl_FragCoord.xy+uTime,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;gl_FragColor=vec4(c,1.);}

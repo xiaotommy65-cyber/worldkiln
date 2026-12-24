@@ -1310,6 +1310,7 @@ const foes = new (class {
     this.bub = 1;
     S.uH.value.copy(l).applyQuaternion(this.q).applyQuaternion(this.r.copy(ship.g.quaternion).invert()).normalize();
     motion.play('hit', s);
+    lance.jolt();
     fx.punch(0.5, 0.02, cockpit.k > 0.5 ? 0.03 : 0.012, [1, 0.62, 0.4]);
     sfx.play('shield', { gain: 0.7, rate: lerp(0.8, 1.15, ship.shield), pan: s * 0.5, prio: true });
     buzz([26, 20, 14]);

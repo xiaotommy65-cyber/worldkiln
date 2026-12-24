@@ -133,6 +133,8 @@ const ship = new (class {
       uSunW: { value: SUN },
       uSunC: { value: new V3(1, 1, 1) },
       uCh: { value: 0 },
+      uTip: { value: new THREE.Vector4(0, 0, 1, 1) }, // 槍尖的光：相對鏡頭的位置、範圍平方
+      uTipC: { value: new V3() },
       uTh: { value: 0 },
       uFill: { value: new V3() },
       uFd: { value: new V3(0, 0, -1) },
@@ -256,7 +258,7 @@ const ship = new (class {
         );
       m.frustumCulled = false;
       sc.add(m);
-      return { rt, sc, cam: new THREE.Camera(), x: new V3(), y: new V3(), z: new V3() };
+      return { rt, sc, m: m.material, cam: new THREE.Camera(), x: new V3(), y: new V3(), z: new V3() };
     })());
     const z = S.z.copy(SUN).applyQuaternion(this._q.copy(this.g.quaternion).invert()).normalize(),
       x = S.x
@@ -268,6 +270,7 @@ const ship = new (class {
       e = this.u.uShM.value;
     e.set(x.x * k, x.y * k, x.z * k, 0, y.x * k, y.y * k, y.z * k, 0, -z.x * k, -z.y * k, -z.z * k, 0, 0, 0, 0, 1);
     this.u.tSh.value = null;
+    pike.cast(S.sc, S.m);
     renderer.setRenderTarget(S.rt);
     renderer.clear();
     renderer.render(S.sc, S.cam);
@@ -492,6 +495,7 @@ const ship = new (class {
     });
     this.g.updateMatrixWorld(true);
     swoosh.update(rd);
+    pike.update(rd);
     this.u.uEdge.value = mecha.edge;
     this.u.uCh.value = Math.max(this.ch, laser.pow, lance.k * 0.8);
     this.u.uFk.value.set(lerp(1, rack.R.hot[0], this.m), lerp(1, rack.R.hot[1], this.m));

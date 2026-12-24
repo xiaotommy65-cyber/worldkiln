@@ -1091,6 +1091,7 @@ const mecha = new (class {
     const sw = (0.45 + 0.55 * A) * (1 - F * (0.75 - 0.4 * A)) * (1 - W.stun);
     for (const k in R.s) o[k] += R.s[k] * sw;
     if (lance.w > 0.01) for (const k in LANCE.wind) o[k] += LANCE.wind[k] * lance.w * (fp ? 0.4 : 1);
+    if (lance.open > 0.01) for (const k in LANCE.brace) o[k] += LANCE.brace[k] * lance.open * (fp ? 0.4 : 1);
     // 全身轉向目標：骨盆、腰、胸各分一點，頭完全看過去
     const yw = clamp(Math.atan2(-tgt.x, -tgt.z), -1.25, 1.25),
       pt = Math.asin(clamp(tgt.y, -1, 1));
@@ -1281,7 +1282,8 @@ const mecha = new (class {
     FR.FL = J.foL.matrixWorld;
     FR.FR = J.foR.matrixWorld;
     for (let i = 1; i < 8; i++) rack.put(i, FR, tgt);
-    if (R.w) this.muz.set(...R.m).applyMatrix4(WM);
+    rack.F = WM;
+    if (R.w) this.muz.set(R.m[0], R.m[1], R.m[2] - (rack.id === 'lance' ? pike.ext : 0)).applyMatrix4(WM);
     else this.muz.set(...R.m).applyMatrix4(C);
     for (let i = 0; i < this.N; i++) {
       const M = this.M[i],

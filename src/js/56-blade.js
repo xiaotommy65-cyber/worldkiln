@@ -266,10 +266,11 @@ const blade = {
     if (x > A.sw + 0.24) return this.end();
   },
   /* 長槍突刺：整台機甲跟在槍後面衝進目標。敵人會被整個穿過去；星球則是一槍刺進地殼。n 是空的就往前衝一段 */
-  lunge(n, k) {
+  lunge(n, k, e = 1) {
     const f = n?.foe;
     this.act = {
       lance: k,
+      e,
       foe: f,
       c: 0,
       S: { a: 0, h: 0 },
@@ -310,7 +311,7 @@ const blade = {
     this.k = Math.pow(clamp(A.t / A.in, 0, 1), 1.8);
     this.rush = x < A.sw ? 1 : 0;
     // 路上碰到的全部掃到
-    foes.sweep(this.p0, ship.g.position, 0.3 * foes.a, 200 + 120 * k, A.set, true);
+    foes.sweep(this.p0, ship.g.position, 0.3 * foes.a, (200 + 120 * k) * (1 + 0.3 * Math.max(0, A.e - 1)), A.set, true);
     this.p0.copy(ship.g.position);
     if (x < 0) return;
     if (!A.hit) {
@@ -322,7 +323,8 @@ const blade = {
         foes.boom(this.T, 0.42 * foes.a, 240 + 220 * k, A.foe ? 0.7 : 0, true);
         foes.sparks(this.T, A.foe ? 60 : 0, [3.4, 2, 0.9]);
       } else {
-        impact(this.n, lanceHit(0.35 + 0.65 * k));
+        impact(this.n, lanceHit(0.35 + 0.65 * k, A.e));
+        if (A.e > 2.999 && game.mode === 'play') lance.rend(this.n);
         if (game.mode !== 'play') return this.end();
         const b = surf.bore(this.n, 0.022);
         b.h = 1;

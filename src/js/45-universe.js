@@ -1282,7 +1282,7 @@ const univ = {
     if (R.mode === 'orbit') {
       const k = input.keys,
         o = camera.position,
-        a = ((k.a || k.arrowleft ? 1 : 0) - (k.d || k.arrowright ? 1 : 0)) * fd * 0.9,
+        a = ((k.a || k.arrowleft ? 1 : 0) - (k.d || k.arrowright ? 1 : 0)) * fd * 0.9 * lance.slow,
         z = (k.w ? 1 : 0) - (k.s ? 1 : 0);
       if (a) o.applyAxisAngle(camera.up, -a);
       if (z) o.setLength(clamp(o.length() * Math.exp(-z * fd * 0.8), orbit.minDistance, orbit.maxDistance));
