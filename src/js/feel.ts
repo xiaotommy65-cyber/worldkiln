@@ -50,7 +50,8 @@ bus.table({
     sfx.play('shield', { gain: 1, rate: 0.5, prio: true });
     sfx.play('missile', { gain: 0.5, rate: 0.8 });
   },
-  'shield.up': () => sfx.play('morph', { gain: 0.4, rate: 1.7, offset: 0.6 }),
+  'shield.up': () =>
+    sfx.own('shield_deploy', { gain: 0.45 }, () => sfx.play('morph', { gain: 0.4, rate: 1.7, offset: 0.6 })),
   'fort.war': () => sfx.play('siren', { gain: 0.6, prio: true }),
   'fort.wave': e => e.stage === 3 && sfx.play('siren', { gain: 0.7, prio: true }),
   'flag.part'() {

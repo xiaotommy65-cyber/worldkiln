@@ -666,12 +666,46 @@ export const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
     laser: [0.89, 2.22],
     freeze: [0.82, 1.43],
     lance_charge: [0.87, 3.88],
-    wind: [1, 2.25],
     blackhole: [0.8, 6],
     charge: [1, 1.8],
     flag_cannon: [1, 2.25],
     quake: [0.7, 1.23],
     tidal_wave: [1, 4.6],
+  },
+  // 常出現的聲音各有三版錄音輪著放，連續打才不會像複製貼上：[錄音, 和主檔一樣大聲要乘幾倍]
+  TAKES: Record<string, [string, number][]> = {
+    missile: [
+      ['missile_2', 1],
+      ['missile_3', 0.91],
+    ],
+    burst: [
+      ['burst_2', 0.95],
+      ['burst_3', 0.92],
+    ],
+    blade: [
+      ['blade_2', 0.73],
+      ['blade_3', 0.78],
+    ],
+    bolt: [
+      ['bolt_2', 0.97],
+      ['bolt_3', 0.97],
+    ],
+    rack: [
+      ['rack_2', 0.74],
+      ['rack_3', 0.75],
+    ],
+    shield: [
+      ['shield_2', 1.03],
+      ['shield_3', 0.96],
+    ],
+    dash: [
+      ['dash_2', 1.03],
+      ['dash_3', 1],
+    ],
+    boost: [
+      ['boost_2', 0.98],
+      ['boost_3', 0.95],
+    ],
   },
   // 提醒玩家的聲音：響的時候配樂也退一步，才不會被蓋掉
   ALERT = ['warn', 'charge', 'siren'];
@@ -737,6 +771,7 @@ export class SoundManager {
   declare source: any;
   declare log: any[];
   declare live: any[];
+  declare turn: Record<string, number>;
   declare turned: Record<string, { of: AudioBuffer; b: AudioBuffer }>;
   declare muted: boolean;
   declare paused: boolean;
@@ -794,6 +829,8 @@ export class SoundManager {
     'tidal_wave',
     'crystal_chime',
     'city_blackout',
+    'fleet_warp',
+    'shield_deploy',
     'ui_click',
     'ui_confirm',
     'ui_cancel',
@@ -814,6 +851,7 @@ export class SoundManager {
     this.log = [];
     this.live = [];
     this.turned = {};
+    this.turn = {};
     this.muted = this.paused = false;
     this.ctx = this.ear = null;
     this.ready = this._prepare();
@@ -875,19 +913,21 @@ export class SoundManager {
       return out;
     }
     await Promise.all(
-      [...SoundManager.NAMES, ...SoundManager.EXTRA].map(async n => {
-        // 先抓一種格式；缺檔或解不開的，再換另一種
-        assets.add(
-          'sfx/' + n,
-          'sound',
-          (oggFirst ? ['ogg', 'm4a'] : ['m4a', 'ogg']).map(x => url(n, x)),
-          LEAN[n] || LOOPS.includes(n)
-            ? { fix: (b: AudioBuffer) => this._lean(n, LOOPS.includes(n) ? this._loop(b) : b) }
-            : {},
-        );
-        const b = await assets.load('sfx/' + n);
-        if (b) out[n] = b;
-      }),
+      [...SoundManager.NAMES, ...SoundManager.EXTRA, ...Object.values(TAKES).flatMap(t => t.map(x => x[0]))].map(
+        async n => {
+          // 先抓一種格式；缺檔或解不開的，再換另一種
+          assets.add(
+            'sfx/' + n,
+            'sound',
+            (oggFirst ? ['ogg', 'm4a'] : ['m4a', 'ogg']).map(x => url(n, x)),
+            LEAN[n] || LOOPS.includes(n)
+              ? { fix: (b: AudioBuffer) => this._lean(n, LOOPS.includes(n) ? this._loop(b) : b) }
+              : {},
+          );
+          const b = await assets.load('sfx/' + n);
+          if (b) out[n] = b;
+        },
+      ),
     );
     return out;
   }
@@ -937,6 +977,13 @@ export class SoundManager {
     for (const d of D) for (const v of d) top = Math.max(top, Math.abs(v));
     D.forEach((d, k) => r.copyToChannel(top > 0.95 ? d.map(v => (v * 0.95) / top) : d, k));
     return r;
+  }
+  // 這次輪到哪一版：[錄音, 音量倍率]。只取片段、循環、倒放與要對準畫面的，一律用主檔
+  _take(name: string): [string, number] {
+    const T = (TAKES[name] || []).filter(x => this.source[x[0]] === 'file');
+    if (!T.length || this.source[name] !== 'file') return [name, 1];
+    const i = (this.turn[name] = ((this.turn[name] ?? -1) + 1) % (T.length + 1));
+    return i ? T[i - 1] : [name, 1];
   }
   // 倒過來放的版本，第一次用到才做
   _back(n: string) {
@@ -1106,7 +1153,9 @@ export class SoundManager {
     gain *= level;
     const jitter = 1 + (Math.random() * 2 - 1) * 0.08,
       r = fit(rate * jitter),
-      b = back ? this._back(name) : this.buffers[name];
+      [take, even] = loop || back || offset || exact || dur ? [name, 1] : this._take(name),
+      b = back ? this._back(name) : this.buffers[take];
+    gain *= even;
     this.log.push({ name, source: this.source[name] || 'pending', jitter });
     if (this.log.length > 300) this.log.shift();
     if (!this._can(name)) return { idle: true, rate: r, stop() {} };
@@ -1164,7 +1213,7 @@ export class SoundManager {
         if (spot) ((spot.x = w.x), (spot.y = w.y), (spot.z = w.z));
       },
       vol(v: number) {
-        g.gain.setTargetAtTime(v * level * (TUNE.vol as any), c.currentTime, 0.12);
+        g.gain.setTargetAtTime(v * level * even * (TUNE.vol as any), c.currentTime, 0.12);
       },
       set(k: number) {
         s.playbackRate.value = fit(rate * jitter * k);

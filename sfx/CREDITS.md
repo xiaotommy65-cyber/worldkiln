@@ -1,7 +1,7 @@
 # 音效出處與授權
 
-這裡的 55 顆音效由 CC0 1.0（公眾領域）的真實錄音分層混成，每顆有 `.ogg` 與 `.m4a` 兩種格式，只給網站版用。下面依批次列出每顆用到的素材、作者與來源網址。
-表格沿用製作時的清單，`_2`、`_3` 是沒有收進來的其他版本，大小與音質數字也是製作當時的，不是這裡的檔案。
+這裡的 73 個錄音由 CC0 1.0（公眾領域）的真實錄音分層混成，每顆有 `.ogg` 與 `.m4a` 兩種格式，只給網站版用。下面依批次列出每顆用到的素材、作者與來源網址。
+表格沿用製作時的清單，`_2`、`_3` 是同一種聲音的其他版本，只收了八種常用音（飛彈、小爆炸、光刃、敵彈、換裝、護盾、衝刺、噴射）。`wind`、`ui_confirm`、`ui_panel_close`、`shield_deploy` 收的是清單裡的 `wind_2`、`ui_confirm_3`、`ui_panel_close_2`、`shield_deploy_2`。大小與音質數字也是製作當時的，不是這裡的檔案。
 
 ---
 
@@ -493,3 +493,14 @@
 | `ui_toggle` / `_2` / `_3` | 0.22 s | 座艙斷路器開關切換 | `switch on power surge outlet 1` (`740268`) · `Power Strip Rocker Switch` (`879759`) |
 
 > Freesound 完整網址格式皆為 `https://freesound.org/people/<作者>/sounds/<ID>/`，亦可於 `worldkiln-sfx-raw/RAW_CATALOG.md` 查閱每筆獨立授權連結。
+
+---
+
+# 擴充音效（旗艦進場、護盾展開）
+
+授權同為 CC0 1.0。
+
+| 音效名稱 | 長度 | 用途 | 使用素材（作者與 ID） |
+|---|---:|---|---|
+| `fleet_warp` / `_2` / `_3` | 2.80 s | 聯邦艦隊依序躍遷進場＋旗艦號角 | `Plasma Cannon Blast` (Qvantor: `881259`) · `Impact SFX PS 087/085/106` (AudioPapkin: `812753`, `812751`, `827565`) · `Sub Drop` (Qvantor: `879281`) · `Foghorn_GoldenGateBridge` (exuberate: `140898`) |
+| `shield_deploy` / `_2` / `_3` | 1.50 s | 廣域行星／軌道護盾展開 | `Sai Scrape Glass Bowl` 升頻 (UlyssesAtSea: `643843`) · `IMPACT_GLASS_PANE_HIT` (samueljustice00: `155619`) · `OWI_Crystal class ping` (`542561`) · `Generator Running Loop` (Qvantor: `883870`) |
