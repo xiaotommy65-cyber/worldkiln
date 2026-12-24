@@ -311,8 +311,7 @@ const store = new (class {
   }
 })();
 /* 成就配方：加一列就會出現在圖鑑並自動判定。seal 是標記上的一個字，val 收到統計 s，達到 goal 即完成 */
-const sum = o => Object.values(o).reduce((a, b) => (a as any) + b, 0),
-  kinds = o => Object.keys(o).length;
+const kinds = o => Object.keys(o).length;
 const FEATS = [
   { id: 'spark', seal: '火', name: '點火', desc: '第一次開火', goal: 1, val: s => s.shots },
   { id: 'core', seal: '穿', name: '穿心', desc: '打穿一顆星球的地核', goal: 1, val: s => s.pierce },

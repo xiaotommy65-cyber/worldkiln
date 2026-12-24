@@ -98,9 +98,7 @@ const crust = new THREE.Mesh(shatter(92, 21, 1, [0.5, 0.76]), chunkMat(0)),
 const ember = new THREE.Mesh(
   new THREE.PlaneGeometry(2, 2),
   new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    ...GLOW,
     uniforms: { uT: ruinT, uTime: U.uTime },
     vertexShader: `varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `precision highp float;varying vec2 q;uniform float uT,uTime;${NOISE}void main(){float r=length(q),n=fbm(vec3(q*2.4,uTime*.25),5),e=.28+exp(-uT*.5);float g=exp(-r*r*(16.+uT*1.5))*1.5+exp(-r*3.8)*smoothstep(1.,.3,r)*(.25+n*.9)*.8;gl_FragColor=vec4(vec3(1.7,.72,.24)*g*e,1.);}`,
@@ -109,10 +107,8 @@ const ember = new THREE.Mesh(
 const novaRing = new THREE.Mesh(
   new THREE.PlaneGeometry(2, 2),
   new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
+    ...GLOW,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
     uniforms: { uT: ruinT },
     vertexShader: ember.material.vertexShader,
     fragmentShader: `precision highp float;varying vec2 q;uniform float uT;${NOISE}void main(){float r=length(q),R=1.-exp(-uT*1.1),w=.012+.05*R,x=(r-R*.93)/w;float a=(exp(-x*x)*1.8+(x<0.?exp(x*.22)*.35:0.))*exp(-uT*1.05)*(.5+vn(vec3(normalize(q)*7.,uT)));gl_FragColor=vec4(vec3(1.4,.9,1.1)*a*smoothstep(1.,.96,r),1.);}`,

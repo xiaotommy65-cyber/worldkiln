@@ -259,7 +259,6 @@ const mecha = new (class {
   build(add, on) {
     const L = (m, S, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => add(this.loft(S), m, x, y, z, rx, ry, rz),
       B = (S, b = 0.0022) => Object.assign(S, { b }), // 大塊裝甲：上下緣倒角
-      box = new THREE.BoxGeometry(1, 1, 1),
       cy = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n),
       H = PI / 2;
     on(8);

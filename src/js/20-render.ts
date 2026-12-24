@@ -211,6 +211,15 @@ const post = new (class {
 const scene = new THREE.Scene(),
   camera = new THREE.PerspectiveCamera(38, 1, 0.05, 300),
   shakeCam = camera.clone();
+// 發光的東西都是同一種畫法：疊加、半透明、不擋住後面
+const GLOW = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+// 放進場景：不做視野剔除（位置在著色器裡算，Three.js 判斷不準），order 大的後畫
+const setStage = (m, order = 0, hide = false) => {
+  m.frustumCulled = false;
+  m.renderOrder = order;
+  m.visible = !hide;
+  scene.add(m);
+};
 const SUN = new V3(0.9, 0.36, 0.24).normalize();
 const orbit = new OrbitControls(camera, canvas);
 Object.assign(orbit, {

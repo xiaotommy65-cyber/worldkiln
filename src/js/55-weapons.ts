@@ -1,132 +1,6 @@
 /* 2–5 號：飛彈、小行星、反物質、黑洞 */
 const entities = [];
-interface HITShape {
-  missile: any;
-  asteroid: any;
-  antimatter: any;
-  rod: any;
-  exit: any;
-  cut: any;
-  evaporate: any;
-  vein: any;
-  round: any;
-  vent: any;
-  quake: any;
-  lash: any;
-  sting: any;
-  slash?: any;
-  lance?: any;
-  stab?: any;
-  shard?: any;
-  moon?: any;
-}
-const HIT: HITShape = {
-  missile: {
-    st: { r: 0.047, depth: 0.5, jag: 0.55, dark: 2.1 },
-    base: 0.13,
-    fx: { sparks: 20, fire: 8, smoke: 5, debris: 4, s: 0.85, glow: 0.3 },
-    waves: [{ d: 0.8, max: 0.27, w: 0.016, c: [1.5, 0.8, 0.35] }],
-    light: { h: 0.12, c: [8, 4, 1.4], d: 0.45, f: 16 },
-    punch: [0.2, 0, 0.035],
-  },
-  asteroid: {
-    st: { r: 0.13, depth: 0.95, jag: 0.5, dark: 2, rays: 13, rayLen: 1.2, k: 1.3 },
-    base: 1.7,
-    fx: { sparks: 150, fire: 44, smoke: 34, debris: 64, land: 26, v: 1.35, s: 1.9, glow: 0.95 },
-    waves: [
-      { d: 1.5, max: 1.05, w: 0.034, c: [2.6, 1.5, 0.7] },
-      { d: 2.3, max: 1.7, w: 0.05, c: [0.8, 0.5, 0.35], delay: 0.12 },
-    ],
-    light: { h: 0.25, c: [15, 7.5, 2.6], d: 0.9, f: 6 },
-    punch: [0.95, 0.1, 0.34],
-  },
-  antimatter: {
-    st: { r: 0.29, depth: 0.85, exo: 1, jag: 0.6, dark: 1.9, rays: 19, rayLen: 1.15 },
-    base: 4,
-    fx: { sparks: 230, fire: 46, smoke: 40, debris: 90, land: 22, v: 1.7, s: 2.1, glow: 1.7, col: [1.1, 1.0, 3.2] },
-    waves: [
-      { d: 1.7, max: 1.7, w: 0.05, c: [1.3, 1.1, 4] },
-      { d: 2.6, max: 2.9, w: 0.07, c: [0.5, 0.6, 1.9], delay: 0.15 },
-    ],
-    light: { h: 0.4, c: [8, 6.5, 22], d: 1.2, f: 3 },
-    punch: [1.5, 0.14, 0.5, [0.66, 0.62, 1.2]],
-  },
-  rod: {
-    st: { r: 0.062, depth: 1, jag: 0.5, dark: 2.2, rays: 11, rayLen: 1.1 },
-    base: 2,
-    fx: { sparks: 120, fire: 16, smoke: 14, debris: 26, land: 8, v: 1.5, s: 1, glow: 0.7, col: [2.2, 1.7, 1.1] },
-    waves: [{ d: 1, max: 0.6, w: 0.02, c: [2.2, 1.6, 1] }],
-    light: { h: 0.2, c: [12, 8, 5], d: 0.4, f: 9 },
-    punch: [0.7, 0.09, 0.1],
-  },
-  exit: {
-    st: { r: 0.115, depth: 1, jag: 0.6, dark: 2, rays: 17, rayLen: 1.4 },
-    base: 5.5,
-    fx: { sparks: 230, fire: 44, smoke: 30, debris: 70, land: 20, v: 2.1, s: 1.7, glow: 1.5 },
-    waves: [
-      { d: 3, max: 3.14, w: 0.05, c: [2.2, 1.2, 0.5] },
-      { d: 3.8, max: 3.14, w: 0.09, c: [0.7, 0.4, 0.25], delay: 0.25 },
-    ],
-    light: { h: 0.35, c: [16, 8, 3], d: 1, f: 4 },
-    punch: [1.15, 0.11, 0.09],
-  },
-  cut: {
-    st: { r: 0.06, depth: 1, jag: 0.5, dark: 2, rays: 9, rayLen: 1 },
-    base: 6,
-    fx: { sparks: 160, fire: 20, smoke: 16, debris: 50, v: 1.5, s: 1.1, glow: 1, col: [1.2, 2.4, 2] },
-    waves: [{ d: 2.4, max: 3.14, w: 0.05, c: [0.6, 2.2, 1.7] }],
-    light: { h: 0.3, c: [6, 15, 11], d: 0.8, f: 5 },
-    punch: [1, 0.1, 0.2, [0.6, 1, 0.9]],
-  },
-  evaporate: {
-    st: { r: 0.27, depth: 0.8, exo: 0.45, jag: 0.55, dark: 1.8, rays: 15, rayLen: 0.9 },
-    base: 3.4,
-    fx: { sparks: 260, fire: 34, smoke: 40, debris: 80, land: 20, v: 1.9, s: 1.8, glow: 1.9, col: [2.2, 1.7, 2.6] },
-    waves: [
-      { d: 1.6, max: 1.6, w: 0.04, c: [3, 2.2, 2.6] },
-      { d: 2.6, max: 3, w: 0.08, c: [1, 0.6, 0.9], delay: 0.1 },
-    ],
-    light: { h: 0.5, c: [17, 13, 18], d: 1.1, f: 3 },
-    punch: [1.6, 0.13, 0.6, [1, 0.86, 1]],
-  },
-  vein: {
-    st: { r: 0.038, depth: 0.6, jag: 0.62, dark: 2 },
-    base: 0.55,
-    fx: { sparks: 34, fire: 11, smoke: 5, debris: 10, v: 1.35, s: 0.85, glow: 0.3 },
-    waves: [{ d: 0.8, max: 0.26, w: 0.014, c: [1.8, 0.85, 0.3] }],
-    light: { h: 0.12, c: [9, 4.2, 1.3], d: 0.45, f: 14 },
-    punch: [0.16, 0, 0.03],
-  },
-  round: { st: { r: 0.02 }, base: 0 },
-  vent: { st: { r: 0.05 }, base: 0.6 }, // 只給 foes.blast 用：機砲與裂縫噴發掃到低空敵人的範圍
-  quake: {
-    st: { r: 0.085, depth: 1, jag: 0.6, dark: 2, rays: 13, rayLen: 1.3 },
-    base: 1.6,
-    fx: { sparks: 170, fire: 34, smoke: 24, debris: 54, land: 14, v: 1.7, s: 1.4, glow: 0.7 },
-    waves: [
-      { d: 1.8, max: 1.2, w: 0.03, c: [2.4, 1.3, 0.5] },
-      { d: 2.6, max: 2.1, w: 0.06, c: [0.7, 0.4, 0.25], delay: 0.15 },
-    ],
-    light: { h: 0.25, c: [14, 7, 2.4], d: 0.8, f: 6 },
-    punch: [1, 0.11, 0.12],
-  },
-  lash: {
-    st: { r: 0.075, depth: 0.6, jag: 0.6, dark: 2, rays: 11, rayLen: 1.1 },
-    base: 1.2,
-    fx: { sparks: 130, fire: 20, smoke: 10, debris: 22, land: 6, v: 1.4, s: 1.1, glow: 0.45 },
-    waves: [{ d: 1.2, max: 0.7, w: 0.022, c: [2.6, 1.3, 0.45] }],
-    light: { h: 0.2, c: [12, 5.6, 1.7], d: 0.5, f: 8 },
-    punch: [0.55, 0.06, 0.08],
-  },
-  sting: {
-    st: { r: 0.034, depth: 0.7, jag: 0.55, dark: 2, rays: 7, rayLen: 0.8 },
-    base: 0.22,
-    fx: { sparks: 26, fire: 7, smoke: 4, debris: 6, s: 0.75, glow: 0.2 },
-    waves: [{ d: 0.7, max: 0.22, w: 0.012, c: [1.5, 0.8, 0.35] }],
-    light: { h: 0.1, c: [6, 3, 1], d: 0.35, f: 18 },
-    punch: [0.2, 0, 0.02],
-  },
-};
+const HIT: any = Sim.HITS; // 每種命中的坑洞、傷害與特效份量，內容在 src/data/hits.ts
 function impact(n, h, axis?) {
   // n：星球座標法線；axis：入射方向的切線分量（世界座標）
   const w = toWorld(n),
@@ -134,18 +8,16 @@ function impact(n, h, axis?) {
   if (la) {
     la.addScaledVector(n, -la.dot(n)).normalize();
   }
-  const ice = surf.iced(n) ? 1.7 : 1;
+  const ice = surf.iced(n);
   scars.blast(n, { heat: 1, ...h.st, r: h.st.r * (TUNE.crater as any), axis: la, k: la ? h.st.k : 1 }, R => {
-    R.area *= ice;
-    R.deep *= ice;
-    damage(R, h.base * ice);
+    damage(R, h.base, ice);
   });
   h.waves.forEach(o => fx.wave(n, o));
   fx.light(n, h.light);
   burst(w, { ...h.fx, axis });
   fx.punch(...(h.punch as [any, any, any]));
   foes.blast(w, h);
-  if (ice > 1) {
+  if (ice) {
     store.s.iced++;
     burst(w, { sparks: 60, debris: 16, smoke: 6, v: 1.2, s: 1, col: [0.7, 1.6, 2.4] });
     fx.wave(n, { d: 0.9, max: h.st.r * 5, w: 0.02, c: [0.5, 1.6, 2.4] });
@@ -351,9 +223,7 @@ const asteroids = new Pool(() => {
     new THREE.SphereGeometry(1, 32, 40),
     new THREE.ShaderMaterial({
       uniforms: u,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      ...GLOW,
       vertexShader: `varying vec3 vO;varying float vF;void main(){vO=position;vec3 q=position;float t=max(-q.z,0.);q.xy*=mix(1.32,.12,pow(t,.8));q.z=q.z>0.?q.z*1.25:q.z*8.5;vec4 w=modelMatrix*vec4(q,1.);vec3 n=normalize(mat3(modelMatrix)*vec3(position.xy,position.z*.1+.001));vF=abs(dot(n,normalize(cameraPosition-w.xyz)));gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: `precision highp float;varying vec3 vO;varying float vF;uniform float uTime,uI;${NOISE}void main(){float t=clamp(-vO.z,0.,1.),n=fbm(vec3(vO.xy*2.6,vO.z*3.4+uTime*7.),4);float a=smoothstep(.12+t*.38,.95,n+(1.-t)*.42)*vF*vF*(1.-t);gl_FragColor=vec4(mix(vec3(1.9,1.1,.4),vec3(1.3,.22,.03),t)*a*1.5*uI,1.);}`,
     }),
@@ -509,10 +379,8 @@ const shells = new Pool(() => {
   const m = new THREE.Mesh(
     new THREE.SphereGeometry(1, 64, 40),
     new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
+      ...GLOW,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
       uniforms: { uT: { value: 0 }, c1: { value: new V3() }, c2: { value: new V3() } },
       vertexShader: `varying vec3 vN,vV,vO;void main(){vO=position;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: `precision highp float;varying vec3 vN,vV,vO;uniform float uT;uniform vec3 c1,c2;${NOISE}void main(){float f=1.-abs(dot(normalize(vN),normalize(vV))),n=fbm(vO*4.+uT*2.,5),w=smoothstep(.52,.6,n)*smoothstep(.7,.6,n);float a=pow(f,2.4)*1.3+w*.8+.08;float o=pow(1.-uT,1.7);gl_FragColor=vec4(mix(c1,c2,clamp(f+uT*.5,0.,1.))*a*o+vec3(1.)*pow(1.-uT,18.)*.9,1.);}`,
@@ -702,9 +570,7 @@ const holes = new Pool(() => {
     new THREE.PlaneGeometry(0.3, 0.3),
     new THREE.ShaderMaterial({
       uniforms: u,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      ...GLOW,
       vertexShader: `varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `varying vec2 q;uniform float uA;void main(){float r=length(q)*.15;float e=exp(-pow((r-.0535)/.0028,2.))*3.4+exp(-pow((r-.058)/.012,2.))*.5;gl_FragColor=vec4(vec3(1.,.78,.6)*e*.6*uA,1.);}`,
     }),
@@ -987,9 +853,7 @@ const hoops = new Pool(() => {
   const m = new THREE.Mesh(
     new THREE.TorusGeometry(1, 0.011, 10, 180),
     new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      ...GLOW,
       uniforms: { uA: { value: 1 }, uH: { value: 0 }, uTime: U.uTime },
       vertexShader: `varying vec3 vO,vN,vV;void main(){vO=position;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: `precision highp float;varying vec3 vO,vN,vV;uniform float uA,uH,uTime;${NOISE}void main(){float a=abs(atan(vO.y,vO.x)),f=abs(dot(normalize(vN),normalize(vV))),n=vn(vec3(vO.xy*26.,uTime*9.)),h=exp(-abs(a-uH)*16.);gl_FragColor=vec4((vec3(.25,1.25,.95)*(.35+f*f*1.5)*(.55+.8*n)+vec3(2.6,3.2,2.8)*h*f)*uA,1.);}`,

@@ -23,28 +23,6 @@ const MOONS = [
     [0.3, 0.155, 0.08],
   ],
 ];
-Object.assign(HIT, {
-  moon: {
-    st: { r: 0.33, depth: 1, exo: 0.25, jag: 0.6, dark: 2, rays: 23, rayLen: 1.5, k: 1.25 },
-    base: 15,
-    fx: { sparks: 300, fire: 80, smoke: 70, debris: 150, land: 46, v: 2.2, s: 2.6, glow: 0.7 },
-    waves: [
-      { d: 2.4, max: 2.2, w: 0.06, c: [3, 1.7, 0.8] },
-      { d: 4.2, max: 3.1, w: 0.12, c: [1, 0.6, 0.4], delay: 0.2 },
-      { d: 5, max: 3.1, w: 0.07, c: [0.6, 0.36, 0.25], delay: 0.9 },
-    ],
-    light: { h: 0.6, c: [11, 5.6, 2.1], d: 1.8, f: 2.6 },
-    punch: [1.7, 0.16, 0.16],
-  },
-  shard: {
-    st: { r: 0.085, depth: 0.95, jag: 0.55, dark: 2, rays: 9, rayLen: 1.1, k: 1.3 },
-    base: 0.5,
-    fx: { sparks: 90, fire: 24, smoke: 16, debris: 26, land: 8, v: 1.3, s: 1.3, glow: 0.5 },
-    waves: [{ d: 1.2, max: 0.6, w: 0.025, c: [2, 1.1, 0.5] }],
-    light: { h: 0.18, c: [11, 5.4, 1.8], d: 0.6, f: 8 },
-    punch: [0.4, 0.03, 0.08],
-  },
-});
 const moon = new (class {
   declare L: any[];
   declare at: any;

@@ -2,9 +2,7 @@
 const SMALL = matchMedia('(max-width:760px),(max-height:480px)'),
   LOW = matchMedia('(max-height:480px) and (orientation:landscape)'),
   TALL = matchMedia('(max-width:760px) and (orientation:portrait)'),
-  FAN = matchMedia('(max-height:480px) and (orientation:landscape),(max-width:760px) and (orientation:portrait)'),
-  esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
-const svg = (p, v = 32) => `<svg viewBox="0 0 ${v} ${v}" aria-hidden="true">${p}</svg>`;
+  FAN = matchMedia('(max-height:480px) and (orientation:landscape),(max-width:760px) and (orientation:portrait)');
 const clockText = t => {
   t = Math.round(t);
   const h = (t / 3600) | 0,

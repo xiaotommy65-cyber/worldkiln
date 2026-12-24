@@ -89,16 +89,12 @@ const stars = new (class {
       g,
       new THREE.ShaderMaterial({
         uniforms: this.u,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        ...GLOW,
         vertexShader: `/*@glsl stars.vert*/`,
         fragmentShader: `varying vec2 q;varying vec3 vC;void main(){float r=dot(q,q);if(r>1.)discard;gl_FragColor=vec4(vC*(exp(-r*4.)-.018),1.);}`,
       }),
     );
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -2;
-    scene.add(this.mesh);
+    setStage(this.mesh, -2);
   }
   put(i, s, c, l) {
     const k = tint(s.home ? 5750 : info(s).T),
@@ -195,17 +191,13 @@ const dust = new (class {
       g,
       new THREE.ShaderMaterial({
         uniforms: this.u,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        ...GLOW,
         vertexShader: `attribute vec4 aA;varying vec2 q;varying vec3 vC;uniform vec3 uO[2],uS[2];uniform float uAl[2],uPx;uniform vec2 uRes;${AB}
 void main(){int l=int(aA.w+.5);vec3 r=fract(aA.xyz-uO[l])-.5;float D=length(r),k=uAl[l]*smoothstep(.5,.34,D)*smoothstep(.015,.06,D);if(k<.01){gl_Position=vec4(2.,2.,2.,1.);return;}vec3 d0=ab(r/D),d1=ab(normalize(r+uS[l]));float sz=(.55+.05/D)*uPx;${STREAK}vC=vec3(.5,.66,.78)*k*(.55+uB*1.6)*sz/(sz+L*.06);}`,
         fragmentShader: `varying vec2 q;varying vec3 vC;void main(){float r=dot(q,q);if(r>1.)discard;gl_FragColor=vec4(vC*(1.-r),1.);}`,
       }),
     );
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -1;
-    scene.add(this.mesh);
+    setStage(this.mesh, -1);
   }
   update(v, dt) {
     const sp = v.length(),
@@ -324,9 +316,7 @@ const sunGlow = new THREE.Mesh(
   new THREE.PlaneGeometry(2, 2),
   new THREE.ShaderMaterial({
     uniforms: sunU,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    ...GLOW,
     vertexShader: `uniform float uSz;varying vec2 q;void main(){q=position.xy;vec4 m=modelViewMatrix*vec4(0.,0.,0.,1.);m.xy+=q*uSz;gl_Position=projectionMatrix*m;}`,
     fragmentShader: `/*@glsl sun-glow.frag*/`,
   }),
@@ -367,10 +357,7 @@ const EXO = {
   magnetar: { r: 46, m: exoMat(`/*@glsl magnetar.frag*/`) },
 };
 const exo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), EXO.hole.m);
-exo.frustumCulled = false;
-exo.renderOrder = -1;
-exo.visible = false;
-scene.add(exo);
+setStage(exo, -1, true);
 for (const m of [sunBall, sunGlow, sunBall2, sunGlow2]) {
   m.frustumCulled = false;
   scene.add(m);
@@ -400,10 +387,8 @@ const flow = new THREE.Mesh(
       uCp: { value: new V3() },
       uCq: { value: new V3() },
     },
-    transparent: true,
-    depthWrite: false,
+    ...GLOW,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
     vertexShader: `${CZ}uniform vec3 uP,uQ,uN;uniform float uRp,uRq;varying vec2 vS;varying float vF;varying vec3 vO;
  vec3 path(float u){vec3 x=normalize(uQ-uP),y=cross(uN,x);vec3 a=uP+x*uRp*.80;float w=2.35+(max(u,.42)-.42)/.58*7.4,r=uRq*mix(1.95,1.03,smoothstep(.42,1.,u));if(u>.42)return uQ+(x*cos(w)-y*sin(w))*r;
   vec3 b=uQ+(x*cos(2.35)-y*sin(2.35))*uRq*1.95,t=normalize(x*-sin(2.35)-y*cos(2.35)),c=b-t*distance(a,b)*.55;float s=clamp(u/.42,0.,1.);return mix(mix(a,c,s),mix(c,b,s),s);}
@@ -437,10 +422,8 @@ const coils = new THREE.Mesh(
   })(),
   new THREE.ShaderMaterial({
     uniforms: { ...starU, uR: { value: 8 }, uB1: { value: new THREE.Matrix3() }, uPxv: { value: 0.001 } },
-    transparent: true,
-    depthWrite: false,
+    ...GLOW,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
     vertexShader: `${CZ}attribute vec4 aL;uniform float uR,uTw,uFl,uTime,uPxv;uniform mat3 uB1;varying vec2 vS;varying float vK,vH;varying vec3 vC;
  vec3 line(float u){float L=aL.x,s0=asin(sqrt(1./L)),th=mix(s0,3.14159265-s0,u),s=sin(th),q=s*s,puff=1.+(.10*uTw+.22*uFl)*q*q,r=L*q*puff,f=aL.y+uTw*(aL.w<.5?1.25:aL.w<1.5?.85:.5)*cos(th)*(.8+.4*aL.z)+uFl*.30*sin(u*17.+aL.z*40.)*q;return uB1*vec3(cos(f)*s*r,cos(th)*r,sin(f)*s*r)*uR;}
  void main(){float u=clamp(uv.x,.001,.999);vec3 P=line(u),a=cz(line(max(u-.006,0.))),b=cz(line(min(u+.006,1.))),c=cz(P);vec4 A=viewMatrix*vec4(a,1.),B=viewMatrix*vec4(b,1.),C=viewMatrix*vec4(c,1.);if(C.z>-.05){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -451,10 +434,7 @@ const coils = new THREE.Mesh(
   }),
 );
 for (const m of [flow, coils]) {
-  m.frustumCulled = false;
-  m.renderOrder = -1;
-  m.visible = false;
-  scene.add(m);
+  setStage(m, -1, true);
 }
 const farGeo = new THREE.SphereGeometry(1, 64, 32);
 const farMat = p =>

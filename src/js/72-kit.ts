@@ -586,8 +586,7 @@ const kit = (() => {
     }
     c.restore();
     for (let i = 0; i <= 7; i++) {
-      const t = i / 7,
-        s = mix(-0.95, 0, t);
+      const t = i / 7;
       c.save();
       c.translate(-r * 0.3 * t, -r * 0.3 * t);
       c.strokeStyle = css(lit(m, x, y, mix(0.62, -0.5, t), mix(0.62, -0.52, t)));

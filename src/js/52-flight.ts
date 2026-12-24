@@ -693,18 +693,13 @@ const gust = new (class {
       g,
       new THREE.ShaderMaterial({
         uniforms: this.u,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        ...GLOW,
         vertexShader: `attribute vec4 aA;uniform vec3 uO,uV;uniform float uS,uA;varying vec2 q;varying float vK;void main(){q=position.xy;vec3 r=(fract(aA.xyz-uO/uS)-.5)*uS;float D=length(r)/uS;vec3 a=(viewMatrix*vec4(cameraPosition+r-uV*.5,1.)).xyz,b=(viewMatrix*vec4(cameraPosition+r+uV*.5,1.)).xyz;
     vK=uA*smoothstep(.5,.30,D)*smoothstep(.05,.16,D)*(.35+.65*aA.w);if(vK<.004||a.z>-.004*uS||b.z>-.004*uS){gl_Position=vec4(2.,2.,2.,1.);return;}vec3 c=mix(a,b,position.x*.5+.5);vec2 t=b.xy/-b.z-a.xy/-a.z;t=length(t)>1e-5?normalize(t):vec2(1.,0.);c.xy+=vec2(-t.y,t.x)*position.y*uS*D*(.0016+.0026*aA.w*aA.w);gl_Position=projectionMatrix*vec4(c,1.);}`,
         fragmentShader: `varying vec2 q;varying float vK;uniform vec3 uC;void main(){float x=q.x*q.x,y=q.y*q.y;gl_FragColor=vec4(uC*(1.-x)*(1.-y)*vK,1.);}`,
       }),
     );
-    this.m.frustumCulled = false;
-    this.m.renderOrder = 5;
-    this.m.visible = false;
-    scene.add(this.m);
+    setStage(this.m, 5, true);
   }
   update(rd, k, alt) {
     this.a += (k - this.a) * (1 - Math.exp(-rd * 4));
@@ -763,9 +758,7 @@ const lane = new (class {
       g,
       new THREE.ShaderMaterial({
         uniforms: this.u,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        ...GLOW,
         vertexShader: `attribute vec4 aA;uniform vec3 uX,uY,uZ;uniform vec2 uO;uniform float uT,uLen,uA;varying vec2 q;varying vec3 vC;void main(){q=position.xy;float r=.55+aA.y*2.6,z=(fract(aA.z-uT*(.6+.8*aA.w))-.12)*26.,l=uLen*(.5+aA.w);vec2 o=vec2(cos(aA.x),sin(aA.x))*r-uO;
     vec3 b=uX*o.x+uY*o.y,p0=b+uZ*(z-l*.5),p1=b+uZ*(z+l*.5);vec3 A=(viewMatrix*vec4(cameraPosition+p0,1.)).xyz,B=(viewMatrix*vec4(cameraPosition+p1,1.)).xyz;if(B.z>-.15){gl_Position=vec4(2.,2.,2.,1.);return;}if(A.z>-.15)A=mix(B,A,(B.z+.15)/(B.z-A.z));
     vec3 c=mix(A,B,position.x*.5+.5);vec2 t=B.xy/-B.z-A.xy/-A.z;t=length(t)>1e-5?normalize(t):vec2(1.,0.);c.xy+=vec2(-t.y,t.x)*position.y*(.0035+.0016*-c.z)*(.5+aA.w);
@@ -773,10 +766,7 @@ const lane = new (class {
         fragmentShader: `varying vec2 q;varying vec3 vC;void main(){float x=q.x*q.x,y=q.y*q.y;gl_FragColor=vec4(vC*(1.-x)*(1.-y)*(1.-y),1.);}`,
       }),
     );
-    this.m.frustumCulled = false;
-    this.m.renderOrder = 5;
-    this.m.visible = false;
-    scene.add(this.m);
+    setStage(this.m, 5, true);
   }
   update(rd) {
     const R = rig,

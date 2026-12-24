@@ -138,25 +138,6 @@ LANCE.brace = {
     ],
   };
 };
-HIT.lance = {
-  st: { r: 0.16, depth: 1, jag: 0.62, dark: 2.1, rays: 15, rayLen: 1.3 },
-  base: 5.6,
-  fx: { sparks: 210, fire: 42, smoke: 30, debris: 70, land: 18, v: 1.9, s: 1.5, glow: 0.3, col: [2.8, 1.5, 0.6] },
-  waves: [
-    { d: 1.5, max: 1.25, w: 0.032, c: [2.2, 1.2, 0.5] },
-    { d: 2.2, max: 1.9, w: 0.05, c: [0.7, 0.4, 0.25], delay: 0.14 },
-  ],
-  light: { h: 0.22, c: [8, 4, 1.5], d: 0.7, f: 6 },
-  punch: [1.05, 0.1, 0.14],
-};
-HIT.stab = {
-  st: { r: 0.034, depth: 0.95, jag: 0.45, dark: 2.1 },
-  base: 0.85,
-  fx: { sparks: 46, fire: 6, smoke: 5, debris: 10, land: 3, v: 1.1, s: 0.6, glow: 0.2, col: [2.4, 1.7, 1] },
-  waves: [{ d: 0.7, max: 0.26, w: 0.014, c: [1.8, 1.3, 0.8] }],
-  light: { h: 0.12, c: [6, 4, 2], d: 0.25, f: 14 },
-  punch: [0.3, 0.03, 0],
-};
 // 照蓄力程度縮放一筆命中
 const lanceHit = (k, e = 1) => {
   const h = HIT.lance,
@@ -223,10 +204,8 @@ const strands = new (class {
     this.m = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
+        ...GLOW,
         side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
         uniforms: this.u,
         vertexShader: `attribute vec3 aQ;varying vec3 q;void main(){q=aQ;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
         fragmentShader: `precision highp float;varying vec3 q;uniform float uT;uniform vec2 uA;${RAMP}void main(){float s=q.x,far=step(1.5,q.z),e=1.-q.y*q.y,h=fract(q.z*.618),
@@ -235,10 +214,7 @@ const strands = new (class {
   gl_FragColor=vec4(hot(mix(mix(.48,.24,far),.88,s*mix(1.,s,far))+p*.12)*a*e*e*(.10+1.15*p)*mix(.62,.8,far),1.);}`,
       }),
     );
-    this.m.frustumCulled = false;
-    this.m.renderOrder = 6;
-    this.m.visible = false;
-    scene.add(this.m);
+    setStage(this.m, 6, true);
     this.a = new V3();
     this.b = new V3();
     this.c = new V3();

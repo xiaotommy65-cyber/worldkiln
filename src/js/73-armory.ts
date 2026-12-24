@@ -4156,8 +4156,7 @@ const armory = {
             y1 = Math.max(y1, v.y);
           }
         }
-      const k = 1.9 / Math.max(x1 - x0, y1 - y0),
-        e = cam.projectionMatrix.elements;
+      const k = 1.9 / Math.max(x1 - x0, y1 - y0);
       const M = new THREE.Matrix4().set(
         k,
         0,

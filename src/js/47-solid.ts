@@ -667,7 +667,6 @@ class armoryKit {
   rock(R, d, f) {
     this.seed();
     const V = [],
-      F = [],
       t = (1 + Math.sqrt(5)) / 2,
       o = this.o,
       add = (x, y, z) => {

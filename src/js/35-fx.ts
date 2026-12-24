@@ -52,9 +52,7 @@ const parts = new (class {
         fragmentShader: `/*@glsl particle.frag*/`,
       }),
     );
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 6;
-    scene.add(this.mesh);
+    setStage(this.mesh, 6);
   }
   emit(k, x, y, z, vx, vy, vz, life, size, r, g, b) {
     const i = this.n < this.max ? this.n++ : (Math.random() * this.max) | 0,

@@ -19,3 +19,4 @@ export { KINDS, SQUADS } from '../data/foes';
 export { FLAG, PARTS } from '../data/flagship';
 export * from './moon';
 export * from './glide';
+export { HITS } from '../data/hits';

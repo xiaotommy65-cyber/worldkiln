@@ -378,7 +378,7 @@ const cockpit = new (class {
     this.lev = null;
     if (!kind && !tall) {
       const L = knob => {
-          const Pp = (P.length = 0);
+          P.length = 0;
           M.length = 0;
           add(cy(0.0065, 0.0085, 0.1, 10), 2, 0, 0.05, 0);
           add(cy(0.02, 0.024, 0.014, 16), 1, 0, 0, 0);

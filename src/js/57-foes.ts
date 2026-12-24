@@ -785,25 +785,19 @@ const foes = new (class extends Sim.Squad {
     this.bm = new THREE.InstancedMesh(
       bg,
       new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        ...GLOW,
         vertexShader: `varying vec3 vN,vV;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vN=normalize(mat3(instanceMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
         fragmentShader: `varying vec3 vN,vV;void main(){float f=abs(dot(normalize(vN),vV));gl_FragColor=vec4(mix(vec3(1.6,.34,.06),vec3(4.2,2.6,1.2),f*f),1.);}`,
       }),
       96 + 48, // 敵彈上限加上遠處的曳光彈
     );
     this.bm.count = 0;
-    this.bm.frustumCulled = false;
-    this.bm.renderOrder = 6;
-    scene.add(this.bm);
+    setStage(this.bm, 6);
     // 護盾：被打中時在艦身外亮一下
     this.shell = new THREE.Mesh(
       new THREE.SphereGeometry(1, 32, 20),
       new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        ...GLOW,
         side: THREE.DoubleSide,
         uniforms: { uA: { value: 0 }, uH: { value: new V3(0, 0, -1) }, uC: { value: new V3(1, 1, 1) }, uTime: U.uTime },
         vertexShader: `varying vec3 vO,vN,vV;void main(){vO=position;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,

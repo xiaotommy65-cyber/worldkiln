@@ -12,8 +12,11 @@ export interface Health {
   alive: number;
   total: number;
 }
-/** scale：武器倍率 × 連殺加成 × 護盾 ÷ 星球耐打程度。base 是不看面積的固定傷害 */
-export function settle(g: Health, r: Hit, base: number, scale: number) {
+/** 打在凍住的地面，坑更大、更痛 */
+export const ICE = 1.7;
+/** scale：武器倍率 × 連殺加成 × 護盾 ÷ 星球耐打程度。base 是不看面積的固定傷害。iced：地面凍住了 */
+export function settle(g: Health, r: Hit, base: number, scale: number, iced = false) {
+  if (iced) scale *= ICE;
   const i0 = g.integrity,
     a0 = g.alive;
   g.integrity = Math.max(0, i0 - ((r.area + r.deep) * 62 + base) * scale);

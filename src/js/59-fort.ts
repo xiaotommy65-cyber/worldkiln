@@ -84,10 +84,8 @@ const fort = new (class extends Sim.Garrison {
     this.ray = new THREE.Mesh(
       new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).rotateX(PI / 2).translate(0, 0, 0.5),
       new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
+        ...GLOW,
         side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
         uniforms: { uA: { value: 0 }, uF: { value: 0 }, uTime: U.uTime },
         vertexShader: `varying vec3 vN,vV;varying float vZ;void main(){vZ=position.z;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*vec3(position.xy,0.));vV=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
         fragmentShader: `varying vec3 vN,vV;varying float vZ;uniform float uA,uF,uTime;void main(){float f=abs(dot(normalize(vN),normalize(vV)));f=mix(.6,f*f*(.8+.2*sin(vZ*90.-uTime*70.)),uF);gl_FragColor=vec4(mix(vec3(1.5,.42,.08),vec3(3.6,2.,.8),f*f*uF)*uA*mix(1.,f,uF)*smoothstep(0.,.02,vZ)*smoothstep(1.,.8,vZ),1.);}`,

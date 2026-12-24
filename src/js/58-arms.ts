@@ -56,11 +56,8 @@ const nearK = (w, a = 0.12, b = 1.2) => lerp(0.17, 1, sstep(a, b, camera.positio
 function nick(n, r, base, o = {}) {
   const w = toWorld(n),
     s = nearK(w),
-    ice = surf.iced(n) ? 1.7 : 1,
     R = scars.stamp(n, { r: r * (TUNE.crater as any), depth: 0.42, heat: 1, jag: 0.5, dark: 1.9, ...o });
-  R.area *= ice;
-  R.deep *= ice;
-  damage(R, base * ice);
+  damage(R, base, surf.iced(n));
   for (let i = 0; i < 5; i++) {
     const d = rvec(0.42).addScaledVector(w, rnd(0.3, 1.15)).multiplyScalar(s);
     parts.emit(K.SPARK, w.x, w.y, w.z, d.x, d.y, d.z, rnd(0.25, 0.7), rnd(0.003, 0.006), 4.6, 2.4, 0.7);
@@ -110,9 +107,7 @@ const tracers = {
   mesh: new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.55, 0.18, 1, 6, 1, true).translate(0, -0.5, 0),
     new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      ...GLOW,
       vertexShader: `varying float t;varying vec3 vN,vV;void main(){t=position.y+1.;mat4 M=modelMatrix*instanceMatrix;vec4 w=M*vec4(position,1.);vN=normalize(mat3(M)*vec3(normal.x,0.,normal.z));vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: `varying float t;varying vec3 vN,vV;${RAMP}void main(){float f=pow(abs(dot(normalize(vN),normalize(vV))),1.5);gl_FragColor=vec4(hot(.30+.75*t*t)*f*t*t*1.1,1.);}`,
     }),
@@ -366,8 +361,7 @@ function quake(n) {
     up = new V3(0, 1, 0),
     L = A.clone(),
     br = [],
-    nodes = [],
-    w0 = toWorld(n);
+    nodes = [];
   let om = 0,
     t = 0,
     beat = -1,
@@ -672,10 +666,8 @@ const ropes = new Pool(() => {
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
+      ...GLOW,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
       uniforms: {
         uS: { value: new V3(1, 0, 0) },
         uH: { value: new V3(0, 1, 0) },
@@ -699,9 +691,7 @@ void main(){float x=abs(q.x),t=q.y,n=vn(vec3(q.x*1.4+vI*7.,t*34.-uTime*5.,vI*3.)
  float gap=smoothstep(.26,.60,n*.65+m*.35),c=exp(-x*x*(4.+5.*m))*gap;float T=.24+.62*c*(.55+.6*m)+.16*smoothstep(.86,1.,t);gl_FragColor=vec4(hot(T)*c*(vI>7.5?.42:.62)*smoothstep(1.,.75,x)*a,1.);}`,
     }),
   );
-  m.frustumCulled = false;
-  m.renderOrder = 5.2;
-  scene.add(m);
+  setStage(m, 5.2);
   return m;
 });
 function flare(n) {
@@ -764,7 +754,6 @@ function flare(n) {
       return false;
     }
     const x = t / IN,
-      s = clamp((t - IN) / SW, 0, 1),
       go = t >= IN && t < IN + SW;
     if (F) {
       foes.chase(o, end);

@@ -241,10 +241,8 @@ const ship = new (class {
       fg,
       new THREE.ShaderMaterial({
         uniforms: this.u,
-        transparent: true,
-        depthWrite: false,
+        ...GLOW,
         side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
         vertexShader: `attribute vec3 aD;attribute float aT,aB,aJ;uniform float uTh,uFt;uniform mat4 uB[32];varying vec3 vO;varying float vT;void main(){vO=position;vT=aT;float h=mix(uTh,uFt,aJ);gl_Position=projectionMatrix*modelViewMatrix*uB[int(aB+.5)]*vec4(position+aD*aT*(.012+h*mix(.17,.12,aJ)),1.);if(h<.02&&aJ>.5)gl_Position=vec4(2.,2.,2.,1.);}`,
         fragmentShader: `precision highp float;varying vec3 vO;varying float vT;uniform float uTh,uTime;${NOISE}void main(){float t=clamp(vT,0.,1.),n=vn(vec3(vO.xy*160.,t*7.-uTime*22.));gl_FragColor=vec4(mix(vec3(.9,1.5,1.7),vec3(.15,.42,.8),t)*(1.-t)*(1.-t)*(.35+n*.9)*(.05+uTh*(.5+uTh*.8)),1.);}`,
       }),
@@ -585,9 +583,7 @@ const mkBeam = () => {
   const beam = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1, 1, 48).translate(0, 0.5, 0),
     new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      ...GLOW,
       side: THREE.DoubleSide,
       uniforms: {
         A: { value: new V3() },
@@ -604,10 +600,7 @@ const mkBeam = () => {
   gl_FragColor=vec4((cA*c*3.2+cB*g*.8+cB*vec3(1.,.6,.7)*h)*uP*smoothstep(1.,.8,x),1.);}`,
     }),
   );
-  beam.frustumCulled = false;
-  beam.renderOrder = 7;
-  beam.visible = false;
-  scene.add(beam);
+  setStage(beam, 7, true);
   return beam;
 };
 const beam = mkBeam(),

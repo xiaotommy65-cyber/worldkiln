@@ -4,10 +4,8 @@
 const crescent = new THREE.Mesh(
   new THREE.PlaneGeometry(1, 1, 56, 6).translate(0.5, 0.5, 0),
   new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
+    ...GLOW,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
     uniforms: {
       W: { value: new V3() },
       E1: { value: new V3() },
@@ -22,10 +20,7 @@ const crescent = new THREE.Mesh(
   vec3 c=vec3(1.7,2.7,2.5)*e+vec3(.25,1.9,1.6)*pow(1.-q.y,1.6)*(.15+.6*n)+vec3(2.,2.6,2.4)*exp(-abs(b)*42.)*(1.-q.y);gl_FragColor=vec4(c*a*uA*.62,1.);}`,
   }),
 );
-crescent.frustumCulled = false;
-crescent.renderOrder = 6;
-crescent.visible = false;
-scene.add(crescent);
+setStage(crescent, 6, true);
 /* 刀光：刀身這一瞬間掃過的面。位置記成「相對鏡頭」，飛行時才不會被甩在後面；兩幀之間用刀的方向補五格，快刀也是圓弧而不是折線 */
 const swoosh = new (class {
   declare n: number;
@@ -54,10 +49,8 @@ const swoosh = new (class {
     this.m = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
+        ...GLOW,
         side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
         uniforms: { uK: { value: 1 } },
         vertexShader: `attribute float aA,aS;varying float a,s;void main(){a=aA;s=aS;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
         fragmentShader: `varying float a,s;uniform float uK;void main(){float k=max(a,0.),e=smoothstep(.86,1.,s)*(1.-smoothstep(.985,1.,s)*.4);gl_FragColor=vec4((vec3(.10,.95,.82)*s*s*.55*k+vec3(1.3,2.3,2.1)*e*k)*k*uK,1.);}`,
@@ -117,12 +110,6 @@ const swoosh = new (class {
     g.setDrawRange(0, (L.length - 1) * 6);
   }
 })();
-HIT.slash = {
-  fx: { sparks: 120, fire: 22, smoke: 14, debris: 34, land: 10, v: 1.6, s: 1.1, glow: 0.28, col: [1.2, 2.5, 2.2] },
-  waves: [{ d: 1.3, max: 0.95, w: 0.028, c: [0.6, 2.2, 1.9] }],
-  light: { h: 0.25, c: [1.6, 4.5, 4], d: 0.5, f: 7 },
-  punch: [0.75, 0.07, 0.035, [0.6, 1, 0.95]],
-};
 const blade = {
   act: null,
   k: 0,
@@ -410,7 +397,7 @@ const blade = {
       burst(toWorld(n), { ...h.fx, axis: toWorld(A.E1) });
       fx.punch([0.6, 0.7, 1.05][A.c], this.STOP[A.c], ...h.punch.slice(2));
       sfx.play('asteroid', { gain: 0.55, rate: 1.35 });
-      const ice = surf.iced(n) ? 1.7 : 1;
+      const ice = surf.iced(n) ? Sim.ICE : 1;
       damage(A.R, S.base * ice);
       if (game.mode !== 'play') return this.end();
       if (A.c === 2) {

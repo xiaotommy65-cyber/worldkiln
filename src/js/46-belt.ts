@@ -106,19 +106,14 @@ const belt = new (class {
       f,
       new THREE.ShaderMaterial({
         uniforms: this.fu,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        ...GLOW,
         vertexShader: `${CZ}attribute vec4 aA;uniform vec4 uB;uniform vec2 uRes;uniform float uPx,uK,uTime;uniform vec3 uC;varying vec2 q;varying vec3 vC;
    void main(){q=position.xy;float a=aA.x+uB.w,R=uB.x*(1.+aA.y*uB.y);vec3 P=vec3(cos(a)*R,aA.z*uB.z,-sin(a)*R),e=P-uEye;float d=length(e),big=aA.w*aA.w*aA.w*aA.w,s=(.95+1.5*big)*uPx;vec4 c=projectionMatrix*viewMatrix*vec4(cz(P),1.);if(c.w<.05){gl_Position=vec4(2.,2.,2.,1.);return;}
     c.xy+=position.xy*s/uRes*2.*c.w*.5;gl_Position=c;float ph=.45+.55*max(dot(normalize(P),e/d),0.),tw=.75+.25*sin(uTime*(.5+aA.w*2.)+aA.x*40.);vC=uC*vec3(.95,.86,.74)*ph*tw*(.34+1.7*big)*uK*smoothstep(30.,400.,d)*clamp(uB.x*.35/d,.42,1.);}`,
         fragmentShader: `varying vec2 q;varying vec3 vC;void main(){float r=dot(q,q);if(r>1.)discard;gl_FragColor=vec4(vC*(1.-r),1.);}`,
       }),
     );
-    this.far.frustumCulled = false;
-    this.far.renderOrder = -1;
-    this.far.visible = false;
-    scene.add(this.far);
+    setStage(this.far, -1, true);
   }
   // 哪些恆星系有小行星帶：母星系固定有，其他由獨立雜湊決定，只放在夠寬的行星間隙
   of(s) {
@@ -389,7 +384,6 @@ const belt = new (class {
       F.visible = false;
       return;
     }
-    const d = Math.abs(Math.hypot(rig.pos.x, rig.pos.z) - b.R);
     F.visible = true;
     this.fu.uB.value.set(b.R, b.w, b.h, this.ang);
     this.fu.uK.value = 1;
