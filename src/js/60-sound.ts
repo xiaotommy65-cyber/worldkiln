@@ -630,7 +630,30 @@ const synth = {
 // 這個瀏覽器先試哪種音檔：舊款 iPhone 讀不了 ogg
 const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
   // 按住才響的循環音，錄音檔一律剛好 2 秒
-  LOOPS = ['laser', 'wind', 'cutter', 'freeze', 'gatling'];
+  LOOPS = ['laser', 'wind', 'cutter', 'freeze', 'gatling'],
+  // 錄音檔做得一樣響，但遊戲裡的音量是照合成音調的（大爆炸響、警報輕）。這裡補回一半的差距，沒列的不用補
+  BALANCE = {
+    blackhole: 1.6,
+    collapse: 1.65,
+    erupt: 1.64,
+    asteroid: 1.35,
+    flare: 1.33,
+    cutter: 1.3,
+    jump: 1.23,
+    charge: 1.22,
+    antimatter: 1.2,
+    dash: 1.2,
+    laser: 1.17,
+    burst: 1.17,
+    shield: 0.84,
+    bolt: 0.82,
+    shutter: 0.8,
+    blade: 0.79,
+    drone: 0.79,
+    morph: 0.79,
+    warn: 0.78,
+    siren: 0.63,
+  };
 class SoundManager {
   declare dir: string;
   declare buffers: any;
@@ -753,7 +776,7 @@ class SoundManager {
         for (const n in raw)
           try {
             const b = await c.decodeAudioData(raw[n]);
-            out[n] = LOOPS.includes(n) ? this._trim(b) : b;
+            out[n] = LOOPS.includes(n) ? this._loop(b) : b;
           } catch {}
         if (want.every(n => out[n])) break;
       }
@@ -762,17 +785,23 @@ class SoundManager {
     } catch {}
     return out;
   }
-  // 循環音去掉 m4a 在頭尾多塞的空白，只留 2 秒，否則每繞一圈會「喀」一聲
-  _trim(b) {
+  // 循環音只留 2 秒：去掉 m4a 在頭尾多塞的空白，再把結尾 6 毫秒慢慢推到和開頭一樣高，
+  // 否則每繞一圈會「喀」一聲
+  _loop(b) {
     const N = 2 * SR,
       D = Array.from({ length: b.numberOfChannels }, (_, k) => b.getChannelData(k));
-    if (b.length <= N) return b;
+    if (b.length < N) return b;
     // 有些瀏覽器不會自動跳過編碼器開頭的 1024 個取樣，解出來就是完整的 88 格
     let i = b.length >= 90112 ? 1024 : 0;
     const end = Math.min(b.length - N, 4096);
     while (i < end && D.every(d => Math.abs(d[i]) < 1e-3)) i++;
     const r = new AudioBuffer({ numberOfChannels: D.length, length: N, sampleRate: SR });
-    D.forEach((d, k) => r.copyToChannel(d.subarray(i, i + N), k));
+    D.forEach((d, k) => {
+      const x = d.slice(i, i + N),
+        gap = x[0] - x[N - 1];
+      for (let j = 0; j < 256; j++) x[N - 256 + j] += (gap * (j + 1)) / 256;
+      r.copyToChannel(x, k);
+    });
     return r;
   }
   unlock() {
@@ -812,6 +841,8 @@ class SoundManager {
   }
   play(name, { gain = 1, rate = 1, pan = 0, loop = false, offset = 0, prio = false } = {}) {
     gain *= TUNE.vol as any;
+    const level = this.source[name] === 'file' ? (BALANCE[name] ?? 1) : 1;
+    gain *= level;
     const jitter = 1 + (Math.random() * 2 - 1) * 0.08,
       r = rate * jitter,
       b = this.buffers[name];
@@ -858,7 +889,7 @@ class SoundManager {
     return {
       rate: r,
       vol(v) {
-        g.gain.setTargetAtTime(v * (TUNE.vol as any), c.currentTime, 0.12);
+        g.gain.setTargetAtTime(v * level * (TUNE.vol as any), c.currentTime, 0.12);
       },
       set(k) {
         s.playbackRate.value = r * k;
