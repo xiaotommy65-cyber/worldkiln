@@ -432,7 +432,7 @@ function antimatter(n) {
     if (!sucked) {
       sucked = true;
       sfx.duck(I / (game.time || 1));
-      sfx.play('antimatter', { rate: game.time || 1, gain: 1.1, prio: true });
+      sfx.play('antimatter', { exact: true, rate: game.time || 1, gain: 1.1, prio: true });
     }
     g.scale.setScalar((1 - x * 0.7) * z);
     post.comp.uniforms.uDim.value = 1 - 0.68 * sstep(0, 0.8, x);
@@ -521,7 +521,7 @@ function blackhole(n) {
     LIFE = ARMS.blackhole.life;
   let snd = null;
   const o = new Sim.BlackHole(range, n, () => {
-    snd = sfx.play('blackhole', { gain: 1, rate: game.time || 1 });
+    snd = sfx.play('blackhole', { exact: true, gain: 1, rate: game.time || 1 });
     g.disk.visible = true;
   });
   ship.kick(1);
