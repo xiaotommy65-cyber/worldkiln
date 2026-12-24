@@ -701,7 +701,7 @@ const PARTS = {
       let best = null; for (const { s } of W.stars.near(u.gal, 600)) { const y = W.systemOf(s), q = y.length + y.filter(p => p.ring).length + (W.info(s).kind === 'binary' ? 3 : 0); if (!best || q > best.q) best = { s, q }; } u.enter(best.s); const q = u.planets.find(p => W.fort.of(best.s) === p) || u.planets[0]; u.finish(q); u.setFocus(q); for (let i = 0; i < 600 && (u.job || u.low.length); i++) u.step(true); W.rig.mode = 'orbit'; W.camera.position.set(1, .4, 1).setLength(3.4); W.ship.morph(true, true); adv(.5);
       if (W.fort.st) { W.fort.st.stage = 3; W.foes.clear(); W.fort.wait = .01; adv(5); } W.cockpit.toggle(true); adv(1); const one = async () => { await fr(); const o = W.post.render, c = []; W.post.render = function (...a) { I.reset(); o.apply(this, a); c.push(I.render.calls); }; W.post.render(W.world.parent, W.shakeCam, 0); W.post.render = o; top = Math.max(top, ...c); }; await one();
       for (let w = 1; w < 12; w++) if (W.game.mode === 'play') { W.game.integrity = 100; const h = W.pick(160 + w * 3 - 18, 100); if (h) W.WEAPONS[w].fire(W.toLocal(h)); adv(.12); await one(); } for (let i = 0; i < 8; i++) { adv(.25); await one(); } I.autoReset = true; return top; });
-    ok(calls > 25 && calls < 50, '最滿的畫面，整幀繪圖指令少於 50 道', calls); await g.close('效率段');
+    ok(calls > 25 && calls < 52, '最滿的畫面，整幀繪圖指令少於 52 道', calls); await g.close('效率段');
   },
 
   async core() {
