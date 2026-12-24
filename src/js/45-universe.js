@@ -1083,7 +1083,7 @@ const univ = {
     if (t?.belt) {
       if (rig.mode === 'orbit') this.undock();
       this.aim(t);
-      hud.tip(input.touch ? '對準小行星帶，按住衝刺飛過去' : '對準小行星帶，按住 Shift 飛過去');
+      hud.tip(input.touch ? '按「飛往」就會自動飛過去' : '對準小行星帶，按住 Shift 飛過去');
       return false;
     }
     if (!t || !['play', 'dead', 'void'].includes(game.mode) || rig.mode === 'warp') return false;
@@ -1366,8 +1366,8 @@ const univ = {
           ? 1
           : 0.35
         : R.mode === 'orbit'
-          ? 0.12
-          : Math.abs(R.thr) * (flight.boost() ? 1 : 0.7),
+          ? 0.12 + flight.mv.length() * (0.6 + 0.4 * flight.run)
+          : Math.max(Math.abs(R.thr) * (flight.boost() ? 1 : 0.7), flight.mv.length() * (0.7 + 0.4 * flight.run)),
       R.roll * 0.12,
     );
     const su = ship.u;

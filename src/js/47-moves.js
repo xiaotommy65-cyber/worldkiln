@@ -165,6 +165,7 @@ const lateral = s => {
     bf: r ? 0.1 : 0.85,
   };
 };
+const SIDE = [lateral(-1), lateral(1)];
 /* 三刀。每刀先把身體扭緊（up），再把整個人甩過去（dn）。
    第一刀右上往左下劈、第二刀反手由下往上撩、第三刀轉一整圈橫斬 */
 const SLASH = [

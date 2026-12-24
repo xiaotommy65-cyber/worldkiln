@@ -1,8 +1,153 @@
-/* ───────────── 觸控操控：左拇指搖桿、右拇指開火 ─────────────
-   環繞時搖桿繞著星球轉、開火鍵朝畫面中央射擊；自由飛行時搖桿轉向、開火鍵不變，旁邊多出衝刺鍵。
-   在搖桿上往左右輕甩一下（碰到就放）是側閃。
-   搖桿會跟著拇指的落點走：按在搖桿旁邊的空白處也算。按住開火鍵拖曳可以修正瞄準，一根拇指就能瞄準兼射擊。
-   手指直接點星球開火、雙指縮放照舊，兩種玩法可以混用。 */
+/* ───────────── 觸控操控：左手移動、右手看 ─────────────
+   環繞與自由飛行是同一套：搖桿往哪推，機體就往哪移動（flight.drive）；右邊空白處拖曳是轉視角（hand）；
+   衝刺鍵點一下往搖桿方向噴射，按住越來越快；「飛往」鍵才會自動飛去準心旁的星球（flight.pilot）。
+   按住開火鍵或衝刺鍵拖曳也能轉視角，方向和空白處一樣，一根拇指就能瞄準兼射擊、加速兼轉彎。
+   在搖桿上輕甩一下（碰到就放）等於點衝刺鍵。搖桿會跟著拇指的落點走，左邊的空白處都算。 */
+/* 空白處的手指：拖曳轉視角、點一下打那裡、按住不動約 0.3 秒改成直接用手指燒；兩指縮放。
+   沒有搖桿的平板，環繞時單指仍然一按就燒。 */
+const hand = {
+  m: new Map(),
+  mode: '', // ''＝還沒決定、look＝轉視角、fire＝用手指燒
+  ax: 0, // 還沒轉完的角度（弧度），右與下為正
+  ay: 0,
+  gap: 0,
+  t0: 0,
+  x0: 0,
+  y0: 0,
+  tm: 0,
+  wait: 300, // 按住多久算「用手指燒」（毫秒）
+  direct: () => !FAN.matches && rig.mode === 'orbit',
+  down(e) {
+    input.touch = true;
+    if (stick.grab(e)) return;
+    this.m.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    clearTimeout(this.tm);
+    if (this.m.size > 1) {
+      if (this.mode === 'fire' && !input.aim) input.down = false;
+      this.mode = 'look';
+      this.gap = this.span();
+      return;
+    }
+    this.mode = '';
+    this.t0 = e.timeStamp;
+    this.x0 = e.clientX;
+    this.y0 = e.clientY;
+    this.tm = setTimeout(() => this.press(), this.direct() ? 85 : this.wait);
+  },
+  span() {
+    const [a, b] = [...this.m.values()];
+    return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  },
+  // 按住不動：從這一點開始燒。搖桿也按著時不算，右拇指只是擱在螢幕上
+  press() {
+    const o = [...this.m.values()][0],
+      d = this.direct();
+    if (this.mode || this.m.size !== 1 || input.aim || ui.on) return;
+    if (!d && (stick.id !== null || !(foes.find(o.x, o.y) || hitAt(o.x, o.y)))) return;
+    this.mode = 'fire';
+    setPos({ clientX: o.x, clientY: o.y });
+    press();
+    if (!d) buzz(12);
+  },
+  move(e) {
+    const o = this.m.get(e.pointerId);
+    if (!o) return;
+    const x = e.clientX - o.x,
+      y = e.clientY - o.y;
+    if (!this.mode) {
+      if (this.direct()) {
+        o.x = e.clientX;
+        o.y = e.clientY;
+      }
+      if (this.direct() || Math.hypot(x, y) < 9) return;
+      clearTimeout(this.tm);
+      this.mode = 'look';
+    }
+    o.x = e.clientX;
+    o.y = e.clientY;
+    if (this.mode === 'fire') {
+      const c = e.getCoalescedEvents?.();
+      if (!input.aim) setPos(c?.length ? c[c.length - 1] : e);
+      return;
+    }
+    const n = this.m.size;
+    this.turn(x / n, y / n);
+    if (n !== 2) return;
+    const g = this.span();
+    if (rig.mode === 'orbit' && orbit.enabled && g > 20 && this.gap > 20)
+      camera.position.setLength(clamp((camera.position.length() * this.gap) / g, orbit.minDistance, orbit.maxDistance));
+    this.gap = g;
+  },
+  up(e) {
+    if (!this.m.delete(e.pointerId)) return;
+    clearTimeout(this.tm);
+    if (!this.mode && e.type === 'pointerup' && e.timeStamp - this.t0 < 350) this.tap(e);
+    else if (this.mode === 'fire' && !input.aim) input.down = false;
+    if (!this.m.size) this.mode = '';
+  },
+  // 點一下：打手指點到的地方。雷射至少燒一小段才看得到
+  tap(e) {
+    if (input.aim) return;
+    setPos(e);
+    press();
+    fire();
+    setTimeout(
+      () => {
+        if (!input.aim && this.mode !== 'fire') input.down = false;
+      },
+      game.weapon ? 0 : 280,
+    );
+  },
+  // 手指移動換成角度。預設景物跟著手指走，設定裡可以反過來；環繞時離地越近轉越慢，地表才會黏著手指
+  turn(x, y) {
+    if (!['orbit', 'flight'].includes(rig.mode)) return;
+    const k =
+      TUNE.look *
+      (store.s.inv ? 1 : -1) *
+      (rig.mode === 'orbit' ? 0.0049 * clamp((camera.position.length() - 1) / 2.3, 0.3, 1.1) : 0.0042);
+    this.ax = clamp(this.ax + x * k, -1.5, 1.5);
+    this.ay = clamp(this.ay + y * k, -1.5, 1.5);
+  },
+  // 按住按鈕再拖曳，也是轉視角：開火時修正瞄準、衝刺時轉彎，右拇指都不必放開
+  swing(b) {
+    let id = null,
+      x = 0,
+      y = 0,
+      on = false;
+    b.addEventListener('pointerdown', e => {
+      if (id !== null) return;
+      id = e.pointerId;
+      x = e.clientX;
+      y = e.clientY;
+      on = false;
+      try {
+        b.setPointerCapture(id);
+      } catch {}
+    });
+    b.addEventListener('pointermove', e => {
+      const dx = e.clientX - x,
+        dy = e.clientY - y;
+      if (e.pointerId !== id || (!on && Math.hypot(dx, dy) < 8)) return;
+      if (on) this.turn(dx, dy);
+      on = true;
+      x = e.clientX;
+      y = e.clientY;
+    });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      b.addEventListener(t, e => {
+        if (e.pointerId === id) id = null;
+      });
+  },
+  // 這一幀該轉多少：分兩三幀轉完，濾掉手指的抖動又不覺得慢
+  take(rd) {
+    const k = rd > 0 ? 1 - Math.exp(-rd * 26) : 1,
+      x = this.ax * k,
+      y = this.ay * k;
+    this.ax -= x;
+    this.ay -= y;
+    return [x, y];
+  },
+};
 const stick = {
   id: null,
   x: 0,
@@ -10,8 +155,6 @@ const stick = {
   t0: 0,
   pk: 0,
   pv: [0, 0], // 這一甩最遠到哪
-  dx: 0,
-  dy: 0,
   init() {
     const e = $('#stick'),
       n = e.querySelector('i'),
@@ -37,12 +180,13 @@ const stick = {
       },
       off = v => {
         if (v && v.pointerId !== this.id) return;
-        if (v && v.type === 'pointerup' && v.timeStamp - this.t0 < 230) {
-          // 機甲往哪甩就往哪噴；星艦只有左右側閃
-          const [x, y] = this.pv;
-          if (ship.mech && rig.mode !== 'warp') {
-            if (Math.hypot(x, y) > 0.8) flight.quick(x, -y);
-          } else if (Math.abs(this.pk) > 0.8) flight.dodge(Math.sign(this.pk));
+        if (v && v.type === 'pointerup') {
+          const [x, y] = this.pv,
+            t = v.timeStamp - this.t0;
+          if (rig.mode === 'warp') {
+            if (t < 230 && Math.abs(this.pk) > 0.8) flight.dodge(Math.sign(this.pk));
+          } else if (t < 180 && Math.hypot(x, y) > 0.8) flight.burst(x, -y);
+          else if (t < 230 && this.free && Math.hypot(v.clientX - this.x0, v.clientY - this.y0) < 10) hand.tap(v);
         }
         this.id = null;
         this.x = this.y = 0;
@@ -56,20 +200,23 @@ const stick = {
         this.t0 = v.timeStamp;
         this.pk = 0;
         this.pv = [0, 0];
+        this.x0 = v.clientX;
+        this.y0 = v.clientY;
         try {
           e.setPointerCapture(v.pointerId);
         } catch {}
         e.classList.add('on');
         set(v);
       };
-    // 按在搖桿外圍的空白處：把搖桿移到手指底下再開始（星球上的點擊仍然是開火）
+    // 按在左手區的空白處：把搖桿移到手指底下再開始。橫向是左半邊，直向是左下角；只是點一下（沒有推）仍然是開火
     this.grab = v => {
-      if (this.id !== null || !FAN.matches || (rig.mode === 'orbit' && pick(v.clientX, v.clientY))) return false;
+      if (this.id !== null || !FAN.matches) return false;
       const b = R();
       if (!b.width || getComputedStyle(e).visibility === 'hidden') return false;
       const x = v.clientX - b.left - b.width / 2,
         y = v.clientY - b.top - b.height / 2;
-      if (Math.hypot(x, y) > b.width / 2 + 68 * ui.z) return false;
+      if (LOW.matches ? v.clientX > innerWidth * 0.45 : Math.hypot(x, y) > b.width / 2 + 68 * ui.z) return false;
+      this.free = true;
       e.style.transform = `translate(${(x / ui.z).toFixed(1)}px,${(y / ui.z).toFixed(1)}px)`;
       take(v);
       return true;
@@ -77,6 +224,7 @@ const stick = {
     e.addEventListener('pointerdown', v => {
       if (this.id !== null) return;
       v.preventDefault();
+      this.free = false;
       take(v);
     });
     e.addEventListener('pointermove', v => {
@@ -85,10 +233,7 @@ const stick = {
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(t, off);
     addEventListener('blur', () => off());
     const f = $('#bFire');
-    let fid = null,
-      fx0 = 0,
-      fy0 = 0,
-      fm = false;
+    let fid = null;
     const up = v => {
       if (v && v.pointerId !== fid) return;
       fid = null;
@@ -100,12 +245,6 @@ const stick = {
       v.preventDefault();
       sfx.unlock();
       fid = v.pointerId;
-      fx0 = v.clientX;
-      fy0 = v.clientY;
-      fm = false;
-      try {
-        f.setPointerCapture(v.pointerId);
-      } catch {}
       input.touch = true;
       input.aim = true;
       this.sight = 1.6;
@@ -118,42 +257,23 @@ const stick = {
         if (fire() !== false) input.cd = WEAPONS[game.weapon].hold / TUNE.rate;
       }
     });
-    f.addEventListener('pointermove', v => {
-      if (v.pointerId !== fid) return;
-      const x = v.clientX - fx0,
-        y = v.clientY - fy0;
-      if (!fm && Math.hypot(x, y) < 8) return;
-      fx0 = v.clientX;
-      fy0 = v.clientY;
-      if (!fm) {
-        fm = true;
-        return;
-      }
-      if (rig.mode === 'flight') {
-        input.sx = clamp(input.sx - x * 0.016, -3, 3);
-        input.sy = clamp(input.sy - y * 0.016, -3, 3);
-      } else {
-        this.dx += x;
-        this.dy += y;
-      }
-    });
+    hand.swing(f);
+    hand.swing($('#pGo'));
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) f.addEventListener(t, up);
     addEventListener('blur', () => up());
   },
   sight: 0,
-  // 環繞：左右繞圈、上下繞過兩極附近為止
+  // 環繞：機體沿著球面往搖桿的方向移動，加上右手轉的視角
   orbit(o, rd) {
-    if (input.aim || this.id !== null) this.sight = 1.6;
+    if (input.aim || this.id !== null || hand.mode === 'look') this.sight = 1.6;
     else this.sight = Math.max(0, this.sight - rd);
-    const dx = this.dx * 0.0045,
-      dy = this.dy * 0.0045;
-    this.dx = this.dy = 0;
-    if (!this.x && !this.y && !dx && !dy) return;
-    o.applyAxisAngle(camera.up, this.x * rd * 1.5 + dx);
-    const r = _ray.d.crossVectors(camera.up, o).normalize(),
-      p = o.angleTo(camera.up),
-      q = clamp(p + this.y * rd * 1.2 + dy, 0.18, PI - 0.18);
-    o.applyAxisAngle(r, q - p);
+    const m = flight.mv,
+      [ax, ay] = hand.take(rd),
+      v = 1.45 * clamp((o.length() - 1) / 1.6, 0.45, 1) * (1 + flight.run);
+    flight.own = [m.x * v, -m.y * v]; // 自己移動造成的視角變化不算「轉彎」，機體才不會往反方向傾斜
+    if (!m.x && !m.y && !ax && !ay) return;
+    roam(o, m.x * v * rd + ax, m.y * v * rd - ay);
+    rig.os += m.x * (0.8 + flight.run * 0.6);
   },
 };
 
@@ -168,6 +288,7 @@ const taps = {
     const on = (t, f) => addEventListener(t, f, true);
     on('pointerdown', e => {
       if (e.pointerType !== 'touch') return;
+      input.touch = true;
       if (e.isPrimary) this.m.clear();
       const b = e.target.closest?.('button');
       this.m.set(e.pointerId, { b, x: e.clientX, y: e.clientY, n: false });

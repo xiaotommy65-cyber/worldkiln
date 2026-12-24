@@ -46,11 +46,7 @@ Object.assign(hud, {
       () => {
         input.touch = true;
         input.boost = true;
-        // 機甲：搖桿推著哪個方向，就往哪邊噴
-        if (ship.mech && Math.abs(stick.x) > 0.5) {
-          flight.gx = true;
-          flight.quick(stick.x, -stick.y);
-        } else flight.go();
+        flight.burst();
       },
       () => {
         input.boost = false;
@@ -64,6 +60,7 @@ Object.assign(hud, {
     $('#pNo').onclick = e => {
       if (!e.detail) flight.brake();
     };
+    $('#pFar').onclick = () => flight.pilot();
   },
   // 目的地就是眼前這顆（或還沒選）時，自動改成本星系的下一顆，連按 J 就能巡遊
   // 一行提示，兩秒後消失；同一句不會連續出現
@@ -129,6 +126,8 @@ Object.assign(hud, {
     this.set('#bJt', warp ? '躍遷中' : here ? '下一站' : '躍遷');
     this.set('#bFt', m === 'flight' ? '入軌' : '離軌');
     this.set('#pNo', flight.rest ? '巡航' : '煞車');
+    this.set('#pFar', flight.auto ? '取消' : '飛往');
+    $('#pFar').setAttribute('aria-pressed', flight.auto);
     $('#bJump').disabled = $('#bFly').disabled = warp || m === 'dock';
     if (!f) {
       const g = univ.gal;

@@ -25,6 +25,7 @@ const STAT0 = {
   guide: 0,
   fpv: 0,
   foes: 1,
+  inv: 0, // 手機拖曳方向：0 景物跟著手指、1 鏡頭跟著手指
   down: 0,
   chain: 0,
   belt: 0,

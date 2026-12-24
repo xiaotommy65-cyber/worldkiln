@@ -346,12 +346,14 @@ const ship = new (class {
       sg = this.dq.w < 0 ? -1 : 1,
       yaw = clamp(this.dq.y * 2 * sg * iv, -2.5, 2.5),
       pit = clamp(this.dq.x * 2 * sg * iv, -2.5, 2.5),
-      fl = R.mode === 'flight' || R.mode === 'warp';
+      fl = R.mode === 'flight' || R.mode === 'warp',
+      mv = flight.mv,
+      own = R.mode === 'orbit' ? flight.own : [0, 0]; // 環繞時自己移動造成的轉動
     X.update(rd, {
-      yaw,
-      pit,
+      yaw: yaw - own[0],
+      pit: pit - own[1],
       roll: bank || 0,
-      steer: R.mode === 'flight' ? clamp(R.cy * 0.62, -1, 1) : clamp(yaw * 0.42, -0.9, 0.9),
+      steer: (R.mode === 'flight' ? clamp(R.cy * 0.62, -1, 1) : clamp((yaw - own[0]) * 0.42, -0.9, 0.9)) - mv.x * 0.6,
       nf: fl ? R.nf || 0 : 0,
       ns: fl ? R.ns || 0 : R.os || 0,
     });
@@ -379,13 +381,17 @@ const ship = new (class {
       v = clamp(X.side.x, -1.5, 1.5),
       wx = R.wx || 0,
       wy = R.wy || 0,
-      nw = Math.min(1, camera.aspect / 1.2);
+      nw = Math.min(1, camera.aspect / 1.2),
+      go = CALM ? 0.03 : 0.085 + flight.run * 0.05; // 推搖桿：機體先走，鏡頭跟在後面
     this.off
       .set(
-        lerp(sx, mx, e) + (y * 0.075 + v * 0.09 + wx * 0.24) * nw + Math.sin(t * 0.7) * 0.0025,
+        lerp(sx, mx, e) +
+          (y * 0.075 + v * 0.09 + wx * 0.24 + mv.x * go * (mv.x > 0 && LOW.matches ? 0.5 : 1)) * nw +
+          Math.sin(t * 0.7) * 0.0025,
         lerp(-0.168 - c * 0.012, lerp(-0.135, -0.215, this.fly), e) -
           p * 0.045 +
-          wy * 0.17 -
+          wy * 0.17 +
+          mv.y * go * (mv.y < 0 ? c * 1.3 - 0.55 : c * 0.8 + 0.1) -
           W.coil * 0.045 +
           W.turn * 0.05 +
           Math.sin(t * 1.1) * lerp(0.002, 0.004, e) +
@@ -491,7 +497,16 @@ const ship = new (class {
     this.u.uFk.value.set(lerp(1, rack.R.hot[0], this.m), lerp(1, rack.R.hot[1], this.m));
     this.u.uTh.value = this.th * (1 + W.dash * 0.5);
     this.u.uFt.value =
-      this.m >= 1 ? Math.max(this.th * 0.8 * this.fly, W.dash * 1.2, W.turn * 1.1, W.dodge * 1.2, W.coil * 0.3) : 0;
+      this.m >= 1
+        ? Math.max(
+            this.th * 0.8 * this.fly,
+            mv.length() * (0.55 + 0.5 * flight.run),
+            W.dash * 1.2,
+            W.turn * 1.1,
+            W.dodge * 1.2,
+            W.coil * 0.3,
+          )
+        : 0;
   }
 })();
 // 地平線淨空：直線會穿過星球時，求出把軌跡抬離地表所需的二次貝茲控制點

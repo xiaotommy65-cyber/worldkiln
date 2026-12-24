@@ -57,7 +57,7 @@
 | 敵人、護盾、武器對敵、鎖敵斬擊 | `foes` |
 | 躍遷、星圖、星系生成、損傷記憶 | `universe` |
 | 介面版面、手機操作 | `touch`（直向）、`phone`（橫向） |
-| 多指同時操作、浮動搖桿、開火鍵拖曳瞄準 | `fingers` |
+| 多指同時操作、橫向兩拇指（移動、視角、衝刺、飛往、靈敏度） | `fingers` |
 | 安裝成 App、離線快取 | `pwa` |
 | 調整面板、效能測試 | `tuner` |
 | 開始畫面、教學、選單、成就、結算 | `menu` |
@@ -92,12 +92,13 @@
 - 機體材質：`48-facet.js` 在組模型時算好 `aN`（平滑法線）、`aG`（跨銳邊平均的法線）、`aE`（到最近銳邊的距離），`lib-metal.glsl` 靠它們畫倒角、磨損與接縫；新模型要經過 `facet.add`／`facet.set` 才有。`aM` 整數是材質編號（9 是拋光金屬）、小數是零件深淺。
 - `52-flight.js` 是自由飛行、躍遷游移 `weave`、掠地氣流 `gust` 與航道流光 `lane`。`step()` 一開始要先加上行星公轉位移，才算高度與方向，否則貼地飛會歪。按住衝刺超過 0.3 秒進入長程推進 `burn`：`seek()` 選目的地、`way()` 給方向、`eta()` 估時間、`arrive()` 收尾；速度正比於最近天體的距離。衝刺不要呼叫 `ship.kick`，那會讓機甲舉槍，第一人稱時擋住視線。飛行中瞄準用 `hitAt`（會補地平線上方的落點），不要直接用 `pick`。
 - `51-cockpit.js` 是第一人稱：獨立場景與鏡頭，在 `post.render` 清深度後疊畫；窗框依畫面比例重建。眼睛的位置在 `cockpit.at()`。
+- 手機移動在 `flight.drive()`：搖桿算成 `flight.mv`，環繞由 `stick.orbit()`、飛行由 `step()` 變成位移，機體的傾身與姿勢也讀它。`flight.still()` 為真代表有搖桿，放手就停、不自動巡航。環繞用 `roam()` 沿大圓走，會改 `camera.up`；離開軌道由 `level()` 還原。衝刺鍵是 `burst()`，自動導航是 `pilot()`，兩者不要混用。
 - 粒子在頂點著色器裡依鏡頭距離限制大小，低空開火才不會淹沒畫面。新武器的著色器若是用 `Pool` 建立，要加進 `gpu.warm()` 的清單。武器起點一律用 `ship.bow()` 與 `ship.pod()`，才會兩種形態都對。`56-blade.js` 是衝刺斬擊，進行中（`blade.act`）不能開火。
 - `58-arms.js` 是旋管機砲、地殼震盪樁、日冕導流錨、自律獵機群的主體；`WEAPONS` 裡只有配方。
 - `57-foes.js` 是敵方小隊與玩家護盾。加敵人：`KINDS` 加一列、`HULLS` 加造型（機頭朝 -Z）、`think()` 寫動作，再放進 `SQUADS` 的編隊；出手的狀態要登記在 `STRIKING`，輪流進攻與警示才會算到。敵人與敵彈的位置 `p` 存在「戰場座標」：以鏡頭為原點、單位是艦體大小 `foes.a`，用 `foes.out()`、`foes.into()` 換算；`o.w` 是當幀的世界座標。點到敵人時 `fire(n)` 的 `n.foe` 會有值，武器要用 `spot(n)` 取目標、`foes.boom()` 或 `foes.cross()` 造成傷害；一般 `impact()` 會自動波及附近敵人。測試預設 `?foes=0`，要測敵人時明寫 `foes=1`。
 - 低空時艦體離鏡頭只有約 0.1：任何從艦上射出的模型、鏡頭平移都要跟著 `ship.rs` 或鏡頭距離縮放，否則會糊滿畫面。
 - `79-shutter.js` 是毀滅時的防爆快門：`ruin` 決定何時關、何時開，引爆 `nova()` 發生在開門那一刻。系統設定「減少動態效果」時不播。
-- 手機版面分直向（`TALL`）與橫向（`LOW`），兩者合稱 `FAN`，共用 `82-touch.js` 的搖桿、開火鍵與武器轉輪 `wheel`（`hud.fan()` 只畫滑軌）。直向時星球往上讓 `ui.lift` 像素，做法是 `camera.setViewOffset`，所以畫面中央要用 `mid()`、準心要用 `aimAt()`，不要自己寫 `innerHeight/2`。瀏覽器在多指時不送 `click`，由 `taps` 補送，所以按鈕照常寫 `onclick` 就好；遊戲中的介面一律 `touch-action:none`，可捲動的列才放行 `pan-x`。安全區用 CSS 變數 `--sl --sr --st --sb`，JS 用 `ui.safe()`。
+- 手機版面分直向（`TALL`）與橫向（`LOW`），兩者合稱 `FAN`，共用 `82-touch.js` 的搖桿 `stick`（移動）、空白處的手指 `hand`（轉視角、點擊、縮放）、開火鍵與武器轉輪 `wheel`（`hud.fan()` 只畫滑軌）。直向時星球往上讓 `ui.lift` 像素，做法是 `camera.setViewOffset`，所以畫面中央要用 `mid()`、準心要用 `aimAt()`，不要自己寫 `innerHeight/2`。瀏覽器在多指時不送 `click`，由 `taps` 補送，所以按鈕照常寫 `onclick` 就好；遊戲中的介面一律 `touch-action:none`，可捲動的列才放行 `pan-x`。安全區用 CSS 變數 `--sl --sr --st --sb`，JS 用 `ui.safe()`。
 - `76-ui.js` 是所有選單。新頁面做成 `#sheet` 的分頁，不要另開視窗。選單開啟時 `ui.on` 為真，遊戲按鍵會停用。
 - 統計放 `store.s`（預設值在 `STAT0`），成就在 `FEATS` 加一列即可。武器 id、成就 id、`planet.type` 的順序都寫進存檔，不要改名或重排。
 - `59-fort.js` 是聯邦駐軍：`fort.of(star)` 決定哪一顆、`fort.held(p)` 問現在有沒有、`fort.st.stage` 是第幾波（0 巡邏、1、2、3 旗艦）。旗艦的模型在 `58-flagship.js`；它的每個零件都是 `foes.list` 裡的一筆（`KINDS` 的 `part`），所以鎖定、血條與所有武器都不必另外寫。凡是「清掉所有敵人」的地方都走 `foes.clear()`，它會順便收掉旗艦。敵機塗裝用 `foes.livery()` 切換。

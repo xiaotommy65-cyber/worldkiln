@@ -93,6 +93,7 @@ window.WORLDKILN = {
   hud,
   shutter,
   stick,
+  hand,
   wheel,
   mecha,
   blade,

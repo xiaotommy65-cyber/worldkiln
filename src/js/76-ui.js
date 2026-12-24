@@ -141,17 +141,25 @@ const ui = {
         this.pace();
       };
     this.pace();
-    $('#vols').innerHTML = ['vol', 'music', 'shake', 'flash', 'expo']
-      .map(id => {
+    const bar = id => {
         const k = KNOBS.find(k => k[1] === id);
         return `<label for="s-${id}"><span>${k[2]}</span><input id="s-${id}" type="range" min="${k[4]}" max="${k[5]}" step=".05"><output for="s-${id}"></output></label>`;
-      })
-      .join('');
-    $('#vols').addEventListener('input', e => {
-      TUNE[e.target.id.slice(2)] = +e.target.value;
-      this.pct(e.target);
-      tuner.save();
-    });
+      },
+      hv = $('#hands .vols');
+    $('#vols').innerHTML = ['vol', 'music', 'shake', 'flash', 'expo'].map(bar).join('');
+    hv.innerHTML = bar('look');
+    for (const v of [$('#vols'), hv])
+      v.addEventListener('input', e => {
+        TUNE[e.target.id.slice(2)] = +e.target.value;
+        this.pct(e.target);
+        tuner.save();
+      });
+    $('#bDrag').onclick = () => {
+      store.s.inv = store.s.inv ? 0 : 1;
+      store.mark = '';
+      this.drag();
+    };
+    this.drag();
     for (const m of [SMALL, FAN]) m.addEventListener('change', () => hud.bar());
     addEventListener('resize', () => {
       if (this.on) this.port();
@@ -431,12 +439,18 @@ const ui = {
     b.setAttribute('aria-pressed', on);
     b.textContent = on ? '敵方小隊會反擊' : '敵方小隊已關閉';
   },
+  drag() {
+    const on = !!store.s.inv;
+    $('#bDrag').setAttribute('aria-pressed', on);
+    $('#bDrag').textContent = on ? '拖曳時：鏡頭跟著手指' : '拖曳時：景物跟著手指';
+  },
   pct(i) {
     i.nextElementSibling.textContent = Math.round(i.value * 100) + '%';
   },
   set() {
     this.here();
-    for (const i of document.querySelectorAll('#vols input')) {
+    this.drag();
+    for (const i of document.querySelectorAll('.vols input')) {
       i.value = TUNE[i.id.slice(2)];
       this.pct(i);
     }
@@ -530,13 +544,15 @@ const guide = {
   steps: [
     {
       t: '打到 0% 星球就會崩解。先<b>按住左鍵拖曳</b>，燒出熔岩',
-      m: '打到 0% 星球就會崩解。先用<b>一根手指拖曳</b>試試',
+      m: '打到 0% 星球就會崩解。先<b>按住開火鍵拖曳</b>試試',
+      p: '打到 0% 星球就會崩解。先用<b>一根手指拖曳</b>試試',
       of: () => scars.stamps,
       done: (v, b) => v >= b + 15,
     },
     {
       t: '<b>停在同一點按住不放</b>約 4 秒，打穿地核',
-      m: '<b>按住同一點不放</b>約 4 秒，打穿地核',
+      m: '<b>按住開火鍵不動</b>約 4 秒，打穿地核',
+      p: '<b>按住同一點不放</b>約 4 秒，打穿地核',
       of: () => store.s.pierce,
       done: (v, b) => v > b,
       prep: () => {
@@ -545,7 +561,8 @@ const guide = {
     },
     {
       t: '<b>按住右鍵拖曳</b>，繞到背面看出口',
-      m: '推左下的<b>搖桿</b>，繞到背面看出口',
+      m: '<b>左手推搖桿</b>移動，<b>右手拖曳</b>轉視角，繞到背面',
+      p: '<b>兩指拖曳</b>，繞到背面看出口',
       of: () => camera.position.clone().normalize(),
       done: (v, b) => v.angleTo(b) > 0.9,
     },
@@ -557,13 +574,14 @@ const guide = {
     },
     {
       t: '按 <b>F</b> 離開軌道，飛到地表上空',
-      m: '點右上的<b>離軌鍵</b>，飛到地表上空',
+      m: '點右上的<b>離軌鍵</b>，再把<b>搖桿往上推</b>，飛到地表',
+      p: '點右上的<b>離軌鍵</b>，飛到地表上空',
       of: () => 0,
       done: () => rig.mode === 'flight' && camera.position.length() < 1.5,
     },
     {
       t: '<b>Shift</b> 衝刺，按住會飛往準心旁的星球。再按 <b>F</b> 回到軌道',
-      m: '按<b>衝刺</b>往前竄，按住會飛往準心旁的星球。再點<b>入軌鍵</b>回去',
+      m: '<b>衝刺</b>點一下噴射，按住越飛越快。再點<b>入軌鍵</b>回去',
       of: () => 0,
       done: () => rig.mode === 'orbit',
     },
@@ -592,7 +610,7 @@ const guide = {
     s.prep?.();
     this.b = s.of();
     e.hidden = false;
-    $('#gt').innerHTML = input.touch || matchMedia('(pointer:coarse)').matches ? s.m : s.t;
+    $('#gt').innerHTML = !input.touch && !matchMedia('(pointer:coarse)').matches ? s.t : FAN.matches ? s.m : s.p || s.m; // p：沒有搖桿的平板
     $('#gn').textContent = `${i + 1}／${this.steps.length}`;
     e.classList.remove('in');
     void e.offsetWidth;

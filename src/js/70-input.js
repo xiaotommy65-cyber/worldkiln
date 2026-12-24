@@ -14,9 +14,6 @@ const input = {
   over: false,
   touch: false,
   cd: 0,
-  fingers: new Set(),
-  multi: false,
-  pend: 0,
   keys: {},
 };
 // 連按、輕點、甩動都用 e.timeStamp 計時：畫面卡一下時，事件會晚點才輪到處理，用當下時間會把按鍵間隔算長
@@ -77,11 +74,11 @@ function setPos(e) {
   input.nx = (e.clientX / innerWidth) * 2 - 1;
   input.ny = 1 - (e.clientY / innerHeight) * 2;
 }
-// 自由飛行的轉向：右鍵拖曳、雙指拖曳、單指拖曳。和環繞星球時一樣，景物跟著手走：往右拖，景物往右、機頭往左
-function steer(e, k = 1) {
+// 自由飛行的轉向：右鍵拖曳。和環繞星球時一樣，景物跟著手走：往右拖，景物往右、機頭往左。觸控在 82-touch.js 的 hand
+function steer(e) {
   if (rig.mode !== 'flight') return;
-  input.sx = clamp(input.sx + (e.clientX - input.lx) * 0.02 * k, -3, 3);
-  input.sy = clamp(input.sy + (e.clientY - input.ly) * 0.02 * k, -3, 3);
+  input.sx = clamp(input.sx + (e.clientX - input.lx) * 0.02, -3, 3);
+  input.sy = clamp(input.sy + (e.clientY - input.ly) * 0.02, -3, 3);
 }
 // 準心在哪裡：觸控時是星球中央（直向手機的星球比螢幕中央高 ui.lift），滑鼠時是游標
 const mid = () => [innerWidth / 2, innerHeight / 2 - ui.lift],
@@ -97,104 +94,31 @@ function press() {
 }
 canvas.addEventListener('pointerdown', e => {
   sfx.unlock();
+  if (e.pointerType === 'touch') return hand.down(e);
   setPos(e);
   input.lx = e.clientX;
   input.ly = e.clientY;
-  if (e.pointerType === 'touch') {
-    input.touch = true;
-    if (!input.fingers.size && stick.grab(e)) return;
-    input.fingers.add(e.pointerId);
-    if (input.fingers.size > 1) {
-      input.multi = true;
-      input.lead = e.pointerId;
-      if (!input.aim) input.down = false;
-      clearTimeout(input.pend);
-      input.pend = 0;
-      return;
-    }
-    if (rig.mode === 'flight') {
-      input.drag = 0;
-      input.at = e.timeStamp;
-      return;
-    } // 飛行中單指拖曳是轉向，點一下才開火
-    if (!input.multi)
-      input.pend = setTimeout(() => {
-        input.pend = 0;
-        press();
-      }, 85);
-  } else if (e.button === 0) {
+  if (e.button === 0) {
     input.touch = false;
     press();
   } else if (e.button === 2) input.look = true;
 });
 canvas.addEventListener('pointermove', e => {
-  if (e.pointerType === 'touch' && !input.multi && rig.mode === 'flight') {
-    if (!input.fingers.has(e.pointerId)) return;
-    input.drag += Math.abs(e.clientX - input.lx) + Math.abs(e.clientY - input.ly);
-    if (input.drag > 10) steer(e);
-    input.lx = e.clientX;
-    input.ly = e.clientY;
-    return;
-  }
-  if (e.pointerType === 'touch' && input.multi) {
-    if (e.pointerId === input.lead) {
-      if (input.re) input.re = false;
-      else steer(e);
-      input.lx = e.clientX;
-      input.ly = e.clientY;
-    }
-    return;
-  }
-  if (!input.look) input.still = false;
-  if (input.look || (e.pointerType === 'touch' && !univ.focus)) steer(e);
+  if (e.pointerType === 'touch') return hand.move(e);
+  if (input.look) steer(e);
+  else input.still = false;
   input.lx = e.clientX;
   input.ly = e.clientY;
   const c = e.getCoalescedEvents?.();
   setPos(c?.length ? c[c.length - 1] : e);
-  input.over = e.pointerType !== 'touch';
+  input.over = true;
 });
 const release = e => {
-  if (e.pointerType === 'touch') {
-    if (!input.fingers.has(e.pointerId)) return;
-    input.fingers.delete(e.pointerId);
-    if (input.multi && input.fingers.size === 1 && input.lead === e.pointerId) {
-      input.lead = [...input.fingers][0];
-      input.re = true;
-    } // 雙指放開一指：剩下那指接手轉向
-    if (input.pend) {
-      clearTimeout(input.pend);
-      input.pend = 0;
-      if (e.type === 'pointerup' && !input.multi) {
-        press();
-        fire();
-        input.down = false;
-      }
-    } else if (
-      rig.mode === 'flight' &&
-      !input.multi &&
-      e.type === 'pointerup' &&
-      input.drag <= 10 &&
-      e.timeStamp - input.at < 350 &&
-      !input.aim
-    ) {
-      press();
-      fire();
-      setTimeout(
-        () => {
-          if (!input.aim) input.down = false;
-        },
-        game.weapon ? 0 : 280,
-      );
-      return;
-    }
-    if (!input.fingers.size) input.multi = false;
-    if (!input.aim) input.down = false;
-  } else {
-    if (e.type !== 'pointerup' || e.button === 0) input.down = false;
-    if (e.type !== 'pointerup' || e.button === 2) {
-      if (input.look) input.still = true;
-      input.look = false;
-    }
+  if (e.pointerType === 'touch') return hand.up(e);
+  if (e.type !== 'pointerup' || e.button === 0) input.down = false;
+  if (e.type !== 'pointerup' || e.button === 2) {
+    if (input.look) input.still = true;
+    input.look = false;
   }
 }; // still：拖完放開後，滑鼠再動之前不要跟著游標轉，否則機頭會被拉回去
 addEventListener('pointerup', release);
@@ -202,6 +126,8 @@ addEventListener('pointercancel', release);
 addEventListener('blur', () => {
   input.down = input.look = input.wb = false;
   input.keys = {};
+  hand.m.clear();
+  hand.mode = '';
 });
 canvas.addEventListener('pointerleave', () => (input.over = false));
 canvas.addEventListener('contextmenu', e => e.preventDefault());

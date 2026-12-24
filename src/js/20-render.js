@@ -205,4 +205,27 @@ Object.assign(orbit, {
   maxDistance: 9,
 });
 orbit.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
-orbit.touches = { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE };
+orbit.touches = { ONE: null, TWO: null }; // 觸控全部由 82-touch.js 的 hand 處理，搖桿那根手指才不會被當成雙指縮放
+/* 沿著球面的大圓移動 x（畫面右）、y（畫面上）弧度。畫面的「上」跟著一起走，所以每個方向都一樣快，
+   越過兩極也不會卡住。離開軌道後由 level() 擺回北極朝上 */
+const roamR = new V3();
+function roam(o, x, y) {
+  const u = camera.up,
+    n = roamR.copy(o).normalize();
+  u.addScaledVector(n, -u.dot(n)).normalize();
+  o.applyAxisAngle(u, x);
+  const r = roamR.crossVectors(u, o).normalize();
+  o.applyAxisAngle(r, -y);
+  u.applyAxisAngle(r, -y);
+  orbitUp();
+}
+function level() {
+  if (camera.up.y === 1) return;
+  camera.up.set(0, 1, 0);
+  orbitUp();
+}
+// OrbitControls 只在建立時讀一次 up，改了要自己同步
+function orbitUp() {
+  orbit._quat.setFromUnitVectors(camera.up, roamR.set(0, 1, 0));
+  orbit._quatInverse.copy(orbit._quat).invert();
+}

@@ -46,8 +46,8 @@
     <button id="bSlash" aria-label="光刃斬擊，可連按三刀（X）"><span>斬擊</span><kbd>X</kbd></button>
   </div>
 </section>
-<div class="hud" id="stick" role="img" aria-label="搖桿：環繞或轉向"><i></i></div><button class="hud" id="bFire" aria-label="朝畫面中央開火">開火</button>
-<div class="hud" id="pad"><button id="pNo" aria-label="煞車或繼續巡航">煞車</button><button id="pGo" aria-label="衝刺，按住飛往準心旁的星球">衝刺</button></div>
+<div class="hud" id="stick" role="img" aria-label="搖桿：往哪推就往哪移動"><i></i></div><button class="hud" id="bFire" aria-label="朝畫面中央開火">開火</button>
+<div class="hud" id="pad"><button id="pNo" aria-label="煞車或繼續巡航">煞車</button><button id="pFar" aria-label="自動飛往準心旁的星球" aria-pressed="false">飛往</button><button id="pGo" aria-label="衝刺：點一下往搖桿方向噴射，按住持續加速">衝刺</button></div>
 <svg class="hud" id="sight" viewBox="-30 -30 60 60" aria-hidden="true" style="display:none"><circle r="1.6"/><path d="M-24 0h10M14 0h10M0 -24v10M0 14v10"/></svg>
 <svg class="hud" id="thr" viewBox="-60 -60 120 120" aria-hidden="true" style="display:none"></svg>
 <div class="hud" id="foe" aria-hidden="true"></div>
@@ -65,7 +65,8 @@
   <div id="sbody"><div id="t-arms-p" role="tabpanel" aria-label="武器庫"></div><div id="t-codex-p" role="tabpanel" aria-label="圖鑑"></div><div id="t-set-p" role="tabpanel" aria-label="設定">
     <h3>畫質</h3><div id="gfx" role="group" aria-label="畫質"><button data-q="auto">自動<small>依流暢度調整</small></button><button data-q="low">省電<small>舊電腦、手機</small></button><button data-q="mid">標準<small>一般電腦</small></button><button data-q="high">精緻<small>有獨立顯示卡</small></button></div><p class="note">切換畫質會重新載入遊戲，進度會保留。</p>
     <h3>流暢度</h3><div id="pace" role="group" aria-label="流暢度"><button data-f="auto">跟著螢幕<small>最順</small></button><button data-f="60">約 60<small>順又省電</small></button><button data-f="30">約 30<small>最省電</small></button></div><p class="note">數字是每秒畫幾張，越少越省電、越不燙。</p>
-    <h3>聲音與畫面</h3><div id="vols"></div>
+    <h3>聲音與畫面</h3><div id="vols" class="vols"></div>
+    <div id="hands"><h3>手機操作</h3><div class="vols"></div><div class="acts"><button id="bDrag" aria-pressed="false"></button></div></div>
     <h3>對手</h3><div class="acts"><button id="bFoes" aria-pressed="true">敵方小隊會反擊</button></div><p class="note">關掉就能不受打擾地轟炸。護盾耗盡只會失控幾秒，不會輸。</p>
     <h3>其他</h3><div class="acts"><button id="bFull" hidden>全螢幕</button><button id="bInst" hidden>安裝成 App</button><button id="bGuide">重看教學</button><button id="bTune" aria-pressed="false">進階調整與效能測試</button><button id="bWipe">清除所有進度</button></div><p class="note" id="sstat"></p></div></div><aside id="side" aria-live="polite"></aside></div></dialog>
 <canvas id="shut" aria-hidden="true"></canvas><i id="safe"></i>

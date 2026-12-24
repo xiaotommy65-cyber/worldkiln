@@ -1,7 +1,8 @@
 /* ───────────── 自由飛行 ─────────────
    速限和最近天體的距離成正比：靠近自動變慢、遠離自動變快，不必換檔。
    低空時多三樣東西：機頭沿著星球弧度自動下彎（貼地飛）、快撞地時自動拉起、掠過的氣流與風聲。
-   長程推進（burn）：按住衝刺超過 0.3 秒就接上，自動對準準心旁的星球，速度與最近天體的距離成正比，所以兩端都是平順的加減速。
+   長程推進（burn）：按住 Shift 超過 0.3 秒就接上，自動對準準心旁的星球，速度與最近天體的距離成正比，所以兩端都是平順的加減速。
+   手機的衝刺鍵只加速、不自動導航；自動導航是另一顆「飛往」鍵（pilot）。
    衝刺、急煞、側閃的身體動作在 48-motion.js，這裡只管速度。 */
 const FLOOR = 1.11; // 最低高度（星球半徑）：剛好在大氣殼外，再低會穿進雲裡
 const _eu = new THREE.Euler();
@@ -30,16 +31,98 @@ const flight = {
   q: new THREE.Quaternion(),
   a: new V3(),
   CRUISE: 0.6,
+  /* 手機：左手移動。mv 是想往哪移動（x 右、y 環繞時是上、飛行時是前），run 是按住衝刺加速到幾成。
+     環繞與飛行共用，實際位移分別在 stick.orbit() 與 step() */
+  mv: new THREE.Vector2(),
+  run: 0,
+  hb: 0,
+  qd: [0, 1],
+  own: [0, 0],
+  auto: false,
+  // 有搖桿的手機放手就停在原地，不自動巡航
+  still: () => input.touch && FAN.matches,
+  drive(rd) {
+    const on = ['orbit', 'flight'].includes(rig.mode) && !ship.stun,
+      hb = on && input.boost,
+      l = Math.hypot(stick.x, stick.y),
+      e = r => 1 - Math.exp(-rd * r);
+    this.hb = hb ? this.hb + rd : 0;
+    this.run += ((hb ? sstep(0.1, 1.8, this.hb) : 0) - this.run) * e(hb ? 10 : 3);
+    // 按住衝刺：一定全速，途中推搖桿就跟著轉彎；沒推就維持剛才的方向
+    if (hb && l > 0.25) this.qd = [stick.x / l, -stick.y / l];
+    const [x, y] = hb ? this.qd : on ? [stick.x, -stick.y] : [0, 0],
+      m = this.mv;
+    m.x += (x - m.x) * e(8);
+    m.y += (y - m.y) * e(8);
+    if (!x && !y && Math.hypot(m.x, m.y) < 0.004) m.set(0, 0);
+    if (rig.mode === 'flight' && l > 0.5 && !hb) {
+      if (this.auto) {
+        this.auto = false;
+        hud.tip('改為手動飛行');
+        hud.nav(true);
+      }
+      if (stick.y > 0.5 && rig.hold) {
+        rig.hold = 0; // 巡航中往後拉：解除巡航
+        this.rest = true;
+      }
+    }
+  },
+  // 手機的衝刺鍵：往搖桿的方向噴一下；沒推搖桿時，飛行往前、環繞往剛才的方向
+  burst(x = stick.x, z = -stick.y) {
+    const orb = rig.mode === 'orbit',
+      l = Math.hypot(x, z);
+    if (!['orbit', 'flight'].includes(rig.mode)) return false;
+    if (l < 0.25) [x, z] = orb ? [this.sd || 1, 0] : [0, 1];
+    else [x, z] = [x / l, z / l];
+    this.qd = [x, z];
+    this.auto = false;
+    if (ship.mech) return this.quick(x, z);
+    return !orb && z > Math.abs(x) ? this.go() : this.dodge(Math.sign(x) || this.sd || 1, x, z);
+  },
+  // 「飛往」鍵：自己飛去準心旁的星球；環繞時先離軌，飛往標示中的目的地（沒選就是下一顆）。再按一次、推搖桿或衝刺就取消
+  pilot() {
+    if (this.auto) {
+      this.auto = false;
+      return hud.nav(true);
+    }
+    if (!this.ok() || !['orbit', 'flight'].includes(rig.mode)) return;
+    const U = univ,
+      l = U.planets,
+      T = U.target,
+      free = t => t && t !== U.focus && t !== U.star && t.id !== U.star.id;
+    let t = null;
+    if (rig.mode === 'orbit') {
+      t = free(T) ? T : l[(l.indexOf(U.focus) + 1) % l.length];
+      U.toggle();
+    } else {
+      t = this.lead() || this.seek(new V3(0, 0, -1).applyQuaternion(camera.quaternion), 9, 0.7);
+      if (!t) t = free(T) ? T : l[(l.indexOf(U.near?.p) + 1) % l.length];
+    }
+    input.boost = false;
+    this.auto = true;
+    this.held = 0.31;
+    this.goal = null;
+    this.mark = t;
+    hud.tip(`自動飛往${t.name || info(t).name}，推搖桿就取消`);
+    hud.nav(true);
+  },
   begin() {
     const R = rig;
     R.vel.set(0, 0, 0);
     R.yaw = R.pit = R.roll = R.nf = R.ns = this.k = 0;
     R.cy = 0;
-    R.hold = this.CRUISE;
-    this.rest = false;
+    this.cruise(true);
+    this.auto = false;
     this.burn = this.held = 0;
     this.goal = null;
     this.gx = true;
+  },
+  // 噴射或抵達之後的推力：電腦至少六成推力，有搖桿的手機放手就停
+  cruise(set) {
+    const s = this.still();
+    if (s && !set) return;
+    rig.hold = s ? 0 : set ? this.CRUISE : Math.max(rig.hold, this.CRUISE);
+    this.rest = s;
   },
   // 滑鼠離畫面中央越遠轉越快；中間留一塊不動的區域，方便瞄準
   mouse() {
@@ -52,7 +135,7 @@ const flight = {
     return !!input.keys.shift || input.boost || !!input.wb;
   },
   // 推進要去哪：準心（滑鼠時是游標）附近最近的一顆；附近沒有就去標示中的目的地。貼地時一定要自己指向天空，才不會掃射到一半被帶走
-  seek(f, h) {
+  seek(f, h, wide = 0.3) {
     const n = univ.near,
       skip = n && n.d < 4 * n.p.R ? n.p : null,
       cur = !input.touch && input.over ? ray(input.x, input.y).d.clone() : f,
@@ -60,7 +143,7 @@ const flight = {
       ok = t => t && t !== skip && t !== univ.focus && t.id !== univ.star.id;
     if (h < 0.35 && cur.dot(this.up) < 0.12) return null;
     let best = null,
-      b = 0.3;
+      b = wide;
     for (const t of new Set([
       ...univ.planets,
       ...univ.nearStars.slice(0, 5).map(x => x.s),
@@ -69,7 +152,10 @@ const flight = {
     ])) {
       if (!ok(t)) continue;
       const v = this.way(t),
-        a = Math.min(v.angleTo(cur), v.angleTo(f) + 0.06) - (t === T ? 0.08 : 0);
+        a =
+          Math.min(v.angleTo(cur), v.angleTo(f) + 0.06) -
+          (t === T ? 0.08 : 0) +
+          (wide > 0.3 && !t.pos && !t.belt ? 0.55 : 0); // 放寬範圍找時以行星優先，恆星要幾乎對準才算
       if (a < b) {
         b = a;
         best = t;
@@ -115,8 +201,8 @@ const flight = {
   arrive(t) {
     this.goal = null;
     this.gx = true;
-    rig.hold = this.CRUISE;
-    this.rest = false;
+    this.auto = false;
+    this.cruise(true);
     motion.play('brake');
     sfx.play('dash', { gain: 0.5, rate: 0.6 });
     fx.shake = Math.max(fx.shake, 0.3);
@@ -164,8 +250,7 @@ const flight = {
     motion.leap(x, orb ? z : 0, orb ? 0 : z);
     if (!orb && z > 0.5) {
       this.dash = 0.62;
-      rig.hold = Math.max(rig.hold, this.CRUISE);
-      this.rest = false;
+      this.cruise();
     }
     fx.punch(0.16, 0, 0);
     sfx.play('boost', { gain: 0.75, rate: rnd(0.94, 1.06), pan: x * 0.35, prio: true });
@@ -179,8 +264,7 @@ const flight = {
     if (!this.ok() || this.dcd > 0 || rig.mode !== 'flight') return false;
     this.dcd = 1.35;
     this.dash = 0.62;
-    rig.hold = Math.max(rig.hold, this.CRUISE);
-    this.rest = false;
+    this.cruise();
     motion.play('dash');
     ship.ch = Math.max(ship.ch, 0.25);
     fx.punch(0.22, 0, 0.03, [0.7, 0.95, 1]);
@@ -189,8 +273,8 @@ const flight = {
     hud.nav(true);
     return true;
   },
-  // 側閃：s=1 往右、−1 往左。閃的那一下打不到你
-  dodge(s) {
+  // 側閃：s=1 往右、−1 往左。閃的那一下打不到你。x、z 是手機衝刺鍵給的實際方向
+  dodge(s, x = s, z = 0) {
     if (ship.mech && rig.mode !== 'warp') return this.quick(s, 0);
     if (!this.ok() || this.scd > 0 || !['orbit', 'flight', 'warp'].includes(rig.mode) || blade.act) return false;
     if (rig.mode === 'warp') {
@@ -199,13 +283,13 @@ const flight = {
     }
     this.scd = 0.95;
     this.slip = this.sT = motion.LEN.dodge;
-    this.slipV.set(s, 0, 0);
+    this.slipV.set(x, rig.mode === 'orbit' ? z : 0, rig.mode === 'orbit' ? 0 : z);
     this.sd = s;
     this.inv = 0.5;
     motion.play('dodge', s);
     sfx.play('dash', { gain: 0.5, rate: 1.45 });
     buzz(16);
-    this.jet(s);
+    this.jet(x, this.slipV.y, this.slipV.z);
     return true;
   },
   sT: 0.62,
@@ -309,6 +393,10 @@ const flight = {
   // 手機的煞車鍵：按一下停住，再按一下繼續巡航
   brake() {
     if (rig.mode !== 'flight') return;
+    if (this.auto) {
+      this.auto = false;
+      return (this.stop(), hud.nav(true));
+    }
     if (this.rest) {
       this.rest = false;
       rig.hold = this.CRUISE;
@@ -316,7 +404,9 @@ const flight = {
     hud.nav(true);
   },
   tick(rd) {
+    if (rig.mode !== 'orbit') level();
     this.weave(rd);
+    this.drive(rd);
     this.dcd = Math.max(0, this.dcd - rd);
     this.scd = Math.max(0, this.scd - rd);
     this.inv = Math.max(0, this.inv - rd);
@@ -332,9 +422,12 @@ const flight = {
       if (rig.mode === 'orbit') {
         const v = ship.mech ? Math.pow(x, 1.6) * 2.5 : x * x * 1.15,
           p = camera.position;
-        p.applyAxisAngle(camera.up, S.x * v * rd);
-        if (S.y && Math.abs(p.y / p.length() + S.y * v * rd) < 0.93)
-          p.applyAxisAngle(this.a.set(1, 0, 0).applyQuaternion(camera.quaternion), -S.y * v * rd);
+        if (this.still()) roam(p, S.x * v * rd, S.y * v * rd);
+        else {
+          p.applyAxisAngle(camera.up, S.x * v * rd);
+          if (S.y && Math.abs(p.y / p.length() + S.y * v * rd) < 0.93)
+            p.applyAxisAngle(this.a.set(1, 0, 0).applyQuaternion(camera.quaternion), -S.y * v * rd);
+        }
         rig.os = S.x * v;
       }
     } else rig.os = 0;
@@ -350,16 +443,16 @@ const flight = {
       e = r => 1 - Math.exp(-fd * r);
     if (n && n.d < 300 * n.p.R) R.pos.add(n.p.pos).sub(n.p.prev); // 先跟著最近的行星公轉，後面的高度與方向才會準
     this.k += (1 - this.k) * e(2.2);
-    if (off && this.boost()) {
+    if (off && (this.auto || this.boost())) {
       if (!this.held) this.mark = this.lead();
       this.held += fd;
     } else {
       this.held = 0;
       this.goal = this.mark = null;
-      this.gx = false;
+      this.gx = this.auto = false;
     }
     if (this.goal && !this.goal.pos && this.goal.id === univ.star.id) univ.aim((this.goal = univ.best(univ.star)));
-    const go = this.held > 0.3 && !this.gx;
+    const go = this.auto || (this.held > 0.3 && !this.gx && !input.boost); // 手機的衝刺鍵只加速，不接管方向
     this.burn += ((go ? 1 : 0) - this.burn) * e(go ? 2.6 : 4);
     const gk = this.goal ? 1 - this.burn : 1;
     // 1. 轉向：先記下玩家想轉多快（機體立刻傾身），機頭慢半拍才跟上
@@ -367,19 +460,23 @@ const flight = {
       ms = this.goal ? 0.12 : 1,
       mx = m0 * ms,
       my = m1 * ms,
-      cy = off * (ax('arrowleft', 'arrowright') * 1.15 + input.sx - stick.x * 1.45 + mx * 1.35),
-      cp = off * (ax('arrowup', 'arrowdown') * 0.95 + input.sy - stick.y * 1.1 + my * 1.05),
+      cy = off * (ax('arrowleft', 'arrowright') * 1.15 + input.sx + mx * 1.35),
+      cp = off * (ax('arrowup', 'arrowdown') * 0.95 + input.sy + my * 1.05),
+      [lx, ly] = hand.take(fd),
+      lv = fd > 0 ? clamp(-lx / fd, -2.4, 2.4) * 0.6 : 0, // 手指轉視角是直接轉，機體只跟著傾身
       hv = 1 / Math.sqrt(TUNE.heavy);
-    R.cy = cy;
+    R.cy = cy + lv;
     R.yaw += (cy - R.yaw) * e(4.2 * hv);
     R.pit += (cp - R.pit) * e(5 * hv);
     R.roll += (off * ax('q', 'e') * 1.6 - R.roll) * e(5);
     input.sx *= Math.exp(-fd * 9);
     input.sy *= Math.exp(-fd * 9);
     const b0 = this.bank;
-    this.bank += (clamp(R.yaw, -1.4, 1.4) * (CALM ? 0 : 0.13) - this.bank) * e(3);
+    this.bank += (clamp(R.yaw + lv, -1.4, 1.4) * (CALM ? 0 : 0.13) - this.bank) * e(3);
     camera.quaternion
-      .multiply(R.q1.setFromEuler(new THREE.Euler(R.pit * fd, R.yaw * fd, R.roll * fd + this.bank - b0, 'YXZ')))
+      .multiply(
+        R.q1.setFromEuler(new THREE.Euler(R.pit * fd - ly, R.yaw * fd - lx, R.roll * fd + this.bank - b0, 'YXZ')),
+      )
       .normalize();
     const f = this.a.set(0, 0, -1).applyQuaternion(camera.quaternion).clone(),
       rt = new V3(1, 0, 0).applyQuaternion(camera.quaternion),
@@ -444,10 +541,12 @@ const flight = {
     d = belt.slow(d);
     const G0 = Math.max(1.15 * un, d * lerp(1.25, 0.6, sstep(1.5, 20, d / un))) * TUNE.fly,
       far = f.dot(to) > 0.35 ? 1.6 : 4.5,
-      bo = off && this.boost() ? lerp(far, 1.7, sstep(0.8, 0.2, h)) : 1;
+      top = lerp(far, 1.7, sstep(0.8, 0.2, h)),
+      kb = !input.boost && this.boost(), // 鍵盤的推進；手機的衝刺鍵走下面的 mv
+      bo = off && kb ? top : 1;
     if (k.s && off && !this.rest) this.stop();
     if (!k.s && k.w) this.rest = false;
-    const want = k.s ? 0 : off ? clamp(Math.max(k.w ? 1 : 0, R.hold, this.boost() ? 1 : 0), 0, 1) : 0.15,
+    const want = k.s ? 0 : off ? clamp(Math.max(k.w ? 1 : 0, R.hold, kb || this.auto ? 1 : 0), 0, 1) : 0.15,
       brk = motion.w.brake;
     R.thr += (want - R.thr) * e(want > R.thr ? 4 : 9);
     if (R.thr < 0.004) R.thr = 0;
@@ -461,10 +560,40 @@ const flight = {
     if (this.goal) s2 *= lerp(0.2, 1, sstep(-0.1, 0.7, al)); // 機頭還沒對準就先慢下來轉，才不會繞著目標打轉
     s2 = Math.max(s1, s2);
     const sp = this.burn > 0.01 ? Math.exp(lerp(Math.log(Math.max(s1, 0.02 * un)), Math.log(s2), this.burn)) : s1;
-    v.multiplyScalar(sp).addScaledVector(rt, off * ax('d', 'a') * (this.burn > 0.5 ? sp * 0.16 : G0 * 0.42));
+    // 手機的左手移動：前後左右一樣快。往後拉時貼著地面退，不會因為機頭朝下就往天上飄
+    const mv = this.mv,
+      ml = mv.length(),
+      G1 = G0 * lerp(1, Math.max(1.35, top), this.run);
+    if (mv.y > 0) v.multiplyScalar(Math.max(sp, mv.y * G1));
+    else {
+      v.multiplyScalar(sp);
+      if (mv.y)
+        v.addScaledVector(
+          f
+            .clone()
+            .addScaledVector(this.up, -f.dot(this.up) * this.low)
+            .normalize(),
+          mv.y * G1,
+        );
+    }
+    v.addScaledVector(rt, off * ax('d', 'a') * (this.burn > 0.5 ? sp * 0.16 : G0 * 0.42) + mv.x * G1);
     R.vel.lerp(
       v,
-      e(this.burn > 0.3 ? (sp < R.vel.length() ? 14 : 6) : dz ? 9 : k.s || brk > 0.2 || this.gx ? 5.2 : 2.7),
+      e(
+        this.burn > 0.3
+          ? sp < R.vel.length()
+            ? 14
+            : 6
+          : dz
+            ? 9
+            : k.s || brk > 0.2 || this.gx
+              ? 5.2
+              : ml > 0.05
+                ? 6
+                : this.still()
+                  ? 3.6
+                  : 2.7,
+      ),
     );
     if (this.goal && n && n.p === this.goal && n.d < 1.7 * Rn) this.arrive(n.p);
     if (this.goal?.belt && univ.distTo(this.goal) < 20) this.arrive(this.goal);
@@ -555,7 +684,11 @@ const flight = {
         ? 0
         : Math.min(
             13,
-            (v > 0.6 ? (v - 0.6) * 4 : 0) + L * Math.min(1, v) * 6 + (this.dash > 0 ? 4 : 0) + this.burn * 5,
+            (v > 0.6 ? (v - 0.6) * 4 : 0) +
+              L * Math.min(1, v) * 6 +
+              (this.dash > 0 ? 4 : 0) +
+              this.burn * 5 +
+              this.run * this.mv.length() * 5,
           )) -
         this.fov) *
       (1 - Math.exp(-rd * 4));

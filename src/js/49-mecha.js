@@ -1100,6 +1100,15 @@ const mecha = new (class {
     o.wx += pt * 0.24 * A;
     o.tp += pt * 0.3 * A;
     if (flight.burn > 0.02 && !A) mix(THRUST.fwd, flight.burn * 0.75);
+    // 推搖桿移動：全身順著那個方向，衝刺越久姿勢越完整；舉槍時收小，槍口才不會飄
+    const mv = flight.mv,
+      mk = (0.55 + 0.35 * flight.run) * (1 - A * 0.7);
+    if (mv.x) mix(SIDE[mv.x > 0 ? 1 : 0], Math.abs(mv.x) * mk);
+    if (mv.y)
+      mix(
+        rig.mode === 'orbit' ? THRUST[mv.y > 0 ? 'up' : 'down'] : THRUST[mv.y > 0 ? 'fwd' : 'back'],
+        Math.abs(mv.y) * mk,
+      );
     for (const k of ['warp', 'turn', 'coil', 'stun']) mix(this.P[k], W[k]);
     moves.at(o);
     if (fp) mix(this.P.eye, 1); // 第一人稱：身體擺正，手臂由武器決定
