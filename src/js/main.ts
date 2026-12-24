@@ -100,6 +100,7 @@ cockpit.on = !!store.s.fpv;
   univ.update(0, 0);
   skyJob.update(univ.gal, 0, true);
 }
+ship.idle();
 if (Q.get('start') !== '0') {
   if (sessionTake('go')) {
     if (!store.s.guide) guide.begin();

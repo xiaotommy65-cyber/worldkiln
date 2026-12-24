@@ -119,7 +119,7 @@ export const facet = {
   /* 縫隙陰影：照實際形狀算每個角被周圍擋住多少（1 全開、0 全擋），寫進 aO。
      先把站直的機甲灑進一公釐的格子，再從每個角往外側走十六個方向，一公分內撞到東西就算被擋，越近擋越多。
      P 站姿座標、N 平滑法線、on(i) 第 i 個角要不要算、solid(i) 會不會擋光 */
-  shade(P: any, N: any, on: any, solid: any) {
+  *shade(P: any, N: any, on: any, solid: any): Generator<void, Float32Array> {
     const n = P.length / 3,
       A = new Float32Array(n).fill(1),
       h = 0.001,
@@ -136,6 +136,7 @@ export const facet = {
       G = new Uint8Array(X * Y * Z);
     for (let i = 0; i < n; i += 3) {
       if (!solid(i)) continue;
+      if (i % 1536 === 0) yield;
       const a = i * 3,
         [x, y, z] = [0, 1, 2].map(k => (P[a + k] - lo[k]) / h + 1),
         [ex, ey, ez] = [0, 1, 2].map(k => (P[a + 3 + k] - P[a + k]) / h),
@@ -159,6 +160,7 @@ export const facet = {
     const seen = new Map(); // 同一個位置、同一個朝向的角共用結果，板子上才不會出現三角形的痕跡
     for (let i = 0; i < n; i++) {
       if (!on(i)) continue;
+      if (i % 512 === 0) yield;
       const j = i * 3,
         a = N[j],
         b = N[j + 1],

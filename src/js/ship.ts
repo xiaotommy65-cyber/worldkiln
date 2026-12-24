@@ -89,7 +89,8 @@ export const ship = new (class {
         s => () =>
           (s = (s * 16807) % 2147483647) / 2147483647
       )(4242);
-    let pn = 0;
+    let pn = 0,
+      later: (() => void)[] | null = null; // 機甲的零件先排隊，由 arm() 慢慢算
     const add = (g: any, mat: number, x: any, y: any, z: any, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
       if (g.index) g = g.toNonIndexed();
       const p0 = P.length,
@@ -102,7 +103,9 @@ export const ship = new (class {
         M.push(mat + tn);
         BN.push(bn);
       }
-      facet.add(P.slice(p0), FC, (add as any).fine);
+      const S = P.slice(p0),
+        k = (add as any).fine;
+      later ? later.push(() => facet.add(S, FC, k)) : facet.add(S, FC, k);
     };
     const box = new THREE.BoxGeometry(1, 1, 1),
       cyl = (a: any, b: any, h: any, n = 12, o = false) => new THREE.CylinderGeometry(a, b, h, n, 1, o),
@@ -194,14 +197,31 @@ export const ship = new (class {
       );
     }
     const own = P.length / 3; // 到這裡為止是星艦的零件，後面全是機甲的裝甲
-    mecha.build(add, (i: number) => (bn = i));
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('aB', new THREE.Float32BufferAttribute(BN, 1));
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
-    facet.set(g, FC);
-    g.setAttribute('aO', new THREE.BufferAttribute(mecha.shade(P, FC.N, BN, own), 1, true));
-    this.cut = [own, facet.prune(g, (i: any) => (BN[i] === 9 || BN[i] === 26) && (M[i] < 1.5 || M[i] > 3.5))]; // 胸口與左肩疊了很多層，蓋住的面不用畫
+    const g = new THREE.BufferGeometry(),
+      fill = (O: Uint8Array) => {
+        g.setAttribute('aB', new THREE.Float32BufferAttribute(BN, 1));
+        g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
+        facet.set(g, FC);
+        g.setAttribute('aO', new THREE.BufferAttribute(O, 1, true));
+      };
+    fill(new Uint8Array(own).fill(255));
+    this.cut = [own, own];
+    const rest = mecha.rest(),
+      self = this;
+    this.arming = (function* () {
+      later = [];
+      mecha.build(add, (i: number) => (bn = i));
+      yield;
+      for (const f of later) {
+        f();
+        yield;
+      }
+      const O = yield* mecha.shade(P, FC.N, BN, own, rest);
+      g.dispose(); // 同一個模型換上完整的資料，舊的先從顯示卡收掉
+      fill(O);
+      self.cut = [own, facet.prune(g, (i: any) => (BN[i] === 9 || BN[i] === 26) && (M[i] < 1.5 || M[i] > 3.5))]; // 胸口與左肩疊了很多層，蓋住的面不用畫
+    })();
     this.u = {
       ...lightU,
       uCh: { value: 0 },
@@ -293,6 +313,22 @@ export const ship = new (class {
     this._h = new V3();
     this._q = new THREE.Quaternion();
   }
+  /* 機甲的裝甲：開場只需要星艦，裝甲與它的縫隙陰影約占開場程式時間的一成五，留到進遊戲後趁空檔一點一點算。
+     還沒算完就變形的話，arm() 會當場算完 */
+  arming: Generator<void, void> | null = null;
+  arm(ms = Infinity) {
+    const t = performance.now();
+    while (this.arming && performance.now() - t < ms) if (this.arming.next().done) this.arming = null;
+  }
+  idle() {
+    const wait = (window as any).requestIdleCallback as typeof requestIdleCallback | undefined,
+      go = (d?: IdleDeadline) => {
+        this.arm(d ? Math.max(1, Math.min(8, d.timeRemaining() - 1)) : 3);
+        if (this.arming) next();
+      },
+      next = () => (wait ? wait(go, { timeout: 500 }) : setTimeout(go, 30)); // 舊的 Safari 沒有這個功能
+    next();
+  }
   // 自己的影子：從太陽方向把機體畫進一張小貼圖。座標用艦體自己的，低空縮到很小時也不會失準
   shade() {
     const n = GFX.shadow,
@@ -370,6 +406,7 @@ export const ship = new (class {
   }
   morph(on = !this.mech, now?: any) {
     if (on === this.mech && !now) return;
+    if (on) this.arm();
     this.mech = on;
     store.s.mech = on ? 1 : 0;
     store.mark = '';

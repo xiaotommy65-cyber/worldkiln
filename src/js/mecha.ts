@@ -205,16 +205,20 @@ export const mecha = new (class {
       one: new V3(1, 1, 1),
     };
   }
-  // 每個角的縫隙陰影：照站直時的樣子，連背包一起算，存成 0–255。own 之前是星艦的零件，不算
-  shade(P: any, N: any, B: any, own: number) {
+  // 站直時每根骨頭的位置，要在開始動之前記下來
+  rest(): M4[] {
     this.J.root.updateMatrixWorld(true);
+    return this.B.map((b: any) => b?.matrixWorld.clone()); // 19 號骨頭沒有掛在身上
+  }
+  // 每個角的縫隙陰影：照站直時的樣子，連背包一起算，存成 0–255。own 之前是星艦的零件，不算
+  *shade(P: any, N: any, B: any, own: number, rest: M4[]) {
     const Q = new Float32Array(P.length),
       R = new Float32Array(P.length),
       v = this._a,
       mine = (i: number) => i >= own && B[i] !== 19;
     for (let i = 0; i < B.length; i++) {
       if (!mine(i) && B[i]) continue;
-      const M = this.B[B[i]].matrixWorld;
+      const M = rest[B[i]];
       v.fromArray(P, i * 3)
         .applyMatrix4(M)
         .toArray(Q, i * 3);
@@ -222,7 +226,8 @@ export const mecha = new (class {
         .transformDirection(M)
         .toArray(R, i * 3);
     }
-    const A = facet.shade(Q, R, mine, (i: any) => mine(i) || !B[i]);
+    yield;
+    const A = yield* facet.shade(Q, R, mine, (i: any) => mine(i) || !B[i]);
     return Uint8Array.from(A, x => Math.round(x * 255));
   }
   // 胸、頭、左臂的造型在 48-armor.ts。材質：0 白漆裝甲 1 青綠 2 窯火 3 噴口 5 骨架金屬 6 橘漆 7 目鏡 8 光刃 9 拋光金屬
