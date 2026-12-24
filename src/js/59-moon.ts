@@ -1,5 +1,5 @@
 /* ───────────── 衛星 ─────────────
-   有些星球旁邊有一到兩顆衛星，看得到，也打得下來：打碎後裂成十四塊，沿著一條弧線砸在星球上。
+   有些星球旁邊有一到兩顆衛星，看得到，也打得下來。公轉、血量、墜落路線與落地時間都在 src/sim/moon.ts，這裡只負責畫面與聲音。
    每顆衛星是 foes.list 裡的一筆（D.moon），所以鎖定、血條與所有武器都通用；它不算敵人，關掉「敵方小隊」也在。
    位置用星球座標（星球中心是原點、單位是星球半徑）。有沒有衛星由獨立雜湊決定，不影響既有的宇宙。
    p.st.moon 記哪幾顆已經打掉（第幾顆就是第幾個位元），會存檔；重建星球時一起復原。 */
@@ -55,8 +55,8 @@ const moon = new (class {
   declare z: V3;
   declare q: Quat;
   declare m: M4;
-  declare sd: V3[];
-  declare k: number[];
+  sd = Sim.SHARDS.map(s => new V3().copy(s.at)); // 十四塊碎片的中心
+  k = Sim.SHARDS.map(s => s.late);
   declare geo: Geo;
   declare pool: Mesh3;
   declare outer: number;
@@ -71,15 +71,6 @@ const moon = new (class {
     this.z = new V3();
     this.q = new THREE.Quaternion();
     this.m = new THREE.Matrix4();
-    // 十四塊碎片的中心：球面上平均散開，再隨機推歪
-    const r = prng(77);
-    this.sd = Array.from({ length: 14 }, (_, i) => {
-      const y = 1 - (2 * i + 1) / 14,
-        a = i * 2.39996 + r() * 0.7,
-        s = Math.sqrt(1 - y * y);
-      return new V3(Math.cos(a) * s + (r() - 0.5) * 0.35, y + (r() - 0.5) * 0.35, Math.sin(a) * s).normalize();
-    });
-    this.k = this.sd.map((_, i) => ((i * 5) % 14) / 13); // 每塊落後多少：0 是最先撞上的那塊
     this.geo = this.shape();
     this.pool = [0, 1].map(() => this.body()) as any;
   }
@@ -249,12 +240,12 @@ const moon = new (class {
     return Sim.moonsOf(p, systemOf(p.star).indexOf(p));
   }
   // 隕石坑貼圖：紅綠是坡度、藍是深淺、透明度是高度。分好幾幀做，畫面不會頓
-  *paint(M, m) {
+  *paint({ seed, lump }, m) {
     const W = MW,
       H = MW / 2,
       h = new Float32Array(W * H),
       al = new Float32Array(W * H),
-      r = prng(M.seed),
+      r = prng(seed),
       N = 900;
     for (let n = 0; n < N; n++) {
       const y = r() * 2 - 1,
@@ -262,7 +253,7 @@ const moon = new (class {
         s = Math.sqrt(1 - y * y),
         cx = -Math.cos(a) * s,
         cz = Math.sin(a) * s,
-        R = Math.min(0.36, 0.0125 / Math.pow(r() + 0.0022, 0.6)) * (M.lump > 0.1 ? 1.35 : 1),
+        R = Math.min(0.36, 0.0125 / Math.pow(r() + 0.0022, 0.6)) * (lump > 0.1 ? 1.35 : 1),
         ray = R > 0.045 && R < 0.12 && r() < 0.28,
         ext = ray ? R * 6 : R * 2.1,
         lat = Math.asin(y),
@@ -331,48 +322,23 @@ const moon = new (class {
     this.staged = false;
     const L = this.of(p);
     p.moons = L.length;
-    L.forEach(M => {
-      if (((p.st.moon || 0) >> M.i) & 1) return;
-      const m = this.pool[M.i],
+    L.forEach(info => {
+      if (((p.st.moon || 0) >> info.i) & 1) return;
+      const m = this.pool[info.i],
         u = m.u,
-        C = MOONS[M.col],
-        r = prng(M.seed + 5);
-      (M as any).m = m;
-      (M as any).st = 'load';
-      (M as any).age = 0;
-      (M as any).p = new V3();
-      (M as any).ax = new V3(0, 1, 0);
-      (M as any).sp = (r() - 0.5) * 0.06;
-      (M as any).q = new THREE.Quaternion().setFromAxisAngle(rvec().normalize(), r() * TAU);
-      (M as any).hot = 0;
-      (M as any).o = {
-        id: -1 - M.i,
-        kind: 'moon',
-        D: { hp: 1, r: M.R, part: true, moon: true, back: 0, pop: 0 },
-        moon: M,
-        max: Math.round(520 + 900 * M.R),
-        hp: Math.round(520 + 900 * M.R),
-        p: new V3(),
-        v: new V3(),
-        w: new V3(),
-        fw: new V3(0, 0, 1),
-        up: new V3(0, 1, 0),
-        st: 'moon',
-        t: 0,
-        chg: 0,
-        ice: 0,
-        stag: 0,
-        hit: 0,
-        sx: 0,
-        sy: 0,
-        sr: 0,
-        vis: false,
-      };
+        C = MOONS[info.col],
+        r = prng(info.seed + 5),
+        { R, lump } = info,
+        M: any = new Sim.Moon(info);
+      M.m = m;
+      M.age = 0;
+      r(); // 前兩個數是自轉速度與角度，由 Sim.Moon 用掉
+      r();
       u.uC0.value.set(...C[0]);
       u.uC1.value.set(...C[1]);
-      u.uSh.value.set(1 + (r() - 0.3) * M.lump, 1 - r() * M.lump, 1 - r() * M.lump);
-      u.uRel.value = M.lump > 0.1 ? 0.5 : 0.17;
-      u.uR.value = M.R;
+      u.uSh.value.set(1 + (r() - 0.3) * lump, 1 - r() * lump, 1 - r() * lump);
+      u.uRel.value = lump > 0.1 ? 0.5 : 0.17;
+      u.uR.value = R;
       u.uOpen.value = u.uT.value = u.uLag.value = u.uHp.value = 0;
       u.uV.value.set(0, 0, 0);
       u.uHeat.value = 1;
@@ -380,7 +346,7 @@ const moon = new (class {
       m.geometry.setDrawRange(0, this.outer);
       this.L.push(M);
     });
-    const G = this.L.map(M => [M, this.paint(M, M.m)]);
+    const G = this.L.map(M => [M, this.paint(M.info, M.m)]);
     this.job = G.length ? G : null;
     if (rig.mode === 'orbit') this.stage(camera.position);
     else if (rig.mode === 'warp') this.stage(niceDir(p));
@@ -402,59 +368,22 @@ const moon = new (class {
   reset() {
     this.at = null;
   }
-  /* 擺在抵達時看得到的地方：從鏡頭方向 c 看，放在星球圓盤外側、後方的軌道上。
-     直向螢幕兩側沒有空間，改放星球下緣、操控台上方；落在星球影子裡就換一邊 */
+  // 擺在抵達時看得到的地方
   stage(c, soft?) {
     if (!this.L.length) return;
     this.staged = !soft;
-    const C = this.x.copy(c).normalize().clone(),
-      d = fitD,
-      F = C.clone().negate(),
-      X = new V3().crossVectors(F, new V3(0, 1, 0)).normalize(),
-      Y = new V3().crossVectors(X, F),
-      rho = 1 / Math.sqrt(d * d - 1);
     for (const M of this.L) {
-      if (M.st === 'fall') continue;
-      const O = Math.max(M.orb, d + 2.7 + M.i * 1.6);
-      let best = null;
-      for (const [a, k] of TALL.matches
-        ? M.i
-          ? [
-              [303, 1.45],
-              [122, 1.5],
-            ]
-          : [
-              [243, 1.31],
-              [298, 1.4],
-            ]
-        : M.i
-          ? [
-              [24, 1.42],
-              [160, 1.75],
-            ]
-          : [
-              [171, 1.52],
-              [12, 1.6],
-            ]) {
-        const f = (a * PI) / 180,
-          v = F.clone()
-            .addScaledVector(X, Math.cos(f) * rho * k)
-            .addScaledVector(Y, Math.sin(f) * rho * k)
-            .normalize(),
-          b = v.dot(C) * d,
-          s = -b + Math.sqrt(b * b - d * d + O * O),
-          p = C.clone().multiplyScalar(d).addScaledVector(v, s),
-          t = p.dot(SUN),
-          lit = t > 0 || p.lengthSq() - t * t > 1.7;
-        if (!best || lit) best = p;
-        if (lit) break;
-      }
-      M.p.copy(best);
-      // 軌道面大致水平，往遠離星球圓盤的方向慢慢移動，不會一下就躲到背後
-      const n = this.y.copy(best).cross(this.z.copy(X).multiplyScalar(best.dot(X) < 0 ? -1 : 1));
-      M.ax.copy(n).normalize();
-      M.m.u.uB0.value.copy(M.p);
+      M.place(c, fitD, TALL.matches, SUN);
+      if (M.st !== 'fall') M.m.u.uB0.value.copy(M.p);
     }
+  }
+  // 墜落路線要看的東西
+  eye() {
+    return {
+      pos: camera.position,
+      look: camera.quaternion,
+      speed: univ.focus ? rig.vel.length() / univ.focus.R : 0,
+    };
   }
 
   /* ── 每幀，由 foes.update 呼叫 ── */
@@ -483,13 +412,8 @@ const moon = new (class {
       if (M.st === 'load') continue;
       M.age += rd;
       M.m.visible = true;
-      M.p.applyAxisAngle(M.ax, dt * 0.0032 * (M.i ? 0.7 : 1));
-      M.q.premultiply(this.q.setFromAxisAngle(M.ax, dt * (M.sp + (M.st === 'fall' ? 0.25 : 0))));
-      if (game.mode === 'dead' && ruin.t < 9) M.p.multiplyScalar(1 + dt * 0.05 * Math.exp(-ruin.t * 0.4)); // 星球沒了：被爆炸推開，慢慢漂遠
-      M.hot = Math.max(0, M.hot - dt * 0.4);
+      M.orbit(dt, game.mode === 'dead' && ruin.t < 9 ? 0.05 * Math.exp(-ruin.t * 0.4) : 0); // 星球沒了：被爆炸推開，慢慢漂遠
       for (const h of u.uHit.value) if (h.w > 0) h.w = Math.max(0.001, h.w - dt * 0.42);
-      if (o.ice > 0) o.ice -= dt;
-      if (o.stag > 0) o.stag -= dt;
       if (M.st === 'fall') {
         if (this.fall(M, dt)) {
           M.m.visible = false;
@@ -500,11 +424,12 @@ const moon = new (class {
       } else {
         u.uB0.value.copy(M.p);
         u.uHp.value += (1 - o.hp / o.max - u.uHp.value) * (1 - Math.exp(-rd * 9));
-        this.sight(M);
+        const { o: O, d } = ray(...(aimAt() as [number, number]));
+        M.sight(O, d, camera.position);
         if (game.mode !== 'play' || rig.mode === 'warp') o.hide = true;
         else if (!foes.list.includes(o)) foes.list.push(o);
       }
-      this.m.makeRotationFromQuaternion(M.q);
+      this.m.makeRotationFromQuaternion(this.q.copy(M.q));
       u.uRot.value.setFromMatrix4(this.m);
       // 光：星球的影子、星球反射的光
       const c = this.x.copy(M.st === 'fall' ? M.w : M.p),
@@ -523,30 +448,11 @@ const moon = new (class {
       u.uFade.value = Math.min(1, M.age * 1.4) * (rig.mode === 'flight' ? 1 : sstep(M.R * 1.15, M.R * 1.7, cd)); // 鏡頭繞到它裡面時化開，不擋畫面
     }
   }
-  // 瞄準：準心壓在月面上時，打的就是準心那一點；否則打面向你的那一面
-  sight(M) {
-    const o = M.o,
-      c = camera.position,
-      { o: O, d } = ray(...(aimAt() as [number, number])),
-      R = M.R * 0.97,
-      v = this.x.subVectors(M.p, O),
-      b = v.dot(d),
-      q = v.lengthSq() - b * b;
-    if (b > 0 && q < R * R) o.w.copy(O).addScaledVector(d, b - Math.sqrt(R * R - q));
-    else o.w.copy(M.p).addScaledVector(this.y.subVectors(c, M.p).normalize(), R);
-    const e = this.y.subVectors(o.w, c),
-      l = e.length(),
-      t = -c.dot(e) / (l * l);
-    o.hide = t > 0 && t < 1 && this.z.copy(c).addScaledVector(e, t).lengthSq() < 1.01;
-    o.c = M.p;
-    o.R = M.R;
-  }
-
   /* ── 挨打與墜落 ── */
   hit(o, d) {
     const M = o.moon,
       L = M.m.u.uHit.value,
-      n = this.z.subVectors(o.w, M.p).applyQuaternion(this.q.copy(M.q).invert()).normalize();
+      n = this.z.copy(o.w).sub(M.p).applyQuaternion(this.q.copy(M.q).invert()).normalize();
     M.hot = 1;
     // 一下就打碎時不提示，直接由 broke() 說它正在墜落
     if (!store.s.guideMoon && o.hp > d) {
@@ -563,54 +469,13 @@ const moon = new (class {
     }
     L[b].set(n.x, n.y, n.z, Math.min(1.15, 0.45 + d / 160));
   }
-  /* 算出墜落路線。落點選在你看得到的這一面、靠衛星那一側；貼地飛行時改落在前方的地平線後面，並且跟著你修正。
-     k 是這次修正多少（1＝直接換成新的） */
-  route(M, k) {
-    const u = M.m.u,
-      m = M.p,
-      C = camera.position.clone(),
-      l = C.length(),
-      low = l < 2.2,
-      a = low ? new V3(0, 0, -1).applyQuaternion(camera.quaternion) : m.clone();
-    if (k < 1 && !low) return;
-    C.divideScalar(l);
-    a.addScaledVector(C, -a.dot(C)).normalize();
-    // 撞上的那一刻你會飛到哪裡，就再往前多算那麼多
-    const th =
-        clamp(Math.acos(1 / l) * 1.7, 0.95, 1.25) +
-        clamp((rig.vel.length() / univ.focus.R / l) * (1 - (M.x || 0)) * 6.4, 0, 1.5),
-      T = low
-        ? C.clone().multiplyScalar(Math.cos(th)).addScaledVector(a, Math.sin(th))
-        : C.clone().multiplyScalar(0.97).addScaledVector(a, 0.22).normalize(),
-      B = low
-        ? T.clone().multiplyScalar(2.3).addScaledVector(a, 0.4)
-        : C.clone().multiplyScalar(1.4).addScaledVector(a, 1.62),
-      at = s => bez(this.y, m, u.uB1.value, u.uB2.value, s).length();
-    // 不能穿過星球：太低就把弧線往外推
-    for (let i = 0; i < 9; i++) {
-      let r = 9;
-      for (let s = 0; s < 0.75; s += 0.05) r = Math.min(r, bez(this.y, m, B, T, s).length());
-      if (r > 1.25) break;
-      B.multiplyScalar(1.2);
-    }
-    u.uB1.value.lerp(B, k);
-    u.uB2.value.lerp(T, k).normalize();
-    // 走到哪裡會碰到地面
-    M.s1 = 1;
-    for (let s = 0.4; s < 1; s += 0.01)
-      if (at(s) < 1 + M.R * 0.3) {
-        M.s1 = s;
-        break;
-      }
-  }
   broke(o) {
     const M = o.moon,
       p = univ.focus,
       m = M.p;
     p.st.moon = (p.st.moon || 0) | (1 << M.i);
+    M.shatter(this.eye());
     M.m.u.uB0.value.copy(m);
-    this.route(M, 1);
-    Object.assign(M, { st: 'fall', t: 0, w: m.clone(), n: 0, big: false, x: 0, T: 6.4 });
     M.m.geometry.setDrawRange(0, Infinity);
     // 裂開的瞬間：碎石往外噴，火光從裂縫透出來
     const R = M.R;
@@ -646,78 +511,38 @@ const moon = new (class {
   }
   // 墜落：回傳 true 表示結束
   fall(M, dt) {
-    const u = M.m.u;
-    M.t += dt;
-    const x = Math.max(0, (M.t - 0.9) / M.T);
-    M.x = x;
-    if (x < 0.8) this.route(M, 1 - Math.exp(-dt * 2.5));
-    const s = M.s1 * Math.pow(Math.min(x, 1.6), 2.1),
-      LAG = 0.2,
-      A = u.uB0.value,
-      B = u.uB1.value,
-      E = u.uB2.value;
-    u.uOpen.value = 0.1 * sstep(0, 0.35, M.t) + 0.55 * sstep(0.5, M.T, M.t);
-    u.uLag.value = LAG * sstep(1, M.T * 0.8, M.t);
+    const u = M.m.u,
+      l = this.y.copy(M.w);
+    M.fall(dt, this.eye());
+    const { x, s } = M;
+    u.uB1.value.copy(M.B);
+    u.uB2.value.copy(M.C);
+    u.uOpen.value = M.open;
+    u.uLag.value = M.lag;
     u.uT.value = s;
     u.uHp.value = 1;
     u.uHeat.value = lerp(1.25, 0.64, sstep(0, 2, M.t));
-    const l = this.y.copy(M.w);
-    bez(M.w, A, B, E, Math.min(s, 1));
     u.uV.value.copy(M.w).sub(l);
     if (u.uV.value.lengthSq() > 1e-12) u.uV.value.normalize();
     else u.uV.value.set(0, 0, 0);
     M.snd?.set?.(0.8 + 0.9 * x);
     M.snd?.vol?.(Math.min(0.9, 0.08 + x * x));
     if (game.mode !== 'play') return !['critical', 'dead'].includes(game.mode) || s > M.s1;
-    // 本體撞上去的那一下最重；每一塊碎片各自拖著火與煙，也各自撞上地面
-    if (!M.big && s >= M.s1) {
-      M.big = true;
-      this.crash(toLocal(M.w));
-      if (game.mode !== 'play') return false;
-    }
-    const lag = u.uLag.value;
-    for (let i = 0; i < 14; i++) {
-      const k = this.k[i],
-        si = s - lag * k;
-      if (si < 0 || (M.n >> i) & 1) continue;
-      const c = bez(this.x, A, B, E, Math.min(si, 1)),
-        off = this.z
-          .copy(this.sd[i])
-          .multiplyScalar(0.7 + u.uOpen.value * (0.3 + 0.8 * k))
-          .applyQuaternion(M.q)
-          .multiplyScalar(M.R);
-      c.add(off);
-      const r = c.length();
-      if (si >= M.s1 * 0.8 && r < 1.02) {
-        M.n |= 1 << i;
-        impact(toLocal(c), HIT.shard);
+    const end = M.land({
+      get playing() {
+        return game.mode === 'play';
+      },
+      crash: w => this.crash(toLocal(this.x.copy(w))),
+      shard: c => {
+        impact(toLocal(this.x.copy(c)), HIT.shard);
         sfx.play('asteroid', { gain: rnd(0.4, 0.7), rate: rnd(0.8, 1.2) });
-        if (game.mode !== 'play') return false;
-        continue;
-      }
-      const near = sstep(2.4, 1.2, r);
-      for (let j = dt * (TUNE.parts as any) * (5 + 26 * near); j > 0; j--)
-        if (Math.random() < j) {
-          const d = rvec(M.R * 0.28);
-          parts.emit(
-            Math.random() < 0.35 + 0.3 * near ? K.FIRE : Math.random() < 0.5 ? K.SMOKE : K.SPARK,
-            c.x + d.x,
-            c.y + d.y,
-            c.z + d.z,
-            d.x * 0.3,
-            d.y * 0.3,
-            d.z * 0.3,
-            rnd(0.5, 1.5),
-            rnd(0.014, 0.034) * (0.6 + near),
-            1.9 * (0.4 + near),
-            0.8 * (0.4 + near),
-            0.22,
-          );
-        }
-    }
+      },
+      trail: (c, r) => this.trail(M, c, r, dt),
+    });
+    if (game.mode !== 'play') return false;
     if (s > M.s1 * 0.72 && !M.big) {
       // 還沒撞上，地面已經被照亮
-      const n = toLocal(this.x.copy(E));
+      const n = toLocal(this.x.copy(M.C));
       if ((M.gl = (M.gl || 0) - dt) <= 0) {
         M.gl = 0.12;
         const g = sstep(M.s1 * 0.72, M.s1, s);
@@ -725,7 +550,29 @@ const moon = new (class {
       }
       fx.shake = Math.max(fx.shake, 0.35 * sstep(M.s1 * 0.72, M.s1, s));
     }
-    return s - lag > Math.min(1.25, M.s1 + 0.3); // 最後一塊也落地了
+    return end;
+  }
+  // 碎片拖著的火與煙，越接近地面越亮
+  trail(M, c, r, dt) {
+    const near = sstep(2.4, 1.2, r);
+    for (let j = dt * (TUNE.parts as any) * (5 + 26 * near); j > 0; j--)
+      if (Math.random() < j) {
+        const d = rvec(M.R * 0.28);
+        parts.emit(
+          Math.random() < 0.35 + 0.3 * near ? K.FIRE : Math.random() < 0.5 ? K.SMOKE : K.SPARK,
+          c.x + d.x,
+          c.y + d.y,
+          c.z + d.z,
+          d.x * 0.3,
+          d.y * 0.3,
+          d.z * 0.3,
+          rnd(0.5, 1.5),
+          rnd(0.014, 0.034) * (0.6 + near),
+          1.9 * (0.4 + near),
+          0.8 * (0.4 + near),
+          0.22,
+        );
+      }
   }
   crash(n) {
     store.s.moons = (store.s.moons || 0) + 1;

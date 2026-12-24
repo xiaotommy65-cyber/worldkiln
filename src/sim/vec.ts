@@ -1,6 +1,6 @@
 /* 向量與旋轉。算法和 Three.js 逐位元相同，方法名稱也一樣，但不依賴它：邏輯可以在沒有畫面的地方執行。
    參數只要求有 x、y、z（w），所以畫面那邊的向量可以直接傳進來。 */
-import { rdir, type P3 } from './math';
+import { clamp, rdir, type P3 } from './math';
 export interface P4 extends P3 {
   w: number;
 }
@@ -84,6 +84,10 @@ export class Vec3 implements P3 {
   cross(v: P3) {
     return this.crossVectors(this, v);
   }
+  angleTo(v: P3) {
+    const l = Math.sqrt(this.lengthSq() * (v.x * v.x + v.y * v.y + v.z * v.z));
+    return l ? Math.acos(clamp(this.dot(v) / l, -1, 1)) : Math.PI / 2;
+  }
   applyQuaternion(q: P4) {
     return spin(this, q);
   }
@@ -150,6 +154,21 @@ export class Quat implements P4 {
     }
     this.set(this.x * s + x * t, this.y * s + y * t, this.z * s + z * t, this.w * s + w * t);
     return near ? this.normalize() : this;
+  }
+  /** 繞 axis（單位長度）轉 a */
+  setFromAxisAngle(axis: P3, a: number) {
+    const s = Math.sin(a / 2);
+    return this.set(axis.x * s, axis.y * s, axis.z * s, Math.cos(a / 2));
+  }
+  /** 先左右 y、再俯仰 x、最後滾轉 z */
+  setFromTurn(x: number, y: number, z: number) {
+    const a = Math.cos(x / 2),
+      b = Math.cos(y / 2),
+      c = Math.cos(z / 2),
+      d = Math.sin(x / 2),
+      e = Math.sin(y / 2),
+      f = Math.sin(z / 2);
+    return this.set(d * b * c + a * e * f, a * e * c - d * b * f, a * b * f - d * e * c, a * b * c + d * e * f);
   }
   setFromUnitVectors(a: P3, b: P3) {
     const r = a.x * b.x + a.y * b.y + a.z * b.z + 1;

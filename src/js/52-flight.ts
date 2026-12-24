@@ -3,8 +3,10 @@
    低空時多三樣東西：機頭沿著星球弧度自動下彎（貼地飛）、快撞地時自動拉起、掠過的氣流與風聲。
    長程推進（burn）：按住 Shift 超過 0.3 秒就接上，自動對準準心旁的星球，速度與最近天體的距離成正比，所以兩端都是平順的加減速。
    手機的衝刺鍵只加速、不自動導航；自動導航是另一顆「飛往」鍵（pilot）。
-   衝刺、急煞、側閃的身體動作在 48-motion.js，這裡只管速度。 */
-const FLOOR = 1.11; // 最低高度（星球半徑）：剛好在大氣殼外，再低會穿進雲裡
+   運動本身（速限、轉向、貼地、推進）在 src/sim/glide.ts；這裡負責按鍵、目標、聲音與鏡頭。
+   衝刺、急煞、側閃的身體動作在 48-motion.ts。 */
+const glider = new Sim.Glider(),
+  GLIDE = ['yaw', 'pit', 'roll', 'cy', 'thr', 'hold', 'speed', 'nf', 'ns'];
 const _eu = new THREE.Euler();
 interface FlightShape {
   bank: number;
@@ -13,7 +15,6 @@ interface FlightShape {
   goal: any;
   mark: any;
   gx: boolean;
-  PUSH: number;
   dcd: number;
   scd: number;
   dash: number;
@@ -26,8 +27,6 @@ interface FlightShape {
   fov: number;
   k: number;
   up: V3;
-  up1: V3;
-  c: V3;
   q: Quat;
   a: V3;
   CRUISE: number;
@@ -67,6 +66,7 @@ interface FlightShape {
   whipK: number;
   weave(rd: any): void;
   peek(q: any): any;
+  sight(t: any): any;
   whip(): void;
   stop(): void;
   brake(): any;
@@ -83,7 +83,6 @@ const flight: FlightShape = {
   goal: null,
   mark: null,
   gx: false,
-  PUSH: 2.6,
   dcd: 0,
   scd: 0,
   dash: 0,
@@ -101,8 +100,6 @@ const flight: FlightShape = {
   fov: 0,
   k: 0,
   up: new V3(),
-  up1: new V3(),
-  c: new V3(),
   q: new THREE.Quaternion(),
   a: new V3(),
   CRUISE: 0.6,
@@ -188,7 +185,7 @@ const flight: FlightShape = {
     R.cy = 0;
     this.cruise(true);
     this.auto = false;
-    this.burn = this.held = 0;
+    this.burn = glider.burn = this.held = 0;
     this.goal = null;
     this.gx = true;
   },
@@ -263,7 +260,7 @@ const flight: FlightShape = {
     if (!t || !n) return 0;
     const D = univ.distTo(t),
       R = (t.pos ? t.R : info(t).R) * 1.6,
-      K = this.PUSH * (TUNE.fly as any);
+      K = Sim.PUSH * (TUNE.fly as any);
     return Math.max(
       0,
       (n.p === t
@@ -507,18 +504,32 @@ const flight: FlightShape = {
       }
     } else rig.os = 0;
   },
+  // 目標的方向與距離，格式給 Sim.Glider 用
+  sight(t) {
+    const n = univ.near;
+    return (
+      t && {
+        way: this.way(t),
+        D: univ.distTo(t),
+        R: t.R,
+        local: !!t.pos && t.star === univ.star,
+        near: n?.p === t,
+        belt: !!t.belt,
+      }
+    );
+  },
   step(fd) {
     const k = input.keys,
       R = rig,
+      G = glider,
+      U = univ,
       ax = (a, b) => (k[a] ? 1 : 0) - (k[b] ? 1 : 0),
-      n = univ.near,
+      n = U.near,
       P = n && n.d < 60 * n.p.R ? n.p : null,
-      un = P ? P.R : univ.focus ? univ.focus.R : 1,
-      off = ship.stun > 0 ? 0 : 1,
-      e = r => 1 - Math.exp(-fd * r);
+      on = ship.stun <= 0;
     if (n && n.d < 300 * n.p.R) R.pos.add(n.p.pos).sub(n.p.prev); // 先跟著最近的行星公轉，後面的高度與方向才會準
-    this.k += (1 - this.k) * e(2.2);
-    if (off && (this.auto || this.boost())) {
+    this.k += (1 - this.k) * (1 - Math.exp(-fd * 2.2));
+    if (on && (this.auto || this.boost())) {
       if (!this.held) this.mark = this.lead();
       this.held += fd;
     } else {
@@ -526,227 +537,84 @@ const flight: FlightShape = {
       this.goal = this.mark = null;
       this.gx = this.auto = false;
     }
-    if (this.goal && !this.goal.pos && this.goal.id === univ.star.id) univ.aim((this.goal = univ.best(univ.star)));
-    const go = this.auto || (this.held > 0.3 && !this.gx && !input.boost); // 手機的衝刺鍵只加速，不接管方向
-    this.burn += ((go ? 1 : 0) - this.burn) * e(go ? 2.6 : 4);
-    const gk = this.goal ? 1 - this.burn : 1;
-    // 1. 轉向：先記下玩家想轉多快（機體立刻傾身），機頭慢半拍才跟上
-    const [m0, m1] = this.mouse(),
-      ms = this.goal ? 0.12 : 1,
-      mx = m0 * ms,
-      my = m1 * ms,
-      cy = off * (ax('arrowleft', 'arrowright') * 1.15 + input.sx + mx * 1.35),
-      cp = off * (ax('arrowup', 'arrowdown') * 0.95 + input.sy + my * 1.05),
-      [lx, ly] = hand.take(fd),
-      lv = fd > 0 ? clamp(-lx / fd, -2.4, 2.4) * 0.6 : 0, // 手指轉視角是直接轉，機體只跟著傾身
-      hv = 1 / Math.sqrt(TUNE.heavy as any);
-    R.cy = cy + lv;
-    R.yaw += (cy - R.yaw) * e(4.2 * hv);
-    R.pit += (cp - R.pit) * e(5 * hv);
-    R.roll += (off * ax('q', 'e') * 1.6 - R.roll) * e(5);
+    if (this.goal && !this.goal.pos && this.goal.id === U.star.id) U.aim((this.goal = U.best(U.star)));
+    if (k.s && on && !this.rest) this.stop();
+    if (!k.s && k.w) this.rest = false;
+    G.pos.copy(R.pos);
+    G.vel.copy(R.vel);
+    G.q.copy(camera.quaternion);
+    for (const e of GLIDE) G[e] = R[e] || 0;
+    const there = G.step(
+      fd,
+      {
+        on,
+        yaw: ax('arrowleft', 'arrowright') * 1.15 + input.sx,
+        pit: ax('arrowup', 'arrowdown') * 0.95 + input.sy,
+        roll: ax('q', 'e'),
+        mouse: this.mouse() as [number, number],
+        look: hand.take(fd) as [number, number],
+        back: !!k.s,
+        fwd: !!k.w,
+        side: ax('d', 'a'),
+        move: this.mv,
+        run: this.run,
+        boost: !input.boost && this.boost(),
+        auto: this.auto,
+        go: this.auto || (this.held > 0.3 && !this.gx && !input.boost), // 手機的衝刺鍵只加速，不接管方向
+        settle: this.gx,
+        still: this.still(),
+        dash: this.dash,
+        slip: this.slip > 0 ? Math.pow(this.slip / this.sT, 1.5) * (ship.mech ? 4.6 : 2.6) : 0,
+        slipV: this.slipV,
+      },
+      {
+        near: n && { pos: n.p.pos, R: n.p.R, d: n.d },
+        local: P,
+        solid: !(U.focus === P && game.mode === 'dead'),
+        un: P ? P.R : U.focus ? U.focus.R : 1,
+        suns: U.suns,
+        // 名單隔一陣子才更新，距離要當場算，不然全速時會整個衝過頭
+        far: Math.min(4000 * LY, ...U.nearStars.map(o => Math.max(U.distTo(o.s), 1e6))),
+        goal: this.sight(this.goal),
+        loading: !!n && U.focus !== n.p,
+        slow: d => belt.slow(d),
+        seek: (f, h) => {
+          this.up.copy(G.up);
+          this.goal = this.mark || this.seek(this.a.copy(f), h);
+          if (!this.goal) return null;
+          U.aim(this.goal);
+          sfx.play('jump', { gain: 0.35, rate: 1.5 });
+          return this.sight(this.goal);
+        },
+        solids: push => {
+          if (U.focus)
+            for (const m of moon.L)
+              if (m.st === 'orbit')
+                push(this.a.copy(m.p).multiplyScalar(U.focus.R).add(U.focus.pos), m.R * 1.12 * U.focus.R);
+          for (const s of U.suns) push(s.p, s.R * (s.R > 60 ? 1.35 : 1.6));
+          if (!P || (U.focus === P && game.mode === 'dead')) belt.push(push);
+        },
+      },
+      {
+        fly: TUNE.fly as any,
+        heavy: TUNE.heavy as any,
+        assist: TUNE.assist as any,
+        calm: CALM,
+        slow: lance.slow,
+        brake: motion.w.brake,
+      },
+    );
     input.sx *= Math.exp(-fd * 9);
     input.sy *= Math.exp(-fd * 9);
-    const b0 = this.bank;
-    this.bank += (clamp(R.yaw + lv, -1.4, 1.4) * (CALM ? 0 : 0.13) - this.bank) * e(3);
-    camera.quaternion
-      .multiply(
-        R.q1.setFromEuler(new THREE.Euler(R.pit * fd - ly, R.yaw * fd - lx, R.roll * fd + this.bank - b0, 'YXZ')),
-      )
-      .normalize();
-    const f = this.a.set(0, 0, -1).applyQuaternion(camera.quaternion).clone(),
-      rt = new V3(1, 0, 0).applyQuaternion(camera.quaternion),
-      c = P && !(univ.focus === P && game.mode === 'dead') ? P : null,
-      h = (this.h = c ? R.pos.distanceTo(c.pos) / c.R - 1 : 9);
-    if (c) this.up.copy(R.pos).sub(c.pos).normalize();
-    // 推進中：機頭自己轉向目標；星球或恆星擋在路上就沿著邊緣繞過去，快到時瞄準側邊，抵達時星球正好在腳下
-    if (go && !this.goal && (this.goal = this.mark || this.seek(f, h))) {
-      univ.aim(this.goal);
-      sfx.play('jump', { gain: 0.35, rate: 1.5 });
-    }
-    let al = 1;
-    if (this.goal) {
-      const t = this.goal,
-        g = this.way(t),
-        D = univ.distTo(t),
-        Y = new V3(0, 1, 0).applyQuaternion(camera.quaternion);
-      if (t.pos && t.star === univ.star)
-        g.multiplyScalar(D)
-          .addScaledVector(Y.clone().addScaledVector(g, -Y.dot(g)).normalize(), t.R * 1.55)
-          .normalize();
-      for (const [p, r] of [[P && P !== t ? P.pos : null, un], ...univ.suns.map(s => [s.p, s.R * 1.5])]) {
-        if (!p) continue;
-        const o = R.pos.clone().sub(p),
-          x = -o.dot(g);
-        if (x <= 0 || x > D) continue;
-        const q = o.clone().addScaledVector(g, x),
-          l = q.length();
-        if (l < r * 1.4) {
-          if (l < r * 0.02) q.copy(Y);
-          g.copy(p)
-            .addScaledVector(q.normalize(), r * 2.1)
-            .sub(R.pos)
-            .normalize();
-        }
-      }
-      const l = g.dot(rt);
-      R.cy += clamp(l * 2.2, -1.2, 1.2);
-      this.q.setFromUnitVectors(f, g);
-      camera.quaternion
-        .premultiply(
-          R.q1.identity().slerp(this.q, Math.min(e(3.4) * this.burn, (2.1 * fd) / Math.max(f.angleTo(g), 0.01))),
-        )
-        .normalize();
-      f.set(0, 0, -1).applyQuaternion(camera.quaternion);
-      rt.set(1, 0, 0).applyQuaternion(camera.quaternion);
-      al = f.dot(g);
-    }
-    // 2. 速限
-    let d = n ? n.d : 1e9;
-    const to = n ? n.p.pos.clone().sub(R.pos).normalize() : f.clone();
-    for (const s of univ.suns) {
-      const ds = R.pos.distanceTo(s.p) - s.R;
-      if (ds < d) {
-        d = ds;
-        to.copy(s.p).sub(R.pos).normalize();
-      }
-    }
-    for (const o of univ.nearStars) d = Math.min(d, Math.max(univ.distTo(o.s), 1e6)); // 名單隔一陣子才更新，距離要當場算，不然全速時會整個衝過頭
-    d = Math.min(d, 4000 * LY);
-    const d0 = this.goal?.belt ? Math.min(d, univ.distTo(this.goal)) : go ? d : belt.slow(d);
-    d = belt.slow(d);
-    const G0 = Math.max(1.15 * un, d * lerp(1.25, 0.6, sstep(1.5, 20, d / un))) * (TUNE.fly as any) * lance.slow,
-      far = f.dot(to) > 0.35 ? 1.6 : 4.5,
-      top = lerp(far, 1.7, sstep(0.8, 0.2, h)),
-      kb = !input.boost && this.boost(), // 鍵盤的推進；手機的衝刺鍵走下面的 mv
-      bo = off && kb ? top : 1;
-    if (k.s && off && !this.rest) this.stop();
-    if (!k.s && k.w) this.rest = false;
-    const want = k.s ? 0 : off ? clamp(Math.max(k.w ? 1 : 0, R.hold, kb || this.auto ? 1 : 0), 0, 1) : 0.15,
-      brk = motion.w.brake;
-    R.thr += (want - R.thr) * e(want > R.thr ? 4 : 9);
-    if (R.thr < 0.004) R.thr = 0;
-    const dz = this.dash > 0 ? 1.25 + 1.6 * this.dash : 0,
-      s1 = Math.max(R.thr * bo, dz) * G0,
-      v = f.clone();
-    // 長程推進的速度：離最近天體多遠，每秒就飛那段距離的 PUSH 倍。地表還沒載完時先慢下來等
-    const Rn = n && d0 === n.d ? n.p.R : un;
-    let s2 = this.PUSH * (TUNE.fly as any) * (d0 + 0.28 * Rn);
-    if (this.goal && n?.p === this.goal && univ.focus !== n.p && n.d < 66 * Rn) s2 *= 0.12;
-    if (this.goal) s2 *= lerp(0.2, 1, sstep(-0.1, 0.7, al)); // 機頭還沒對準就先慢下來轉，才不會繞著目標打轉
-    s2 = Math.max(s1, s2);
-    const sp = this.burn > 0.01 ? Math.exp(lerp(Math.log(Math.max(s1, 0.02 * un)), Math.log(s2), this.burn)) : s1;
-    // 手機的左手移動：前後左右一樣快。往後拉時貼著地面退，不會因為機頭朝下就往天上飄
-    const mv = this.mv,
-      ml = mv.length(),
-      G1 = G0 * lerp(1, Math.max(1.35, top), this.run);
-    if (mv.y > 0) v.multiplyScalar(Math.max(sp, mv.y * G1));
-    else {
-      v.multiplyScalar(sp);
-      if (mv.y)
-        v.addScaledVector(
-          f
-            .clone()
-            .addScaledVector(this.up, -f.dot(this.up) * this.low)
-            .normalize(),
-          mv.y * G1,
-        );
-    }
-    v.addScaledVector(rt, off * ax('d', 'a') * (this.burn > 0.5 ? sp * 0.16 : G0 * 0.42) + mv.x * G1);
-    R.vel.lerp(
-      v,
-      e(
-        this.burn > 0.3
-          ? sp < R.vel.length()
-            ? 14
-            : 6
-          : dz
-            ? 9
-            : k.s || brk > 0.2 || this.gx
-              ? 5.2
-              : ml > 0.05
-                ? 6
-                : this.still()
-                  ? 3.6
-                  : 2.7,
-      ),
-    );
-    if (this.goal && n && n.p === this.goal && n.d < 1.7 * Rn) this.arrive(n.p);
-    if (this.goal?.belt && univ.distTo(this.goal) < 20) this.arrive(this.goal);
-    const s0 =
-        this.slip > 0 ? Math.pow(this.slip / this.sT, 1.5) * clamp(h, 0.22, 1.1) * un * (ship.mech ? 4.6 : 2.6) : 0,
-      sl = s0 * this.slipV.x,
-      sf = s0 * Math.min(0, this.slipV.z);
-    // 3. 前進，然後把鏡頭跟著星球弧度一起彎下去，飛再遠地平線都在原來的高度
-    if (c && h < 0.7) {
-      const vd = -R.vel.dot(this.up),
-        mx = Math.max(0, (h - (FLOOR - 1)) * 3.2 + 0.02) * c.R;
-      if (vd > mx) {
-        const s0 = R.vel.length();
-        R.vel.addScaledVector(this.up, vd - mx);
-        const s1 = R.vel.length();
-        if (s1 > 1e-6) R.vel.multiplyScalar(Math.min(1.6, s0 / s1));
-      }
-    }
-    R.pos
-      .addScaledVector(R.vel, fd)
-      .addScaledVector(rt, sl * fd)
-      .addScaledVector(f, sf * fd);
-    R.speed = Math.hypot(R.vel.length(), sl);
-    R.nf = Math.min(3, R.vel.dot(f) / G0);
-    R.ns = (R.vel.dot(rt) + sl * 0.5) / G0;
-    const push = (p, r) => {
-      const o = this.c.copy(R.pos).sub(p),
-        l = o.length();
-      if (l < r) {
-        o.divideScalar(l || 1);
-        R.pos.copy(p).addScaledVector(o, r);
-        const vn = R.vel.dot(o);
-        if (vn < 0) R.vel.addScaledVector(o, -vn);
-      }
-    };
-    if (c) push(c.pos, c.R * FLOOR);
-    if (univ.focus)
-      for (const m of moon.L)
-        if (m.st === 'orbit')
-          push(moon.y.copy(m.p).multiplyScalar(univ.focus.R).add(univ.focus.pos), m.R * 1.12 * univ.focus.R);
-    for (const s of univ.suns) push(s.p, s.R * (s.R > 60 ? 1.35 : 1.6));
-    if (!c) belt.push(push);
-    this.low = c ? sstep(0.75, 0.12, h) : 0;
-    if (c && h < 1.2) {
-      const g = this.low * (TUNE.assist as any) * gk,
-        u1 = this.up1.copy(R.pos).sub(c.pos).normalize(),
-        K = Math.min(1, g * 1.2);
-      this.q.setFromUnitVectors(this.up, u1);
-      if (K < 1) this.q.slerp(R.q1.identity(), 1 - K);
-      camera.quaternion.premultiply(this.q);
-      R.vel.applyQuaternion(this.q);
-      // 自動拉起：往前飛又俯得太陡時，把機頭帶到地平線下方一點，讓地平線落在畫面上緣、眼前大半是飛掠而過的地面
-      const F = this.a.set(0, 0, -1).applyQuaternion(camera.quaternion),
-        dv = -F.dot(u1),
-        mxd = h > 0.95 ? 1 : Math.sin(Math.acos(1 / (1 + h)) * 0.8 + Math.max(0, h - 0.25) * 0.7),
-        pu = clamp(R.nf * 1.6, 0, 1) * gk;
-      if (dv > mxd && pu > 0.05) {
-        const x = this.c.crossVectors(F, u1);
-        if (x.lengthSq() < 0.01) x.set(1, 0, 0).applyQuaternion(camera.quaternion);
-        camera.quaternion.premultiply(
-          this.q.setFromAxisAngle(
-            x.normalize(),
-            Math.min(0.9, (dv - mxd) * 3.2) * pu * Math.min(1, TUNE.assist as any) * fd * 1.7,
-          ),
-        );
-      }
-      // 自動擺正：玩家沒在滾轉時，慢慢把地平線轉回水平
-      if (!k.q && !k.e) {
-        const X = this.c.set(1, 0, 0).applyQuaternion(camera.quaternion),
-          Y = this.a.set(0, 1, 0).applyQuaternion(camera.quaternion),
-          tilt = Math.atan2(X.dot(u1), Y.dot(u1)),
-          flat = Math.hypot(X.dot(u1), Y.dot(u1));
-        camera.quaternion.multiply(
-          this.q.setFromAxisAngle(this.a.set(0, 0, 1), clamp(-(tilt - this.bank), -1, 1) * fd * 1.8 * g * flat),
-        );
-      }
-      camera.quaternion.normalize();
-    }
+    R.pos.copy(G.pos);
+    R.vel.copy(G.vel);
+    camera.quaternion.copy(G.q as any);
+    for (const e of GLIDE) R[e] = G[e];
+    this.up.copy(G.up);
+    this.burn = G.burn;
+    this.low = G.low;
+    this.h = G.h;
+    if (there) this.arrive(this.goal);
   },
   // 畫面感：視野隨速度變寬、近裁面隨高度縮小、低空震動與風
   feel(rd) {
