@@ -110,7 +110,7 @@ export const fort = new (class extends Sim.Garrison {
     u.uPd.value.fill(0);
     for (const [kind, j] of Sim.PARTS) if (dead.has(kind)) u.uPd.value[j] = 1;
     u.uBk.value = u.uChg.value = 0;
-    sfx.play('jump', { rate: 0.55, gain: 1, prio: true });
+    sfx.own('fleet_warp', { gain: 1, prio: true }, () => sfx.play('jump', { rate: 0.55, gain: 1, prio: true }));
     fx.punch(0.7, 0, 0.12, [1, 0.8, 0.5]);
   }
   hide() {

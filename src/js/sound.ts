@@ -650,15 +650,65 @@ export const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
     dash: 0.84,
     laser: 0.95,
     burst: 0.82,
+    quake: 0.9,
     shield: 0.59,
-    bolt: 0.57,
+    bolt: 1.05,
     shutter: 0.56,
     blade: 0.55,
     drone: 0.55,
     morph: 0.55,
-    warn: 0.55,
+    warn: 1.35,
     siren: 0.44,
-  };
+  },
+  // 這幾顆錄音的力氣幾乎都在超低音，手機喇叭放不出來。解開時分成兩段：[160 Hz 以下、240 Hz 以上] 各乘幾倍。
+  // 搭檔重做的檔案進來後，把那一列刪掉
+  LEAN: Record<string, [number, number]> = {
+    laser: [0.89, 2.22],
+    freeze: [0.82, 1.43],
+    lance_charge: [0.87, 3.88],
+    blackhole: [0.8, 6],
+    charge: [1, 1.8],
+    flag_cannon: [1, 2.25],
+    quake: [0.7, 1.23],
+    tidal_wave: [1, 4.6],
+  },
+  // 常出現的聲音各有三版錄音輪著放，連續打才不會像複製貼上：[錄音, 和主檔一樣大聲要乘幾倍]
+  TAKES: Record<string, [string, number][]> = {
+    missile: [
+      ['missile_2', 1],
+      ['missile_3', 0.91],
+    ],
+    burst: [
+      ['burst_2', 0.95],
+      ['burst_3', 0.92],
+    ],
+    blade: [
+      ['blade_2', 0.73],
+      ['blade_3', 0.78],
+    ],
+    bolt: [
+      ['bolt_2', 0.97],
+      ['bolt_3', 0.97],
+    ],
+    rack: [
+      ['rack_2', 0.74],
+      ['rack_3', 0.75],
+    ],
+    shield: [
+      ['shield_2', 1.03],
+      ['shield_3', 0.96],
+    ],
+    dash: [
+      ['dash_2', 1.03],
+      ['dash_3', 1],
+    ],
+    boost: [
+      ['boost_2', 0.98],
+      ['boost_3', 0.95],
+    ],
+  },
+  // 提醒玩家的聲音：響的時候配樂也退一步，才不會被蓋掉
+  ALERT = ['warn', 'charge', 'siren'];
 // 錄音檔變速太多會像塑膠玩具：0.7–1.42 倍照原樣，再遠就慢慢收住，最多到 0.58 與 1.73 倍
 const tame = (r: number) => {
   const x = Math.log(r),
@@ -721,6 +771,8 @@ export class SoundManager {
   declare source: any;
   declare log: any[];
   declare live: any[];
+  declare turn: Record<string, number>;
+  declare turned: Record<string, { of: AudioBuffer; b: AudioBuffer }>;
   declare muted: boolean;
   declare paused: boolean;
   declare ctx: any;
@@ -777,6 +829,8 @@ export class SoundManager {
     'tidal_wave',
     'crystal_chime',
     'city_blackout',
+    'fleet_warp',
+    'shield_deploy',
     'ui_click',
     'ui_confirm',
     'ui_cancel',
@@ -796,6 +850,8 @@ export class SoundManager {
     this.source = {};
     this.log = [];
     this.live = [];
+    this.turned = {};
+    this.turn = {};
     this.muted = this.paused = false;
     this.ctx = this.ear = null;
     this.ready = this._prepare();
@@ -857,17 +913,21 @@ export class SoundManager {
       return out;
     }
     await Promise.all(
-      [...SoundManager.NAMES, ...SoundManager.EXTRA].map(async n => {
-        // 先抓一種格式；缺檔或解不開的，再換另一種
-        assets.add(
-          'sfx/' + n,
-          'sound',
-          (oggFirst ? ['ogg', 'm4a'] : ['m4a', 'ogg']).map(x => url(n, x)),
-          LOOPS.includes(n) ? { fix: this._loop } : {},
-        );
-        const b = await assets.load('sfx/' + n);
-        if (b) out[n] = b;
-      }),
+      [...SoundManager.NAMES, ...SoundManager.EXTRA, ...Object.values(TAKES).flatMap(t => t.map(x => x[0]))].map(
+        async n => {
+          // 先抓一種格式；缺檔或解不開的，再換另一種
+          assets.add(
+            'sfx/' + n,
+            'sound',
+            (oggFirst ? ['ogg', 'm4a'] : ['m4a', 'ogg']).map(x => url(n, x)),
+            LEAN[n] || LOOPS.includes(n)
+              ? { fix: (b: AudioBuffer) => this._lean(n, LOOPS.includes(n) ? this._loop(b) : b) }
+              : {},
+          );
+          const b = await assets.load('sfx/' + n);
+          if (b) out[n] = b;
+        },
+      ),
     );
     return out;
   }
@@ -884,11 +944,57 @@ export class SoundManager {
     const r = new AudioBuffer({ numberOfChannels: D.length, length: N, sampleRate: SR });
     D.forEach((d, k) => {
       const x = d.slice(i, i + N),
-        gap = x[0] - x[N - 1];
+        gap = 2 * x[0] - x[1] - x[N - 1]; // 接到「開頭的前一格」該有的高度，比直接等於開頭平順
       for (let j = 0; j < 256; j++) x[N - 256 + j] += (gap * (j + 1)) / 256;
       r.copyToChannel(x, k);
     });
     return r;
+  }
+  // 照 LEAN 重新分配高低音。循環音先接成兩圈再取後一圈，接縫才會平順
+  async _lean(n: string, b: AudioBuffer) {
+    const k = LEAN[n];
+    if (!k) return b;
+    const N = b.length,
+      loop = LOOPS.includes(n),
+      c = new OfflineAudioContext(2, loop ? N * 2 : N, b.sampleRate),
+      s = c.createBufferSource();
+    s.buffer = b;
+    s.loop = loop;
+    (['lowpass', 'highpass'] as const).forEach((type, i) => {
+      const f = c.createBiquadFilter(),
+        g = c.createGain();
+      f.type = type;
+      f.frequency.value = [160, 240][i];
+      f.Q.value = -3.01; // 這裡的 Q 是分貝：-3 就是最平的那一種
+      g.gain.value = k[i];
+      s.connect(f).connect(g).connect(c.destination);
+    });
+    s.start();
+    const out = await c.startRendering(),
+      r = new AudioBuffer({ numberOfChannels: 2, length: N, sampleRate: b.sampleRate });
+    let top = 0;
+    const D = [0, 1].map(k => out.getChannelData(k).subarray(-N));
+    for (const d of D) for (const v of d) top = Math.max(top, Math.abs(v));
+    D.forEach((d, k) => r.copyToChannel(top > 0.95 ? d.map(v => (v * 0.95) / top) : d, k));
+    return r;
+  }
+  // 這次輪到哪一版：[錄音, 音量倍率]。只取片段、循環、倒放與要對準畫面的，一律用主檔
+  _take(name: string): [string, number] {
+    const T = (TAKES[name] || []).filter(x => this.source[x[0]] === 'file');
+    if (!T.length || this.source[name] !== 'file') return [name, 1];
+    const i = (this.turn[name] = ((this.turn[name] ?? -1) + 1) % (T.length + 1));
+    return i ? T[i - 1] : [name, 1];
+  }
+  // 倒過來放的版本，第一次用到才做
+  _back(n: string) {
+    const b = this.buffers[n];
+    if (!(b instanceof AudioBuffer)) return b;
+    if (this.turned[n]?.of !== b) {
+      const r = new AudioBuffer({ numberOfChannels: b.numberOfChannels, length: b.length, sampleRate: b.sampleRate });
+      for (let k = 0; k < b.numberOfChannels; k++) r.copyToChannel(b.getChannelData(k).slice().reverse(), k);
+      this.turned[n] = { of: b, b: r };
+    }
+    return this.turned[n].b;
   }
   unlock() {
     music.unlock();
@@ -952,7 +1058,7 @@ export class SoundManager {
   // 同一種在 45 毫秒內重複就不再疊（疊了只會變糊），除非新的明顯更大聲。回傳 false 是這次不用播
   _room(name: any, gain: number, prio: boolean, t: number) {
     const L = this.live,
-      same = L.filter(v => v.name === name && !v.loop),
+      same = L.filter(v => v.tag === name && !v.loop),
       last = same.at(-1),
       cut = (v: any) => {
         L.splice(L.indexOf(v), 1);
@@ -1026,7 +1132,19 @@ export class SoundManager {
   /** at：聲音在哪裡（渲染座標）；會動的聲音之後改回傳值的 at。沒有位置的才用 pan */
   play(
     name: string,
-    { gain = 1, rate = 1, pan = 0, at = null as P3 | null, loop = false, offset = 0, prio = false, exact = false } = {},
+    {
+      gain = 1,
+      rate = 1,
+      pan = 0,
+      at = null as P3 | null,
+      loop = false,
+      offset = 0,
+      prio = false,
+      exact = false,
+      dur = 0,
+      back = false,
+      tag = name,
+    } = {},
   ): Voice {
     gain *= TUNE.vol as any;
     const file = this.source[name] === 'file',
@@ -1035,7 +1153,9 @@ export class SoundManager {
     gain *= level;
     const jitter = 1 + (Math.random() * 2 - 1) * 0.08,
       r = fit(rate * jitter),
-      b = this.buffers[name];
+      [take, even] = loop || back || offset || exact || dur ? [name, 1] : this._take(name),
+      b = back ? this._back(name) : this.buffers[take];
+    gain *= even;
     this.log.push({ name, source: this.source[name] || 'pending', jitter });
     if (this.log.length > 300) this.log.shift();
     if (!this._can(name)) return { idle: true, rate: r, stop() {} };
@@ -1055,7 +1175,7 @@ export class SoundManager {
       };
     }
     const c = this.ctx;
-    if (!loop && !this._room(name, gain, prio, c.currentTime)) return { rate: r, stop() {} };
+    if (!loop && !this._room(tag, gain, prio, c.currentTime)) return { rate: r, stop() {} };
     const s = c.createBufferSource(),
       g = c.createGain(),
       spot = at && { x: at.x, y: at.y, z: at.z },
@@ -1069,11 +1189,18 @@ export class SoundManager {
     } else g.gain.value = gain;
     s.connect(g);
     const p = this._place(g, this.lines[file ? 'file' : 'synth'][prio ? 'prio' : 'bus'], spot, pan);
-    s.start(0, offset);
+    if (dur) {
+      // 收尾留 40 毫秒淡出，切斷才不會「喀」一聲
+      g.gain.setValueAtTime(gain, t + Math.max(0, dur / r - 0.04));
+      g.gain.linearRampToValueAtTime(0, t + dur / r);
+      s.start(0, offset, dur);
+    } else s.start(0, offset);
     // 重頭戲的爆炸讓配樂先退一步
     if (file && prio && !loop && gain > 0.7) music.dip();
+    else if (ALERT.includes(name)) music.dip(0.55);
     const v = {
       name,
+      tag,
       gain,
       loop,
       prio,
@@ -1086,7 +1213,7 @@ export class SoundManager {
         if (spot) ((spot.x = w.x), (spot.y = w.y), (spot.z = w.z));
       },
       vol(v: number) {
-        g.gain.setTargetAtTime(v * level * (TUNE.vol as any), c.currentTime, 0.12);
+        g.gain.setTargetAtTime(v * level * even * (TUNE.vol as any), c.currentTime, 0.12);
       },
       set(k: number) {
         s.playbackRate.value = fit(rate * jitter * k);

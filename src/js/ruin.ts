@@ -193,6 +193,10 @@ export function rebuild() {
   hud.end(false);
   if (!game.time) hud.time(hud.lastT);
   ruin.rebuild();
+  // 撞擊倒著放：碎石由遠而近收回來，最重的那一下剛好落在星球復原時
+  if (game.mode === 'reform')
+    sfx.play('asteroid', { back: true, offset: 2.3, rate: 1.4, gain: 0.8, prio: true, exact: true });
+  else sfx.play('missile', { back: true, offset: 0.4, rate: 1.4, gain: 0.8, prio: true, exact: true });
 }
 // 時間與狀態在 src/sim/ruin.ts，這裡是爆炸、碎塊與鏡頭
 export const ruin = new (class extends Sim.Ruin {

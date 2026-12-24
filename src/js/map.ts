@@ -120,7 +120,7 @@ export const map = new (class {
     if (v && rig.mode === 'warp') return hud.busy();
     this.on = v;
     this.el.hidden = !v;
-    v ? chime.cue('ui_map_scan', 0.45, 0) : chime.cue('ui_panel_close', 0.9, 0);
+    v ? chime.cue('ui_map_scan', 0.25, 0) : chime.cue('ui_panel_close', 0.5, 0);
     input.down = false;
     if (v) this.layout();
     input.keys = {};

@@ -299,7 +299,7 @@ export const ui: UiShape = {
               : b.hasAttribute('aria-pressed') || b.hasAttribute('aria-selected')
                 ? 'toggle'
                 : 'click';
-        chime.cue('ui_' + k, k === 'confirm' || k === 'toggle' ? 0.9 : 0.5, rnd(0.94, 1.06));
+        chime.cue('ui_' + k, { confirm: 1, toggle: 1.5, cancel: 0.5, click: 0.5 }[k], rnd(0.94, 1.06));
       },
       true,
     );
@@ -354,7 +354,7 @@ export const ui: UiShape = {
   close() {
     if (!this.on) return;
     this.on = false;
-    chime.cue('ui_panel_close', 0.9, 0);
+    chime.cue('ui_panel_close', 0.5, 0);
     document.body.classList.remove('menu');
     this.el.close();
     if (!this.title && this.t0) hud.time(this.t0);

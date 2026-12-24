@@ -16,7 +16,21 @@ import { sfx } from './sound';
 import ACCRETION_FRAG from '../shaders/accretion.frag';
 import GATE_FRAG from '../shaders/gate.frag';
 
-export const whoosh = () => sfx.play('jump', { offset: 0.86, rate: 1.9, gain: 0.2 });
+// 出手那一聲，每把武器不同；命中的聲音另外放。小行星是開門丟進來的，所以是躍遷聲
+const LAUNCH: Record<string, [string, any]> = {
+  missile: ['boost', { rate: 1.2, gain: 0.5 }],
+  asteroid: ['jump', { offset: 0.86, rate: 1.4, gain: 0.3, dur: 1.2 }],
+  antimatter: ['boost', { rate: 0.7, gain: 0.7 }],
+  blackhole: ['dash', { rate: 0.7, gain: 0.4 }],
+  rod: ['dash', { rate: 1.4, gain: 0.5, dur: 0.55 }],
+  cutter: ['blade', { rate: 0.8, gain: 0.6 }],
+  quake: ['rack', { rate: 0.7, gain: 0.7 }],
+  blade: ['dash', { rate: 1.42, gain: 0.2, dur: 0.4 }],
+};
+// 小子彈打在地面：只取爆炸最前面那一下，不靠加速
+export const dirt = (w: V3, big: boolean) =>
+  sfx.play('missile', { gain: big ? 0.4 : 0.24, rate: rnd(1.25, 1.42), dur: 0.16, tag: 'dirt', at: w });
+export const launch = (id: string) => sfx.play(...LAUNCH[id]);
 export const camAxes = () => {
   const e = camera.matrixWorld.elements;
   return [new V3(e[0], e[1], e[2]), new V3(e[4], e[5], e[6])];
@@ -158,7 +172,7 @@ export const missiles = {
   g: new THREE.Group(), // 每枚一個零件，用到幾個就長到幾個
   launch(n: any) {
     this.logic.launch(n);
-    whoosh();
+    launch('missile');
   },
   trail(o: any) {
     const g = lerp(0.4, 1, sstep(0, 0.45, o.x)),
@@ -269,7 +283,7 @@ function asteroid(n: any) {
     S = camera.position.clone().add(off);
   if (S.length() < 1.3 && !F) S.setLength(1.3);
   ship.kick(1);
-  whoosh();
+  launch('asteroid');
   gate.position.copy(S);
   gate.lookAt(
     spot(n)
@@ -418,7 +432,7 @@ function antimatter(n: any) {
     I = ARMS.antimatter.suck,
     o = new Sim.Antimatter(range, n);
   ship.kick(1);
-  whoosh();
+  launch('antimatter');
   let sucked = false;
   const draw = (dt: number) => {
     const { t, w, P, x, s } = o;
@@ -527,7 +541,7 @@ function blackhole(n: any) {
     g.disk.visible = true;
   });
   ship.kick(1);
-  whoosh();
+  launch('blackhole');
   const draw = (dt: number) => {
     const { t, x, H, P } = o,
       w = new V3().copy(o.w as any);
@@ -684,7 +698,7 @@ function rod(n: any) {
     },
     clang = () => sfx.play('rod', { gain: 1.1, prio: true, at: g.position });
   ship.kick(1);
-  whoosh();
+  launch('rod');
   fx.punch(0.16, 0, 0.05);
   if (o instanceof Sim.Rail) {
     // 打敵人：一直線穿過整排
@@ -741,7 +755,7 @@ function cutter(n: any) {
     bas = new THREE.Matrix4(),
     snd = sfx.play('cutter', { loop: true, gain: 0.55 });
   ship.kick(1);
-  whoosh();
+  launch('cutter');
   u.uH.value = 0;
   const draw = (dt: number) => {
     m.quaternion.setFromRotationMatrix(bas.makeBasis(toWorld(n), toWorld(o.E), toWorld(o.X)));
@@ -777,7 +791,7 @@ function saw(n: any) {
     o = new Sim.Saw(range, n),
     snd = sfx.play('cutter', { loop: true, gain: 0.5, rate: 1.25, at: n.foe.w });
   ship.kick(1);
-  whoosh();
+  launch('cutter');
   u.uH.value = 0;
   const draw = () => {
     const t = o.t;

@@ -668,7 +668,8 @@ export const flight: FlightShape = {
     }
     if (L * v > 0.05) fx.shake = Math.max(fx.shake, Math.min(0.24, L * v * 0.15));
     gust.update(rd, on && univ.focus ? L * clamp(v * 1.5, 0, 1.6) : 0, alt);
-    const w = on && game.time ? Math.max(L * Math.min(1, v) * 0.5, this.burn * 0.42) : 0;
+    const w =
+      on && game.time ? Math.max(L * Math.min(1, v) * 0.5, this.burn * 0.42) : R.mode === 'warp' && game.time ? 0.3 : 0; // 躍遷途中也有航行聲
     if (w > 0.02) {
       this.wind = sfx.hold(this.wind, 'wind', { loop: true, gain: 0.5 });
       this.wind.vol?.(w);

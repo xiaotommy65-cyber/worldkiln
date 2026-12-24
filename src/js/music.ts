@@ -490,12 +490,12 @@ export const music = {
     bgm.wake();
   },
   // 大爆炸時退到一半以下，兩秒內慢慢回來
-  dip() {
+  dip(k = 0.4) {
     if (!this.c) return;
     const g = this.bed.gain,
       t = this.c.currentTime;
     g.cancelScheduledValues(t);
-    g.setTargetAtTime(0.4, t, 0.04);
+    g.setTargetAtTime(k, t, 0.04);
     g.setTargetAtTime(1, t + 0.6, 0.5);
   },
   hide(on: any) {
