@@ -106,12 +106,15 @@ export const hand = {
     setPos(e);
     press();
     fire();
-    setTimeout(
-      () => {
-        if (!input.aim && this.mode !== 'fire') input.down = false;
-      },
-      game.weapon ? 0 : 280,
-    );
+    clearTimeout(this.burn);
+    this.burn = setTimeout(() => this.cool(), game.weapon ? 0 : 280);
+  },
+  burn: 0,
+  // 點完那一小段燒完了。燒到一半換武器也走這裡，否則新武器會以為還按著，自己開一槍
+  cool() {
+    clearTimeout(this.burn);
+    this.burn = 0;
+    if (!input.aim && this.mode !== 'fire') input.down = false;
   },
   // 手指移動換成角度。預設景物跟著手指走，設定裡可以反過來；環繞時離地越近轉越慢，地表才會黏著手指
   turn(x: number, y: number) {

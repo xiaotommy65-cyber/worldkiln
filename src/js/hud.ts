@@ -16,7 +16,7 @@ import { input } from './input';
 import { gauge } from './gauge';
 import { FAN, guide, ui } from './ui';
 import { bay } from './bay';
-import { pwa, stick, taps, wheel } from './touch';
+import { hand, pwa, stick, taps, wheel } from './touch';
 
 export const fmt = (n: number) =>
   n >= 1e8
@@ -311,6 +311,7 @@ export const hud: HudShape = {
   },
   arm(i, silent?) {
     game.weapon = i;
+    if (hand.burn) hand.cool();
     wheel.to(i, silent);
     document.querySelectorAll<any>('.arm').forEach(b => {
       const on = +b.dataset.w === i;
