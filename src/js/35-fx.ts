@@ -337,9 +337,9 @@ const fx: FxShape = {
   },
 };
 
-const toWorld = (n, r = 1) => n.clone().applyQuaternion(world.getWorldQuaternion(_q)).multiplyScalar(r),
+const toWorld = (n, r = 1) => new V3().copy(n).applyQuaternion(world.getWorldQuaternion(_q)).multiplyScalar(r),
   _q = new THREE.Quaternion();
-const toLocal = p => p.clone().applyQuaternion(world.getWorldQuaternion(_q).invert()).normalize();
+const toLocal = p => new V3().copy(p).applyQuaternion(world.getWorldQuaternion(_q).invert()).normalize();
 function burst(
   n,
   {

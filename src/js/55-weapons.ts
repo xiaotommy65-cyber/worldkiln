@@ -1,28 +1,3 @@
-/* 2–5 號：飛彈、小行星、反物質、黑洞 */
-const entities = [];
-const HIT: any = Sim.HITS; // 每種命中的坑洞、傷害與特效份量，內容在 src/data/hits.ts
-function impact(n, h, axis?) {
-  // n：星球座標法線；axis：入射方向的切線分量（世界座標）
-  const w = toWorld(n),
-    la = axis ? axis.clone().applyQuaternion(world.getWorldQuaternion(_q).invert()) : null;
-  if (la) {
-    la.addScaledVector(n, -la.dot(n)).normalize();
-  }
-  const ice = surf.iced(n);
-  scars.blast(n, { heat: 1, ...h.st, r: h.st.r * (TUNE.crater as any), axis: la, k: la ? h.st.k : 1 }, R => {
-    damage(R, h.base, ice);
-  });
-  h.waves.forEach(o => fx.wave(n, o));
-  fx.light(n, h.light);
-  burst(w, { ...h.fx, axis });
-  fx.punch(...(h.punch as [any, any, any]));
-  foes.blast(w, h);
-  if (ice) {
-    store.s.iced++;
-    burst(w, { sparks: 60, debris: 16, smoke: 6, v: 1.2, s: 1, col: [0.7, 1.6, 2.4] });
-    fx.wave(n, { d: 0.9, max: h.st.r * 5, w: 0.02, c: [0.5, 1.6, 2.4] });
-  }
-}
 class Pool {
   declare make: any;
   declare idle: any[];
@@ -55,9 +30,19 @@ vec4 w=M*vec4(position,1.);vN=mat3(M)*normal;vW=w.xyz;gl_Position=projectionMatr
     fragmentShader: `varying vec3 vN,vW;uniform vec3 uSunW,c,g;void main(){vec3 n=normalize(vN);float f=pow(1.-abs(dot(n,normalize(cameraPosition-vW))),2.);gl_FragColor=vec4(c*(.08+1.7*max(dot(n,uSunW),0.))+g*(.15+f),1.);}`,
   });
 
-/* 2 飛彈齊射：左右彈艙輪流離架，三次貝茲曲線先外翻、再從目標正上方俯衝，沿途追著自轉中的目標 */
+/* 2 飛彈齊射 */
 const missiles = {
-  list: [],
+  logic: new Sim.Volley(range, {
+    trail: o => missiles.trail(o),
+    hit(o, w) {
+      if (missiles.thump > 0) return;
+      sfx.play('missile', { gain: rnd(0.55, 0.8), pan: clamp(w.x * 0.6, -1, 1) });
+      missiles.thump = 0.07;
+    },
+  }),
+  get list(): any[] {
+    return this.logic.list;
+  },
   m: new THREE.Matrix4(),
   q: new THREE.Quaternion(),
   up: new V3(0, 1, 0),
@@ -70,109 +55,26 @@ const missiles = {
     72,
   ),
   launch(n) {
-    const F = foes.targets(n.foe);
-    for (let i = 0; i < 7 && this.list.length < 72; i++)
-      this.list.push({
-        f: F.length ? (n.foe ? (i < 4 ? n.foe : F[i % F.length]) : i % 3 === 2 ? F[i % F.length] : null) : null,
-        fw: new V3(),
-        t: n
-          .clone()
-          .addScaledVector(tangent(n), i ? rnd(0.05, 0.2) : 0)
-          .normalize(),
-        side: i % 2 ? 1 : -1,
-        k: ((i >> 1) % 3) - 1,
-        p0: null,
-        j: rvec(0.22),
-        T: -i * 0.085,
-        d: rnd(0.95, 1.25),
-        p: new V3(),
-        l: new V3(),
-      });
+    this.logic.launch(n);
     whoosh();
   },
-  lift(o) {
-    const s = ship.g.scale.x,
-      Q3 = ship.g.quaternion,
-      v = (x, y, z) => new V3(x, y, z).applyQuaternion(Q3);
-    o.p0 = ship.pod(o.side, o.k);
-    o.p.copy(o.p0);
-    o.l.copy(o.p0);
-    o.c1 = o.p0.clone().add(v(o.side * rnd(0.25, 0.95), rnd(-0.15, 0.7), -rnd(0.35, 0.8)).multiplyScalar(s));
-    if (o.c1.length() < 1.25) o.c1.setLength(1.25);
+  trail(o) {
+    const g = lerp(0.4, 1, sstep(0, 0.45, o.x)),
+      c = Math.min(8, Math.ceil(o.p.distanceTo(o.l) / 0.028));
+    for (let k = 0; k < c; k++) {
+      const f = k / c,
+        X = lerp(o.l.x, o.p.x, f),
+        Y = lerp(o.l.y, o.p.y, f),
+        Z = lerp(o.l.z, o.p.z, f),
+        drift = v => [rnd(-v, v), rnd(-v, v), rnd(-v, v)] as [any, any, any];
+      parts.emit(K.FIRE, X, Y, Z, ...drift(0.03), rnd(0.14, 0.3), rnd(0.012, 0.02) * g, 3.4, 1.9, 0.7);
+      if (k % 2) parts.emit(K.SMOKE, X, Y, Z, ...drift(0.02), rnd(0.5, 1.1), rnd(0.012, 0.02) * g, 0.12, 0.115, 0.11);
+    }
   },
   update(dt) {
     this.thump -= dt;
+    this.logic.step(dt);
     const L = this.list;
-    for (let i = L.length - 1; i >= 0; i--) {
-      const o = L[i];
-      o.T += dt;
-      if (o.T < 0) continue;
-      if (!o.p0) this.lift(o);
-      const x = (o.x = Math.min(1, o.T / o.d)),
-        s = x * x * 0.6 + x * 0.4,
-        a = 1 - s,
-        w = o.f ? foes.chase(o, o.fw.lengthSq() ? o.fw : o.fw.copy(o.f.w)) : toWorld(o.t);
-      o.l.copy(o.p);
-      const c2 = o.f ? w.clone().addScaledVector(o.j, foes.a * 2) : w.clone().multiplyScalar(1.5).add(o.j);
-      if (o.f && !o.air) {
-        o.air = true;
-        o.d *= 0.78;
-        o.c1.lerp(o.p0, 1 - Math.max(0.12, foes.a));
-      }
-      o.p
-        .copy(o.p0)
-        .multiplyScalar(a * a * a)
-        .addScaledVector(o.c1, 3 * a * a * s)
-        .addScaledVector(c2, 3 * a * s * s)
-        .addScaledVector(w, s * s * s);
-      const g = lerp(0.4, 1, sstep(0, 0.45, x)),
-        c = Math.min(8, Math.ceil(o.p.distanceTo(o.l) / 0.028));
-      for (let k = 0; k < c; k++) {
-        const f = k / c,
-          X = lerp(o.l.x, o.p.x, f),
-          Y = lerp(o.l.y, o.p.y, f),
-          Z = lerp(o.l.z, o.p.z, f);
-        parts.emit(
-          K.FIRE,
-          X,
-          Y,
-          Z,
-          rnd(-0.03, 0.03),
-          rnd(-0.03, 0.03),
-          rnd(-0.03, 0.03),
-          rnd(0.14, 0.3),
-          rnd(0.012, 0.02) * g,
-          3.4,
-          1.9,
-          0.7,
-        );
-        if (k % 2)
-          parts.emit(
-            K.SMOKE,
-            X,
-            Y,
-            Z,
-            rnd(-0.02, 0.02),
-            rnd(-0.02, 0.02),
-            rnd(-0.02, 0.02),
-            rnd(0.5, 1.1),
-            rnd(0.012, 0.02) * g,
-            0.12,
-            0.115,
-            0.11,
-          );
-      }
-      if (x >= 1) {
-        L.splice(i, 1);
-        if (o.f) foes.boom(w, 0.17 * foes.a, 44, 0.55);
-        else impact(o.t, HIT.missile);
-        if (!L.length) break; // 這一發打爆星球時，崩解會把清單清空
-        if (this.thump <= 0) {
-          sfx.play('missile', { gain: rnd(0.55, 0.8), pan: clamp(w.x * 0.6, -1, 1) });
-          this.thump = 0.07;
-        }
-      }
-    }
     let k = 0;
     for (const o of L) {
       if (o.T < 0 || !o.p0) continue;
@@ -268,12 +170,6 @@ function asteroid(n) {
   const off = v(side * h * camera.aspect * rnd(0.5, 0.66), h * rnd(0.4, 0.6), -2.3).multiplyScalar(s),
     S = camera.position.clone().add(off);
   if (S.length() < 1.3 && !F) S.setLength(1.3);
-  const bend = v(side * 0.35, 0.45, 0.15).multiplyScalar(F ? s : 1),
-    OPEN = 0.3,
-    D = F ? 0.8 : 1.05,
-    P = new V3(),
-    dir = new V3();
-  let t = -OPEN;
   ship.kick(1);
   whoosh();
   gate.position.copy(S);
@@ -283,41 +179,17 @@ function asteroid(n) {
       .add(camera.position.clone().multiplyScalar(F ? 0 : 0.35)),
   );
   g.scale.setScalar(0.001);
-  entities.push(dt => {
-    t += dt;
-    const w = spot(n),
-      x = clamp(t / D, 0, 1),
-      M = (F ? S.clone().add(w).multiplyScalar(0.5) : arc(S, w, 0.25)).add(bend),
-      end = x >= 1;
-    if (M.length() < 1.3 && !F) M.setLength(1.3);
-    const ga = sstep(-OPEN, -0.05, t) * (1 - sstep(0.25, 0.6, t));
+  const o = new Sim.Asteroid(range, n, new Sim.Vec3().copy(S), v(side * 0.35, 0.45, 0.15).multiplyScalar(F ? s : 1)),
+    OPEN = ARMS.asteroid.open;
+  const draw = dt => {
+    const { P, dir, x, t } = o,
+      ga = sstep(-OPEN, -0.05, t) * (1 - sstep(0.25, 0.6, t));
     gate.material.uniforms.uA.value = ga;
     gate.scale.setScalar(0.2 * s * (0.3 + 0.7 * sstep(-OPEN, 0, t)));
     gate.visible = ga > 0;
-    if (game.mode !== 'play' || end) {
-      asteroids.put(g);
-      gates.put(gate);
-      if (end && F) {
-        foes.boom(w, 0.75 * foes.a, 280, 1.8);
-        fx.punch(0.7, 0.09, 0.14);
-        sfx.play('asteroid', { gain: 1 });
-      } else if (end) {
-        dir.subVectors(w, M).normalize();
-        impact(n, HIT.asteroid, dir.addScaledVector(w, -dir.dot(w)).normalize());
-        sfx.play('asteroid', { gain: 1, pan: clamp(w.x * 0.5, -1, 1) });
-      }
-      return false;
-    }
-    const q = x * 0.5 + x * x * 0.5;
-    bez(P, S, M, w, q);
-    dir
-      .subVectors(M, S)
-      .multiplyScalar(1 - q)
-      .addScaledVector(_s.subVectors(w, M), q)
-      .normalize();
     g.position.copy(P);
     g.u.uD.value.copy(dir);
-    g.lookAt(P.clone().add(dir));
+    g.lookAt(P.x + dir.x, P.y + dir.y, P.z + dir.z);
     g.u.uI.value = lerp(0.22, 1, x * x);
     g.scale.setScalar(size * lerp(0.62 * s, 1, x) * sstep(-0.12, 0.06, t) + 1e-4);
     g.rock.rotateOnAxis(spin, dt * 2.6);
@@ -357,10 +229,17 @@ function asteroid(n) {
         0.055,
       );
     fx.shake = Math.max(fx.shake, x * x * 0.22);
+  };
+  run(o, draw, () => {
+    asteroids.put(g);
+    gates.put(gate);
+    if (o.done !== 'hit') return;
+    if (F) fx.punch(0.7, 0.09, 0.14);
+    sfx.play('asteroid', { gain: 1, pan: F ? 0 : clamp(o.w.x * 0.5, -1, 1) });
   });
 }
 
-/* 4 反物質：墜落 → 內吸 0.35 秒（畫面收縮、壓暗、短暫靜音）→ 藍紫衝擊球 */
+/* 4 反物質：內吸時畫面收縮、壓暗、短暫靜音，炸開是藍紫色的衝擊球 */
 const bombs = new Pool(() => {
   const g = new THREE.Group();
   g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.02, 0), metal([0.05, 0.05, 0.09], [0.9, 0.7, 3.6])));
@@ -435,84 +314,40 @@ function antimatter(n) {
   const F = n.foe,
     z = F ? Math.max(0.12, foes.a) : 1,
     g = bombs.get(),
-    D = F ? 0.55 : 0.8,
-    I = 0.35,
-    A = ship.bow(),
-    P = new V3();
+    I = ARMS.antimatter.suck,
+    o = new Sim.Antimatter(range, n);
   ship.kick(1);
   whoosh();
-  let t = 0,
-    sucked = false;
-  const well = { p: new V3(), g: 3.2, eat: 0.035 },
-    done = () => {
-      bombs.put(g);
-      const i = wells.indexOf(well);
-      if (i >= 0) wells.splice(i, 1);
-      post.comp.uniforms.uDim.value = 1;
-    };
-  entities.push(dt => {
-    t += dt;
-    const w = spot(n),
-      hv = F ? 1 : 1.03;
-    if (game.mode !== 'play') {
-      done();
-      return false;
-    }
+  let sucked = false;
+  const draw = dt => {
+    const { t, w, P, x, s } = o;
     g.rings[0].rotation.set(t * 7, t * 4, 0);
     g.rings[1].rotation.set(-t * 5, 0, t * 8);
-    if (t < D) {
-      const s = Math.pow(t / D, 1.5);
-      bez(
-        P,
-        A,
-        F
-          ? A.clone().add(w).multiplyScalar(0.5)
-          : w.clone().multiplyScalar(1.45).addScaledVector(camera.position, 0.16),
-        w.clone().multiplyScalar(hv),
-        s,
-      );
-      g.position.copy(P);
+    g.position.copy(P);
+    if (o.st === 'fall') {
       g.scale.setScalar(lerp(0.45, 1, s) * z);
       if (Math.random() < dt * 90)
-        parts.emit(
-          K.MOTE,
-          g.position.x,
-          g.position.y,
-          g.position.z,
-          w.x * 0.2,
-          w.y * 0.2,
-          w.z * 0.2,
-          0.4,
-          0.012,
-          1,
-          0.8,
-          3.4,
-        );
+        parts.emit(K.MOTE, P.x, P.y, P.z, w.x * 0.2, w.y * 0.2, w.z * 0.2, 0.4, 0.012, 1, 0.8, 3.4);
       return;
     }
-    g.position.copy(w).multiplyScalar(hv);
-    const x = Math.min(1, (t - D) / I);
     if (!sucked) {
       sucked = true;
-      well.p.copy(g.position);
-      wells.push(well);
       sfx.duck(I / (game.time || 1));
       sfx.play('antimatter', { rate: game.time || 1, gain: 1.1, prio: true });
     }
-    well.p.copy(g.position);
     g.scale.setScalar((1 - x * 0.7) * z);
     post.comp.uniforms.uDim.value = 1 - 0.68 * sstep(0, 0.8, x);
-    pinch.set(g.position, 0.42 * x * x, 0.42);
+    pinch.set(P, 0.42 * x * x, 0.42);
     for (let k = dt * 620; k > 0; k--)
       if (Math.random() < k) {
         const j = rvec(rnd(0.25, 0.6) * z);
-        if (!F && j.dot(w) < -0.05) j.negate();
+        if (!F && j.dot(w as any) < -0.05) j.negate();
         const v = -1.9;
         parts.emit(
           K.MOTE,
-          g.position.x + j.x,
-          g.position.y + j.y,
-          g.position.z + j.z,
+          P.x + j.x,
+          P.y + j.y,
+          P.z + j.z,
           j.x * v,
           j.y * v,
           j.z * v,
@@ -523,22 +358,17 @@ function antimatter(n) {
           4,
         );
       }
-    if (x >= 1) {
-      g.scale.setScalar(1);
-      done();
-      pinch.set(g.position, -0.5, 0.6);
-      if (F) {
-        shell(w, 0.42 * z, 0.8, [1.5, 1.1, 4.6], [0.5, 0.8, 3.6]);
-        shell(w, 0.72 * z, 1.1, [0.2, 0.25, 1.2], [0.35, 0.3, 1.5]);
-        foes.boom(w, 1.5 * foes.a, 420, 1.6);
-        fx.punch(1.1, 0.12, 0.35, [0.66, 0.62, 1.2]);
-        return false;
-      }
-      shell(w, 0.78, 1.15, [1.5, 1.1, 4.6], [0.5, 0.8, 3.6]);
-      shell(w, 1.25, 1.7, [0.2, 0.25, 1.2], [0.35, 0.3, 1.5]);
-      impact(n, HIT.antimatter);
-      return false;
-    }
+  };
+  run(o, draw, () => {
+    const { w, P } = o;
+    g.scale.setScalar(1);
+    bombs.put(g);
+    post.comp.uniforms.uDim.value = 1;
+    if (o.done !== 'hit') return;
+    pinch.set(P, -0.5, 0.6);
+    shell(w, F ? 0.42 * z : 0.78, F ? 0.8 : 1.15, [1.5, 1.1, 4.6], [0.5, 0.8, 3.6]);
+    shell(w, F ? 0.72 * z : 1.25, F ? 1.1 : 1.7, [0.2, 0.25, 1.2], [0.35, 0.3, 1.5]);
+    if (F) fx.punch(1.1, 0.12, 0.35, [0.66, 0.62, 1.2]);
   });
 }
 
@@ -581,59 +411,29 @@ const holes = new Pool(() => {
   scene.add(g);
   return g;
 });
-const slots = [0, 0, 0];
+const slots = Array(ARMS.blackhole.max).fill(0); // 著色器裡的扭曲只有這麼多格
 function blackhole(n) {
   const s = slots.indexOf(0);
   if (s < 0) return;
   slots[s] = 1;
   const g = holes.get(),
-    well = { p: new V3(), g: 0.42, eat: 0.045 },
     tilt = tangent(toWorld(n)).multiplyScalar(0.85),
-    LIFE = 4,
-    PRE = 0.5,
-    A = ship.bow(),
-    P = new V3(),
-    C = n.foe ? foes.into(n.foe.w) : null,
-    zz = () => (C ? clamp(foes.a, 0.16, 1) : 1);
-  let H = 1.235;
-  /* C：打敵人時，黑洞留在戰場裡的那一點，跟著玩家走 */ const at = () => {
-    if (!C) return toWorld(n);
-    const w = foes.out(C);
-    H = Math.max(1.05, w.length());
-    w.normalize();
-    n.copy(toLocal(w));
-    return w;
-  };
+    LIFE = ARMS.blackhole.life;
+  let snd = null;
+  const o = new Sim.BlackHole(range, n, () => {
+    snd = sfx.play('blackhole', { gain: 1, rate: game.time || 1 });
+    g.disk.visible = true;
+  });
   ship.kick(1);
   whoosh();
-  let t = -PRE,
-    tick = 0,
-    snd = null;
-  const close = () => {
-    holes.put(g);
-    g.disk.visible = g.halo.visible = true;
-    slots[s] = 0;
-    const i = wells.indexOf(well);
-    if (i >= 0) wells.splice(i, 1);
-    U.uBH.value[s].w = 0;
-    post.comp.uniforms.uLens.value[s].w = 0;
-    snd?.stop(0.12);
-  };
-  entities.push((dt, rd) => {
-    t += dt;
-    if (game.mode !== 'play') {
-      close();
-      return false;
-    }
+  const draw = dt => {
+    const { t, x, H, P, C } = o,
+      w = new V3().copy(o.w as any);
+    g.position.copy(P);
+    g.halo.quaternion.copy(camera.quaternion);
     if (t < 0) {
-      // 奇異點種子：由艦艏射向懸浮點
-      const w = at(),
-        k = 1 + t / PRE;
-      bez(P, A, w.clone().multiplyScalar(C ? H : 1.9), w.multiplyScalar(H), k * k * (1.6 - 0.6 * k));
-      g.position.copy(P);
-      g.scale.setScalar(lerp(0.12, 0.3, k) * zz());
+      g.scale.setScalar(lerp(0.12, 0.3, x) * o.size);
       g.disk.visible = false;
-      g.halo.quaternion.copy(camera.quaternion);
       g.u.uA.value = 2.4;
       for (let i = 0; i < 3; i++) {
         const j = rvec(0.05);
@@ -641,33 +441,16 @@ function blackhole(n) {
       }
       return;
     }
-    if (!snd) {
-      snd = sfx.play('blackhole', { gain: 1, rate: game.time || 1 });
-      wells.push(well);
-      g.disk.visible = true;
-    }
-    tick += dt;
-    const w = at(),
-      x = t / LIFE,
-      out = sstep(LIFE - 0.22, LIFE, t),
-      z = zz() * sstep(0, 0.5, t) * (0.8 + 0.45 * x + 0.03 * Math.sin(t * 23)) * (1 - out * 0.86);
-    g.position.copy(w).multiplyScalar(H + (C ? 0 : 0.012 * Math.sin(t * 3)));
-    well.p.copy(g.position);
+    const out = sstep(LIFE - 0.22, LIFE, t),
+      z = o.size * sstep(0, 0.5, t) * (0.8 + 0.45 * x + 0.03 * Math.sin(t * 23)) * (1 - out * 0.86);
     g.scale.setScalar(Math.max(0.001, z));
     g.u.uA.value = 1 + out * 5;
     g.disk.up.copy(tilt);
     g.disk.quaternion.setFromUnitVectors(new V3(0, 0, 1), w.clone().add(tilt).normalize());
-    g.halo.quaternion.copy(camera.quaternion);
     const L = toLocal(w);
     U.uBH.value[s].set(L.x * H, L.y * H, L.z * H, Math.min(1, z) * (1 - out));
     const c = toScreen(g.position, 0.05 * z);
     post.comp.uniforms.uLens.value[s].set(c.x, c.y, c.z, 1 - out);
-    if (tick > 0.075 && dt > 0 && !n.foe?.D.moon) {
-      const R = scars.stamp(n, { r: 0.05 + 0.17 * x, depth: 0.035, heat: 0.36 + 0.24 * x, jag: 0.6, dark: 1.7 });
-      R.kill *= 1;
-      damage(R, tick * 0.55);
-      tick = 0;
-    }
     fx.shake = Math.max(fx.shake, 0.1 + 0.16 * x);
     const e1 = tangent(w),
       e2 = new V3().crossVectors(w, e1);
@@ -703,31 +486,33 @@ function blackhole(n) {
       if (Math.random() < k) {
         const f = g.disk.quaternion,
           a = rnd(0, TAU),
-          r = rnd(0.18, 0.36) * zz(),
+          r = rnd(0.18, 0.36) * o.size,
           p = new V3(Math.cos(a) * r, Math.sin(a) * r, 0).applyQuaternion(f),
           v = new V3(-Math.sin(a), Math.cos(a), 0).applyQuaternion(f).multiplyScalar(Math.sqrt(0.36 / r));
         p.add(g.position);
         if (p.lengthSq() > 1.03 && p.distanceTo(camera.position) > g.position.distanceTo(camera.position) - 0.06)
           parts.emit(K.MOTE, p.x, p.y, p.z, v.x, v.y, v.z, rnd(0.4, 0.9), rnd(0.0025, 0.005), 1.3, 0.7, 0.8);
       }
-    if (t >= LIFE) {
-      const p = g.position.clone();
-      close();
-      pinch.set(p, -0.55, 0.7);
-      shell(C ? p : w, 1.05 * zz(), 1.3, [3, 2.3, 3.4], [1.6, 0.6, 2.4]);
-      if (C) foes.boom(p, 1.3 * foes.a, 300, 1.4);
-      for (let i = 0; i < 150; i++) {
-        const v = rvec(rnd(1.2, 3));
-        parts.emit(K.MOTE, p.x, p.y, p.z, v.x, v.y, v.z, rnd(0.4, 1.1), rnd(0.004, 0.009), 3, 2.3, 3.4);
-      }
-      if (!n.foe?.D.moon) impact(n, HIT.evaporate);
-      sfx.play('antimatter', { offset: 0.35, rate: 0.82, gain: 1.15 });
-      return false;
+  };
+  run(o, draw, () => {
+    const p = new V3().copy(o.P as any);
+    holes.put(g);
+    g.disk.visible = g.halo.visible = true;
+    slots[s] = 0;
+    U.uBH.value[s].w = 0;
+    post.comp.uniforms.uLens.value[s].w = 0;
+    snd?.stop(0.12);
+    if (o.done !== 'hit') return;
+    pinch.set(p, -0.55, 0.7);
+    shell(o.C ? p : o.w, 1.05 * o.size, 1.3, [3, 2.3, 3.4], [1.6, 0.6, 2.4]);
+    for (let i = 0; i < 150; i++) {
+      const v = rvec(rnd(1.2, 3));
+      parts.emit(K.MOTE, p.x, p.y, p.z, v.x, v.y, v.z, rnd(0.4, 1.1), rnd(0.004, 0.009), 3, 2.3, 3.4);
     }
+    sfx.play('antimatter', { offset: 0.35, rate: 0.82, gain: 1.15 });
   });
 }
-const whoosh = () => sfx.play('jump', { offset: 0.86, rate: 1.9, gain: 0.2 });
-/* 6 動能穿甲棒：不帶炸藥，純靠速度，一瞬間貫穿整顆星球 */
+/* 6 動能穿甲棒 */
 const jetPuff = (w, k) => {
   const o = w.clone().normalize(),
     d = rvec(0.16 * k).addScaledVector(o, rnd(0.7, 2.2) * (0.4 + k));
@@ -761,27 +546,12 @@ function jet(n, life, k) {
 // 雷射拖過的地方：溝槽先發亮，不到一秒後沿線依序炸開
 let veinSnd = 0;
 function vein(n) {
-  let t = 0.85;
-  entities.push(dt => {
-    if (deny()) return false;
-    if ((t -= dt) > 0) return;
-    impact(n, HIT.vein);
-    if (game.t - veinSnd > 0.1 || game.t < veinSnd) {
-      veinSnd = game.t;
-      sfx.play('missile', { gain: rnd(0.4, 0.55), rate: rnd(0.8, 1), pan: clamp(toWorld(n).x * 0.6, -1, 1) });
-    }
-    return false;
+  const o = new Sim.Vein(range, n);
+  run(o, null, () => {
+    if (o.done !== 'hit' || (game.t - veinSnd <= 0.1 && game.t >= veinSnd)) return;
+    veinSnd = game.t;
+    sfx.play('missile', { gain: rnd(0.4, 0.55), rate: rnd(0.8, 1), pan: clamp(toWorld(n).x * 0.6, -1, 1) });
   });
-}
-// k：背面炸出多少威力
-function pierce(n, k = 1) {
-  store.s.pierce++;
-  const o = n.clone().negate();
-  impact(o, k === 1 ? HIT.exit : { ...HIT.exit, base: HIT.exit.base * k });
-  if (game.mode !== 'play') return;
-  jet(o, 2.6, 1.3);
-  jet(n, 1.3, 0.7);
-  sfx.play('asteroid', { gain: 1.1, rate: 1.15, prio: true });
 }
 const rods = new Pool(() => {
   const m = new THREE.Mesh(
@@ -791,64 +561,58 @@ const rods = new Pool(() => {
   scene.add(m);
   return m;
 });
+// 從 a 到 b 留下一排光點
+const streak = (a, b, gap, most, life, size) => {
+  const c = Math.min(most, Math.ceil(b.distanceTo(a) / gap));
+  for (let i = 0; i < c; i++) {
+    _s.lerpVectors(a, b, i / c);
+    parts.emit(K.MOTE, _s.x, _s.y, _s.z, 0, 0, 0, rnd(0.12, life), rnd(...(size as [any, any])), 2.4, 1.7, 1.1);
+  }
+};
 function rod(n) {
-  if (n.foe) return rail(n);
-  const hs = new Set(),
-    g = rods.get(),
-    A = ship.bow(),
-    D = 0.42,
-    P = new V3(),
-    L = A.clone(),
+  const g = rods.get(),
+    o = n.foe ? new Sim.Rail(range, n) : new Sim.Rod(range, n),
     d = new V3(),
     up = new V3(0, -1, 0);
-  let t = 0,
-    b = null,
-    e = 0;
+  let put = false;
+  const stow = () => {
+      if (!put) rods.put(g);
+      put = true;
+    },
+    clang = () => sfx.play('rod', { gain: 1.1, prio: true });
   ship.kick(1);
   whoosh();
   fx.punch(0.16, 0, 0.05);
-  entities.push(dt => {
-    if (game.mode !== 'play') {
-      if (!b) rods.put(g);
-      return false;
-    }
-    t += dt;
-    const w = toWorld(n);
-    if (!b) {
-      const x = Math.min(1, t / D),
-        q = x * x * (0.6 + 0.4 * x);
-      bez(P, A, arc(A, w), w, q);
-      d.subVectors(P, L);
-      if (d.lengthSq() > 1e-9) g.quaternion.setFromUnitVectors(up, d.normalize());
-      g.position.copy(P);
-      g.scale.setScalar(lerp(0.35, 1, x));
-      const c = Math.min(14, Math.ceil(P.distanceTo(L) / 0.02));
-      for (let i = 0; i < c; i++) {
-        _s.lerpVectors(L, P, i / c);
-        parts.emit(K.MOTE, _s.x, _s.y, _s.z, 0, 0, 0, rnd(0.12, 0.35), rnd(0.006, 0.011), 2.4, 1.7, 1.1);
-      }
-      foes.sweep(L, P, 0.13 * foes.a, 230, hs, true);
-      L.copy(P);
-      if (x >= 1) {
-        rods.put(g);
-        impact(n, HIT.rod);
-        sfx.play('rod', { gain: 1.1, prio: true });
-        b = surf.bore(n, 0.02);
-        b.r = Math.max(b.r, 0.02 * (TUNE.crater as any));
-        e = b.d;
-      }
-      return;
-    }
-    b.h = 1;
-    b.d = Math.max(b.d, Math.min(1, e + (t - D) / 0.2));
-    if (b.d >= 1 && t > D + 0.2) {
-      pierce(n, 0.45);
-      return false;
-    }
-  });
+  if (o instanceof Sim.Rail) {
+    // 打敵人：一直線穿過整排
+    const draw = () => {
+      const a = foes.a,
+        W = new V3().copy(o.w as any);
+      g.position.copy(W);
+      g.quaternion.setFromUnitVectors(up, d.copy(o.d as any).applyQuaternion(foes.q as any));
+      g.scale.setScalar(Math.max(0.12, a) * 0.8);
+      streak(foes.out(o.L), W, 0.03, 16, 0.4, [0.008 * a, 0.014 * a]);
+    };
+    return run(o, draw, () => {
+      stow();
+      if (o.done === 'hit') clang();
+    });
+  }
+  const draw = () => {
+    if (put) return;
+    d.subVectors(o.P as any, o.L as any);
+    if (d.lengthSq() > 1e-9) g.quaternion.setFromUnitVectors(up, d.normalize());
+    g.position.copy(o.P as any);
+    g.scale.setScalar(lerp(0.35, 1, o.x));
+    streak(o.L, o.P, 0.02, 14, 0.35, [0.006, 0.011]);
+    if (!o.in) return;
+    stow();
+    clang();
+  };
+  run(o, draw, stow);
 }
 
-/* 7 行星切割環：能量環套住星球後收緊，兩個切割頭沿大圓一路切到背面會合 */
+/* 7 行星切割環 */
 const hoops = new Pool(() => {
   const m = new THREE.Mesh(
     new THREE.TorusGeometry(1, 0.011, 10, 180),
@@ -869,111 +633,103 @@ function cutter(n) {
   const m = hoops.get(),
     u = m.material.uniforms,
     A = ship.bow(),
-    IN = 0.9,
-    CUT = 2.3,
     [cr, cu] = camAxes(),
-    w0 = toWorld(n),
-    e = cu.multiplyScalar(0.85).addScaledVector(cr, 0.5);
-  e.addScaledVector(w0, -e.dot(w0)).normalize();
-  const E = toLocal(e),
-    X = new V3().crossVectors(n, E).normalize(),
+    o = new Sim.Cutter(range, n, new Sim.Vec3().copy(cu.multiplyScalar(0.85).addScaledVector(cr, 0.5))),
     bas = new THREE.Matrix4(),
-    at = a => n.clone().multiplyScalar(Math.cos(a)).addScaledVector(E, Math.sin(a)).normalize(),
     snd = sfx.play('cutter', { loop: true, gain: 0.55 });
-  let t = 0,
-    a = 0;
   ship.kick(1);
   whoosh();
   u.uH.value = 0;
-  const end = () => {
-    hoops.put(m);
-    snd?.stop(0.2);
-  };
-  entities.push(dt => {
-    t += dt;
-    if (game.mode !== 'play') {
-      end();
-      return false;
-    }
-    m.quaternion.setFromRotationMatrix(bas.makeBasis(toWorld(n), toWorld(E), toWorld(X)));
-    if (t < IN) {
-      const x = t / IN;
+  const draw = dt => {
+    m.quaternion.setFromRotationMatrix(bas.makeBasis(toWorld(n), toWorld(o.E), toWorld(o.X)));
+    if (o.close < 1) {
+      const x = o.close;
       // 先飛遠再變大，才不會貼著鏡頭掃過去
       m.position.copy(A).multiplyScalar(1 - sstep(0.02, 0.8, x));
       m.scale.setScalar(lerp(0.05, 1.5, Math.pow(sstep(0.05, 0.8, x), 1.6)) - 0.28 * sstep(0.72, 1, x));
       u.uA.value = sstep(0, 0.2, x) * 0.9;
       return;
     }
-    const x = Math.min(1, (t - IN) / CUT);
     m.position.set(0, 0, 0);
-    if (x < 1) {
-      m.scale.setScalar(lerp(1.22, 1.035, sstep(0, 0.12, x)));
-      u.uA.value = 1 + 0.25 * Math.sin(t * 60);
-      const to = x * PI;
-      let R = { area: 0, deep: 0, kill: 0 };
-      while (a < to) {
-        for (const s of [a, -a]) {
-          const q = scars.stamp(at(s), { r: 0.02 * (TUNE.crater as any), depth: 0.95, heat: 1, jag: 0.45, dark: 2.3 });
-          R.area += q.area;
-          R.deep += q.deep;
-          R.kill += q.kill;
-        }
-        a += 0.0165;
-      }
-      u.uH.value = to;
-      damage(R, dt * 1.2);
-      fx.shake = Math.max(fx.shake, 0.2);
-      for (const s of [to, -to]) {
-        const w = toWorld(at(s));
-        parts.emit(K.GLOW, w.x * 1.02, w.y * 1.02, w.z * 1.02, 0, 0, 0, 0.06, rnd(0.12, 0.17), 1.2, 2.6, 2);
-        for (let i = dt * 150; i > 0; i--) if (Math.random() < i) jetPuff(w, 0.45);
-      }
-      return;
+    m.scale.setScalar(lerp(1.22, 1.035, sstep(0, 0.12, o.x)));
+    u.uA.value = 1 + 0.25 * Math.sin(o.t * 60);
+    u.uH.value = o.to;
+    fx.shake = Math.max(fx.shake, 0.2);
+    for (const s of [o.to, -o.to]) {
+      const w = toWorld(o.at(s));
+      parts.emit(K.GLOW, w.x * 1.02, w.y * 1.02, w.z * 1.02, 0, 0, 0, 0.06, rnd(0.12, 0.17), 1.2, 2.6, 2);
+      for (let i = dt * 150; i > 0; i--) if (Math.random() < i) jetPuff(w, 0.45);
     }
-    impact(n.clone().negate(), HIT.cut);
-    end();
-    sfx.play('asteroid', { gain: 0.9, rate: 1.3 });
-    return false;
+  };
+  run(o, draw, () => {
+    hoops.put(m);
+    snd?.stop(0.2);
+    if (o.done === 'hit') sfx.play('asteroid', { gain: 0.9, rate: 1.3 });
+  });
+}
+// 打敵人：縮小成一輪飛鋸，沿路切過去
+function saw(n) {
+  const m = hoops.get(),
+    u = m.material.uniforms,
+    o = new Sim.Saw(range, n),
+    snd = sfx.play('cutter', { loop: true, gain: 0.5, rate: 1.25 });
+  ship.kick(1);
+  whoosh();
+  u.uH.value = 0;
+  const draw = () => {
+    const t = o.t;
+    m.position.copy(o.w);
+    m.quaternion.setFromUnitVectors(_s.set(0, 0, 1), o.d).premultiply(foes.Q);
+    m.rotateZ(t * 16);
+    m.scale.setScalar(o.r * foes.a);
+    u.uH.value = (t * 9) % PI;
+    u.uA.value = 1.4 * (1 - sstep(1.3, 1.6, t));
+  };
+  run(o, draw, () => {
+    hoops.put(m);
+    snd?.stop(0.2);
   });
 }
 
-/* 8 冰凍射線：凍結大片地表，城市停電；結凍處變脆，之後的命中傷害 ×1.7 */
+/* 8 冰凍射線：光束。同時只畫最後射出的那一道 */
+let iceRay = null;
+function icy(o, rate, draw) {
+  const B = beamIce.material.uniforms,
+    snd = sfx.play('freeze', { loop: true, gain: 0.6, rate });
+  ship.kick(1);
+  iceRay = o;
+  const each = dt => {
+    const A = ship.bow();
+    B.A.value.copy(A);
+    B.B.value.copy(o.w);
+    draw(dt, B, A);
+    beamIce.visible = true;
+  };
+  run(o, each, () => {
+    if (iceRay === o) beamIce.visible = false;
+    snd?.stop(0.25);
+  });
+}
+// 打敵人：凍住目標和旁邊的敵人
+function chill(n) {
+  const o = new Sim.Chill(range, n, e => foes.sparks(e.w, 16, [0.8, 1.7, 2.4]));
+  icy(o, 1.1, (dt, B, A) => {
+    const a = foes.a;
+    B.M.value.copy(A).add(o.w).multiplyScalar(0.5);
+    B.uP.value = sstep(0, 0.1, o.x) * sstep(1, 0.8, o.x);
+    B.uW.value = (0.05 * a) / Math.max(0.3 * a, camera.position.distanceTo(o.w as any));
+  });
+}
 function freeze(n) {
   if (n.foe) return chill(n);
-  const D = 1.7,
-    B = beamIce.material.uniforms,
-    f = surf.freeze(n, 0.52),
-    r0 = f.r,
-    snd = sfx.play('freeze', { loop: true, gain: 0.6 });
-  let t = 0,
-    tick = 0;
-  ship.kick(1);
-  fx.wave(n, { d: D * 1.15, max: f.max, w: 0.03, c: [0.35, 1.3, 2] });
-  (freeze as any).n = ((freeze as any).n || 0) + 1;
-  const id = (freeze as any).n;
-  entities.push(dt => {
-    t += dt;
-    const off = t >= D || game.mode !== 'play';
-    if (off) {
-      if ((freeze as any).n === id) beamIce.visible = false;
-      snd?.stop(0.25);
-      return false;
-    }
-    const x = t / D,
-      w = toWorld(n),
-      A = ship.bow();
-    f.r = Math.max(f.r, lerp(r0, f.max, 1 - Math.pow(1 - x, 2)));
-    B.A.value.copy(A);
-    B.B.value.copy(w);
+  const o = new Sim.Freeze(range, n),
+    f = o.f;
+  fx.wave(n, { d: ARMS.freeze.time * 1.15, max: f.max, w: 0.03, c: [0.35, 1.3, 2] });
+  icy(o, 1, (dt, B, A) => {
+    const { x, t, w } = o;
     B.M.value.copy(arc(A, w));
     B.uP.value = sstep(0, 0.06, x) * sstep(1, 0.88, x) * (0.85 + 0.15 * Math.sin(t * 50));
-    B.uW.value = 0.075 / Math.max(0.4, camera.position.distanceTo(w));
-    beamIce.visible = true;
-    if ((tick += dt) > 0.17) {
-      tick = 0;
-      const R = scars.stamp(n, { r: f.r * 0.5, scorch: 0, depth: 0, heat: 0, jag: 0.3, dark: 1.9 });
-      damage(R, 0.05);
-    }
+    B.uW.value = 0.075 / Math.max(0.4, camera.position.distanceTo(w as any));
     fx.light(n, { h: 0.2, c: [0.25, 0.8, 1.4], d: 0.2, f: 7 });
     fx.shake = Math.max(fx.shake, 0.07);
     for (let i = dt * 110; i > 0; i--)

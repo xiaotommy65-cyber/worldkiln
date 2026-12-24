@@ -1,0 +1,92 @@
+/* 每把武器的時間、射程與打敵人的威力。打在地面的坑洞與傷害在 hits.ts。
+   時間是秒；角度與半徑以星球半徑為 1；foe 裡的距離以艦身大小為 1，hurt 是扣多少血（每秒的寫 burn）。 */
+export const ARMS = {
+  missile: {
+    count: 7,
+    max: 72,
+    gap: 0.085, // 每發隔多久離架
+    time: [0.95, 1.25],
+    spread: [0.05, 0.2],
+    foe: { r: 0.17, hurt: 44, quick: 0.78 },
+  },
+  asteroid: { open: 0.3, time: 1.05, foe: { time: 0.8, r: 0.75, hurt: 280 } },
+  antimatter: { fall: 0.8, suck: 0.35, pull: 3.2, eat: 0.035, foe: { fall: 0.55, r: 1.5, hurt: 420 } },
+  blackhole: {
+    max: 3, // 同時最多幾個
+    wind: 0.5,
+    life: 4,
+    pull: 0.42,
+    eat: 0.045,
+    tick: 0.075,
+    burn: 0.55,
+    foe: { r: 1.3, hurt: 300 },
+  },
+  rod: { time: 0.42, bore: 0.02, through: 0.2, exit: 0.45, foe: { near: 0.13, line: 0.17, hurt: 230 } },
+  cutter: { close: 0.9, time: 2.3, r: 0.02, step: 0.0165, burn: 1.2, foe: { time: 1.6, hurt: 250 } },
+  freeze: { time: 1.7, r: 0.52, tick: 0.17, base: 0.05, foe: { time: 1.1, near: 0.5, hold: 4.5, burn: 26 } },
+  laser: {
+    r: 0.0255,
+    step: 0.0165,
+    drill: 4.2, // 停在一點多久打穿地核
+    bore: 0.014,
+    wide: 0.062,
+    vein: { every: 0.07, gap: 0.13, delay: 0.85 },
+    foe: { burn: 150 },
+  },
+  gatling: {
+    big: 6, // 每幾發夾一發熾熱彈
+    spread: 0.034,
+    round: { r: 0.0115, base: 0.1 },
+    hot: { r: 0.021, base: 0.34, depth: 0.8, rays: 7, rayLen: 0.8 },
+    foe: { round: 11, hot: 26 },
+  },
+  quake: {
+    // 前一個數字是在軌道上，後一個是貼地飛行中
+    time: [0.62, 0.26],
+    beat: [0.42, 0.2],
+    long: [3.25, 0.85],
+    gap: [0.062, 0.12],
+    vents: [44, 110],
+    cracks: [24, 9],
+    fork: 0.062,
+    step: 0.009,
+    base: 0.5,
+    vent: 0.085,
+    foe: { time: 0.5, beat: 0.26, r: 0.7, grow: 0.2, hurt: 72, stag: 1.5 },
+  },
+  flare: {
+    rise: 0.8,
+    time: 2.8,
+    out: 0.45,
+    r: 0.04,
+    burn: 1.5,
+    ice: 1.6,
+    foe: { time: 1.5, r: 0.5, hurt: 60, burn: 170, near: 1.1, side: 75, low: 160 },
+  },
+  drones: {
+    team: 6,
+    max: 12,
+    life: 10,
+    round: { r: 0.0105, base: 0.038 },
+    foe: { round: 9, r: 0.28, hurt: 60 },
+  },
+  lance: {
+    tap: 0.2, // 比這短就是輕點
+    full: 1.05, // 第一段蓄滿要多久；之後每段一秒
+    stick: 1, // 插進星球多久後引爆
+    fly: 0.3,
+    back: 0.46,
+    through: 0.5,
+    foe: { near: 0.2, hurt: 140, more: 150, jab: 120, jabR: 0.16 },
+    lunge: { near: 0.3, hurt: 200, more: 120, r: 0.42, end: 240, endMore: 220 },
+  },
+  blade: {
+    // 三刀：a 揮的方向、h 刀痕的半長、base 固定傷害、r 刀痕粗細
+    steps: [
+      { a: -0.62, h: 0.62, base: 2.1, r: 0.026 },
+      { a: Math.PI + 0.62, h: 0.62, base: 2.1, r: 0.026 },
+      { a: -0.05, h: 0.98, base: 2.8, r: 0.034 },
+    ],
+    foe: { r: 0.3, hurt: [180, 180, 300] },
+  },
+};

@@ -6,9 +6,6 @@
    擲出去的槍不在手上，要等它飛回來才能再用。 */
 interface LANCEShape {
   L: number;
-  tap: number;
-  full: number;
-  stick: number;
   wind: any;
   brace?: any;
   hurl?: any;
@@ -16,9 +13,6 @@ interface LANCEShape {
 }
 const LANCE: LANCEShape = {
   L: 0.47, // 槍長（艦體座標）
-  tap: 0.2, // 比這短就是輕點
-  full: 1.05, // 第一段蓄滿要多久；之後每段一秒
-  stick: 1, // 插進星球多久後引爆
   // 蓄力時加在架勢上的姿勢：側身、槍舉到耳邊往後拉、左手指著目標
   wind: {
     tw: -0.34,
@@ -138,28 +132,6 @@ LANCE.brace = {
     ],
   };
 };
-// 照蓄力程度縮放一筆命中
-const lanceHit = (k, e = 1) => {
-  const h = HIT.lance,
-    x = clamp((e - 1) / 2, 0, 1), // 第二、三段再往上加
-    s = lerp(0.62, 1, k) * (1 + 0.2 * x);
-  return {
-    ...h,
-    st: { ...h.st, r: h.st.r * s, rayLen: h.st.rayLen + 0.6 * x },
-    base: h.base * lerp(0.4, 1, k) * (1 + 0.6 * x),
-    fx: {
-      ...h.fx,
-      s: h.fx.s * s,
-      sparks: h.fx.sparks * s,
-      fire: h.fx.fire * s * (1 - 0.5 * x),
-      debris: h.fx.debris * s,
-      glow: h.fx.glow * s * (1 - 0.45 * x),
-      col: h.fx.col.map(c => c * (1 - 0.45 * x)), // 火花變多，每一顆就暗一點，中心才不會糊成一片白
-    },
-    light: { ...h.light, c: h.light.c.map(c => c * (1 - 0.35 * x)) },
-    punch: [h.punch[0] * s, h.punch[1] * s, h.punch[2] * k],
-  };
-};
 // 窯火的顏色：和著色器的 hot() 同一條曲線，t 是溫度（0.3 暗紅、0.6 橘紅、0.85 金黃、1.05 白金）
 const hotC = (t, k = 1) => {
   const a = sstep(0.02, 0.4, t) * 1.3,
@@ -246,59 +218,44 @@ const strands = new (class {
   }
 })();
 
-const lance = {
-  on: false, // 正在蓄力
-  t: 0,
-  k: 0, // 蓄力 0–1
-  e: 0, // 蓄力 0–3，整數就是滿了幾段
-  lv: 0, // 現在滿了幾段
-  w: 0, // 側身的程度（平滑過的）
-  sq: null, // 第二段以上：擲出前收縮的那 0.1 秒
-  hush: 0, // 周圍壓暗多少
-  open: 0, // 背翼張開多少
-  low: null, // 第三段的低頻聲
-  out: null, // 飛在外面的那一支
-  mesh: null,
-  cd: 0,
-  snd: null,
-  F: new V3(0, 0, -1),
+const lance = new (class extends Sim.Charge {
+  w = 0; // 側身的程度（平滑過的）
+  hush = 0; // 周圍壓暗多少
+  open = 0; // 背翼張開多少
+  low: any = null; // 第三段的低頻聲
+  out: any = null; // 飛在外面的那一支
+  mesh: any = null;
+  cd = 0;
+  snd: any = null;
   get busy() {
     return this.on || !!this.sq || !!this.out || this.cd > 0 || !!blade.act;
-  },
+  }
   begin() {
     if (this.busy) return false;
-    this.on = true;
-    this.t = this.k = this.e = this.lv = 0;
+    super.begin();
     return true;
-  },
-  // 蓄滿之後移動變慢，才有「正在拉滿」的重量
-  get slow() {
-    return this.on ? 1 - 0.45 * sstep(1.6, 3, this.e) : 1;
-  },
-  // 蓄力中被打中：掉一段
+  }
+  // 蓄力中被打中
   jolt() {
-    if (!this.on || this.t < LANCE.tap) return;
-    this.t = Math.max(LANCE.tap, Math.min(this.t, LANCE.full + 2) - 1);
-    this.lv = Math.max(0, this.lv - 1);
+    if (!super.jolt()) return false;
     foes.sparks(ship.bow(), 20, hotC(0.6));
-  },
+    return true;
+  }
   // 現在瞄準的東西，格式和其他武器的 n 一樣；沒對準任何東西時是 null
   aim() {
     const f = foes.find(input.x, input.y),
       h = f ? whereIs(f) : hitAt(input.x, input.y);
     if (!h) return null;
-    const n = toLocal(h);
+    const n: any = toLocal(h);
     if (f) n.foe = f;
     return n;
-  },
+  }
   cancel(f = 0.15) {
-    this.on = false;
-    this.sq = null;
-    this.k = this.e = this.lv = 0;
+    super.stop();
     this.snd?.stop(f);
     this.low?.stop(f);
     this.snd = this.low = null;
-  },
+  }
   // 每幀更新光：槍尖的光照在機體上、周圍壓暗。沒在蓄力時很快收掉
   glow(rd) {
     const U = ship.u,
@@ -308,7 +265,7 @@ const lance = {
     this.hush += (to * (CALM ? 0.5 : 1) - this.hush) * (1 - Math.exp(-rd * (q ? 40 : this.on ? 6 : 16)));
     this.open += ((this.on || q ? sstep(0.9, 1.5, e) : 0) - this.open) * (1 - Math.exp(-rd * 9));
     if (this.hush < 0.004) this.hush = 0;
-    const lit = this.on && this.t > LANCE.tap;
+    const lit = this.on && this.t > ARMS.lance.tap;
     if (!lit && !q) {
       U.uTipC.value.multiplyScalar(Math.exp(-rd * 14));
       if (!this.hush) return;
@@ -320,11 +277,11 @@ const lance = {
     U.uTip.value.set(A.x - camera.position.x, A.y - camera.position.y, A.z - camera.position.z, 0.012 * z * z);
     const p = toScreen(A, 1);
     post.comp.uniforms.uHush.value.set(p.x, p.y, this.hush);
-  },
+  }
   home() {
     if (this.mesh) lances.put(this.mesh);
     this.mesh = this.out = null;
-  },
+  }
   update(dt, rd) {
     this.cd = Math.max(0, this.cd - dt);
     if (this.out && !entities.includes(this.out)) this.home();
@@ -353,13 +310,8 @@ const lance = {
       this.cancel(0.03);
       return this.hurl(q.n, 1, q.e);
     }
-    this.t += dt;
-    this.k = sstep(LANCE.tap, LANCE.full, this.t);
-    this.e =
-      clamp((this.t - LANCE.tap) / (LANCE.full - LANCE.tap), 0, 1) +
-      clamp(this.t - LANCE.full, 0, 1) +
-      clamp(this.t - LANCE.full - 1, 0, 1);
-    if (dt > 0 && this.t > LANCE.tap) {
+    this.add(dt);
+    if (dt > 0 && this.t > ARMS.lance.tap) {
       this.snd ||= sfx.play('laser', { loop: true, gain: 0.26, rate: 0.5 });
       this.snd?.set?.(0.5 + this.e * 0.42);
       if (this.e > 2) this.low ||= sfx.play('laser', { loop: true, gain: 0.34, rate: 0.2 });
@@ -370,10 +322,8 @@ const lance = {
     const n = this.aim(),
       k = this.k,
       e = this.e,
-      tap = this.t < LANCE.tap;
-    if (e >= 2) {
-      this.on = false;
-      this.sq = { t: 0.1, n, e };
+      tap = this.tap;
+    if (this.release(n)) {
       this.snd?.stop(0.03);
       this.low?.stop(0.03);
       this.snd = this.low = null;
@@ -383,13 +333,13 @@ const lance = {
     this.cancel();
     if (tap) this.jab(n);
     else this.hurl(n, k, e);
-  },
+  }
   // 槍尾到槍尖的方向（世界座標）
   axis(A) {
     return A.clone()
       .sub(ship.on(ship.m > 0.5 ? 29 : 0, 0, 0, 0))
       .normalize();
-  },
+  }
   // 以槍尖為中心往外的一圈火花；fwd 大於 0 時往前張開成錐形
   ring(A, d, n, v, fwd, life, c) {
     const u = tangent(d),
@@ -416,7 +366,7 @@ const lance = {
         ...(c as [any, any, any]),
       );
     }
-  },
+  }
   /* 蓄力的光：每一段多一層，越靠近槍尖越熱。數量照畫質倍率，手機再減半 */
   charge(dt) {
     const A = ship.bow(),
@@ -496,34 +446,15 @@ const lance = {
     );
     fx.shake = Math.max(fx.shake, 0.05 * this.k);
     // 升段：鏘
-    const lv = Math.floor(e + 1e-6);
-    if (lv <= this.lv) return;
-    this.lv = lv;
+    if (!this.rise()) return;
+    const lv = this.lv;
     if (lv < 2) foes.sparks(A, 12, hotC(0.6, 0.7));
     sfx.play('rack', { gain: 0.5 + 0.12 * lv, rate: [1.5, 1.5, 1.2, 0.72][lv] });
     if (lv > 1) this.ring(A, ax, 34, 1.5, 0, 0.26, hotC(0.5 + 0.05 * lv, 0.6));
     if (lv === 3) sfx.play('quake', { gain: 0.3, rate: 0.7 });
     fx.punch(0.14 + 0.08 * lv, lv > 1 ? 0.035 : 0, 0);
     buzz([10, 30, 14 + lv * 9]);
-  },
-  // 第三段：貫穿星球，裂痕從插入點沿地表往外爬
-  rend(n) {
-    pierce(n, 0.5);
-    if (game.mode !== 'play') return;
-    const a0 = rnd(0, TAU);
-    for (let j = 0; j < 5; j++) {
-      const p = n.clone(),
-        d = tangent(n).applyAxisAngle(n, a0 + (j / 5) * TAU + rnd(-0.25, 0.25));
-      react.go(p, d, 0.17);
-      for (let i = 0; i < 6; i++)
-        react.at(0.05 + i * 0.075, () => {
-          react.dig(p, { r: 0.024 - i * 0.002, depth: 0.75, jag: 0.8, dark: 1.4, axis: d.clone(), k: 2.6 }, 0.03);
-          jetPuff(toWorld(p), 0.4);
-          d.applyAxisAngle(p, rnd(-0.35, 0.35));
-          react.go(p, d, 0.07);
-        });
-    }
-  },
+  }
   // 短刺：一道短促的穿刺，直接命中瞄準的地方
   jab(n) {
     this.cd = 0.26;
@@ -532,12 +463,11 @@ const lance = {
     ship.ch = Math.max(ship.ch, 0.5);
     sfx.play('bolt', { gain: 0.5, rate: 0.7 });
     if (!n) return;
-    let t = 0;
-    entities.push(dt => {
-      if (game.mode !== 'play') return false;
-      if ((t += dt) < 0.06) return;
+    const o = new Sim.Jab(range, n);
+    run(o, null, () => {
+      if (o.done !== 'hit') return;
       const A = ship.bow(),
-        w = spot(n);
+        w = new V3().copy(o.w as any);
       for (let i = 0; i < 26; i++) {
         _s.lerpVectors(A, w, i / 26);
         parts.emit(
@@ -555,14 +485,11 @@ const lance = {
           1,
         );
       }
-      if (n.foe) {
-        foes.boom(w, 0.16 * foes.a, 120, 0.22, true);
-        foes.sparks(w, 18);
-        fx.punch(0.22, 0.03, 0);
-      } else impact(n, HIT.stab);
-      return false;
+      if (!n.foe) return;
+      foes.sparks(w, 18);
+      fx.punch(0.22, 0.03, 0);
     });
-  },
+  }
   // 擲出
   hurl(n, k, e = 1) {
     const lv = Math.floor(e + 1e-6);
@@ -584,152 +511,113 @@ const lance = {
     const g = (this.mesh = lances.get()),
       o0 = Math.max(1, pike.o.x), // 飛出去時槍頭維持展開
       F = n?.foe,
-      A = ship.bow(),
       a0 = ship.g.scale.x,
       dir = new V3(),
-      P = A.clone(),
-      L = A.clone(),
-      W = new V3(),
-      set = new Set(),
-      dmg = (140 + 150 * k) * (1 + 0.3 * (e > 1 ? e - 1 : 0)),
       fw = new V3(0, 0, -1),
-      ground = n && !F,
-      Q = ground ? null : foes.into(A.clone()),
-      q0 = Q?.clone(),
       fold = (o, hot) => g.userData.set(o, hot),
       face = d => g.quaternion.setFromUnitVectors(fw, dir.copy(d).normalize());
-    let st = 'go',
-      spin = 0,
-      t = 0,
-      s = 0,
-      b = null,
-      hit = null,
+    let spin = 0,
       size = a0;
-    const D = 0.3,
-      aim = n ? null : ray(input.x, input.y).d.clone().applyQuaternion(foes.i),
-      d = Q && (F ? foes.into(spot(n)).sub(Q).normalize() : aim);
-    const land = w => {
-      hit = toLocal(w).normalize();
-      st = 'in';
-      t = 0;
-      size = nearK(w);
-      impact(hit, HIT.stab);
-      sfx.play('rod', { gain: 0.9, prio: true });
-      b = surf.bore(hit, 0.012);
-    };
-    const fn = dt => {
-      if (game.mode !== 'play' || rig.mode === 'warp') {
-        this.home();
-        return false;
-      }
-      t += dt;
-      if (st === 'go') {
-        L.copy(P);
-        if (ground) {
-          const x = Math.min(1, t / D),
-            w = toWorld(n);
-          bez(P, A, arc(A, w), w, x * x * (0.5 + 0.5 * x));
-          g.scale.setScalar(lerp(a0, nearK(w), x));
-          foes.sweep(L, P, 0.2 * foes.a, dmg, set, true);
-          if (x >= 1) land(w);
-        } else {
-          // 對敵人：先追著目標，穿過去之後沿直線繼續飛，碰到地面就插進去
-          s += dt * (3 + 34 * t);
-          if (F && foes.live(F) && !set.has(F)) d.copy(foes.into(F.w).sub(q0)).normalize();
-          foes.out(Q.copy(q0).addScaledVector(d, s), P);
-          foes.sweep(L, P, 0.2 * foes.a, dmg, set, true);
-          g.scale.setScalar(lerp(a0, Math.max(0.12, foes.a), Math.min(1, t * 4)));
-          if (P.lengthSq() < 1 && univ.focus && !F?.D.moon) land(P);
-          else if (s > (F?.D.moon ? 40 : 9) || (F?.D.moon && set.has(F))) {
-            st = 'back';
-            t = 0;
-            W.copy(P);
-            size = g.scale.x;
-          }
-        }
-        if (P.distanceToSquared(L) > 1e-10) face(_s.subVectors(P, L));
-        fold(o0, 0.8);
-        g.position.copy(P);
-        // 螺旋航跡：剛離手時白金，慢慢冷成橘再轉暗紅；段數越高越粗、留越久
-        const z = g.scale.x,
-          c = Math.min(10 + 8 * lv, Math.ceil((P.distanceTo(L) / 0.03) * (1 + 0.6 * lv))),
-          u = tangent(dir),
-          w = new V3().crossVectors(dir, u);
-        for (let i = 0; i < c; i++) {
-          const a = (spin += 0.42) + (i % 2) * PI,
-            r = i % 3 ? (0.012 + 0.012 * lv) * z : 0;
-          _s.lerpVectors(L, P, i / c)
-            .addScaledVector(u, Math.cos(a) * r)
-            .addScaledVector(w, Math.sin(a) * r);
-          parts.emit(
-            K.TRAIL,
-            _s.x,
-            _s.y,
-            _s.z,
-            0,
-            0,
-            0,
-            rnd(0.2, 0.4) + 0.22 * lv,
-            rnd(0.006, 0.01) * z * (1 + 0.18 * lv),
-            ...(hotC(r ? 0.82 : 1, 0.8) as [any, any, any]),
-          );
-        }
-        return;
-      }
-      if (st === 'in') {
-        // 插在地上：越鑽越深、裂縫往外噴火花，最後一瞬間往下一沉
-        const x = Math.min(1, t / LANCE.stick),
-          w = toWorld(hit),
-          j = 0.004 * x * x * size;
-        fold(lerp(o0, Math.max(o0, 2), x), 0.4 + 0.6 * x * x);
-        g.quaternion.setFromUnitVectors(fw, dir.copy(w).negate());
-        g.scale.setScalar(size);
-        g.position
-          .copy(w)
-          .multiplyScalar(1 + size * lerp(0.14, 0.04, x))
-          .add(_s.set(rnd(-j, j), rnd(-j, j), rnd(-j, j)));
-        b.h = 1;
-        b.d = Math.max(b.d, lerp(0.05, 0.42, x));
-        for (let i = dt * (18 + 130 * x * x); i > 0; i--) if (Math.random() < i) jetPuff(w, (0.2 + 0.4 * x) * size);
-        fx.shake = Math.max(fx.shake, 0.05 + 0.12 * x * x);
-        if (x < 1) return;
-        // 從內部引爆
-        impact(hit, lanceHit(k, e));
-        if (lv > 2 && game.mode === 'play') this.rend(hit);
-        sfx.play('erupt', { gain: 1, rate: 1.12, prio: true });
-        if (game.mode !== 'play') {
-          this.home();
-          return false;
-        }
-        b.r = Math.max(b.r, 0.024 * (TUNE.crater as any));
-        b.d = Math.max(b.d, 0.5 + 0.35 * k);
-        jet(hit, 1.1 + 0.7 * k, 0.8 * size);
-        st = 'back';
-        t = 0;
-        W.copy(w).multiplyScalar(1.02);
-      }
-      // 飛回手上：先往外彈起，再轉著回來
-      const x = Math.min(1, t / 0.46),
-        y = x * x * (3 - 2 * x),
-        B = ship.on(ship.m > 0.5 ? 29 : 0, 0, 0, 0),
-        M = arc(W, B, hit ? 0.3 * size : 0);
-      L.copy(P);
-      fold(o0 * (1 - y), 0.5 * (1 - x));
-      bez(P, W, M, B, y);
+    const o = new Sim.Javelin(
+      range,
+      n,
+      n
+        ? null
+        : ray(input.x, input.y)
+            .d.clone()
+            .applyQuaternion(foes.i as any),
+      k,
+      e,
+      {
+        land(_, w) {
+          size = nearK(w);
+          sfx.play('rod', { gain: 0.9, prio: true });
+        },
+        burst(j) {
+          sfx.play('erupt', { gain: 1, rate: 1.12, prio: true });
+          jet(j.hit, 1.1 + 0.7 * k, 0.8 * size);
+        },
+        crack: p => jetPuff(toWorld(p), 0.4),
+      },
+    );
+    // 飛出去：螺旋航跡，剛離手時白金，慢慢冷成橘再轉暗紅；段數越高越粗、留越久
+    const fly = () => {
+      const P = new V3().copy(o.P as any),
+        L = new V3().copy(o.L as any),
+        end = F || !n ? Math.max(0.12, foes.a) : nearK(o.w);
+      g.scale.setScalar(lerp(a0, end, o.grow));
+      if (P.distanceToSquared(L) > 1e-10) face(_s.subVectors(P, L));
+      fold(o0, 0.8);
       g.position.copy(P);
+      const z = g.scale.x,
+        c = Math.min(10 + 8 * lv, Math.ceil((P.distanceTo(L) / 0.03) * (1 + 0.6 * lv))),
+        u = tangent(dir),
+        w = new V3().crossVectors(dir, u);
+      for (let i = 0; i < c; i++) {
+        const a = (spin += 0.42) + (i % 2) * PI,
+          r = i % 3 ? (0.012 + 0.012 * lv) * z : 0;
+        _s.lerpVectors(L, P, i / c)
+          .addScaledVector(u, Math.cos(a) * r)
+          .addScaledVector(w, Math.sin(a) * r);
+        parts.emit(
+          K.TRAIL,
+          _s.x,
+          _s.y,
+          _s.z,
+          0,
+          0,
+          0,
+          rnd(0.2, 0.4) + 0.22 * lv,
+          rnd(0.006, 0.01) * z * (1 + 0.18 * lv),
+          ...(hotC(r ? 0.82 : 1, 0.8) as [any, any, any]),
+        );
+      }
+      if (o.st === 'back') size = z;
+    };
+    // 插在地上：越鑽越深、裂縫往外噴火花，最後一瞬間往下一沉
+    const stick = dt => {
+      const x = o.x,
+        w = toWorld(o.hit),
+        j = 0.004 * x * x * size;
+      fold(lerp(o0, Math.max(o0, 2), x), 0.4 + 0.6 * x * x);
+      face(w.clone().negate());
+      g.scale.setScalar(size);
+      g.position
+        .copy(w)
+        .multiplyScalar(1 + size * lerp(0.14, 0.04, x))
+        .add(_s.set(rnd(-j, j), rnd(-j, j), rnd(-j, j)));
+      for (let i = dt * (18 + 130 * x * x); i > 0; i--) if (Math.random() < i) jetPuff(w, (0.2 + 0.4 * x) * size);
+      fx.shake = Math.max(fx.shake, 0.05 + 0.12 * x * x);
+    };
+    // 轉著飛回手上
+    const back = dt => {
+      const x = o.x,
+        y = x * x * (3 - 2 * x);
+      fold(o0 * (1 - y), 0.5 * (1 - x));
+      g.position.copy(o.P as any);
       g.scale.setScalar(lerp(size, ship.g.scale.x, y));
       g.quaternion.slerpQuaternions(g.quaternion, ship.g.quaternion, x * x);
       g.rotateX(dt * 26 * (1 - x));
-      if (x < 1) return;
+    };
+    const fn = dt => {
+      const st = o.st;
+      if (o.step(dt, size)) {
+        if (st === 'go') fly();
+        else if (o.st === 'in') stick(dt);
+        else back(dt);
+        return;
+      }
       this.home();
-      rack.clack(1);
-      sfx.play('rack', { gain: 0.45, rate: 1.7 });
-      buzz([8, 20, 14]);
+      if (o.done === 'hit') {
+        rack.clack(1);
+        sfx.play('rack', { gain: 0.45, rate: 1.7 });
+        buzz([8, 20, 14]);
+      }
       return false;
     };
     this.out = fn;
     entities.push(fn);
-  },
+  }
   // 蓄力中噴射：整台機甲跟著槍衝出去
   rush() {
     const n = this.aim(),
@@ -738,7 +626,7 @@ const lance = {
     this.cancel();
     this.cd = 0.3;
     store.shot('lance');
-    blade.lunge(n, k, e);
+    blade.spear(n, k, e);
     return true;
-  },
-};
+  }
+})();

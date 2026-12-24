@@ -20,3 +20,8 @@ export { FLAG, PARTS } from '../data/flagship';
 export * from './moon';
 export * from './glide';
 export { HITS } from '../data/hits';
+export * from './range';
+export * from './shots';
+export * from './arms';
+export { ARMS } from '../data/arms';
+export * from './melee';

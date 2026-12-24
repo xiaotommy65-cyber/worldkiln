@@ -91,9 +91,53 @@ export class Vec3 implements P3 {
   applyQuaternion(q: P4) {
     return spin(this, q);
   }
+  /** 繞 axis（單位長度）轉 a */
+  applyAxisAngle(axis: P3, a: number) {
+    return spin(this, new Quat().setFromAxisAngle(axis, a));
+  }
+  setLength(l: number) {
+    return this.normalize().multiplyScalar(l);
+  }
+  negate() {
+    return this.set(-this.x, -this.y, -this.z);
+  }
 }
 /** 隨機方向，長度 s */
 export const rv = (s = 1) => new Vec3().copy(rdir(s));
+/** 與 n 垂直的隨機方向 */
+export const tangent = (n: P3) => {
+  const t = rv();
+  return t.addScaledVector(n, -t.dot(n)).normalize();
+};
+/** 地平線淨空：直線會穿過星球時，求出把軌跡抬離地表所需的二次貝茲控制點 */
+export function arc(A: P3, B: P3, up = 0) {
+  const a = new Vec3().copy(A),
+    d = new Vec3().subVectors(B, A),
+    L = d.lengthSq() || 1,
+    t = clamp(-a.dot(d) / L, 0.05, 0.95),
+    c = a.clone().addScaledVector(d, t),
+    r = c.length(),
+    M = a.clone().add(B).multiplyScalar(0.5),
+    lo = Math.min(1, (a.length() - 1) / 0.7);
+  up = lo < 1 ? up * lo + 0.02 * (lo * Math.min(1, (1 - t) * 2) - 1) : up;
+  if (r < 1.02 + up)
+    M.addScaledVector(
+      r > 1e-3 ? c.divideScalar(r) : a.clone().normalize(),
+      Math.min((1.02 + up - r) / (2 * t * (1 - t)), 1.5),
+    );
+  return M;
+}
+/** 二次貝茲：從 A 經過 M 附近到 B，s 是走了幾成 */
+export const bez = <T extends P3>(o: T, A: P3, M: P3, B: P3, s: number): T => {
+  const a = 1 - s,
+    i = a * a,
+    j = 2 * a * s,
+    k = s * s;
+  o.x = A.x * i + M.x * j + B.x * k;
+  o.y = A.y * i + M.y * j + B.y * k;
+  o.z = A.z * i + M.z * j + B.z * k;
+  return o;
+};
 
 export class Quat implements P4 {
   x = 0;

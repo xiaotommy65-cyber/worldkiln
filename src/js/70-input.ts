@@ -167,8 +167,7 @@ canvas.addEventListener(
 function fire() {
   if (rig.mode === 'warp' || ship.stun > 0) return;
   if (blade.act) {
-    // 刀已經砍完、正在收勢：直接接開火
-    if (!blade.act.hit || blade.act.t < blade.act.in + blade.act.sw + 0.05) return false;
+    if (!blade.spent) return false; // 刀已經砍完、正在收勢：直接接開火
     blade.break();
   }
   if (!rack.ready()) {
@@ -185,7 +184,7 @@ function fire() {
   const f = foes.find(input.x, input.y),
     h = f ? whereIs(f) : hitAt(input.x, input.y);
   if (h) {
-    const n = toLocal(h);
+    const n: any = toLocal(h);
     if (f) n.foe = f;
     store.shot(w.id);
     rack.shot();
@@ -310,7 +309,7 @@ const thrust = {
   },
   tick(rd) {
     const q = flight.qn,
-      ch = lance.on && lance.t > LANCE.tap,
+      ch = lance.on && !lance.tap,
       on =
         (ch || (ship.mech && ship.m >= 1 && q < 2.999)) &&
         !ui.on &&

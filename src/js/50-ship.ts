@@ -552,31 +552,7 @@ const ship = new (class {
         : 0;
   }
 })();
-// 地平線淨空：直線會穿過星球時，求出把軌跡抬離地表所需的二次貝茲控制點
-function arc(A, B, up = 0) {
-  const d = B.clone().sub(A),
-    L = d.lengthSq() || 1,
-    t = clamp(-A.dot(d) / L, 0.05, 0.95),
-    c = A.clone().addScaledVector(d, t),
-    r = c.length(),
-    M = A.clone().add(B).multiplyScalar(0.5),
-    lo = Math.min(1, (A.length() - 1) / 0.7);
-  up = lo < 1 ? up * lo + 0.02 * (lo * Math.min(1, (1 - t) * 2) - 1) : up;
-  if (r < 1.02 + up)
-    M.addScaledVector(
-      r > 1e-3 ? c.divideScalar(r) : A.clone().normalize(),
-      Math.min((1.02 + up - r) / (2 * t * (1 - t)), 1.5),
-    );
-  return M;
-}
-const bez = (o, A, M, B, s) => {
-  const a = 1 - s;
-  return o
-    .copy(A)
-    .multiplyScalar(a * a)
-    .addScaledVector(M, 2 * a * s)
-    .addScaledVector(B, s * s);
-};
+const { arc, bez } = Sim;
 
 /* 1 號：主砲光束，由艦艏射出；目標在地平線附近時自動繞開地表 */
 const mkBeam = () => {
@@ -609,18 +585,15 @@ const beam = mkBeam(),
 beamIce.material.uniforms.cA.value.set(0.8, 1, 1.1);
 beamIce.material.uniforms.cB.value.set(0.12, 0.62, 1.1);
 const laser = {
+  logic: new Sim.Laser(range, n => vein(n)),
+  get drill() {
+    return this.logic.drill;
+  },
   beam,
   arc,
   bez,
   on: false,
   pow: 0,
-  last: null,
-  held: 0,
-  drill: 0,
-  core: null,
-  bore: null,
-  ran: 0, // 拖曳了多遠、離上一次埋下噴發點多久
-  vt: 0,
   sx: 0,
   sy: 0,
   snd: null,
@@ -638,20 +611,16 @@ const laser = {
     if (want && !this.on) {
       store.shot('laser');
       this.on = true;
-      this.last = null;
-      this.held = 0;
+      this.logic.begin();
       this.snd = sfx.play('laser', { loop: true, gain: 0.62 });
     }
     if (!want && this.on) {
       this.on = false;
-      this.last = null;
       this.snd?.stop(0.18);
       this.snd = null;
     }
-    if (!this.on) {
-      this.drill = 0;
-      this.core = this.bore = null;
-    }
+    const X = this.logic;
+    if (!this.on) X.stop();
     this.pow = clamp(this.pow + (this.on ? rd * 9 : -rd * 5), 0, 1);
     beam.visible = this.pow > 0;
     beamOut.visible = false;
@@ -660,7 +629,7 @@ const laser = {
       L.set(0, 0, 0);
       return;
     }
-    const F = this.on && game.mode === 'play' ? foes.find(input.x, input.y, this.drill > 0.25 ? 0.6 : 1) : null;
+    const F = this.on && game.mode === 'play' ? foes.find(input.x, input.y, X.drill > 0.25 ? 0.6 : 1) : null;
     // 準心上有敵人就打敵人；正在鑽的洞先停著，敵人閃開後接著鑽
     if (F) {
       const A = ship.bow(),
@@ -676,9 +645,8 @@ const laser = {
       B.uP.value = this.pow * (1.05 + 0.12 * Math.sin(game.t * 70));
       B.uW.value = ((0.04 * z) / Math.max(0.3 * z, camera.position.distanceTo(w))) * this.pow;
       L.set(0, 0, 0);
-      this.last = null;
+      X.burn(dt, F);
       if (dt > 0) {
-        foes.hurt(F, dt * 150);
         foes.sparks(w, Math.random() < dt * 60 ? 3 : 0);
         parts.emit(K.GLOW, w.x, w.y, w.z, 0, 0, 0, 0.05, rnd(0.07, 0.1) * z, 2.6, 1.2, 0.3);
         parts.emit(K.GLOW, A.x, A.y, A.z, 0, 0, 0, 0.05, rnd(0.05, 0.065) * ship.rs, 2.2, 1, 0.28);
@@ -686,26 +654,16 @@ const laser = {
       return;
     }
     let hit = this.on && game.mode === 'play' ? hitAt(input.x, input.y) : null;
-    // 停在同一點：光束鎖定鑽點、逐漸聚焦，鑽穿地核後從背面射出；移開就重新開始。飛行時機體在前進，鑽點離開準心就放開，改成一路犁出溝槽
+    const T = X.need(game.planet?.tough || 1, TUNE.drill as any);
     if (hit && dt > 0) {
-      const w = this.core && toWorld(this.core),
-        still =
-          w &&
-          Math.hypot(input.x - this.sx, input.y - this.sy) < (this.drill > 0.25 ? 26 : 8) &&
-          w.dot(camera.position) > 1.02 &&
-          (rig.mode !== 'flight' || w.distanceTo(hit) < 0.07);
-      if (still) this.drill += dt;
-      else {
-        this.core = toLocal(hit);
-        this.drill = 0;
-        this.bore = null;
+      const still = Math.hypot(input.x - this.sx, input.y - this.sy) < (X.drill > 0.25 ? 26 : 8);
+      hit = new V3().copy(X.aim(dt, hit, still, T) as any);
+      if (!X.drill) {
         this.sx = input.x;
         this.sy = input.y;
       }
-      if (this.drill > 0.25) hit = toWorld(this.core);
     }
-    const T = (4.2 * Math.sqrt(game.planet?.tough || 1)) / (TUNE.drill as any),
-      foc = hit ? sstep(0.25, T * 0.85, this.drill) : 0,
+    const foc = hit ? X.foc : 0,
       A = ship.bow(),
       B = beam.material.uniforms,
       cam = camera.position;
@@ -729,62 +687,13 @@ const laser = {
     parts.emit(K.GLOW, A.x, A.y, A.z, 0, 0, 0, 0.05, rnd(0.05, 0.065) * ship.rs, 2.2, 1, 0.28);
     if (!hit || dt <= 0) {
       L.set(0, 0, 0);
-      this.last = null;
+      X.last = null;
       return;
     }
     const n = toLocal(hit),
-      base = { r: 0.0255 * (TUNE.crater as any), depth: 0.15, heat: 1, jag: 0.42, dark: 2.1 };
-    let R = { area: 0, deep: 0, kill: 0 };
-    const add = q => {
-      R.area += q.area;
-      R.deep += q.deep;
-      R.kill += q.kill;
-    };
-    const ang = this.last ? this.last.angleTo(n) : 0;
-    if (this.last && ang > 0.004) {
-      const c = Math.min(90, Math.ceil(ang / 0.0165)),
-        m = new V3();
-      for (let i = 1; i <= c; i++)
-        add(
-          scars.stamp(
-            m
-              .copy(this.last)
-              .lerp(n, i / c)
-              .normalize(),
-            base,
-          ),
-        );
-      this.held = Math.max(0, this.held - dt * 2);
-      this.ran += ang;
-      if (this.ran > 0.07 && this.vt <= 0) {
-        this.ran = 0;
-        this.vt = 0.13;
-        vein(n);
-      }
-    } else {
-      this.held += dt;
-      add(
-        scars.stamp(n, {
-          ...base,
-          r: (0.0255 + Math.min(0.03, this.held * 0.014)) * (TUNE.crater as any),
-          depth: dt * 1.5,
-        }),
-      );
-    }
-    this.vt -= dt;
-    this.last = n;
-    const thru = this.bore?.d >= 1;
-    damage(R, dt * (thru ? 3.2 : 0.4 + 1.7 * foc));
-    if (this.drill > 0.5) {
-      if (!this.bore) this.bore = surf.bore(n, 0.014);
-      const b = this.bore;
-      b.h = 1;
-      if (b.d < 1) {
-        b.r = Math.max(b.r, lerp(0.013, 0.027, foc) * (TUNE.crater as any));
-        b.d = Math.max(b.d, Math.min(1, Math.pow(clamp((this.drill - 0.5) / (T - 0.5), 0, 1), 1.3)));
-        if (b.d >= 1) pierce(n);
-      } else {
-        b.r = Math.min(0.062 * (TUNE.crater as any), b.r + dt * 0.007);
+      done = X.fire(dt, new Sim.Vec3().copy(hit), T);
+    if (X.drill > 0.5) {
+      if (X.bore?.d >= 1 && !done) {
         const O = beamOut.material.uniforms,
           w = toWorld(n);
         beamOut.visible = true;
