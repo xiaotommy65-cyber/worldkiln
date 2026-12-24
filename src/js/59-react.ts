@@ -39,8 +39,10 @@ const ACTS: Record<string, (R: any, n: V3, a?: any) => void> = {
     R.dig(n, { r: 0.075, depth: 1, heat: 0, scorch: 1, jag: 0.6, dark: 1.4, rays: 8, rayLen: 3 }, 0.7);
     fx.wave(n, { d: 1.1, max: 0.5, w: 0.014, c: [0.6, 1.3, 1.7] });
     fx.punch(0.35, 0.03);
-    sfx.play('quake', { gain: 0.4, rate: 1.7 });
-    sfx.play('rack', { gain: 0.5, rate: 0.6 });
+    sfx.own('ice_crack', { gain: 0.8 }, () => {
+      sfx.play('quake', { gain: 0.4, rate: 1.7 });
+      sfx.play('rack', { gain: 0.5, rate: 0.6 });
+    });
     const w = toWorld(n);
     R.spray(w, K.SPARK, 60, [0.4, 1.4], 0.7, [0.7, 1.8], [0.004, 0.009], [1.1, 2, 2.6]);
     for (let i = 0; i < 12; i++) R.rock(w, [0.4, 0.9], 0.6, 0.02, 0, 0);
@@ -65,7 +67,7 @@ const ACTS: Record<string, (R: any, n: V3, a?: any) => void> = {
   },
   // 氣態巨行星：沒有地面可裂，氣層被點燃，雷暴往外擴散
   storm(R, n) {
-    sfx.play('flare', { gain: 0.4, rate: 0.7 });
+    const real = sfx.own('storm_thunder', { gain: 0.8 }, () => void sfx.play('flare', { gain: 0.4, rate: 0.7 }));
     for (let i = 0; i < 2; i++) fx.wave(n, { d: 2.4, max: 0.7, w: 0.03, c: [0.5, 0.25, 0.11], delay: i * 0.5 });
     R.dig(n, { r: 0.12, depth: 0.2, jag: 0.8, dark: 1.3, heat: 0.8 }, 0.9);
     for (let i = 0; i < (CALM ? 5 : 13); i++)
@@ -74,12 +76,14 @@ const ACTS: Record<string, (R: any, n: V3, a?: any) => void> = {
         fx.light(q, { h: 0.05, c: [3, 4, 6.4], d: 0.22, f: 20 });
         R.spray(toWorld(q), K.SPARK, 12, [0.1, 0.8], 0.7, [0.18, 0.45], [0.004, 0.008], [1.6, 2.4, 4.4]);
         R.dig(q, { r: 0.022, depth: 0.1, jag: 0.9, heat: 0.7, exo: 0.7, dark: 1.3 }, 0.05);
-        if (i % 3 === 0) sfx.play('missile', { gain: 0.22, rate: rnd(1.3, 1.8) });
+        // 真的雷聲本身就有一長串滾雷，中途再補一記遠的就好
+        if (real) i === 7 && sfx.play('storm_thunder', { gain: 0.35, rate: 0.85, pan: rnd(-0.6, 0.6) });
+        else if (i % 3 === 0) sfx.play('missile', { gain: 0.22, rate: rnd(1.3, 1.8) });
       });
   },
   // 海洋：巨浪一圈圈往外推，沿岸城市依序被淹
   surge(R, n) {
-    sfx.play('wind', { gain: 0.5, rate: 0.7 });
+    sfx.own('tidal_wave', { gain: 0.8 }, () => sfx.play('wind', { gain: 0.5, rate: 0.7 }));
     fx.punch(0.25);
     for (let i = 0; i < 3; i++)
       fx.wave(n, { d: 2.8, max: 1, w: 0.03 - i * 0.006, c: [0.55, 1.05, 1.2], delay: i * 0.3 });
@@ -110,7 +114,8 @@ const ACTS: Record<string, (R: any, n: V3, a?: any) => void> = {
         fx.wave(p, { d: 0.55, max: 0.17, w: 0.01, c: c.map(v => v * 0.5) });
         fx.light(p, { h: 0.08, c: c.map(v => v * 1.6), d: 0.3, f: 24 });
         fx.punch(0.08);
-        sfx.play('bolt', { gain: 0.3, rate: 0.9 + i * 0.13 });
+        if (sfx.source.crystal_chime !== 'file') sfx.play('bolt', { gain: 0.3, rate: 0.9 + i * 0.13 });
+        else if (i % 2 === 0) sfx.play('crystal_chime', { gain: 0.55, rate: 0.9 + i * 0.07 });
         d.applyAxisAngle(p, rnd(-1.1, 1.1));
         R.go(p, d, rnd(0.15, 0.21));
       });
@@ -128,7 +133,9 @@ const ACTS: Record<string, (R: any, n: V3, a?: any) => void> = {
         fx.wave(c, { d: 0.5, max: 0.12, w: 0.008, c: [0.5, 0.8, 1.3] });
         R.dig(c, { r: 0.026, depth: 0.45, jag: 0.7, dark: 2.3 }, 0.1);
         fx.punch(0.07);
-        sfx.play('missile', { gain: 0.24, rate: rnd(1, 1.5) });
+        // 專屬錄音是整串跳電，從頭到尾只播一次
+        if (sfx.source.city_blackout !== 'file') sfx.play('missile', { gain: 0.24, rate: rnd(1, 1.5) });
+        else if (!i) sfx.play('city_blackout', { gain: 0.8 });
       }),
     );
   },

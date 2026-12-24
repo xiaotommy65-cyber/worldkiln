@@ -451,8 +451,10 @@ const moon = new (class {
       rocks.emit(d.clone().multiplyScalar(R).add(m), d.multiplyScalar(rnd(0.1, 0.5)), rnd(0.012, 0.04), 1);
     }
     fx.punch(0.9, 0.12, 0.12, [1, 0.8, 0.55]);
-    sfx.play('burst', { gain: 1.1, rate: 0.55, prio: true });
-    sfx.play('quake', { gain: 0.9, rate: 0.6 });
+    sfx.own('moon_break', { gain: 1.2, prio: true }, () => {
+      sfx.play('burst', { gain: 1.1, rate: 0.55, prio: true });
+      sfx.play('quake', { gain: 0.9, rate: 0.6 });
+    });
     M.snd = sfx.play('boost', { loop: true, gain: 0.05, rate: 0.5 });
     buzz([40, 30, 80]);
     store.s.guideMoon = 1;
@@ -559,8 +561,10 @@ const moon = new (class {
         i < 14,
       );
     if (!CALM && game.mode === 'play' && !fort.slow) this.slow = 1.1;
-    sfx.play('asteroid', { gain: 1.3, rate: 0.5, prio: true });
-    sfx.play('antimatter', { offset: 0.35, gain: 0.9, rate: 0.55 });
+    sfx.own('moon_impact', { gain: 1.4, prio: true }, () => {
+      sfx.play('asteroid', { gain: 1.3, rate: 0.5, prio: true });
+      sfx.play('antimatter', { offset: 0.35, gain: 0.9, rate: 0.55 });
+    });
     buzz([80, 30, 140]);
     hud.tip('衛星撞擊');
   }

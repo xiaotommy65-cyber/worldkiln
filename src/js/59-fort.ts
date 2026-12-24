@@ -37,8 +37,10 @@ const fort = new (class extends Sim.Garrison {
         hud.tip('主砲被打斷了，趁現在集中火力');
       },
       fire() {
-        sfx.play('laser', { gain: 0.9, rate: 0.5, prio: true });
-        sfx.play('missile', { gain: 1, rate: 0.5, prio: true });
+        sfx.own('flag_cannon', { gain: 1.1, prio: true }, () => {
+          sfx.play('laser', { gain: 0.9, rate: 0.5, prio: true });
+          sfx.play('missile', { gain: 1, rate: 0.5, prio: true });
+        });
         fx.punch(0.5, 0.03, 0.04, [1, 0.7, 0.4]);
       },
       sink: k => fort.burst(k),
@@ -138,8 +140,10 @@ const fort = new (class extends Sim.Garrison {
     F.pop(w, 3);
     for (let k = 0; k < 40; k++) rocks.emit(w, rvec(rnd(0.2, 1.3) * F.a), rnd(0.012, 0.045) * F.a, 1, k < 10);
     fx.punch(CALM ? 0.4 : 1.2, 0.14, 0.3, [1, 0.8, 0.55]);
-    sfx.play('burst', { gain: 1.4, rate: 0.62, prio: true });
-    sfx.play('shield', { gain: 0.8, rate: 0.4, prio: true });
+    sfx.own('flag_sink', { gain: 1.4, prio: true }, () => {
+      sfx.play('burst', { gain: 1.4, rate: 0.62, prio: true });
+      sfx.play('shield', { gain: 0.8, rate: 0.4, prio: true });
+    });
     buzz([40, 30, 120]);
   }
   /* 遠處的混戰：幾架敵機來回穿梭，互相射出一串串曳光彈，末端炸成小小的防空煙團。全都不會碰到玩家 */

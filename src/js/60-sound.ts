@@ -630,7 +630,7 @@ const synth = {
 // 這個瀏覽器先試哪種音檔：舊款 iPhone 讀不了 ogg
 const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
   // 按住才響的循環音，錄音檔一律剛好 2 秒
-  LOOPS = ['laser', 'wind', 'cutter', 'freeze', 'gatling'],
+  LOOPS = ['laser', 'wind', 'cutter', 'freeze', 'gatling', 'lance_charge'],
   // 錄音檔做得一樣響，但遊戲裡的音量是照合成音調的（大爆炸響、警報輕）。這裡拉開一半的差距。
   // 大爆炸頂多 1.1 倍左右，層次靠把小聲音往下放，否則疊起來會破音。沒列的一律 0.7
   BALANCE = {
@@ -704,6 +704,24 @@ class SoundManager {
     'charge',
     'burst',
   ];
+  // 只有錄音、沒有合成版的專屬音效；沒載到就由呼叫的地方拿別的音效頂替（見 own）
+  static EXTRA = [
+    'lance_charge',
+    'lance_lock_1',
+    'lance_lock_2',
+    'lance_lock_3',
+    'lance_throw',
+    'lance_blast',
+    'flag_cannon',
+    'flag_sink',
+    'moon_break',
+    'moon_impact',
+    'storm_thunder',
+    'ice_crack',
+    'tidal_wave',
+    'crystal_chime',
+    'city_blackout',
+  ];
   constructor(dir = './sfx/') {
     this.dir = dir;
     this.buffers = {};
@@ -770,7 +788,7 @@ class SoundManager {
       const c = new OfflineAudioContext(1, 1, SR);
       // 先抓一種格式；有抓到檔卻解不開的，再換另一種
       for (const x of oggFirst ? ['ogg', 'm4a'] : ['m4a', 'ogg']) {
-        const want = SoundManager.NAMES.filter(n => !out[n]);
+        const want = [...SoundManager.NAMES, ...SoundManager.EXTRA].filter(n => !out[n]);
         const raw: any = await new Promise(r => {
           w.onmessage = e => r(e.data);
           w.onerror = e => {
@@ -934,6 +952,10 @@ class SoundManager {
         } catch {}
       },
     };
+  }
+  // 有專屬錄音就播它，沒有就照原本的頂替方式
+  own(name, opts, stand) {
+    return this.source[name] === 'file' ? this.play(name, opts) : stand?.();
   }
   duck(sec) {
     if (!this.ctx) return;
