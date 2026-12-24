@@ -5,6 +5,7 @@
    手機的衝刺鍵只加速、不自動導航；自動導航是另一顆「飛往」鍵（pilot）。
    運動本身（速限、轉向、貼地、推進）在 src/sim/glide.ts；這裡負責按鍵、目標、聲音與鏡頭。
    衝刺、急煞、側閃的身體動作在 48-motion.ts。 */
+import { emit } from './bus';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { CALM, GFX, QUALITY, TAU, TUNE, V3, clamp, rnd, rvec, sstep } from './core';
@@ -23,7 +24,7 @@ import { blade } from './blade';
 import { lance } from './lance';
 import { moon } from './moon';
 import { sfx } from './sound';
-import { buzz, input, ray } from './input';
+import { input, ray } from './input';
 import { hud } from './hud';
 import { FAN, ui } from './ui';
 import { map } from './map';
@@ -155,7 +156,7 @@ export const flight: FlightShape = {
     if (rig.mode === 'flight' && l > 0.5 && !hb) {
       if (this.auto) {
         this.auto = false;
-        hud.tip('改為手動飛行');
+        emit('auto.off', {});
         hud.nav(true);
       }
       if (stick.y > 0.5 && rig.hold) {
@@ -200,7 +201,7 @@ export const flight: FlightShape = {
     this.held = 0.31;
     this.goal = null;
     this.mark = t;
-    hud.tip(`自動飛往${t.name || info(t).name}，推搖桿就取消`);
+    emit('auto.go', { name: t.name || info(t).name });
     hud.nav(true);
   },
   begin() {
@@ -301,10 +302,7 @@ export const flight: FlightShape = {
     this.auto = false;
     this.cruise(true);
     motion.play('brake');
-    sfx.play('dash', { gain: 0.5, rate: 0.6 });
-    fx.shake = Math.max(fx.shake, 0.3);
-    buzz([20, 30, 40]);
-    hud.tip(input.touch || t.belt ? `抵達${t.name}` : `抵達${t.name}，按 F 入軌`);
+    emit('auto.end', { name: t.name, belt: !!t.belt });
     hud.nav(true);
   },
   ok() {
@@ -351,7 +349,7 @@ export const flight: FlightShape = {
     }
     fx.punch(0.16, 0, 0);
     sfx.play('boost', { gain: 0.75, rate: rnd(0.94, 1.06), pan: x * 0.35, prio: true });
-    buzz([10, 14, 8]);
+    emit('ship.dash', { kind: 'boost' });
     this.jet(x, orb ? z : 0, orb ? 0 : z);
     if (!orb) hud.nav(true);
     return true;
@@ -366,7 +364,7 @@ export const flight: FlightShape = {
     ship.ch = Math.max(ship.ch, 0.25);
     fx.punch(0.22, 0, 0.03, [0.7, 0.95, 1]);
     sfx.play('dash', { gain: 0.8, prio: true });
-    buzz([18, 30, 12]);
+    emit('ship.dash', { kind: 'dash' });
     hud.nav(true);
     return true;
   },
@@ -385,7 +383,7 @@ export const flight: FlightShape = {
     this.inv = 0.5;
     motion.play('dodge', s);
     sfx.play('dash', { gain: 0.5, rate: 1.45 });
-    buzz(16);
+    emit('ship.dash', { kind: 'dodge' });
     this.jet(x, this.slipV.y, this.slipV.z);
     return true;
   },
@@ -474,7 +472,7 @@ export const flight: FlightShape = {
     X.side.v -= s * 6;
     X.surge.v -= 9;
     motion.play('brake');
-    buzz([20, 30, 40]);
+    emit('ship.brake', { hard: true });
   },
   stop() {
     const R = rig;
@@ -484,7 +482,7 @@ export const flight: FlightShape = {
       motion.play('brake');
       sfx.play('dash', { gain: 0.42, rate: 0.62 });
       fx.shake = Math.max(fx.shake, 0.35);
-      buzz([10, 20, 24]);
+      emit('ship.brake', { hard: false });
     }
   },
   // 手機的煞車鍵：按一下停住，再按一下繼續巡航

@@ -562,7 +562,7 @@ export class Flare extends Strike {
     pr.copy(c);
     R.port.damage(h, dt * T.burn);
     if (R.port.iced(c)) {
-      R.port.count('iced');
+      R.port.emit('planet.iced', {});
       R.port.damage(none(), dt * T.ice);
     }
     if (R.free && foes.list.length) foes.boom(w, 0.22 * Math.max(0.3, this.near), dt * T.foe.low, 0);

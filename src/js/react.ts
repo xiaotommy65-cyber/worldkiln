@@ -1,6 +1,7 @@
 /* ───────────── 事件的演出 ─────────────
    何時發生、在哪些星球發生寫在 src/data/events.ts，排程在 src/sim/events.ts；這裡只有「怎麼演」。
    傷害都從 damage() 累積過來，所以每把武器（包括持續照射的）都會觸發。事件自己造成的傷害不再累積，不會無限連鎖。 */
+import { emit } from './bus';
 import * as Sim from '../sim/index';
 import { CALM, TAU, TUNE, V3, rnd, rvec, tangent } from './core';
 import { scars } from './planet';
@@ -9,7 +10,6 @@ import { damage } from './damage';
 import { store } from './store';
 import { exodus } from './exodus';
 import { sfx } from './sound';
-import { hud } from './hud';
 
 const ACTS: Record<string, (R: any, n: V3, a?: any) => void> = {
   // 類地：地殼沿斷層一路裂開
@@ -170,10 +170,8 @@ export const react: any = Object.assign(
     begin(e) {
       const bit = 1 << Sim.EVENTS.indexOf(e),
         old = bit < 256 && Sim.EVENTS.indexOf(e) < 8 ? bit : 0;
-      if (!e.tip || store.s.ev[e.id] || store.s.react & old) return;
-      store.s.ev[e.id] = 1;
+      emit('planet.disaster', { event: e, first: !store.s.ev[e.id] && !(store.s.react & old) });
       store.s.react |= old;
-      hud.tip(e.tip);
     },
   }),
   {

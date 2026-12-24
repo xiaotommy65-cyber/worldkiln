@@ -1,6 +1,7 @@
 /* ───────────── 光刃：機甲衝到星球面前揮刀，再彈回原位 ─────────────
    連按最多接成三刀：右下、左下、橫斬。第三刀最長，會砍穿地核。
    刀痕是彎的：沿著 n→E1 掃過去，同時往 E2 鼓出一點，看起來才像揮出來的。 */
+import { emit } from './bus';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { PI, V3, clamp, lerp, rnd, rvec, sstep } from './core';
@@ -9,7 +10,6 @@ import { NOISE } from './glsl';
 import { GLOW, camera, scene, setStage } from './render';
 import { U } from './planet';
 import { K, burst, fx, parts, toLocal, toWorld } from './fx';
-import { store } from './store';
 import { rig, univ } from './universe';
 import { moves } from './moves';
 import { HIT, entities, nearK, range } from './range';
@@ -19,7 +19,7 @@ import { flight } from './flight';
 import { camAxes, jet, jetPuff, whoosh } from './weapons';
 import { foes } from './foes';
 import { sfx } from './sound';
-import { aimAt, buzz, hitAt, input, ray } from './input';
+import { aimAt, hitAt, input, ray } from './input';
 
 export const crescent = new THREE.Mesh(
   new THREE.PlaneGeometry(1, 1, 56, 6).translate(0.5, 0.5, 0),
@@ -157,14 +157,14 @@ export const blade = new (class extends Sim.Sabre {
         const { c, in: i, sw: w } = A;
         if (A.kind === 'thrust') moves.play('lunge', { i, w });
         else {
-          store.shot('blade');
+          emit('weapon.fire', { id: 'blade' });
           moves.play('cut', { c, i, w });
         }
         if (!c) whoosh();
       },
       slash(A) {
         crescent.visible = true;
-        blade.ring(A);
+        emit('blade.hit', { step: A.c });
       },
       scratch(n) {
         if (Math.random() < 0.3) jetPuff(toWorld(n), 0.7);
@@ -188,13 +188,12 @@ export const blade = new (class extends Sim.Sabre {
         m.scale.setScalar(0.34 * a);
         m.visible = true;
         foes.cutT = 0;
-        blade.ring(A);
+        emit('blade.hit', { step: A.c });
         fx.punch([0.36, 0.42, 0.7][A.c], blade.STOP[A.c], 0.03, [0.6, 1, 0.95]);
         foes.sparks(T, 40, [1.6, 3.4, 3.1]);
       },
       thrust(A) {
-        sfx.play('rod', { gain: 1, rate: 0.9, prio: true });
-        buzz([10, 20, 45]);
+        emit('blade.thrust', {});
         if (!blade.far) return jet(blade.n, 0.9, 0.7 * nearK(toWorld(blade.n)));
         fx.punch(0.75, A.foe ? 0.1 : 0, 0.05);
         foes.sparks(blade.T, A.foe ? 60 : 0, [3.4, 2, 0.9]);
@@ -204,11 +203,6 @@ export const blade = new (class extends Sim.Sabre {
         crescent.visible = false;
       },
     });
-  }
-  // 刀聲：三刀各有高低
-  ring(A: any) {
-    sfx.play('blade', { gain: 1, rate: [1, 1.12, 0.84][A.c], prio: true });
-    buzz(A.c === 2 ? [10, 20, 45] : 18);
   }
   ready() {
     return (

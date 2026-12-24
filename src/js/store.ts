@@ -1,6 +1,7 @@
 /* ───────────── 存檔與統計 ─────────────
    統計、成就、目前位置放 localStorage；每顆星球的傷痕（壓縮後）放 IndexedDB。
    星球本體由種子重建，所以只存「被改變的部分」。瀏覽器不允許儲存時照常遊玩，只是不會保留。 */
+import { emit } from './bus';
 import { V3 } from './core';
 import { game } from './state';
 import { scars } from './planet';
@@ -8,7 +9,6 @@ import { HOME, ODD, info, rig, univ } from './universe';
 import { entities } from './range';
 import { WEAPONS } from './weapons';
 import { input } from './input';
-import { ui } from './ui';
 import { gpu } from './gpu';
 import { packScar, unpackScar } from '../sim/index';
 export { packScar, unpackScar }; // 純邏輯在 src/sim，不碰畫面
@@ -285,35 +285,17 @@ export const store = new (class {
         if (!this.s.feats[f.id] && f.val(this.s) >= f.goal) {
           this.s.feats[f.id] = Date.now();
           this.mark = '';
-          ui.feat(f);
+          emit('feat.done', f);
         }
     }
   }
-  /* 事件：由各系統呼叫 */
+  /* 眼前這顆星球這一輪的紀錄：第一次受傷起算的時間、各武器出手幾次 */
   run() {
     const s = game.planet.st;
     return s.run || (s.run = { t: 0, w: {} as Record<string, any> });
   }
   step(dt: number) {
     if (game.mode === 'play' && game.integrity < 100) this.run().t += dt;
-  }
-  shot(id: string) {
-    const s = this.s;
-    s.shots++;
-    s.w[id] = (s.w[id] || 0) + 1;
-    if (univ.focus) {
-      const w = this.run().w;
-      w[id] = (w[id] || 0) + 1;
-    }
-  }
-  broke(p: any) {
-    const s = this.s,
-      r = this.run();
-    r.at = Date.now();
-    s.dead++;
-    s.broke[p.type] = (s.broke[p.type] || 0) + 1;
-    if (!s.best || r.t < s.best) s.best = r.t;
-    if (Object.keys(r.w).length === 1) s.solo++;
   }
   arrive(p: any) {
     const s = this.s,

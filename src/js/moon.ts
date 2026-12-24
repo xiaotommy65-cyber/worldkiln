@@ -3,6 +3,7 @@
    每顆衛星是 foes.list 裡的一筆（D.moon），所以鎖定、血條與所有武器都通用；它不算敵人，關掉「敵方小隊」也在。
    位置用星球座標（星球中心是原點、單位是星球半徑）。有沒有衛星由獨立雜湊決定，不影響既有的宇宙。
    p.st.moon 記哪幾顆已經打掉（第幾顆就是第幾個位元），會存檔；重建星球時一起復原。 */
+import { emit } from './bus';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { CALM, GFX, PI, TAU, TUNE, V3, lerp, prng, rnd, rvec, sstep, tangent, typeOf } from './core';
@@ -18,8 +19,7 @@ import { foes } from './foes';
 import { fort } from './fort';
 import { sfx } from './sound';
 import { ruin } from './ruin';
-import { aimAt, buzz, ray } from './input';
-import { hud } from './hud';
+import { aimAt, ray } from './input';
 import { TALL } from './ui';
 import { fitD } from './loop';
 import MOON_FRAG from '../shaders/moon.frag';
@@ -428,7 +428,7 @@ export const moon = new (class {
     // 一下就打碎時不提示，直接由 broke() 說它正在墜落
     if (!store.s.guideMoon && o.hp > d) {
       store.s.guideMoon = 1;
-      hud.tip('打碎衛星，它會砸在星球上');
+      emit('moon.seen', {});
     }
     let b = 0;
     for (let i = 0; i < 6; i++) {
@@ -472,15 +472,9 @@ export const moon = new (class {
       const d = rvec(1);
       rocks.emit(d.clone().multiplyScalar(R).add(m), d.multiplyScalar(rnd(0.1, 0.5)), rnd(0.012, 0.04), 1);
     }
-    fx.punch(0.9, 0.12, 0.12, [1, 0.8, 0.55]);
-    sfx.own('moon_break', { gain: 1.2, prio: true }, () => {
-      sfx.play('burst', { gain: 1.1, rate: 0.55, prio: true });
-      sfx.play('quake', { gain: 0.9, rate: 0.6 });
-    });
+    emit('moon.break', {});
     M.snd = sfx.play('boost', { loop: true, gain: 0.05, rate: 0.5 });
-    buzz([40, 30, 80]);
     store.s.guideMoon = 1;
-    hud.tip('衛星碎裂，正在墜向星球');
   }
   // 墜落：回傳 true 表示結束
   fall(M: any, dt: number) {
@@ -548,7 +542,6 @@ export const moon = new (class {
       }
   }
   crash(n: any) {
-    store.s.moons = (store.s.moons || 0) + 1;
     impact(n, HIT.moon);
     const w = toWorld(n);
     // 濺起的一圈岩漿簾幕，往外倒下來
@@ -583,11 +576,6 @@ export const moon = new (class {
         i < 14,
       );
     if (!CALM && game.mode === 'play' && !fort.slow) this.slow = 1.1;
-    sfx.own('moon_impact', { gain: 1.4, prio: true }, () => {
-      sfx.play('asteroid', { gain: 1.3, rate: 0.5, prio: true });
-      sfx.play('antimatter', { offset: 0.35, gain: 0.9, rate: 0.55 });
-    });
-    buzz([80, 30, 140]);
-    hud.tip('衛星撞擊');
+    emit('moon.crash', {});
   }
 })();

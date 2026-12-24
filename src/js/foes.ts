@@ -9,7 +9,7 @@ import { NOISE } from './glsl';
 import { GLOW, camera, scene, setStage } from './render';
 import { U } from './planet';
 import { lightU } from './space';
-import { K, fx, parts, rocks, wells } from './fx';
+import { K, parts, rocks, wells } from './fx';
 import { store } from './store';
 import { FOV, rig, univ } from './universe';
 import { facet, loft } from './facet';
@@ -23,10 +23,11 @@ import { fort } from './fort';
 import { lance } from './lance';
 import { moon } from './moon';
 import { sfx } from './sound';
-import { aimAt, buzz, input, mid } from './input';
+import { aimAt, input, mid } from './input';
 import { hud } from './hud';
 import { TALL, guide, ui } from './ui';
 import { map } from './map';
+import { emit } from './bus';
 import { benching } from './late';
 import FOE_FRAG from '../shaders/foe.frag';
 
@@ -425,7 +426,7 @@ const HULLS = {
   },
 };
 export const tier = () => (GFX === QUALITY.low ? 0 : GFX === QUALITY.mid ? 1 : 2); // 省電、標準、精緻
-const pan = (o: any) => clamp((o.sx / innerWidth) * 2 - 1, -1, 1) * 0.7; // 聲音的左右，跟著螢幕位置
+export const pan = (o: any) => clamp((o.sx / innerWidth) * 2 - 1, -1, 1) * 0.7; // 聲音的左右，跟著螢幕位置
 export const whereIs = (o: any) => new V3().copy(o.w); // 敵人現在的渲染座標
 export const foes = new (class extends Sim.Squad {
   declare jet: any;
@@ -476,16 +477,14 @@ export const foes = new (class extends Sim.Squad {
         return wells;
       },
       sound: (n, o) => sfx.play(n, o),
-      tip: s => hud.tip(s),
+      emit,
       sparks: (w, n, c) => foes.sparks(w, n, c),
       pop: (w, s) => foes.pop(w, s),
-      died: (o, v, chain) => foes.died(o, v, chain),
+      died: (o, v) => foes.died(o, v),
       struck: (l, s) => foes.struck(l, s),
       stunned: () => foes.stunned(),
       recovered() {
         foes.bub = 1;
-        sfx.play('morph', { gain: 0.4, rate: 1.7, offset: 0.6 });
-        buzz(20);
       },
       moved: (o, dt) => foes.trail(o, dt),
       moonHit: (o, d) => moon.hit(o, d),
@@ -1072,27 +1071,16 @@ export const foes = new (class extends Sim.Squad {
     });
   }
   // 被擊落
-  died(o: any, v: any, chain: number) {
+  died(o: any, v: any) {
     const w = o.w,
       a = this.a,
       big = o.D.big,
-      tiny = o.kind === 'swarm',
-      s = store.s;
+      tiny = o.kind === 'swarm';
     this.pop(w, o.D.pop);
     if (o.D.minor) return sfx.play('missile', { gain: 0.35, rate: 1.7, pan: pan(o) });
     if (big) this.cook(o, v);
     for (let k = 0; k < (big ? 16 : tiny ? 4 : 9); k++)
       rocks.emit(w, rvec(rnd(0.3, 1.1) * a).addScaledVector(v, 0.5), rnd(0.008, 0.026) * a, 1, k < 3); // 殘骸帶著火掉下去，砸到地面也會留下傷痕
-    s.down++;
-    s.chain = Math.max(s.chain, chain);
-    fx.punch(big ? 0.7 : tiny ? 0.18 : 0.4, big ? 0.11 : tiny ? 0 : 0.06, big ? 0.07 : tiny ? 0 : 0.03, [1, 0.75, 0.5]);
-    sfx.play(big ? 'burst' : 'missile', {
-      gain: big ? 1 : tiny ? 0.5 : 0.8,
-      rate: big ? 1.1 : 1.25,
-      pan: pan(o),
-      prio: true,
-    });
-    buzz(big ? [20, 20, 50] : [12, 14, 24]);
   }
 
   // 大型機不是一下就沒了：殘骸邊飛邊再炸兩次
@@ -1122,17 +1110,9 @@ export const foes = new (class extends Sim.Squad {
       .normalize();
     motion.play('hit', s);
     lance.jolt();
-    fx.punch(0.5, 0.02, cockpit.k > 0.5 ? 0.03 : 0.012, [1, 0.62, 0.4]);
-    sfx.play('shield', { gain: 0.7, rate: lerp(0.8, 1.15, ship.shield), pan: s * 0.5, prio: true });
-    buzz([26, 20, 14]);
   }
   stunned() {
     this.bub = 1.6;
-    fx.punch(0.8, 0.12, 0.2, [1, 0.5, 0.3]);
-    sfx.play('shield', { gain: 1, rate: 0.5, prio: true });
-    sfx.play('missile', { gain: 0.5, rate: 0.8 });
-    buzz([60, 40, 90]);
-    hud.tip('護盾耗盡，系統重啟中');
     this.pop(ship.g.position, 0.5);
   }
   // 每架敵機身上的光點、尾焰與煙

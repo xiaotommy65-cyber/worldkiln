@@ -1,11 +1,11 @@
 /* ───────────── 輸入 ───────────── */
+import { emit } from './bus';
 import * as THREE from './three';
-import { $, CALM, PI, TUNE, V3, clamp, lerp } from './core';
+import { $, PI, V3, clamp, lerp } from './core';
 import { game } from './state';
 import { camera, canvas, scene } from './render';
 import { U } from './planet';
 import { toLocal } from './fx';
-import { store } from './store';
 import { rig, univ } from './universe';
 import { soon } from './moves';
 import { ship } from './ship';
@@ -129,10 +129,6 @@ function steer(e: any) {
 // 準心在哪裡：觸控時是星球中央（直向手機的星球比螢幕中央高 ui.lift），滑鼠時是游標
 export const mid = () => [innerWidth / 2, innerHeight / 2 - ui.lift],
   aimAt = () => (input.touch && (!input.down || input.aim) ? mid() : [input.x, input.y]);
-// 手機震動：動態效果關掉時不震
-export const buzz = (p: any) => {
-  if (!CALM && (TUNE.shake as any) > 0 && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(p);
-};
 export function press() {
   input.down = true;
   input.cd = 0;
@@ -212,7 +208,7 @@ export function fire() {
   if (h) {
     const n: any = toLocal(h);
     if (f) n.foe = f;
-    store.shot(w.id);
+    emit('weapon.fire', { id: w.id });
     rack.shot();
     w.fire!(n);
   }

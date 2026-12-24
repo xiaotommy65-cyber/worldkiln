@@ -4,6 +4,7 @@
    顏色一律照「窯火升溫」：暗紅 → 橘金 → 白金，由 hotC() 依溫度算，白色只留給槍尖。
    輕點：短刺。蓄力中噴射（機甲）：連人帶槍突刺，動作在 56-blade.ts 的 thrust。
    擲出去的槍不在手上，要等它飛回來才能再用。 */
+import { emit } from './bus';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { CALM, PI, TAU, TUNE, V3, lerp, rnd, rvec, sstep, tangent } from './core';
@@ -12,7 +13,6 @@ import { RAMP } from './glsl';
 import { GLOW, camera, post, setStage } from './render';
 import { K, fx, parts, toLocal, toWorld } from './fx';
 import { Pool } from './pool';
-import { store } from './store';
 import { rig } from './universe';
 import { moves } from './moves';
 import { motion } from './motion';
@@ -26,7 +26,7 @@ import { WEAPONS, _s, camAxes, jet, jetPuff, toScreen, whoosh } from './weapons'
 import { blade } from './blade';
 import { foes, whereIs } from './foes';
 import { sfx } from './sound';
-import { buzz, hitAt, input, ray } from './input';
+import { hitAt, input, ray } from './input';
 
 interface LANCEShape {
   L: number;
@@ -444,18 +444,13 @@ export const lance = new (class extends Sim.Charge {
     if (!this.rise()) return;
     const lv = this.lv;
     if (lv < 2) foes.sparks(A, 12, hotC(0.6, 0.7));
-    sfx.own('lance_lock_' + lv, { gain: 0.6 + 0.12 * lv }, () => {
-      sfx.play('rack', { gain: 0.5 + 0.12 * lv, rate: [1.5, 1.5, 1.2, 0.72][lv] });
-      if (lv === 3) sfx.play('quake', { gain: 0.3, rate: 0.7 });
-    });
     if (lv > 1) this.ring(A, ax, 34, 1.5, 0, 0.26, hotC(0.5 + 0.05 * lv, 0.6));
-    fx.punch(0.14 + 0.08 * lv, lv > 1 ? 0.035 : 0, 0);
-    buzz([10, 30, 14 + lv * 9]);
+    emit('lance.lock', { lv });
   }
   // 短刺：一道短促的穿刺，直接命中瞄準的地方
   jab(n: any) {
     this.cd = 0.26;
-    store.shot('lance');
+    emit('weapon.fire', { id: 'lance' });
     if (ship.m >= 1) moves.play('fire', LANCE.jab);
     ship.ch = Math.max(ship.ch, 0.5);
     sfx.play('bolt', { gain: 0.5, rate: 0.7 });
@@ -490,7 +485,7 @@ export const lance = new (class extends Sim.Charge {
   // 擲出
   hurl(n: any, k: number, e = 1) {
     const lv = Math.floor(e + 1e-6);
-    store.shot('lance');
+    emit('weapon.fire', { id: 'lance' });
     if (ship.m >= 1) moves.play('fire', LANCE.hurl);
     ship.kick(1);
     sfx.own('lance_throw', { gain: 0.7 + 0.12 * lv }, () => {
@@ -611,8 +606,7 @@ export const lance = new (class extends Sim.Charge {
       this.home();
       if (o.done === 'hit') {
         rack.clack(1);
-        sfx.play('rack', { gain: 0.45, rate: 1.7 });
-        buzz([8, 20, 14]);
+        emit('lance.back', {});
       }
       return false;
     };
@@ -626,7 +620,7 @@ export const lance = new (class extends Sim.Charge {
       e = this.e;
     this.cancel();
     this.cd = 0.3;
-    store.shot('lance');
+    emit('weapon.fire', { id: 'lance' });
     blade.spear(n, k, e);
     return true;
   }

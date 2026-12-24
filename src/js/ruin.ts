@@ -1,6 +1,7 @@
 /* ───────────── 核心崩解與重建 ─────────────
    預先把球殼切成不規則碎塊（外殼＋斷面＋內側），一次 draw call，由頂點著色器依時間 uT 推開；
    重建時把 uT 倒帶，碎塊就會飛回原位。 */
+import { emit } from './bus';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { CALM, V3, lerp, rnd, rvec } from './core';
@@ -152,7 +153,7 @@ export const whole = (on: boolean) => {
 whole(true);
 export function collapse() {
   if (game.mode !== 'play') return;
-  store.broke(game.planet);
+  emit('planet.critical', { planet: game.planet });
   input.down = false;
   missiles.list.length = 0;
   ruin.snd = sfx.play('collapse', { gain: 1.25, prio: true });
@@ -249,6 +250,7 @@ export const ruin = new (class extends Sim.Ruin {
     }
   }
   nova() {
+    emit('planet.dead', { planet: game.planet });
     ruinT.value = 0;
     U.uCrit.value = 0;
     body.scale.setScalar(1);
@@ -290,7 +292,7 @@ export const ruin = new (class extends Sim.Ruin {
       moon: 0,
     });
     moon.reset();
-    store.s.reb++;
+    emit('planet.reborn', { planet: p });
     store.put(p);
     surf.load(p.st);
     game.total = game.alive = game.shown = p.pop;

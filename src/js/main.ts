@@ -1,8 +1,13 @@
 /* ───────────── 啟動 ─────────────
    進入點。模組之間可以互相 import，但載入當下只能用底層的東西（core、state、render、planet、space、fx、pool、spring、range），
    其餘要等這裡呼叫 init()、join() 或第一幀之後才用，這樣載入順序才不會有影響。 */
+import { bus } from './bus';
 import './nav';
 import './wire';
+import './tally';
+import './notices';
+import './haptics';
+import './feel';
 import * as THREE from './three';
 import { $, GFX, PLANETS, Q, QUALITY, TUNE } from './core';
 import { game } from './state';
@@ -104,6 +109,7 @@ document.addEventListener('visibilitychange', () => {
   sfx.hide(document.hidden);
 });
 window.WORLDKILN = {
+  bus,
   gpu,
   air,
   detail,

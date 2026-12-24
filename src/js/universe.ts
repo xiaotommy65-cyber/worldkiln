@@ -1,6 +1,7 @@
 /* ═════════════════════ 宇宙 ═════════════════════
    座標：銀河座標（光年，雙精度）＋恆星系座標（u＝6371 km，雙精度）。
    渲染：有焦點星球時，原點＝星球中心、單位＝星球半徑；否則原點＝鏡頭。GPU 永遠只拿到小數字。 */
+import { emit } from './bus';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { CALM, GFX, PI, QUALITY, TAU, TUNE, V3, clamp, lerp, prng, sstep, typeOf } from './core';
@@ -19,7 +20,6 @@ import { flight, lane } from './flight';
 import { missiles } from './weapons';
 import { lance } from './lance';
 import { moon } from './moon';
-import { sfx } from './sound';
 import { ember, novaRing, ruin, ruinT, whole } from './ruin';
 import { input } from './input';
 import { hud } from './hud';
@@ -936,7 +936,7 @@ export const univ: UnivShape = {
     if (t?.belt) {
       if (rig.mode === 'orbit') this.undock();
       this.aim(t);
-      hud.tip(input.touch ? '按「飛往」就會自動飛過去' : '對準小行星帶，按住 Shift 飛過去');
+      emit('belt.near', {});
       return false;
     }
     if (!t || !['play', 'dead', 'void'].includes(game.mode) || rig.mode === 'warp') return false;
@@ -980,14 +980,7 @@ export const univ: UnivShape = {
     gpu.baked(p, [0, 1, 2, 3]); // 目的地的著色器趁飛行途中先編
     this.target = p;
     ship.kick(1);
-    {
-      const s = store.s,
-        l = w.D / LY;
-      s.warps++;
-      s.ly += l;
-      s.far = Math.max(s.far, l);
-    }
-    sfx.play('jump', { gain: 0.9, prio: true });
+    emit('warp.start', { to: p, ly: w.D / LY });
     hud.end(false);
     hud.planet();
     return true;
@@ -1031,13 +1024,11 @@ export const univ: UnivShape = {
       this.dropFocus();
       this.setFocus(w.p);
     }
-    store.arrive(w.p);
     W.w = null;
     W.vel.set(0, 0, 0);
     this.dock(true);
     flight.whip();
-    sfx.play('jump', { gain: 0.5, rate: 0.62, offset: 0.8 });
-    fx.punch(0.3, 0, 0.1, [0.6, 1, 0.95]);
+    emit('warp.end', { at: w.p });
   },
   dock(nice?) {
     const F = this.focus,

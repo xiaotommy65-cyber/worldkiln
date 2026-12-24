@@ -1,6 +1,7 @@
 /* ───────────── 星際艦「執窯者」─────────────
    原創造型：音叉狀雙艏（光束在兩叉之間聚焦）＋艦身中段的環形窯爐＋兩側彈艙。
    艦艇位置由鏡頭推算（鏡頭座標系內的固定偏移＋慣性延遲），所以切換渲染原點時不會抖動。 */
+import { emit } from './bus';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { CALM, GFX, PI, TAU, TUNE, V3, clamp, lerp, rnd, rvec, sstep, typeOf } from './core';
@@ -27,7 +28,7 @@ import { blade, swoosh } from './blade';
 import { foes, whereIs } from './foes';
 import { lance } from './lance';
 import { sfx } from './sound';
-import { aimAt, buzz, hitAt, input, ray } from './input';
+import { aimAt, hitAt, input, ray } from './input';
 import { LOW, ui } from './ui';
 import { arc, bez } from '../sim/index';
 import SHIP_FRAG from '../shaders/ship.frag';
@@ -377,15 +378,13 @@ export const ship = new (class {
       return;
     }
     this.kick(0.9);
-    sfx.play('morph', { gain: 0.9, prio: true });
-    buzz([14, 60, 18, 90, 30]);
+    emit('ship.morph', { mech: on });
   }
   // 變形最後一塊卡進去：全身撐開、噴一口氣、震一下
   lock() {
     moves.play('wake');
     rack.clack(1);
-    fx.punch(0.28, 0, 0);
-    buzz([8, 20, 30]);
+    emit('ship.lock', {});
     flight.jet(0, 1, 0);
   }
   kick(k: number) {
@@ -628,7 +627,7 @@ export const laser = {
       game.time > 0 &&
       rack.ready();
     if (want && !this.on) {
-      store.shot('laser');
+      emit('weapon.fire', { id: 'laser' });
       this.on = true;
       this.logic.begin();
       this.snd = sfx.play('laser', { loop: true, gain: 0.62 });

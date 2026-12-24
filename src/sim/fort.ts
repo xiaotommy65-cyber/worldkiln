@@ -51,12 +51,11 @@ export interface FortPort {
   arrive(held: boolean): void;
   enter(s: Flagship, dead: Set<string>): void;
   broke(o: Foe): void;
-  /** 主砲被打斷、發射 */
+  /** 主砲被打斷 */
   jam(): void;
-  fire(): void;
   /** 擊沉：連環爆、斷成兩截、餘燼 */
   sink(what: 'chain' | 'split' | 'ember'): void;
-  won(p: Planet, clean: boolean): void;
+  won(): void;
   dropped(): void;
 }
 const at3 = (a: number[]) => new Vec3(a[0], a[1], a[2]),
@@ -140,8 +139,7 @@ export class Garrison {
       if (n) return;
       S.stage++;
       this.wait = 2.4;
-      F.port.tip(S.stage < 3 ? '第一波清空，第二波要來了' : '第二波清空，聯邦旗艦正在躍遷過來');
-      if (S.stage === 3) F.port.sound('siren', { gain: 0.7, prio: true });
+      F.port.emit('fort.wave', { stage: S.stage });
     } else if (!this.s) this.launch();
     else if (!this.s.die && (this.more -= dt) <= 0) {
       // 旗艦在場時，護衛少了會再放幾架蜂群機出來
@@ -162,7 +160,7 @@ export class Garrison {
         o.p.set((o.slot - 2) * 0.4 + 2.4, 0.9 + (o.slot % 2) * 0.1, -4.6);
       }
       this.n0 = F.crew().length;
-      F.port.tip('聯邦駐軍星球：開火就會開戰');
+      F.port.emit('fort.seen', {});
     } else if (k === 1) F.deploy({ swarm: n >> 1, jet: Math.max(0, n - (n >> 1) - F.crew().length) });
     else if (k === 2) F.deploy({ mech: n > 8 ? 2 : 1, boat: n > 12 ? 2 : 1, aegis: 1, jet: n > 12 ? 7 : escort });
     else {
@@ -180,8 +178,7 @@ export class Garrison {
         o.cd = rnd(0.8, 2.4);
       }
     this.launch();
-    P.sound('siren', { gain: 0.6, prio: true });
-    P.tip('聯邦駐軍開戰，行星護盾擋下四分之三的傷害');
+    P.emit('fort.war', {});
   }
   /** 星球被重建：駐軍從頭來過 */
   reset(p: Planet) {
@@ -198,7 +195,8 @@ export class Garrison {
     this.foes.leave();
     this.foes.next = 60;
     this.foes.port.pilot.shield = 1;
-    this.port.won(p, clean);
+    this.foes.port.emit('fort.won', { planet: p, clean });
+    this.port.won();
   }
   /** 玩家飛遠或暫時不能打：艦隊撤走，但不算清空這一波。回來時從同一波重新派 */
   away() {
@@ -251,7 +249,7 @@ export class Garrison {
     }
     this.more = 14;
     this.port.enter(s, dead);
-    this.foes.port.tip(dead.has('gen') ? '聯邦旗艦進場' : '聯邦旗艦進場，先打護盾產生器');
+    this.foes.port.emit('fort.flag', { shielded: !dead.has('gen') });
   }
   /** 船身上的一點 → 戰場座標 */
   at(v: P3, o: Vec3) {
@@ -282,6 +280,7 @@ export class Garrison {
     delete s.part[o.kind as PartName];
     F.port.pilot.heal(0.3);
     this.port.broke(o);
+    F.port.emit('flag.part', { part: o.kind, note: PARTS.find(p => p[0] === o.kind)![2] || '' });
     if (o.kind === 'core') {
       for (const e of Object.values(s.part)) F.list.splice(F.list.indexOf(e), 1);
       s.part = {};
@@ -291,7 +290,6 @@ export class Garrison {
       return;
     }
     this.st.dead.add(o.kind);
-    F.port.tip(PARTS.find(p => p[0] === o.kind)![2]!);
   }
   update(dt: number, rd: number, V: View) {
     if (this.slow > 0) {
@@ -401,9 +399,10 @@ export class Garrison {
         s.cd = 9;
         o.stag = 3.4;
         this.port.jam();
+        F.port.emit('flag.jam', {});
       } else if (t > 3.4 && !s.shot) {
         s.shot = true;
-        this.port.fire();
+        F.port.emit('flag.fire', {});
       } else if (t > 4.3) {
         s.ch = 0;
         s.cd = rnd(8, 11) / this.rate;
@@ -413,7 +412,7 @@ export class Garrison {
       s.took = 0;
       s.shot = s.done = false;
       s.aim.copy(F.ship);
-      F.port.tip('旗艦主砲蓄力，打它的砲口，或在發射前閃開');
+      F.port.emit('flag.charge', {});
       F.port.sound('charge', { gain: 0.8, rate: P.eng ? 1 : 0.8, prio: true });
     }
     o.st = s.ch > 0 && !s.shot ? 'aim' : 'hold';
@@ -445,6 +444,7 @@ export class Garrison {
     } else if (t >= b && !s.cut) {
       s.cut = true;
       this.port.sink('split');
+      this.foes.port.emit('flag.split', {});
       this.won();
     } else if (t > b && t < 5 && Math.random() < dt * 3.2) this.port.sink('ember');
     if (t > 6.4) this.drop();

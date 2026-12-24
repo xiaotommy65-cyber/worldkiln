@@ -4,6 +4,7 @@
    a/ar 舉槍時 W 在肩膀中心的哪裡（瞄準方向為準）、c/cr 平時拿在胸前哪裡（胸口為準）。
    p：零件掛在哪 [座標, 位置, 角度, 大小]。座標：W 武器、C 胸、P 骨盆、L/R 手、FL/FR 前臂。零件編號 1 光環 2/3 雙叉 4/5 彈艙 6/7 背翼。
    L/R：左右手握在 W 的哪裡 [位置, 角度]，沒寫就不握。m 槍口。fp 第一人稱時改放的位置（大零件會擋住視窗）。s 架勢（加在站姿上）。k 後座力：z 往後、p 往上跳、b 全身、y 扭腰。f 開火的動作。 */
+import { emit } from './bus';
 import * as THREE from './three';
 import { PI, V3, clamp, rnd, rvec } from './core';
 import { game } from './state';
@@ -16,8 +17,6 @@ import { ship } from './ship';
 import { cockpit } from './cockpit';
 import { WEAPONS } from './weapons';
 import { lance } from './lance';
-import { sfx } from './sound';
-import { buzz } from './input';
 
 export const RACK = (() => {
   const H = -PI / 2,
@@ -626,8 +625,7 @@ export const rack = {
     this.n++;
     moves.play('draw', this.n % 2 ? 1 : -1);
     motion.fork.v += 6;
-    sfx.play('rack', { gain: 0.55, rate: R.snd });
-    buzz([6, 40, 6, 40, 16]);
+    emit('weapon.swap', { id, rate: R.snd });
   },
   step(rd: number) {
     const id = WEAPONS[game.weapon]?.id || 'laser';

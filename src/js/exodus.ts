@@ -2,6 +2,7 @@
    平時有航班在城市之間來回；一開始轟炸，航班停飛，還沒毀掉的城市一艘一艘把人往外送，傷得越重逃得越急。
    只是畫面：不改人口數字，也打不到。
    每艘船只在出發時寫一次資料（出發點、方向、時間），路線與尾煙都在頂點著色器裡用時間算出來，所以幾乎不花程式時間。 */
+import { emit } from './bus';
 import * as THREE from './three';
 import { GFX, QUALITY, V3, clamp, rnd, sstep, tangent } from './core';
 import { game } from './state';
@@ -10,7 +11,6 @@ import { U, scars, world } from './planet';
 import { viewU } from './space';
 import { store } from './store';
 import { baked, univ } from './universe';
-import { hud } from './hud';
 import EXODUS_FRAG from '../shaders/exodus.frag';
 import EXODUS_VERT from '../shaders/exodus.vert';
 
@@ -194,7 +194,7 @@ export const exodus = new (class {
       this.rest = 25;
       if (!store.s.guideFolk && p.pop > 1e8) {
         store.s.guideFolk = 1;
-        hud.tip('居民開始撤離');
+        emit('planet.flee', {});
       }
     }
     this.rest -= dt;

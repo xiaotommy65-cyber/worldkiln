@@ -2,6 +2,7 @@
    兩顆行星之間的一圈岩石。遠看是一條閃著碎光的帶子（固定的光點，位置就在真正的軌道上），
    飛進去換成實體石塊：以雜湊決定每一格有沒有石頭、多大、怎麼轉，不儲存，也不會重複出現同一塊。
    石頭的位置在 JS 這邊就算好，所以撞得到、打得碎，機體不會穿過去。整條帶子跟著恆星公轉，飛在裡面的人也被帶著一起轉。 */
+import { emit } from './bus';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { GFX, QUALITY, TAU, V3, clamp, lerp, mix32, prng, rnd, rvec, sstep } from './core';
@@ -10,12 +11,10 @@ import { NOISE, RAMP } from './glsl';
 import { GLOW, SUN, scene, setStage } from './render';
 import { CZ, quadGeo, starU, sunLight, sunT, viewU } from './space';
 import { K, fx, parts } from './fx';
-import { store } from './store';
 import { comp, rig, systemOf, univ } from './universe';
 import { laser, ship } from './ship';
 import { sfx } from './sound';
 import { input, ray } from './input';
-import { hud } from './hud';
 
 const ROCKF = `precision highp float;varying vec3 vO,vW;varying float vS,vE;uniform vec3 uSunW,uSunC;uniform float uTime;${NOISE}${RAMP}
 float pit(vec3 p){vec3 i=floor(p),f=p-i;float h=0.;for(int a=0;a<=1;a++)for(int b=0;b<=1;b++)for(int c=0;c<=1;c++){vec3 g=vec3(a,b,c),k=h33(i+g+vS);float R=.20+.42*k.y*k.y,d=length(g+(k-.5)*.5-f)/R;h+=d<1.?(d*d-1.)*R*.8+.22*R*smoothstep(.6,1.,d):.22*R*exp((1.-d)*5.);}return h;}
@@ -277,8 +276,7 @@ export const belt = new (class {
       on = b && !univ.focus && this.k > 0 && rig.mode === 'flight' && !!game;
     if (on && !this.in && this.k > 0.5) {
       this.in = true;
-      store.s.belt++;
-      hud.tip(input.touch ? '進入小行星帶，雷射可以打碎石頭' : '進入小行星帶，左鍵可以打碎石頭');
+      emit('belt.enter', {});
     } else if (!on || this.k < 0.05) this.in = false;
     if (!on) {
       for (const m of this.lod) m.visible = false;

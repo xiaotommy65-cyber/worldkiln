@@ -1,23 +1,21 @@
 /* ───────────── 傷害結算 ───────────── */
+import { emit } from './bus';
 import * as Sim from '../sim/index';
 import { TUNE } from './core';
 import { game } from './state';
 import { scars } from './planet';
 import { burst, rocks, toLocal } from './fx';
-import { store } from './store';
 import { foes } from './foes';
 import { fort } from './fort';
 import { react } from './react';
 import { collapse } from './ruin';
-import { hud } from './hud';
 
 export function damage(r: any, base = 0, iced = false) {
   // r：stamp() 回傳的受損面積／深度／死亡人口
   if (game.mode !== 'play') return;
   const o = Sim.settle(game, r, base, (TUNE.damage * foes.mult * (fort.on ? 0.25 : 1)) / game.planet.tough, iced);
   react.feel(o.lost);
-  if (o.mass) hud.hit();
-  store.s.kills += o.killed;
+  emit('planet.hurt', { lost: o.lost, killed: o.killed, left: game.integrity, deep: !!o.mass });
   if (o.broken) collapse();
 }
 // 碎石落地：再砸一個小坑

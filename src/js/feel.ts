@@ -1,0 +1,92 @@
+/* ───────────── 聲音與畫面衝擊 ─────────────
+   大事發生時的聲音、頓一下、晃一下、閃一下。會跟著位置或動作走的特效（火花、碎片、光柱）留在各自的檔案。
+   punch(晃動, 停頓秒數, 閃光, 閃光顏色) */
+import { CALM } from './core';
+import { bus } from './bus';
+import { fx } from './fx';
+import { cockpit } from './cockpit';
+import { pan } from './foes';
+import { sfx } from './sound';
+import { hud } from './hud';
+
+const HOT = [1, 0.75, 0.5];
+bus.table({
+  'weapon.swap': e => sfx.play('rack', { gain: 0.55, rate: e.rate }),
+  // 刀聲：三刀各有高低
+  'blade.hit': e => sfx.play('blade', { gain: 1, rate: [1, 1.12, 0.84][e.step], prio: true }),
+  'blade.thrust': () => sfx.play('rod', { gain: 1, rate: 0.9, prio: true }),
+  'lance.lock'({ lv }) {
+    sfx.own('lance_lock_' + lv, { gain: 0.6 + 0.12 * lv }, () => {
+      sfx.play('rack', { gain: 0.5 + 0.12 * lv, rate: [1.5, 1.5, 1.2, 0.72][lv] });
+      if (lv === 3) sfx.play('quake', { gain: 0.3, rate: 0.7 });
+    });
+    fx.punch(0.14 + 0.08 * lv, lv > 1 ? 0.035 : 0, 0);
+  },
+  'lance.back': () => sfx.play('rack', { gain: 0.45, rate: 1.7 }),
+  'planet.hurt': e => e.deep && hud.hit(),
+  'foe.down'({ foe }) {
+    const big = foe.D.big,
+      tiny = foe.kind === 'swarm';
+    fx.punch(big ? 0.7 : tiny ? 0.18 : 0.4, big ? 0.11 : tiny ? 0 : 0.06, big ? 0.07 : tiny ? 0 : 0.03, HOT);
+    sfx.play(big ? 'burst' : 'missile', {
+      gain: big ? 1 : tiny ? 0.5 : 0.8,
+      rate: big ? 1.1 : 1.25,
+      pan: pan(foe),
+      prio: true,
+    });
+  },
+  'shield.hit'({ side, left }) {
+    fx.punch(0.5, 0.02, cockpit.k > 0.5 ? 0.03 : 0.012, [1, 0.62, 0.4]);
+    sfx.play('shield', { gain: 0.7, rate: 0.8 + 0.35 * left, pan: side * 0.5, prio: true });
+  },
+  'shield.down'() {
+    fx.punch(0.8, 0.12, 0.2, [1, 0.5, 0.3]);
+    sfx.play('shield', { gain: 1, rate: 0.5, prio: true });
+    sfx.play('missile', { gain: 0.5, rate: 0.8 });
+  },
+  'shield.up': () => sfx.play('morph', { gain: 0.4, rate: 1.7, offset: 0.6 }),
+  'fort.war': () => sfx.play('siren', { gain: 0.6, prio: true }),
+  'fort.wave': e => e.stage === 3 && sfx.play('siren', { gain: 0.7, prio: true }),
+  'flag.part'() {
+    fx.punch(0.8, 0.1, 0.16, HOT);
+    sfx.play('burst', { gain: 1, prio: true });
+  },
+  'flag.jam': () => fx.punch(0.6, 0.08, 0.1, HOT),
+  'flag.fire'() {
+    sfx.own('flag_cannon', { gain: 1.1, prio: true }, () => {
+      sfx.play('laser', { gain: 0.9, rate: 0.5, prio: true });
+      sfx.play('missile', { gain: 1, rate: 0.5, prio: true });
+    });
+    fx.punch(0.5, 0.03, 0.04, [1, 0.7, 0.4]);
+  },
+  'flag.split'() {
+    fx.punch(CALM ? 0.4 : 1.2, 0.14, 0.3, [1, 0.8, 0.55]);
+    sfx.own('flag_sink', { gain: 1.4, prio: true }, () => {
+      sfx.play('burst', { gain: 1.4, rate: 0.62, prio: true });
+      sfx.play('shield', { gain: 0.8, rate: 0.4, prio: true });
+    });
+  },
+  'moon.break'() {
+    fx.punch(0.9, 0.12, 0.12, [1, 0.8, 0.55]);
+    sfx.own('moon_break', { gain: 1.2, prio: true }, () => {
+      sfx.play('burst', { gain: 1.1, rate: 0.55, prio: true });
+      sfx.play('quake', { gain: 0.9, rate: 0.6 });
+    });
+  },
+  'moon.crash': () =>
+    sfx.own('moon_impact', { gain: 1.4, prio: true }, () => {
+      sfx.play('asteroid', { gain: 1.3, rate: 0.5, prio: true });
+      sfx.play('antimatter', { offset: 0.35, gain: 0.9, rate: 0.55 });
+    }),
+  'warp.start': () => sfx.play('jump', { gain: 0.9, prio: true }),
+  'warp.end'() {
+    sfx.play('jump', { gain: 0.5, rate: 0.62, offset: 0.8 });
+    fx.punch(0.3, 0, 0.1, [0.6, 1, 0.95]);
+  },
+  'ship.morph': () => sfx.play('morph', { gain: 0.9, prio: true }),
+  'ship.lock': () => fx.punch(0.28, 0, 0),
+  'auto.end'() {
+    sfx.play('dash', { gain: 0.5, rate: 0.6 });
+    fx.shake = Math.max(fx.shake, 0.3);
+  },
+});

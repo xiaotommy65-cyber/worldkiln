@@ -1,4 +1,5 @@
 /* ───────────── 把星球、敵人、機體的現況接給靶場 ───────────── */
+import { emit } from './bus';
 import * as Sim from '../sim/index';
 import { TUNE, V3 } from './core';
 import { game } from './state';
@@ -6,7 +7,6 @@ import { camera } from './render';
 import { scars, surf, world } from './planet';
 import { _q, burst, fx, wells } from './fx';
 import { damage } from './damage';
-import { store } from './store';
 import { rig, univ } from './universe';
 import { port } from './range';
 import { ship } from './ship';
@@ -66,10 +66,11 @@ const live: ConstructorParameters<typeof Sim.Range>[0] = {
   freeze: (n, r) => surf.freeze(new V3().copy(n as V3), r),
   iced: n => surf.iced(n),
   scar: n => scars.scarAt(n)[0],
-  count: k => store.s[k]++,
+  emit,
   later: (t, f) => react.at(t, f),
   dig: (n, o, base) => react.dig(n, o, base),
   hit(n, w, h, axis) {
+    emit('planet.hit', { n, w, h });
     h.waves!.forEach(o => fx.wave(n, o));
     fx.light(n, h.light);
     burst(w, { ...h.fx, axis } as any);

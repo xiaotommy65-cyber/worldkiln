@@ -9,6 +9,7 @@ import { WEAPONS } from './weapons';
 import { foes } from './foes';
 import { sfx } from './sound';
 import { input } from './input';
+import { bus } from './bus';
 import { late, lateFill, lateSrc, openTuner } from './late';
 import { kit } from './kit';
 import { fmt, hud } from './hud';
@@ -742,3 +743,4 @@ export const guide = {
     if (s && s.done(s.of(), this.b)) this.go(this.i + 1);
   },
 };
+bus.on('feat.done', f => ui.feat(f));

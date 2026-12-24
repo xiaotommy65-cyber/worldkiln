@@ -2,6 +2,7 @@
    每把武器只透過這裡碰到星球與敵人。規則（挖多深、扣多少、掃到誰）在這裡算完，
    再呼叫 port 讓畫面那邊演出來；沒有畫面的地方（tests/sim.mjs）給一個空的 port 就能開火。
    座標：n 是星球座標的方向（跟著星球自轉），w 是渲染座標（星球中心是原點、半徑是 1）。 */
+import type { Emit } from './bus';
 import { HITS, type HitSpec } from '../data/hits';
 import type { Crater } from './crater';
 import type { Hit } from './damage';
@@ -23,7 +24,6 @@ export interface Frost {
 export interface Aim extends P3 {
   foe?: Foe | null;
 }
-export type Tally = 'iced' | 'pierce' | 'blade';
 /** 玩家的機體。姿勢由畫面決定，所以槍口、彈艙的位置要問它 */
 export interface Gunner {
   bow(): P3;
@@ -59,7 +59,7 @@ export interface RangePort {
   freeze(n: P3, r: number): Frost;
   iced(n: P3): boolean;
   scar(n: P3): number;
-  count(k: Tally): void;
+  emit: Emit;
   /** 過一會兒再做；濺開的裂痕 */
   later(t: number, f: () => void): void;
   dig(n: P3, o: Crater, base: number): void;
@@ -136,13 +136,13 @@ export class Range {
     P.hit(n, w, h, axis);
     this.foes.blast(w, h);
     if (!ice) return;
-    P.count('iced');
+    P.emit('planet.iced', {});
     P.shatter(n, w, h);
   }
   /** 打穿整顆星球，從背面炸出來；k 是背面的威力 */
   pierce(n: P3, k = 1) {
     const o = new Vec3().copy(n).negate();
-    this.port.count('pierce');
+    this.port.emit('planet.pierce', {});
     this.impact(o, { ...HITS.exit, base: HITS.exit.base * k });
     if (this.ok) this.port.through(n, o);
   }

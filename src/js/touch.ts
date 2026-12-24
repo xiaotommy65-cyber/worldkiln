@@ -13,7 +13,8 @@ import { WEAPONS } from './weapons';
 import { foes } from './foes';
 import { lance } from './lance';
 import { oggFirst, sfx } from './sound';
-import { buzz, fire, hitAt, input, mid, press, setPos } from './input';
+import { buzz } from './haptics';
+import { fire, hitAt, input, mid, press, setPos } from './input';
 import { hud } from './hud';
 import { FAN, LOW, chime, ui } from './ui';
 

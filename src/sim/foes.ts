@@ -3,6 +3,7 @@
    所以在軌道上、貼地高速飛行時用的是同一套動作，敵人永遠在玩家身邊、畫面上的大小也一致。
    敵彈不會自己拐彎；玩家轉向、平移或側閃時，彈道會往反方向錯開（ev），筆直飛才會被打中。
    這裡不碰畫面：要發出聲音、爆炸、提示時呼叫 port，由外面決定怎麼演。 */
+import type { Emit } from './bus';
 import { KINDS, SQUADS, type FoeKind, type KindName, type SquadPlan, type Wave } from '../data/foes';
 import { clamp, lerp, rnd, sstep, TAU, type P3 } from './math';
 import type { Garrison } from './fort';
@@ -123,11 +124,11 @@ export interface FoePort {
   /** 黑洞與反物質的位置（渲染座標） */
   readonly wells: { p: P3 }[];
   sound(name: string, o?: SoundOpt): void;
-  tip(s: string): void;
+  emit: Emit;
   sparks(w: P3, n: number, c?: number[]): void;
   pop(w: P3, s: number): void;
   /** 被擊落；v 是渲染座標的速度 */
-  died(o: Foe, v: Vec3, chain: number): void;
+  died(o: Foe, v: Vec3): void;
   /** 玩家被打中（l 是來源方向）、護盾耗盡、恢復 */
   struck(l: Vec3, s: number): void;
   stunned(): void;
@@ -287,7 +288,7 @@ export class Squad {
     this.squad = q;
     if (heavy) this.heavy = true;
     this.wave++;
-    this.port.tip(first ? '敵方攔截機來了，對準它們開火' : n ? q.tip : '敵方機甲接近');
+    this.port.emit('foe.wave', { first, squad: n ? q : null });
   }
   clear() {
     this.fort.drop();
@@ -402,11 +403,12 @@ export class Squad {
       this.calm = 9;
     }
     P.heal(o.D.back);
-    this.port.died(o, o.v.clone().multiplyScalar(this.a).applyQuaternion(this.q), this.chain);
+    this.port.died(o, o.v.clone().multiplyScalar(this.a).applyQuaternion(this.q));
+    if (!o.D.minor) this.port.emit('foe.down', { foe: o, chain: this.chain });
     if (o.D.minor || this.crew().length || this.fort.on) return;
     P.shield = 1;
     this.next = rnd(15, 22) / Math.sqrt(Math.max(0.2, this.port.tune.foe));
-    if (this.wave) this.port.tip('敵方小隊全滅');
+    if (this.wave) this.port.emit('foe.clear', {});
   }
 
   /* ── 打到玩家 ── */
@@ -417,10 +419,13 @@ export class Squad {
     const l = new Vec3().subVectors(from, this.ship);
     this.calm = 0;
     P.shield = Math.max(0, P.shield - d * tune.foe * (this.fort.on ? 0.7 : 1));
-    this.port.struck(l, l.x >= 0 ? 1 : -1);
+    const side = l.x >= 0 ? 1 : -1;
+    this.port.struck(l, side);
+    this.port.emit('shield.hit', { side, left: P.shield });
     if (P.shield <= 0) {
       P.stun = 3; // 不要清掉開火鍵：失控時武器自己會停，恢復後還按著就接著打
       this.port.stunned();
+      this.port.emit('shield.down', {});
     }
     return true;
   }
@@ -634,7 +639,7 @@ export class Squad {
             if (P.pilot.inv > 0 || P.blade) {
               o.stag = 1.7;
               P.sound('blade', { gain: 0.4, rate: 1.3 });
-              P.tip('閃過了，趁現在反擊');
+              P.emit('foe.whiff', { foe: o });
             } else {
               this.strike(0.3, o.p);
               P.sound('blade', { gain: 0.8, rate: 0.8 });
@@ -873,6 +878,7 @@ export class Squad {
         p.shield = 0.6;
         p.inv = 2.2;
         P.recovered();
+        P.emit('shield.up', {});
       }
     } else if (this.calm > 4 && p.shield < 1) p.heal(dt * 0.22);
     if (this.ct > 0 && (this.ct -= dt) <= 0) {

@@ -249,7 +249,7 @@ export class Sabre {
     if (y >= 1 && !A.hit) {
       A.hit = true;
       A.f = S.h;
-      R.port.count('blade');
+      R.port.emit('blade.land', {});
       this.port.land(A);
       R.port.damage(A.R, S.base * (R.port.iced(n) ? ICE : 1));
       if (!R.ok) return this.end();
