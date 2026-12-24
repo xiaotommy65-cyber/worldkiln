@@ -715,21 +715,29 @@ class SoundManager {
         this.source[n] = 'file';
       }
     });
-    await Promise.all(
-      SoundManager.NAMES.map(async n => {
-        const b = await synth[n]();
-        if (this.source[n] === 'file') return;
-        let m = 1e-4;
-        for (let k = 0; k < b.numberOfChannels; k++) for (const x of b.getChannelData(k)) m = Math.max(m, Math.abs(x));
-        for (let k = 0; k < b.numberOfChannels; k++) {
-          const d = b.getChannelData(k);
-          for (let i = 0; i < d.length; i++) d[i] *= 0.86 / m;
-        }
-        this.buffers[n] = b;
-        this.source[n] = 'synth';
-      }),
-    );
+    // 先等錄音，缺的才合成；網路太慢就先合成頂著，錄音到了再換上。一次只算兩顆，開場才不會搶走處理器
+    // 分成 40 小段等：開場編譯著色器會卡住主執行緒，卡住的時間不能算成網路慢
+    let got = false;
+    files.then(() => (got = true));
+    for (let i = 0; i < 40 && !got; i++) await new Promise(r => setTimeout(r, 100));
+    const todo = [...SoundManager.NAMES],
+      lane = async () => {
+        for (let n; (n = todo.shift());) if (!this.buffers[n]) await this._synth(n);
+      };
+    await Promise.all([lane(), lane()]);
     await files;
+  }
+  async _synth(n) {
+    const b = await synth[n]();
+    if (this.source[n] === 'file') return;
+    let m = 1e-4;
+    for (let k = 0; k < b.numberOfChannels; k++) for (const x of b.getChannelData(k)) m = Math.max(m, Math.abs(x));
+    for (let k = 0; k < b.numberOfChannels; k++) {
+      const d = b.getChannelData(k);
+      for (let i = 0; i < d.length; i++) d[i] *= 0.86 / m;
+    }
+    this.buffers[n] = b;
+    this.source[n] = 'synth';
   }
   // 用 Worker 抓檔：缺檔的 404 不會在主控台留下錯誤。file:// 下瀏覽器禁止讀取鄰檔，會直接降級；
   // 若要在 file:// 使用自備 ogg，網址加 ?sfx=1 改走 <audio>（缺檔時瀏覽器會自行列出找不到檔案）。
@@ -839,6 +847,13 @@ class SoundManager {
     }
     if (this.ctx.state !== 'running' && !this.paused) this.ctx.resume();
   }
+  _can(name) {
+    return this.buffers[name] && this.ctx && this.voices <= 26;
+  }
+  // 持續音每幀呼叫：h 是上一幀拿到的。聲音還沒解鎖或還沒載好時拿到的是空的，等能播了再補上
+  hold(h, name, o) {
+    return h && !(h.idle && this._can(name)) ? h : this.play(name, o);
+  }
   play(name, { gain = 1, rate = 1, pan = 0, loop = false, offset = 0, prio = false } = {}) {
     gain *= TUNE.vol as any;
     const level = this.source[name] === 'file' ? (BALANCE[name] ?? 1) : 1;
@@ -848,7 +863,7 @@ class SoundManager {
       b = this.buffers[name];
     this.log.push({ name, source: this.source[name] || 'pending', jitter });
     if (this.log.length > 300) this.log.shift();
-    if (!b || !this.ctx || this.voices > 26) return { rate: r, stop() {} };
+    if (!this._can(name)) return { idle: true, rate: r, stop() {} };
     if (b instanceof HTMLAudioElement) {
       const a = b.cloneNode();
       (a as any).preservesPitch = false;

@@ -312,9 +312,9 @@ const lance = new (class extends Sim.Charge {
     }
     this.add(dt);
     if (dt > 0 && this.t > ARMS.lance.tap) {
-      this.snd ||= sfx.play('laser', { loop: true, gain: 0.26, rate: 0.5 });
+      this.snd = sfx.hold(this.snd, 'laser', { loop: true, gain: 0.26, rate: 0.5 });
       this.snd?.set?.(0.5 + this.e * 0.42);
-      if (this.e > 2) this.low ||= sfx.play('laser', { loop: true, gain: 0.34, rate: 0.2 });
+      if (this.e > 2) this.low = sfx.hold(this.low, 'laser', { loop: true, gain: 0.34, rate: 0.2 });
       else if (this.low) this.low = this.low.stop(0.2) || null;
       this.charge(dt);
     }

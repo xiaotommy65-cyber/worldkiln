@@ -645,7 +645,7 @@ const flight: FlightShape = {
     gust.update(rd, on && univ.focus ? L * clamp(v * 1.5, 0, 1.6) : 0, alt);
     const w = on && game.time ? Math.max(L * Math.min(1, v) * 0.5, this.burn * 0.42) : 0;
     if (w > 0.02) {
-      this.wind ||= sfx.play('wind', { loop: true, gain: 0.5 });
+      this.wind = sfx.hold(this.wind, 'wind', { loop: true, gain: 0.5 });
       this.wind.vol?.(w);
       this.wind.set?.(0.75 + v * 0.5);
     } else if (this.wind) {

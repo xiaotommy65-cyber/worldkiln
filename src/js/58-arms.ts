@@ -122,7 +122,7 @@ const gun = {
     const G = this.logic,
       live = G.step(dt);
     if (G.on) {
-      this.snd ||= sfx.play('gatling', { loop: true, gain: 0.6 });
+      this.snd = sfx.hold(this.snd, 'gatling', { loop: true, gain: 0.6 });
       this.snd?.set?.(0.82 + 0.3 * G.spin);
       fx.shake = Math.max(fx.shake, 0.05 + 0.06 * G.spin);
     } else if (this.snd) {
