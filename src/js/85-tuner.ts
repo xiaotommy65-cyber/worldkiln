@@ -128,7 +128,8 @@ const bench = {
       if (this.t > this.n * 0.8 && this.n < 11) {
         const w = [1, 2, 1, 3, 2, 4, 1, 2, 3, 1, 2][this.n],
           a = this.n * 2.4,
-          h = pick(innerWidth / 2 + Math.cos(a) * innerHeight * 0.2, innerHeight / 2 + Math.sin(a) * innerHeight * 0.2);
+          [x, y] = mid(),
+          h = pick(x + Math.cos(a) * innerHeight * 0.2, y + Math.sin(a) * innerHeight * 0.2);
         this.n++;
         if (h && game.mode === 'play') WEAPONS[w].fire(toLocal(h));
       }

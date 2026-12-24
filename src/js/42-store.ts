@@ -25,6 +25,7 @@ const STAT0 = {
   feats: {},
   th: {},
   guide: 0,
+  guideMoon: 0, // 看過「打碎衛星」的提示
   fpv: 0,
   foes: 1,
   inv: 0, // 手機拖曳方向：0 景物跟著手指、1 鏡頭跟著手指
@@ -152,7 +153,7 @@ const store = new (class {
   put(p) {
     if (this.off || !p.key) return;
     const s = p.st;
-    if (s.integrity >= 100 && !s.dead) {
+    if (s.integrity >= 100 && !s.dead && !s.moon) {
       if (this.pl.delete(p.key)) this.tx(o => o.delete(p.key));
       return;
     }
