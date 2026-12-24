@@ -7,8 +7,9 @@ import { HITS, type HitSpec } from '../data/hits';
 import type { Crater } from './crater';
 import type { Hit } from './damage';
 import type { Foe, Squad } from './foes';
-import { type P3 } from './math';
-import { Quat, Vec3, type P4 } from './vec';
+import { rnd, type P3 } from './math';
+import { WeaponModRegistry } from './mods';
+import { Quat, Vec3, tangent, type P4 } from './vec';
 
 export interface Bore {
   n: P3;
@@ -54,7 +55,8 @@ export interface RangePort {
   turn(): P4;
   stamp(n: P3, o: Crater): Hit;
   blast(n: P3, o: Crater, done: (r: Hit) => void): void;
-  damage(r: Hit, base: number, iced?: boolean): void;
+  /** power 是武器變異的倍率 */
+  damage(r: Hit, base: number, iced?: boolean, power?: number): void;
   bore(n: P3, r: number): Bore;
   freeze(n: P3, r: number): Frost;
   iced(n: P3): boolean;
@@ -84,7 +86,24 @@ export const sum = (R: Hit, q: Hit) => {
 export class Range {
   private i = new Quat();
   private marks = new WeakMap<Aim, { f?: Foe | null; w: Vec3 }>();
+  /** 武器變異，以及現在這一下算在哪把武器頭上 */
+  readonly mods = new WeaponModRegistry();
+  arm = '';
   constructor(readonly port: RangePort) {}
+  /** f 裡面造成的傷害都算在 arm 頭上 */
+  by<T>(arm: string, f: () => T): T {
+    const a = this.arm,
+      F = this.foes,
+      p = F.power;
+    this.arm = arm;
+    F.power = this.mods.scale(arm).foe;
+    try {
+      return f();
+    } finally {
+      this.arm = a;
+      F.power = p;
+    }
+  }
   get foes() {
     return this.port.foes;
   }
@@ -120,24 +139,42 @@ export class Range {
   /* ── 打在地面 ── */
   /** 挖一個小坑，半徑照手感倍率 */
   cut(n: P3, o: Crater) {
-    return this.port.stamp(n, { ...o, r: o.r * this.port.size });
+    return this.port.stamp(n, { ...o, r: o.r * this.port.size * this.mods.scale(this.arm).crater });
+  }
+  /** 扣星球的完整度與人口 */
+  harm(r: Hit, base: number, iced?: boolean) {
+    this.port.damage(r, base, iced, this.mods.scale(this.arm).damage);
   }
   /** 完整的一次命中：坑洞、傷害、掃到附近的敵人。axis 是入射方向的切線（渲染座標） */
   impact(n: P3, h: HitSpec, axis?: P3) {
     const P = this.port,
       w = this.world(n),
-      ice = P.iced(n);
+      ice = P.iced(n),
+      M = this.mods.of(this.arm),
+      { crater, damage } = this.mods.scale(this.arm);
+    for (const m of M) if (m.hit) h = m.hit(h);
     let a: Vec3 | null = null;
     if (axis) {
       a = new Vec3().copy(axis).applyQuaternion(this.i.copy(P.turn()).invert());
       a.addScaledVector(n, -a.dot(n)).normalize();
     }
-    P.blast(n, { heat: 1, ...h.st, r: h.st.r * P.size, axis: a, k: a ? h.st.k : 1 }, r => P.damage(r, h.base, ice));
+    P.blast(n, { heat: 1, ...h.st, r: h.st.r * P.size * crater, axis: a, k: a ? h.st.k : 1 }, r =>
+      P.damage(r, h.base, ice, damage),
+    );
     P.hit(n, w, h, axis);
     this.foes.blast(w, h);
+    for (const m of M) if (m.after) this.by('', () => m.after!(n, this));
     if (!ice) return;
     P.emit('planet.iced', {});
     P.shatter(n, w, h);
+  }
+  /** 在 n 周圍散落 count 個小坑，離中心大約 far（弧度），一個接一個 */
+  scatter(n: P3, count: number, far: number, h: HitSpec) {
+    for (let i = 0; i < count; i++)
+      this.port.later(0.08 + i * 0.07, () => {
+        const c = new Vec3().copy(n);
+        this.impact(c.addScaledVector(tangent(c), far * rnd(0.6, 1.2)).normalize(), h);
+      });
   }
   /** 打穿整顆星球，從背面炸出來；k 是背面的威力 */
   pierce(n: P3, k = 1) {
@@ -148,7 +185,7 @@ export class Range {
   }
   /** 一小發的彈孔：成本要夠低才能每秒打十幾發 */
   nick(n: P3, r: number, base: number, o: Partial<Crater> = {}) {
-    this.port.damage(this.cut(n, { depth: 0.42, heat: 1, jag: 0.5, dark: 1.9, ...o, r }), base, this.port.iced(n));
+    this.harm(this.cut(n, { depth: 0.42, heat: 1, jag: 0.5, dark: 1.9, ...o, r }), base, this.port.iced(n));
   }
   /** 貫穿孔：至少鑽到 d、寬 r */
   drill(n: P3, r: number, d = 0) {
@@ -166,11 +203,19 @@ export abstract class Strike {
   done: '' | 'hit' | 'off' = '';
   /** 目標現在的位置 */
   w = new Vec3();
+  /** 是哪一把武器打出去的 */
+  readonly arm: string;
   constructor(
     readonly R: Range,
     readonly n: Aim,
-  ) {}
-  abstract step(dt: number): boolean;
+  ) {
+    this.arm = R.arm;
+  }
+  abstract step(dt: number, ...rest: never[]): boolean;
+  /** 每幀由外面呼叫：step 裡造成的傷害算在這把武器頭上 */
+  advance(dt: number, ...rest: Parameters<this['step']> extends [number, ...infer A] ? A : never) {
+    return this.R.by(this.arm, () => (this.step as (dt: number, ...rest: unknown[]) => boolean)(dt, ...rest));
+  }
   protected end(how: 'hit' | 'off') {
     this.done = how;
     return false;

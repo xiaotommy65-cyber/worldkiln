@@ -1,7 +1,8 @@
 /* ───────────── 輸入 ───────────── */
+import { range } from './range';
 import { emit } from './bus';
 import * as THREE from './three';
-import { $, PI, V3, clamp, lerp } from './core';
+import { $, PI, TUNE, V3, clamp, lerp } from './core';
 import { game } from './state';
 import { camera, canvas, scene } from './render';
 import { U } from './planet';
@@ -186,6 +187,11 @@ canvas.addEventListener(
   { passive: false },
 );
 /* 開火。回傳 false＝現在還不能開（換裝或揮刀到一半），呼叫的人不要開始算冷卻，按鍵也會先記住 */
+/** 兩次出手之間隔幾秒 */
+export const pause = () => {
+  const w = WEAPONS[game.weapon];
+  return w.hold / (TUNE.rate * range.mods.scale(w.id).rate);
+};
 export function fire() {
   if (rig.mode === 'warp' || ship.stun > 0) return;
   if (blade.act) {
@@ -210,7 +216,7 @@ export function fire() {
     if (f) n.foe = f;
     emit('weapon.fire', { id: w.id });
     rack.shot();
-    w.fire!(n);
+    range.by(w.id, () => w.fire!(n));
   }
 }
 addEventListener('keyup', e => {

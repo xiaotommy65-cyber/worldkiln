@@ -61,7 +61,7 @@ const live: ConstructorParameters<typeof Sim.Range>[0] = {
   turn: () => world.getWorldQuaternion(_q),
   stamp: (n, o) => scars.stamp(n, o),
   blast: (n, o, done) => scars.blast(n, o, done),
-  damage: (r, base, iced) => damage(r, base, iced),
+  damage,
   bore: (n, r) => surf.bore(new V3().copy(n as V3), r),
   freeze: (n, r) => surf.freeze(new V3().copy(n as V3), r),
   iced: n => surf.iced(n),

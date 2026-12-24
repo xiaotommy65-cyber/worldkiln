@@ -94,7 +94,7 @@ export class Laser {
     this.vt -= dt;
     this.last = n;
     const thru = !!this.bore && this.bore.d >= 1;
-    R.port.damage(h, dt * (thru ? 3.2 : 0.4 + 1.7 * this.foc));
+    R.harm(h, dt * (thru ? 3.2 : 0.4 + 1.7 * this.foc));
     if (this.drill <= 0.5) return false;
     const b = (this.bore ||= R.port.bore(n, A.bore)),
       k = R.port.size;
@@ -140,6 +140,8 @@ export interface Tracer {
   /** 目標現在的位置、彈頭的位置 */
   w: Vec3;
   p: Vec3;
+  /** 哪一把武器打的 */
+  arm: string;
 }
 export class Tracers {
   static MAX = 90;
@@ -150,6 +152,7 @@ export class Tracers {
     const w = o.f ? o.f.w.clone() : this.R.world(o.n!);
     this.list.push({
       ...o,
+      arm: this.R.arm,
       t: 0,
       x: 0,
       live: true,
@@ -174,7 +177,7 @@ export class Tracers {
       L[i] = L[L.length - 1];
       L.pop();
       o.live = !o.f || R.foes.live(o.f);
-      o.hit(o.w, o);
+      R.by(o.arm, () => o.hit(o.w, o));
       o.show?.(o.w, o);
     }
     if (!R.free) L.length = 0;
@@ -376,7 +379,7 @@ export class Quake extends Strike {
       if (b < 3) {
         this.grow = 1;
         this.show.beat(b, w);
-        R.port.damage(R.cut(n, { r: 0.028 + 0.008 * b, depth: 0.6, heat: 1, jag: 0.5, dark: 2 }), Q.base);
+        R.harm(R.cut(n, { r: 0.028 + 0.008 * b, depth: 0.6, heat: 1, jag: 0.5, dark: 2 }), Q.base);
         if (!R.free) return true;
       }
     }
@@ -389,7 +392,7 @@ export class Quake extends Strike {
       let m = 0;
       for (; this.acc >= 1; this.acc--)
         for (let i = cracks.length - 1; i >= 0; i--) if (cracks[i].on && m++ < 70) this.crawl(cracks[i], h);
-      R.port.damage(h, dt * 0.5);
+      R.harm(h, dt * 0.5);
       return true;
     }
     // 連鎖噴發：從中心往外，越遠越晚
@@ -408,7 +411,7 @@ export class Quake extends Strike {
     while (this.k <= vents.length && vents[this.k - 1].s < (T - this.long) * (run ? 0.75 + this.om : 0.42)) {
       const o = vents[this.k - 1],
         c = R.world(o.n);
-      R.port.damage(
+      R.harm(
         R.cut(o.n, {
           r: lerp(0.018, 0.036, o.x) * rnd(0.8, 1.2),
           depth: 0.75,
@@ -560,10 +563,10 @@ export class Flare extends Strike {
         ),
       );
     pr.copy(c);
-    R.port.damage(h, dt * T.burn);
+    R.harm(h, dt * T.burn);
     if (R.port.iced(c)) {
       R.port.emit('planet.iced', {});
-      R.port.damage(none(), dt * T.ice);
+      R.harm(none(), dt * T.ice);
     }
     if (R.free && foes.list.length) foes.boom(w, 0.22 * Math.max(0.3, this.near), dt * T.foe.low, 0);
     return true;

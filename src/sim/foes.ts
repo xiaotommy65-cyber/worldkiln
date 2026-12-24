@@ -166,6 +166,8 @@ export class Squad {
   /** 連殺還剩幾秒、傷害倍率 */
   ct = 0;
   mult = 1;
+  /** 正在出手的武器對敵的倍率，由 Range.by 設定 */
+  power = 1;
   /** 多久沒被打中 */
   calm = 9;
   /** 同時最多幾架能出手 */
@@ -342,7 +344,7 @@ export class Squad {
       d *= 0.35;
       if (Math.random() < 0.4) this.port.sparks(o.w, 2, [1.5, 2.3, 2.1]);
     }
-    d *= this.mult * this.port.tune.damage * (o.ice > 0 ? 1.7 : 1) * (o.stag > 0 ? 1.5 : 1);
+    d *= this.power * this.mult * this.port.tune.damage * (o.ice > 0 ? 1.7 : 1) * (o.stag > 0 ? 1.5 : 1);
     if (o.D.moon) this.port.moonHit(o, d);
     else if (o.D.part) d *= this.fort.soak(o, d);
     o.hp -= d;

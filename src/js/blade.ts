@@ -243,7 +243,7 @@ export const blade = new (class extends Sim.Sabre {
   begin() {
     const n = ++this.turn;
     entities.push((dt: number) => {
-      if (n !== this.turn || !this.step(dt)) return false;
+      if (n !== this.turn || !range.by('blade', () => this.step(dt))) return false;
       this.paint();
     });
   }

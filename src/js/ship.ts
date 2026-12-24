@@ -663,7 +663,7 @@ export const laser = {
       B.uP.value = this.pow * (1.05 + 0.12 * Math.sin(game.t * 70));
       B.uW.value = ((0.04 * z) / Math.max(0.3 * z, camera.position.distanceTo(w))) * this.pow;
       L.set(0, 0, 0);
-      X.burn(dt, F);
+      range.by('laser', () => X.burn(dt, F));
       if (dt > 0) {
         foes.sparks(w, Math.random() < dt * 60 ? 3 : 0);
         parts.emit(K.GLOW, w.x, w.y, w.z, 0, 0, 0, 0.05, rnd(0.07, 0.1) * z, 2.6, 1.2, 0.3);
@@ -709,7 +709,7 @@ export const laser = {
       return;
     }
     const n = toLocal(hit),
-      done = X.fire(dt, new Sim.Vec3().copy(hit), T);
+      done = range.by('laser', () => X.fire(dt, new Sim.Vec3().copy(hit), T));
     if (X.drill > 0.5) {
       if (X.bore?.d! >= 1 && !done) {
         const O = beamOut.material.uniforms,

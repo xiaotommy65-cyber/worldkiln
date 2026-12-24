@@ -19,7 +19,7 @@ import { lance } from './lance';
 import { react } from './react';
 import { music } from './music';
 import { ruin } from './ruin';
-import { aim, fire, hitAt, input, mid, reticle, thrust } from './input';
+import { aim, fire, hitAt, input, mid, pause, reticle, thrust } from './input';
 import { hud } from './hud';
 import { TALL, ui } from './ui';
 import { bay } from './bay';
@@ -238,7 +238,7 @@ export function advance(rd: number) {
   if (input.down && game.weapon && game.time) {
     input.cd -= dt;
     if (input.cd <= 0) {
-      if (fire() !== false) input.cd = WEAPONS[game.weapon].hold / (TUNE.rate as any);
+      if (fire() !== false) input.cd = pause();
     }
   }
   laser.update(dt, rd);

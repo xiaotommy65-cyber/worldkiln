@@ -9,12 +9,11 @@ import { camera, canvas, orbit, roam } from './render';
 import { store } from './store';
 import { rig } from './universe';
 import { flight } from './flight';
-import { WEAPONS } from './weapons';
 import { foes } from './foes';
 import { lance } from './lance';
 import { oggFirst, sfx } from './sound';
 import { buzz } from './haptics';
-import { fire, hitAt, input, mid, press, setPos } from './input';
+import { fire, hitAt, input, mid, pause, press, setPos } from './input';
 import { hud } from './hud';
 import { FAN, LOW, chime, ui } from './ui';
 
@@ -285,7 +284,7 @@ export const stick: StickShape = {
       }
       press();
       if (game.weapon) {
-        if (fire() !== false) input.cd = WEAPONS[game.weapon].hold / (TUNE.rate as any);
+        if (fire() !== false) input.cd = pause();
       }
     });
     hand.swing(f);

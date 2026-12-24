@@ -251,7 +251,7 @@ export class Sabre {
       A.f = S.h;
       R.port.emit('blade.land', {});
       this.port.land(A);
-      R.port.damage(A.R, S.base * (R.port.iced(n) ? ICE : 1));
+      R.harm(A.R, S.base * (R.port.iced(n) ? ICE : 1));
       if (!R.ok) return this.end();
       if (A.c === 2) {
         R.drill(n, 0.03, 1);

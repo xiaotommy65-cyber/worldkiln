@@ -276,7 +276,7 @@ export class BlackHole extends Strike {
     // 對著敵人或衛星放的懸在半空，只吞它們，不會挖到底下的星球
     if (this.tick > T.tick && dt > 0 && !C) {
       const h = R.port.stamp(n, { r: 0.05 + 0.17 * x, depth: 0.035, heat: 0.36 + 0.24 * x, jag: 0.6, dark: 1.7 });
-      R.port.damage(h, this.tick * T.burn);
+      R.harm(h, this.tick * T.burn);
       this.tick = 0;
     }
     if (t < T.life) return true;
@@ -396,7 +396,7 @@ export class Cutter extends Strike {
     for (; this.a < this.to; this.a += T.step)
       for (const s of [this.a, -this.a])
         sum(h, R.cut(this.at(s), { r: T.r, depth: 0.95, heat: 1, jag: 0.45, dark: 2.3 }));
-    R.port.damage(h, dt * T.burn);
+    R.harm(h, dt * T.burn);
     return true;
   }
 }
@@ -454,7 +454,7 @@ export class Freeze extends Strike {
     f.r = Math.max(f.r, lerp(this.r0, f.max, 1 - Math.pow(1 - x, 2)));
     if ((this.tick += dt) > T.tick) {
       this.tick = 0;
-      R.port.damage(R.port.stamp(n, { r: f.r * 0.5, scorch: 0, depth: 0, heat: 0, jag: 0.3, dark: 1.9 }), T.base);
+      R.harm(R.port.stamp(n, { r: f.r * 0.5, scorch: 0, depth: 0, heat: 0, jag: 0.3, dark: 1.9 }), T.base);
     }
     return true;
   }

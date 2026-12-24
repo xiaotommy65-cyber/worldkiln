@@ -455,7 +455,7 @@ export const lance = new (class extends Sim.Charge {
     ship.ch = Math.max(ship.ch, 0.5);
     sfx.play('bolt', { gain: 0.5, rate: 0.7 });
     if (!n) return;
-    const o = new Sim.Jab(range, n);
+    const o = range.by('lance', () => new Sim.Jab(range, n));
     run(o, null, () => {
       if (o.done !== 'hit') return;
       const A = ship.bow(),
@@ -512,29 +512,33 @@ export const lance = new (class extends Sim.Charge {
       face = (d: any) => g.quaternion.setFromUnitVectors(fw, dir.copy(d).normalize());
     let spin = 0,
       size = a0;
-    const o = new Sim.Javelin(
-      range,
-      n,
-      n
-        ? null
-        : ray(input.x, input.y)
-            .d.clone()
-            .applyQuaternion(foes.i as any),
-      k,
-      e,
-      {
-        land(_, w) {
-          size = nearK(w);
-          sfx.play('rod', { gain: 0.9, prio: true });
-        },
-        burst(j) {
-          sfx.own('lance_blast', { gain: 1.1, prio: true }, () =>
-            sfx.play('erupt', { gain: 1, rate: 1.12, prio: true }),
-          );
-          jet(j.hit, 1.1 + 0.7 * k, 0.8 * size);
-        },
-        crack: p => jetPuff(toWorld(p), 0.4),
-      },
+    const o = range.by(
+      'lance',
+      () =>
+        new Sim.Javelin(
+          range,
+          n,
+          n
+            ? null
+            : ray(input.x, input.y)
+                .d.clone()
+                .applyQuaternion(foes.i as any),
+          k,
+          e,
+          {
+            land(_, w) {
+              size = nearK(w);
+              sfx.play('rod', { gain: 0.9, prio: true });
+            },
+            burst(j) {
+              sfx.own('lance_blast', { gain: 1.1, prio: true }, () =>
+                sfx.play('erupt', { gain: 1, rate: 1.12, prio: true }),
+              );
+              jet(j.hit, 1.1 + 0.7 * k, 0.8 * size);
+            },
+            crack: p => jetPuff(toWorld(p), 0.4),
+          },
+        ),
     );
     // 飛出去：螺旋航跡，剛離手時白金，慢慢冷成橘再轉暗紅；段數越高越粗、留越久
     const fly = () => {
@@ -597,7 +601,7 @@ export const lance = new (class extends Sim.Charge {
     };
     const fn = (dt: number) => {
       const st = o.st;
-      if (o.step(dt, size)) {
+      if (o.advance(dt, size)) {
         if (st === 'go') fly();
         else if (o.st === 'in') stick(dt);
         else back(dt);

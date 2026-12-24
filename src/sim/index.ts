@@ -23,6 +23,8 @@ export * from './moonskin';
 export * from './glide';
 export { HITS } from '../data/hits';
 export * from './range';
+export * from './mods';
+export { MODS } from '../data/mods';
 export * from './shots';
 export * from './arms';
 export { ARMS } from '../data/arms';

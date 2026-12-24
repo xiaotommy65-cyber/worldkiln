@@ -39,7 +39,7 @@ import { belt } from './belt';
 import { moves, soon } from './moves';
 import { motion } from './motion';
 import { mecha } from './mecha';
-import { entities } from './range';
+import { entities, refit } from './range';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
 import { flight, gust, lane } from './flight';
@@ -72,6 +72,8 @@ cockpit.init();
 fort.join(foes);
 await store.open();
 FEATS.find(f => f.id === 'arms')!.goal = WEAPONS.length;
+for (const w of WEAPONS) refit(w.id);
+refit('blade');
 resize();
 {
   const m = store.meta?.at,

@@ -175,7 +175,7 @@ export const missiles = {
   },
   update(dt: number) {
     this.thump -= dt;
-    this.logic.step(dt);
+    range.by('missile', () => this.logic.step(dt));
     const L = this.list;
     let k = 0;
     for (const o of L) {

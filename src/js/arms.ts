@@ -376,7 +376,7 @@ function shock(n: any) {
   whoosh();
   entities.push((dt: number) => {
     step = dt;
-    if (!o.step(dt)) {
+    if (!o.advance(dt)) {
       piles.put(g);
       return false;
     }
@@ -486,7 +486,7 @@ export function flare(n: any) {
     return live && !ui.on ? hitAt(...(aimAt() as [number, number])) : null;
   };
   entities.push((dt: number) => {
-    if (!o.step(dt, aimed)) {
+    if (!o.advance(dt, aimed)) {
       ropes.put(m);
       if (o.done === 'off') snd?.stop(0.2);
       return false;
@@ -684,7 +684,7 @@ const hive = {
   step(dt: number) {
     const M = this.mesh,
       C = camera.position,
-      on = this.logic.step(dt);
+      on = range.by('drones', () => this.logic.step(dt));
     let k = 0;
     if (on)
       for (const o of this.logic.list) {
