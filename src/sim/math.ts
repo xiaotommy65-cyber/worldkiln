@@ -15,8 +15,8 @@ export const sstep = (a: number, b: number, x: number) => {
 export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export const dot = (a: P3, b: P3) => a.x * b.x + a.y * b.y + a.z * b.z;
 export const unit = (p: P3): P3 => {
-  const l = Math.sqrt(dot(p, p)) || 1;
-  return { x: p.x / l, y: p.y / l, z: p.z / l };
+  const k = 1 / (Math.sqrt(dot(p, p)) || 1);
+  return { x: p.x * k, y: p.y * k, z: p.z * k };
 };
 export const cross = (a: P3, b: P3): P3 => ({
   x: a.y * b.z - a.z * b.y,
