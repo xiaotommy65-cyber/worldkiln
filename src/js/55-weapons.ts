@@ -527,7 +527,7 @@ function blackhole(n) {
   ship.kick(1);
   whoosh();
   const draw = dt => {
-    const { t, x, H, P, C } = o,
+    const { t, x, H, P } = o,
       w = new V3().copy(o.w as any);
     g.position.copy(P);
     g.halo.quaternion.copy(camera.quaternion);

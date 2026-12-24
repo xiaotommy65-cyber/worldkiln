@@ -8,6 +8,7 @@
     "lib": ["esnext", "dom", "dom.iterable"],
     "types": [],
     "strict": false,
+    "noUnusedLocals": true,
     "skipLibCheck": true
   },
   "include": ["src"]

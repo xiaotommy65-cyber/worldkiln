@@ -78,7 +78,6 @@ const gauge = {
         L = [];
       for (let k = 0; k < 15; k++) {
         let a = R() * TAU,
-          r = 0,
           X = 118,
           Y = 78;
         const p = [[X, Y]],

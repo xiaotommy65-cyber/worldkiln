@@ -1,4 +1,4 @@
-# 每次推上 main：先跑煙霧測試，通過才把可安裝、可離線的網站版放上 GitHub Pages
+# 每次推上 main：先查型別與純邏輯、再跑煙霧測試，通過才把可安裝、可離線的網站版放上 GitHub Pages
 name: 更新網站
 on:
   push: { branches: [main] }
@@ -20,6 +20,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run check
+      # 型別、沒人用的程式、純邏輯：幾秒就好，先擋
+      - run: npm run types && npm run test:sim
       - run: npx playwright install --with-deps chromium
       - run: npm run test:${{ matrix.part }}
   deploy:

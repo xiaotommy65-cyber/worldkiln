@@ -3,7 +3,7 @@ const tuner = {
   init() {
     const box = $('#tk');
     let g = '';
-    for (const [grp, id, name, def, lo, hi] of KNOBS) {
+    for (const [grp, id, name, , lo, hi] of KNOBS) {
       if (grp !== g) {
         g = grp as any;
         box.insertAdjacentHTML('beforeend', `<h3>${grp}</h3>`);
