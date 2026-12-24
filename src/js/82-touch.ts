@@ -431,7 +431,7 @@ const wheel = {
         d = Math.sign(acc);
       acc = 0;
       hud.arm(l[(i + d + l.length) % l.length]);
-      chime.play(1.3, 0.03);
+      chime.cue('ui_wheel', 0.7, 1.3, 0.03);
     };
     A.addEventListener('wheel', turn, { passive: false });
     R.addEventListener('wheel', turn, { passive: false });
@@ -467,7 +467,7 @@ const wheel = {
         this.mute = true;
         hud.arm(hud.slots[k]);
         this.mute = false;
-        chime.play(1.35, 0.035);
+        chime.cue('ui_wheel', 0.7, 1.35, 0.035);
         buzz(7);
       }
     }

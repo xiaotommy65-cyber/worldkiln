@@ -644,7 +644,7 @@ const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
     charge: 0.85,
     antimatter: 0.84,
     dash: 0.84,
-    laser: 0.82,
+    laser: 0.95,
     burst: 0.82,
     shield: 0.59,
     bolt: 0.57,
@@ -666,7 +666,7 @@ class SoundManager {
   declare buffers: any;
   declare source: any;
   declare log: any[];
-  declare voices: number;
+  declare live: any[];
   declare muted: boolean;
   declare paused: boolean;
   declare ctx: any;
@@ -721,13 +721,25 @@ class SoundManager {
     'tidal_wave',
     'crystal_chime',
     'city_blackout',
+    'ui_click',
+    'ui_confirm',
+    'ui_cancel',
+    'ui_wheel',
+    'ui_panel_open',
+    'ui_panel_close',
+    'ui_map_scan',
+    'ui_map_select',
+    'ui_feat',
+    'ui_hover',
+    'ui_error',
+    'ui_toggle',
   ];
   constructor(dir = './sfx/') {
     this.dir = dir;
     this.buffers = {};
     this.source = {};
     this.log = [];
-    this.voices = 0;
+    this.live = [];
     this.muted = this.paused = false;
     this.ctx = null;
     this.ready = this._prepare();
@@ -893,7 +905,25 @@ class SoundManager {
     if (this.ctx.state !== 'running' && !this.paused) this.ctx.resume();
   }
   _can(name) {
-    return this.buffers[name] && this.ctx && this.voices <= 26;
+    return this.buffers[name] && this.ctx && this.live.length < 26;
+  }
+  // 讓位：同一種聲音最多三個、全部最多十六個，滿了就把最舊的快速淡出，剛開火的聲音才不會被吃掉。
+  // 同一種在 45 毫秒內重複就不再疊（疊了只會變糊），除非新的明顯更大聲。回傳 false 是這次不用播
+  _room(name, gain, prio, t) {
+    const L = this.live,
+      same = L.filter(v => v.name === name && !v.loop),
+      last = same.at(-1),
+      cut = v => {
+        L.splice(L.indexOf(v), 1);
+        v.stop(0.025);
+      };
+    if (!prio && last && t - last.t < 0.045 && gain < last.gain * 1.5) return false;
+    if (same.length > 2) cut(same[0]);
+    if (L.length >= 16) {
+      const old = L.find(v => !v.loop && !v.prio);
+      if (old) cut(old);
+    }
+    return true;
   }
   // 持續音每幀呼叫：h 是上一幀拿到的。聲音還沒解鎖或還沒載好時拿到的是空的，等能播了再補上
   hold(h, name, o) {
@@ -926,8 +956,9 @@ class SoundManager {
         },
       };
     }
-    const c = this.ctx,
-      s = c.createBufferSource(),
+    const c = this.ctx;
+    if (!loop && !this._room(name, gain, prio, c.currentTime)) return { rate: r, stop() {} };
+    const s = c.createBufferSource(),
       g = c.createGain(),
       p = c.createStereoPanner(),
       t = c.currentTime;
@@ -945,12 +976,12 @@ class SoundManager {
     s.start(0, offset);
     // 重頭戲的爆炸讓配樂先退一步
     if (file && prio && !loop && gain > 0.7) music.dip();
-    this.voices++;
-    s.onended = () => {
-      this.voices--;
-      p.disconnect();
-    };
-    return {
+    const v = {
+      name,
+      gain,
+      loop,
+      prio,
+      t,
       rate: r,
       vol(v) {
         g.gain.setTargetAtTime(v * level * (TUNE.vol as any), c.currentTime, 0.12);
@@ -967,6 +998,13 @@ class SoundManager {
         } catch {}
       },
     };
+    this.live.push(v);
+    s.onended = () => {
+      const i = this.live.indexOf(v);
+      if (i >= 0) this.live.splice(i, 1);
+      p.disconnect();
+    };
+    return v;
   }
   // 有專屬錄音就播它，沒有就照原本的頂替方式
   own(name, opts, stand) {

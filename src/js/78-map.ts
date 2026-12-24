@@ -361,6 +361,7 @@ const map = new (class {
     if ((v && rig.mode === 'warp') || v === this.on) return;
     this.on = v;
     this.el.hidden = !v;
+    v ? chime.cue('ui_map_scan', 0.45, 0) : chime.cue('ui_panel_close', 0.9, 0);
     input.down = false;
     if (v) this.layout();
     input.keys = {};
@@ -374,6 +375,7 @@ const map = new (class {
         b.onclick = () => {
           this.span = Math.min(this.span, 90);
           this.select(n.s);
+          chime.cue('ui_map_select', 0.5, 0);
           this.center(n.s);
         };
         li.append(b);
@@ -389,6 +391,7 @@ const map = new (class {
         b.onclick = () => {
           this.span = Math.max(12, Math.min(this.span, (n as any).d * 3));
           this.select((n as any).s);
+          chime.cue('ui_map_select', 0.5, 0);
           this.center((n as any).s);
         };
         li.append(b);
@@ -512,7 +515,10 @@ const map = new (class {
         b = h[0];
       }
     }
-    if (b) this.select(b);
+    if (b) {
+      this.select(b);
+      chime.cue('ui_map_select', 0.5, 0);
+    }
   }
   draw() {
     if (!this.on) return;

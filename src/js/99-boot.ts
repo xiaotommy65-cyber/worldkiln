@@ -50,6 +50,7 @@ window.WORLDKILN = {
   music,
   exodus,
   react,
+  chime,
   damage,
   motion,
   moves,

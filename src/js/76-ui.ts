@@ -13,6 +13,30 @@ const clockText = t => {
 /* 介面音：短促的金屬輕敲。開選單時遊戲音訊會暫停，所以自己用一個音訊環境 */
 const chime = {
   c: null,
+  s: null,
+  t: 0,
+  // 有錄音就播錄音，沒有就敲合成音（f 是 0 代表沒錄音時不出聲）。
+  // 一個動作只留一聲：按鈕打開選單時，開門聲會蓋過按鍵聲
+  cue(name, gain = 0.5, f = 1, g = 0.05) {
+    const b = sfx.source[name] === 'file' && sfx.buffers[name];
+    if (!b || !(b instanceof AudioBuffer)) return f && this.play(f, g);
+    if (sfx.muted || !sfx.ctx) return;
+    try {
+      const c = (this.c ||= new AudioContext()),
+        s = c.createBufferSource(),
+        v = c.createGain(),
+        now = performance.now();
+      if (now - this.t < 80) this.s?.stop();
+      this.t = now;
+      this.s = s;
+      this.last = name;
+      s.buffer = b;
+      v.gain.value = gain * Math.min(1, TUNE.vol as any);
+      s.connect(v).connect(c.destination);
+      s.start();
+    } catch {}
+  },
+  last: '',
   play(f = 1, g = 0.05) {
     if (sfx.muted || !sfx.ctx) return;
     try {
@@ -35,7 +59,7 @@ const chime = {
     } catch {}
   },
   seal() {
-    this.play(0.5, 0.16);
+    this.cue('ui_feat', 0.6, 0.5, 0.16);
   },
 };
 // 臂章轉成圖片並快取：瀏覽器只需描繪一次，捲動時不必重算上千條繡線
@@ -199,10 +223,25 @@ const ui: UiShape = {
     document.addEventListener(
       'click',
       e => {
-        if ((e.target as any).closest('button')) chime.play(rnd(0.94, 1.06));
+        const b = (e.target as any).closest('button');
+        if (!b) return;
+        const k =
+          b.id === 'sx' || b.id === 'mx'
+            ? 'cancel'
+            : b.id === 'go' || b.id === 'mgo'
+              ? 'confirm'
+              : b.hasAttribute('aria-pressed') || b.hasAttribute('aria-selected')
+                ? 'toggle'
+                : 'click';
+        chime.cue('ui_' + k, k === 'confirm' || k === 'toggle' ? 0.9 : 0.5, rnd(0.94, 1.06));
       },
       true,
     );
+    // 滑鼠移到選單的按鈕上：很輕的一聲，沒有錄音時不出聲
+    this.el.addEventListener('pointerover', e => {
+      const b = (e.target as any).closest('button');
+      if (e.pointerType === 'mouse' && b && !b.contains(e.relatedTarget as any)) chime.cue('ui_hover', 0.6, 0);
+    });
     $('#go').onclick = () => {
       pwa.enter();
       this.start();
@@ -212,6 +251,7 @@ const ui: UiShape = {
       if (!b.dataset.sure) {
         b.dataset.sure = 1;
         b.textContent = '會清除進度，再按一次';
+        chime.cue('ui_error', 0.4, 0);
         setTimeout(() => {
           delete b.dataset.sure;
           b.textContent = '新的開始';
@@ -228,6 +268,7 @@ const ui: UiShape = {
   open(tab) {
     if (this.on || map.on || (rig.mode === 'warp' && tab === 'arms' && !univ.focus)) return this.on && this.show(tab);
     this.on = true;
+    chime.cue('ui_panel_open', 0.5, 0);
     this.t0 = game.time;
     input.down = false;
     input.keys = {};
@@ -247,6 +288,7 @@ const ui: UiShape = {
   close() {
     if (!this.on) return;
     this.on = false;
+    chime.cue('ui_panel_close', 0.9, 0);
     document.body.classList.remove('menu');
     this.el.close();
     if (!this.title && this.t0) hud.time(this.t0);

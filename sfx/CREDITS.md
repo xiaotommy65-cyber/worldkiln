@@ -1,7 +1,13 @@
 # 音效出處與授權
 
-這裡的 43 顆音效由 CC0 1.0（公眾領域）的真實錄音分層混成，每顆有 `.ogg` 與 `.m4a` 兩種格式，只給網站版用。下面依批次列出每顆用到的素材、作者與來源網址。
+這裡的 55 顆音效由 CC0 1.0（公眾領域）的真實錄音分層混成，每顆有 `.ogg` 與 `.m4a` 兩種格式，只給網站版用。下面依批次列出每顆用到的素材、作者與來源網址。
 表格沿用製作時的清單，`_2`、`_3` 是沒有收進來的其他版本，大小與音質數字也是製作當時的，不是這裡的檔案。
+
+---
+
+# 星窯 WORLDKILN — 全 28 組主音效合併授權與製作清單（ALL-PRIMARY CREDITS）
+
+本目錄 `sfx/` 收錄星窯 WORLDKILN `60-sound.js` 全部 **28 組主檔**（`<name>.ogg`，總計 **1,272.6 KB / 1.24 MB**，即插即用），皆為 100% CC0 1.0 真實錄音經 3A DSP v2 母帶壓製。完整三版變體請見 `worldkiln-sfx-batch1/2/3`，原始無損素材庫請見 `worldkiln-sfx-raw/`。
 
 ---
 
@@ -10,6 +16,7 @@
 本目錄 `sfx/` 內全部 **18 個音效檔**（6 組 × 3 版，44.1 kHz 立體聲 OGG Vorbis，總計 **885.6 KB**）皆由 **100% CC0 1.0（Public Domain Dedication）** 真實錄音素材分層混音，並經由自研 **3A Studio DSP v2 引擎**（瞬態低頻側鏈讓位、三頻段類比磁帶／變壓器飽滿塑形、M/S 低頻單聲道鎖定＋高頻立體聲展開、物理早期反射、雙段 EBU R128 響度校準與嚴格 True Peak 壓限）母帶壓製而成，未使用任何外部合成波形或非 CC0 音源。
 
 - **統一授權**：[Creative Commons Zero 1.0 Universal (CC0 1.0)](https://creativecommons.org/publicdomain/zero/1.0/)
+- **原始素材存放位置**（與成品完全分離）：`worldkiln-sfx-raw`
 - **成品格式**：44.1 kHz / Stereo / OGG Vorbis（`-q 5`）、開頭零空白（`< 3 ms`）、True Peak `-1.3` 至 `-2.4 dBTP`（不破音）、感知響度一致。
 
 ---
@@ -159,6 +166,7 @@
 本目錄 `sfx/` 內全部 **21 個音效檔**（7 組 × 3 版，44.1 kHz 立體聲 OGG Vorbis，總計 **1,139.1 KB / 1.11 MB**）皆由 **100% CC0 1.0（Public Domain Dedication）** 真實錄音素材分層混音，並經由 **3A Studio DSP v2 引擎**（瞬態低頻讓位、三頻段類比飽滿塑形、M/S 低頻單聲道錨定＋高頻立體展開、物理早期反射、真實錄音平滑變速與真空靜音閘門）壓製而成。
 
 - **統一授權**：[Creative Commons Zero 1.0 Universal (CC0 1.0)](https://creativecommons.org/publicdomain/zero/1.0/)
+- **原始素材存放位置**（與成品完全分離）：`worldkiln-sfx-raw`
 - **成品格式**：44.1 kHz / Stereo / OGG Vorbis（`-q 5`）、全數 True Peak `≤ -1.1 dBTP`、整合響度 `-13.0` 至 `-13.9 LUFS`。
 
 ---
@@ -266,6 +274,7 @@
 本目錄 `sfx/` 內全部 **45 個音效檔**（15 組 × 3 版，含 **5 組 2.00 秒無縫循環** 與 **10 組單發**，44.1 kHz 立體聲 OGG Vorbis）皆由 **100% CC0 1.0（Public Domain Dedication）** 真實錄音素材分層混音，並經由 **3A Studio DSP v2 引擎**（含等功率無縫循環交叉淡化、32 發精準 16 Hz 環繞機砲網格、真實錄音平滑變速、三頻段類比飽滿、M/S 低頻單聲道錨定與嚴格 True Peak 壓限）母帶壓製而成。
 
 - **統一授權**：[Creative Commons Zero 1.0 Universal (CC0 1.0)](https://creativecommons.org/publicdomain/zero/1.0/)
+- **原始素材存放位置**（與成品完全分離）：`worldkiln-sfx-raw`
 - **成品格式**：44.1 kHz / Stereo / OGG Vorbis（`-q 5`）、全數 True Peak `≤ -1.0 dBTP`、整合響度 `-13.1` 至 `-14.4 LUFS`。
 
 ---
@@ -453,3 +462,34 @@
 
 ## Kenney CC0 1.0 素材
 - **Kenney Impact Sounds** (`impactMetal_heavy_002.ogg`, `impactPlate_heavy_001.ogg`) — 作者：Kenney，授權：CC0 1.0，來源：https://kenney.nl/assets/impact-sounds
+
+---
+
+# 星窯 WORLDKILN — 重工業艙壁 UI／星圖音效包授權與製作清單（CREDITS）
+
+本目錄 `sfx/` 內全部 **36 個音效檔**（12 組 × 3 版，44.1 kHz 立體聲 OGG Vorbis `-q 4`，總計 **~369 KB**）專為星窯石墨灰艙壁介面、手機武器轉輪（`82-touch.js`）與星圖操作打造，100% 採用 **CC0 1.0** 真實機械開關、棘輪、氣壓滑門、聲納與金屬共鳴錄音製作，無復古塑膠電子味。
+
+- **統一授權**：[Creative Commons Zero 1.0 Universal (CC0 1.0)](https://creativecommons.org/publicdomain/zero/1.0/)
+- **原始素材庫**：`worldkiln-sfx-raw`
+- **品管標準**：44.1 kHz / Stereo / OGG Vorbis、全數 True Peak `≤ -1.6 dBTP`、零開頭空白、短音採有效 RMS 校準（`ui_hover` 與 `ui_wheel` 特別留足餘裕不刺耳）。
+
+---
+
+## 成品與 CC0 1.0 素材對應表（12 組 × 3 版）
+
+| 音效名稱 | 長度 | 用途描述 | 使用 CC0 1.0 素材（作者與網址） |
+|---|---:|---|---|
+| `ui_click` / `_2` / `_3` | 0.18 s | 重型機械按鍵點按 | `Power Strip Rocker Switch` (lihachoff: `879759`) · `Mechanical switch (latch) 02` (xkeril: `815493`) · `Switch-090` (Moulaythami: `842480`) |
+| `ui_confirm` / `_2` / `_3` | 0.35 s | 二段裝甲開關＋清脆確認金屬鳴 | `Power Strip Rocker Switch` (`879759`) · `switch on power surge outlet 1` (FOSSarts: `740268`) · `Metal Plate Hit 5` (loganzsound: `784156`) · `OWI_Crystal class ping` (matthewHoldenSound: `542561`) |
+| `ui_cancel` / `_2` / `_3` | 0.28 s | 沉實機械釋放／返回鍵 | `Lamp Foot Switch` (shaunhillyard: `830498`) · `Mechanical switch (latch) 02` (`815493`) · `Pneumatic chisel hammer` (ldezem: `386245`) |
+| `ui_wheel` / `_2` / `_3` | 0.12 s | **手機武器轉輪棘輪格感** | `Bicycle - rear hub ratchet clicking` (jodybruchon: `459463`) · `Switch-090` (`842480`) |
+| `ui_panel_open` / `_2` / `_3` | 0.48 s | 裝甲艙壁選單氣壓滑開 | `Mechanical switch (latch) 02` (`815493`) · `Sci Fi Door Hydrolic Swish` (michael_grinnell: `512479`) · `Door sliding along a metal track` (wlabarron: `509114`) · `steamhiss.wav` (wubitog: `234782`) |
+| `ui_panel_close` / `_2` / `_3` | 0.42 s | 裝甲艙壁選單磁吸閉鎖 | `Sci Fi Door Hydrolic Swish` (`512479`) · `sliding metal door` (kyles: `451223`) · `Metal Plate Hit 5` (`784156`) · `switch on power surge outlet 1` (`740268`) |
+| `ui_map_scan` / `_2` / `_3` | 1.10 s | 軌道星圖主動聲納掃描 | `Active Sonar Chirp` (Qvantor: `883528`) · `Sonar Ping` (SamsterBirdies: `539957`) · `ambient spacecraft hum` (AlaskaRobotics: `221570`) |
+| `ui_map_select` / `_2` / `_3` | 0.32 s | 星系目標鎖定回音 | `Switch-090` (`842480`) · `Sonar Ping` (`539957`) · `OWI_Crystal class ping` (`542561`) |
+| `ui_feat` / `_2` / `_3` | 1.60 s | 成就解鎖（厚重金屬鐘鳴＋結晶泛音） | `Metal Plate Hit 5` (`784156`) · `Hit metal pan cover bell vibration deep` (Torror: `264851`) · `OWI_Crystal class ping` (`542561`) · `Sub Drop` (Qvantor: `879281`) |
+| `ui_hover` / `_2` / `_3` | 0.09 s | 精細微動指針輕觸 | `Bicycle - rear hub ratchet clicking` (`459463`) · Kenney `Interface Sounds` (`tick_001/002/004`, https://kenney.nl/assets/interface-sounds) |
+| `ui_error` / `_2` / `_3` | 0.38 s | 重工業阻斷／不可執行雙低鳴 | `EMD locomotive startup buzzer` (chungus43A: `783836`) · `Lamp Foot Switch` (`830498`) |
+| `ui_toggle` / `_2` / `_3` | 0.22 s | 座艙斷路器開關切換 | `switch on power surge outlet 1` (`740268`) · `Power Strip Rocker Switch` (`879759`) |
+
+> Freesound 完整網址格式皆為 `https://freesound.org/people/<作者>/sounds/<ID>/`，亦可於 `worldkiln-sfx-raw/RAW_CATALOG.md` 查閱每筆獨立授權連結。
