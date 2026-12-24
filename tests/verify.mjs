@@ -9,7 +9,7 @@ const min = a => Math.min(...a), max = a => Math.max(...a);
 // 武器轉輪停穩才量版面：轉動途中，快淡出的按鈕會從武器庫鍵旁邊滑過
 const still = p => p.waitForFunction(() => WORLDKILN.wheel.p === WORLDKILN.wheel.goal, null, { timeout: 15000 });
 // 這些分段只看數字與介面，不看 3D 畫面，所以不畫圖（快約一倍）。畫面由 render、core、exotic 把關：改了外觀一定要跑那三段
-const BLIND = new Set('weapons arsenal collapse ship mecha rack lance motion view foes fort moon music universe save tuner menu touch phone fingers flight exodus react'.split(' ')); let part = '';
+const BLIND = new Set('weapons arsenal collapse ship mecha rack lance motion view foes fort moon music universe save backup tuner menu touch phone fingers flight exodus react'.split(' ')); let part = '';
 async function open(opt = {}) {
   const t = await start({ width: 1000, height: 620, blind: BLIND.has(part), ...opt }), p = t.page;
   return { t, p, snap: t.snap, ev: (f, a) => p.evaluate(f, a), hold: () => p.evaluate(() => { WORLDKILN.hold = true; }),
@@ -641,6 +641,31 @@ const PARTS = {
     const b = await start({ width: 700, height: 440 }); await b.page.addInitScript(() => { for (const k of ['localStorage', 'indexedDB']) Object.defineProperty(window, k, { get() { throw new DOMException('blocked', 'SecurityError'); } }); }); await b.page.reload(); await b.page.waitForFunction(() => window.WORLDKILN?.game.mode === 'play', null, { timeout: 60000 }); await b.page.evaluate(() => WORLDKILN.store.save()); await b.page.click('#bMenu'); await b.page.click('[data-tab=set]'); ok((await b.page.textContent('#sstat')).includes('不會保留') && !b.log.errors.length, '瀏覽器禁止儲存時照常可玩，並如實告知', b.log.errors[0] || ''); await b.stop();
   },
 
+  async backup() { // 匯出、匯入、失敗退回、舊存檔不動
+    const OLD = JSON.stringify({ v: 1, s: { dead: 77 }, t: 0, at: { star: null, i: 1 } });
+    const g = await open({ query: '?q=low&start=0', acceptDownloads: true }), { p, ev, adv, fire } = g, boot = async () => { await p.waitForFunction(() => window.WORLDKILN?.game.mode && document.querySelector('#boot').classList.contains('off'), null, { timeout: 60000 }); await g.hold(); }, load = async f => { await Promise.all([p.waitForEvent('load', { timeout: 60000 }), f()]); await boot(); }; await g.hold();
+    const old = () => ev(async () => { const db = await new Promise(y => { const q = indexedDB.open('worldkiln', 1); q.onupgradeneeded = () => q.result.createObjectStore('planets'); q.onsuccess = () => y(q.result); }), v = await new Promise(y => { const q = db.transaction('planets').objectStore('planets').get('home/1'); q.onsuccess = () => y(q.result); }); db.close(); return [localStorage.getItem('worldkiln.save'), v?.integrity]; });
+    await old(); await ev(async OLD => { localStorage.setItem('worldkiln.save', OLD); const db = await new Promise(y => { const q = indexedDB.open('worldkiln', 1); q.onsuccess = () => y(q.result); }); await new Promise(y => { const t = db.transaction('planets', 'readwrite'); t.objectStore('planets').put({ k: 0, integrity: 12, bores: [], frost: [] }, 'home/1'); t.oncomplete = y; }); db.close(); }, OLD);
+    await load(() => ev(() => { WORLDKILN.store.off = true; localStorage.removeItem('worldkiln.data'); setTimeout(() => location.reload(), 0); })); ok(await ev(() => WORLDKILN.store.s.dead === 0 && WORLDKILN.game.integrity === 100 && WORLDKILN.store.meta === null), '有第一版存檔時，平順地從新的進度開始');
+    await fire('3', 480, 300); await adv(3); await ev(() => { const W = WORLDKILN; W.store.s.dead = 5; W.store.s.broke.metro = 5; W.store.s.feats.spark = 1; W.store.save(); });
+    const state = () => ev(() => { const W = WORLDKILN, S = W.scars.scar.d, a = []; for (let i = 0; i < S.length; i += 4 * 211) a.push(S[i]); return { i: +W.game.integrity.toFixed(4), al: Math.round(W.game.alive), dead: W.store.s.dead, broke: W.store.s.broke.metro, name: W.univ.focus.name, n: W.store.pl.size, a }; }), same = (a, b) => ['i', 'al', 'dead', 'broke', 'name', 'n'].every(k => a[k] === b[k]) && a.a.filter((v, i) => Math.abs(v - b.a[i]) < 40).length / a.a.length > .98;
+    const A = await state(), set = async () => { await p.keyboard.press('Escape'); await p.click('[data-tab=set]'); }, msg = () => p.textContent('#bmsg'), put = async text => { await p.setInputFiles('#fImp', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) }); await p.waitForFunction(() => !/檢查/.test(document.querySelector('#bmsg').textContent)); return msg(); };
+    await set(); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#bExp')]), file = fs.readFileSync(await dl.path(), 'utf8'), J = JSON.parse(file); ok(/^worldkiln-\d{4}-\d\d-\d\d\.json$/.test(dl.suggestedFilename()) && J.kind === 'worldkiln.backup' && J.planets['home/1'].k === 'terra' && typeof J.planets['home/1'].snap === 'string', '匯出成一個檔案，鍵名都是文字', `${(file.length / 1024).toFixed(0)} KB`);
+    await p.evaluate(() => document.querySelector('#fImp').dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true }))); ok(await p.locator('#sheet').isVisible(), '選檔視窗按取消，選單不會一起關掉');
+    const bad = await put(file.slice(0, -30)), dis = await p.textContent('#bImp'); ok(bad.includes('沒有變動') && dis === '匯入備份', '缺一截的備份不收', bad); ok((await put(file.replace('"integrity":', '"integrity":-'))).includes('損壞'), '內容不對的備份不收');
+    // 換一份進度，再匯入回來
+    await load(async () => { await p.click('#bWipe'); await p.click('#bWipe'); }); let B = await state(); ok(B.dead === 0 && B.i === 100 && B.n === 0, '清除後是全新的進度'); ok(JSON.stringify(await old()) === JSON.stringify([OLD, 12]), '清除進度不會動到第一版的舊存檔');
+    await fire('5', 520, 280); await adv(8); await ev(() => WORLDKILN.store.save()); const C = await state(); await set(); const good = await put(file); ok(good.includes('備份完好') && (await state()).dead === 0, '選好檔案先說明內容，還不會動到進度', good);
+    // 寫到一半失敗
+    await ev(() => { const P = IDBObjectStore.prototype, f = window.put0 = P.put; P.put = function (v, k) { if (k === 'import') { P.put = f; throw new DOMException('滿了', 'QuotaExceededError'); } return f.call(this, v, k); }; }); await p.click('#bImp'); await p.waitForFunction(() => /匯入失敗/.test(document.querySelector('#bmsg').textContent)); ok(!await ev(() => WORLDKILN.store.off), '寫到一半失敗會說明，之後照常存檔');
+    await load(() => p.reload()); B = await state(); ok(same(B, C), '失敗後重新載入，原本的進度完整', `${C.i}% → ${B.i}%`);
+    await set(); await put(file); await load(() => p.click('#bImp')); B = await state(); ok(same(A, B), '匯入後完整度、人口、傷痕、統計都和匯出時一樣', `${A.i}% → ${B.i}%`);
+    ok(await ev(async () => { const db = WORLDKILN.store.db; return await new Promise(y => { const q = db.transaction('meta').objectStore('meta').getAllKeys(); q.onsuccess = () => y(q.result.length); }) === 0 && JSON.parse(localStorage.getItem('worldkiln.data')).s.dead === 5; }), '寄放的統計已搬進正式的位置'); await ev(() => { WORLDKILN.store.s.dead = 6; }); await load(() => p.reload()); ok((await state()).dead === 6, '匯入之後的新進度不會被備份蓋回去');
+    // 壞掉與太新的存檔
+    const patch = f => load(() => ev(f => { WORLDKILN.store.off = true; const m = JSON.parse(localStorage.getItem('worldkiln.data')); new Function('m', f)(m); localStorage.setItem('worldkiln.data', JSON.stringify(m)); setTimeout(() => location.reload(), 0); }, f)); await patch('m.s.w=null;m.s.kills=null;m.s.feats=[];m.at=null'); ok(await ev(() => { const s = WORLDKILN.store.s; return s.dead === 6 && s.kills === 0 && !Array.isArray(s.feats) && !!localStorage.getItem('worldkiln.data.bad'); }), '有幾欄壞掉時只換掉那幾欄，並留下原文'); await fire('3', 480, 300); await adv(1); ok(await ev(() => WORLDKILN.store.s.w.asteroid) === 1, '修好之後照常統計');
+    await patch('m.v=99;m.gold=1'); await set(); await ev(() => WORLDKILN.store.save()); ok((await p.textContent('#sstat')).includes('較新的版本') && await ev(() => JSON.parse(localStorage.getItem('worldkiln.data')).gold === 1), '較新版本寫的存檔不會被蓋掉，並說明原因'); ok(JSON.stringify(await old()) === JSON.stringify([OLD, 12]), '從頭到尾沒動過第一版的舊存檔'); await g.close('備份段');
+  },
+
   async tuner() {
     const g = await open(), { p, ev, adv, fire, until, snap } = g; await g.hold();
     await fire('3', 500, 300); await adv(3); const a = 100 - (await snap()).integrity; await p.keyboard.press('r'); await adv(1.6);
@@ -751,5 +776,5 @@ if (want[0] === '--list') { console.log(JSON.stringify(Object.keys(PARTS))); pro
 if (want.length) { for (const n of want) { part = n; try { await PARTS[n](); } catch (e) { ok(false, n + ' 中斷', e.message.split('\n')[0]); } } console.log(`#${pass},${fail}`); process.exit(fail ? 1 : 0); }
 const run = n => new Promise(r => { let o = ''; const c = spawn(process.execPath, [me, n], { env: { ...process.env, WK_DIST: DIST } }); c.stdout.on('data', d => o += d); c.stderr.on('data', d => o += d); c.on('close', () => { const m = o.match(/#(\d+),(\d+)/); pass += m ? +m[1] : 0; fail += m ? +m[2] : 1; console.log(`── ${n}\n` + o.replace(/#\d+,\d+\s*$/, '')); r(); }); });
 // 同時最多兩個瀏覽器；會重新載入網頁或量時間的幾段單獨跑，否則電腦一忙就逾時
-const SOLO = ['save', 'universe', 'moon', 'tuner', 'perf'], queue = Object.keys(PARTS).filter(n => !SOLO.includes(n)); await Promise.all(Array.from({ length: Math.min(2, os.cpus().length) }, async () => { while (queue.length) await run(queue.shift()); })); for (const n of SOLO) await run(n);
+const SOLO = ['save', 'backup', 'universe', 'moon', 'tuner', 'perf'], queue = Object.keys(PARTS).filter(n => !SOLO.includes(n)); await Promise.all(Array.from({ length: Math.min(2, os.cpus().length) }, async () => { while (queue.length) await run(queue.shift()); })); for (const n of SOLO) await run(n);
 console.log(`結果：${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);

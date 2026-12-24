@@ -6,6 +6,7 @@ import { scars } from './planet';
 import { FEATS, store } from './store';
 import { CLS, ODD, info, rig, tint, univ } from './universe';
 import { CLASS_IDS, ODD_IDS } from '../sim/index';
+import { backup } from './backup';
 import { WEAPONS } from './weapons';
 import { foes } from './foes';
 import { sfx } from './sound';
@@ -181,6 +182,7 @@ export const ui: UiShape = {
       e.preventDefault();
       this.close();
     });
+    backup.init();
     $('#tabs').addEventListener('keydown', (e: any) => {
       const d = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 } as any)[e.key];
       if (!d) return;
@@ -573,6 +575,7 @@ export const ui: UiShape = {
   },
   set() {
     this.here();
+    backup.reset();
     this.drag();
     for (const i of document.querySelectorAll<any>('.vols input')) {
       i.value = TUNE[i.id.slice(2)];
