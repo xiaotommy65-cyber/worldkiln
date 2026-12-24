@@ -424,6 +424,7 @@ const HULLS = {
     add(new THREE.OctahedronGeometry(0.003), 3, 0, 0.0062, -0.012);
   },
 };
+export const DRAWN = ['jet', 'mech', ...Object.keys(HULLS)]; // 要畫的每一種敵機
 export const tier = () => (GFX === QUALITY.low ? 0 : GFX === QUALITY.mid ? 1 : 2); // 省電、標準、精緻
 const pan = (o: any) => clamp((o.sx / innerWidth) * 2 - 1, -1, 1) * 0.7; // 聲音的左右，跟著螢幕位置
 export const whereIs = (o: any) => new V3().copy(o.w); // 敵人現在的渲染座標
@@ -1188,7 +1189,7 @@ export const foes = new (class extends Sim.Squad {
     if (o.stag > 0 && Math.random() < dt * 22) this.sparks(w, 2);
   }
   draw() {
-    for (const kind in HULLS) {
+    for (const kind of DRAWN) {
       const M = (this as any)[kind],
         s = KINDS[kind].size,
         P = M.geometry.attributes.aP,
