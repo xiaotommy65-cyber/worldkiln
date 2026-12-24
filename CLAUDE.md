@@ -40,7 +40,7 @@
 - 不要再新增 `.md`：現況與坑寫 `HANDOFF.md`，規則寫 `SPEC.md`，做完的事寫在 commit。
 
 ## 測試
-`node tests/verify.mjs` 跑全部（需要 Playwright 與 ffmpeg；同時最多開兩個瀏覽器，`save`、`universe`、`moon`、`tuner`、`perf` 排在最後單獨跑）。只看數字的分段不畫 3D 畫面（`verify.mjs` 的 `BLIND`），所以快很多，但也不會發現畫面壞掉：**改了外觀一定要跑 `render`、`core`、`exotic`**。這些分段裡若要看畫面，前後用 `g.draw(1)`、`g.draw(0)` 包起來；忘了開就讀畫面會直接判失敗。小改只跑相關分段，交付前跑全部：
+`node tests/verify.mjs` 跑全部（需要 Playwright 與 ffmpeg；同時最多開兩個瀏覽器，`save`、`backup`、`universe`、`moon`、`tuner`、`perf` 排在最後單獨跑）。只看數字的分段不畫 3D 畫面（`verify.mjs` 的 `BLIND`），所以快很多，但也不會發現畫面壞掉：**改了外觀一定要跑 `render`、`core`、`exotic`**。這些分段裡若要看畫面，前後用 `g.draw(1)`、`g.draw(0)` 包起來；忘了開就讀畫面會直接判失敗。小改只跑相關分段，交付前跑全部：
 
 | 改了什麼 | 分段 |
 |---|---|
@@ -69,6 +69,7 @@
 | 調整面板、效能測試 | `tuner` |
 | 開始畫面、教學、選單、成就、結算 | `menu` |
 | 存檔、任何改到 `planet.st` 的事 | `save` |
+| 匯出與匯入備份、存檔格式與升級 | `backup` |
 | 開檔方式、音檔載入 | `files` |
 | 主迴圈、幀率、自動解析度、傷痕貼圖上傳、切到背景、顯示卡中斷復原 | `core` |
 | 著色器、放大、曝光、大氣、影子、畫質分級 | `render` |
@@ -92,7 +93,7 @@
 - 遠方的行星與星環由 `far` 畫，`p.mesh` 只是記位置的空物件、沒有材質；地表在多層貼圖 `far.a`、`far.b` 的第 `p.seat` 層。最多八顆行星，要更多得改 `SEATS` 與 `far-planet.frag` 的陣列長度。
 - `systemOf()` 只保證最近 64 個恆星系是同一份物件，更舊的只留動過手腳的（`touched()`），其餘之後重算。在 `st` 加新欄位時，`touched()` 也要認得；恆星不要自己用編號存，用 `oneStar()`。
 - 發光的東西要考慮低空：鏡頭離地只有 0.11，亮度與大小要隨距離縮小，否則整片發白（雷射用 `sp`，地表用 `nr`）。
-- 每顆星球的損傷存在 `planet.st`，由 `42-store.ts` 存檔。在 `st` 加新欄位時，要同時改 `store.apply`、`store.put` 與 `rebuild`，並維持舊存檔讀得回來（格式版本 `v:1`）。貫穿孔與冰霜由 `surf` 管理（最多 8 個與 6 片），在 `planetMat` 裡畫。
+- 每顆星球的損傷存在 `planet.st`，由 `store.ts` 存檔。在 `st` 加新欄位時，要同時改 `store.apply`、`store.put`、`rebuild` 與 `src/sim/save.ts` 的 `readPlanet()`（沒列在那裡的欄位讀檔時會被丟掉）。存檔格式、版本升級 `STEPS`、逐欄驗證都在 `save.ts`，做法寫在檔案開頭；一律用字串 id 當鍵。要讀某顆星球的紀錄走 `store.rec(key)`，不要直接拿 `store.pl`。貫穿孔與冰霜由 `surf` 管理（最多 8 個與 6 片），在 `planetMat` 裡畫。
 
 - 每型星球的外觀（`look` 大氣、亮度、對比、細節；`surf` 凹凸、反光、細節貼圖）都在 `src/data/planets.ts`，畫質分級 `QUALITY` 在 `00-core.ts`；改美術先調資料，再動著色器。
 - 介面零件：`71-patches.ts` 臂章、`72-kit.ts` 艙壁與按鍵材質、`73-armory.ts` 武器模型、`74-gauge.ts` 儀表、`77-bay.ts` 舷窗裡的展示。材質由 `ui.skin()` 畫成圖片放進 CSS 變數；舷窗位置由 `ui.port()` 算，`ui.view()` 把畫面縮進窗裡；武器列與滑軌的弧線由 `hud.arc()` 排；星圖用同一面艙壁，版面在 `map.layout()`。`ui.fit()` 決定大螢幕放大倍率 `ui.z`，凡是用 `innerWidth` 算介面位置都要先除以它。
@@ -115,7 +116,7 @@
 - `79-shutter.ts` 是毀滅時的防爆快門：`ruin` 決定何時關、何時開，引爆 `nova()` 發生在開門那一刻。系統設定「減少動態效果」時不播。
 - 手機版面分直向（`TALL`）與橫向（`LOW`），兩者合稱 `FAN`，共用 `82-touch.ts` 的搖桿 `stick`（移動）、空白處的手指 `hand`（轉視角、點擊、縮放）、開火鍵與武器轉輪 `wheel`（`hud.fan()` 只畫滑軌）。直向時星球往上讓 `ui.lift` 像素，做法是 `camera.setViewOffset`，所以畫面中央要用 `mid()`、準心要用 `aimAt()`，不要自己寫 `innerHeight/2`。瀏覽器在多指時不送 `click`，由 `taps` 補送，所以按鈕照常寫 `onclick` 就好；遊戲中的介面一律 `touch-action:none`，可捲動的列才放行 `pan-x`。安全區用 CSS 變數 `--sl --sr --st --sb`，JS 用 `ui.safe()`。
 - `76-ui.ts` 是所有選單。新頁面做成 `#sheet` 的分頁，不要另開視窗。選單開啟時 `ui.on` 為真，遊戲按鍵會停用。
-- 統計放 `store.s`（預設值在 `STAT0`），成就在 `FEATS` 加一列即可。武器 id、成就 id、`planet.type` 的順序都寫進存檔，不要改名或重排。
+- 統計放 `store.s`（預設值在 `src/sim/save.ts` 的 `STAT0`，沒列在那裡的不會被存），成就在 `FEATS` 加一列即可。武器、成就、星球、事件、恆星型態的 id 都寫進存檔，不要改名；清單的順序可以隨意排。
 - `59-fort.ts` 是聯邦駐軍的畫面，流程與數值在 `src/sim/fort.ts`：`fort.of(star)` 決定哪一顆、`fort.held(p)` 問現在有沒有、`fort.st.stage` 是第幾波（0 巡邏、1、2、3 旗艦）。旗艦的模型在 `58-flagship.ts`；它的每個零件都是 `foes.list` 裡的一筆（`KINDS` 的 `part`），所以鎖定、血條與所有武器都不必另外寫。凡是「清掉所有敵人」的地方都走 `foes.clear()`，它會順便收掉旗艦。敵機塗裝用 `foes.livery()` 切換。
 - 衛星的隕石坑貼圖在 `src/sim/moonskin.ts`，會被轉成文字送到背景執行緒，裡面不能用到函式外的任何東西。
 - `59-moon.ts` 是衛星的畫面，公轉與墜落在 `src/sim/moon.ts`：`moon.of(p)` 決定有幾顆與長相，`moon.stage()` 擺在抵達時看得到的位置。它也是 `foes.list` 的一筆（`D.moon`，血量歸零交給 `moon.broke`），所以武器都通用；但它不是敵人，要數敵人用 `foes.crew()`、`foes.rivals` 或 `foes.busy`，不要用 `foes.list.length`。衛星很大，算距離用 `foes.near(o, w)`。打掉哪幾顆記在 `p.st.moon`（位元）。隕石坑貼圖在記憶體裡算好，顯示卡中斷後會自己補上傳。
@@ -126,7 +127,7 @@
 - 測試預設 `?start=0` 跳過開始畫面。
 
 ## 新增內容流程
-0. **星球**：在 `src/data/planets.ts` 最後加一筆；**事件**：在 `src/data/events.ts` 最後加一筆。都不必改引擎。欄位說明在 `src/sim/planet-type.ts` 與 `src/sim/events.ts`；型別檢查與 `npm run test:sim` 會抓寫錯的資料。順序會寫進存檔，只能往後加。`surface` 只能選現有八種地表畫法，全新的地表才需要寫著色器；事件的 `do` 只能用 `59-react.ts` 的 `ACTS`。名稱用到新的字時要重跑 `tools/bundle-fonts.py`。
+0. **星球**：在 `src/data/planets.ts` 加一筆；**事件**：在 `src/data/events.ts` 加一筆。都不必改引擎。欄位說明在 `src/sim/planet-type.ts` 與 `src/sim/events.ts`；型別檢查與 `npm run test:sim` 會抓寫錯的資料。id 會寫進存檔，不能改；順序隨意。`surface` 只能選現有八種地表畫法，全新的地表才需要寫著色器；事件的 `do` 只能用 `59-react.ts` 的 `ACTS`。名稱用到新的字時要重跑 `tools/bundle-fonts.py`。
 1. **武器**：在 `WEAPONS` 加一列（id、kind、name、desc、hold、ret、fire、icon），並在 `73-armory.ts` 加同 id 的立體模型；新成就要在 `71-patches.ts` 的 `patchSet` 加同 id 的臂章，否則圖鑑打不開；`fire(n)` 收到星球座標的法線。時間與威力寫進 `src/data/arms.ts` 與 `hits.ts`；飛行與命中在 `src/sim/shots.ts` 寫一個 `Strike`（星球沒了就 `return this.end('off')`），畫面用 `run(o, draw, end)`。`tests/sim.mjs` 的 `ACTS` 加一筆，確認不開畫面也打得中。
 2. **特殊恆星**：在 `info()` 指定 `kind`、顏色、半徑與最內側行星軌道 `a0`，在 `EXO` 加一個著色器。
 3. 武器的拍攝時間寫在 `tools/gallery.mjs` 的 `SHOT`，恆星與星球的鏡頭在 `tools/scenes.mjs`。跑圖鑑，自己先看圖淘汰難看的，再把總覽圖給使用者選「留／改／丟」。

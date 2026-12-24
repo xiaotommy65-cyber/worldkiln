@@ -1,4 +1,4 @@
-/* 所有事件。要加新的：在最後面加一筆，不必改任何引擎程式。
+/* 所有事件。要加新的：加一筆，不必改任何引擎程式。
    能用的動作在 59-react.ts 的 ACTS：八種招牌反應（fault、fountain…），以及可以自由組合的
    crater 坑洞、wave 衝擊波、light 閃光、shake 震動、spark 火花、smoke 煙、rocks 落石、sound 音效。 */
 import type { EventDef } from '../sim/events';

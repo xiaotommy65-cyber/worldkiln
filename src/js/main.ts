@@ -193,6 +193,7 @@ window.WORLDKILN = {
     Camera: THREE.Camera,
     Mesh: THREE.Mesh,
   },
+  PLANETS,
   LOOKS: PLANETS.map(t => t.look),
   GFX,
   systemOf,

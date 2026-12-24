@@ -1,6 +1,7 @@
 /* 檢查資料有沒有寫錯。回傳問題清單，空的就是沒問題；組裝與測試時都會跑 */
 import type { PlanetType } from './planet-type';
 import type { EventDef } from './events';
+import { BASES } from './galaxy';
 
 export function checkData(planets: PlanetType[], events: EventDef[], acts?: string[]) {
   const bad: string[] = [],
@@ -11,14 +12,15 @@ export function checkData(planets: PlanetType[], events: EventDef[], acts?: stri
   };
   twice(planets, '星球');
   twice(events, '事件');
-  planets.forEach((p, i) => {
+  for (const id of BASES) if (!ids.has(id)) bad.push(`少了基本星球 ${id}`);
+  planets.forEach(p => {
     const say = (t: string) => bad.push(`星球 ${p.id}：${t}`);
     if (!(p.surface >= 0 && p.surface <= 7)) say('surface 要在 0 到 7');
     if (!(p.surf.tex >= 0 && p.surf.tex <= 3)) say('surf.tex 要在 0 到 3');
     if (!(p.R[0] > 0) || p.R[1] < 0) say('半徑要大於 0');
     if (!(p.pop[0] >= 0) || p.pop[1] < 0) say('人口不能是負的');
-    if (i >= 5 && !p.from) say('缺少 from，永遠不會出現');
-    for (const b in p.from) if (planets.findIndex(t => t.id === b) >>> 0 >= 5) say(`from 的 ${b} 不是前五種之一`);
+    if (!BASES.includes(p.id) && !p.from) say('缺少 from，永遠不會出現');
+    for (const b in p.from) if (!BASES.includes(b)) say(`from 的 ${b} 不是五種基本星球之一`);
   });
   for (const e of events) {
     for (const p of e.planets || []) if (!ids.has(p)) bad.push(`事件 ${e.id}：沒有 ${p} 這種星球`);

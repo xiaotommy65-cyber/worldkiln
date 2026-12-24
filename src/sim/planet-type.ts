@@ -3,7 +3,7 @@ export type RGB = [number, number, number];
 /** 從 a 起，再加 0 到 b */
 export type Span = [a: number, b: number];
 export interface PlanetType {
-  /** 不能重複。在清單裡的順序會寫進存檔，所以只能往後加，不能重排或刪除 */
+  /** 不能重複，也不能改：存檔用它認星球。在清單裡的順序只影響圖鑑怎麼排 */
   id: string;
   name: string;
   /** 有環時改叫這個名字 */
@@ -33,6 +33,6 @@ export interface PlanetType {
   moons?: number[];
   /** 衛星大小倍率，預設 1 */
   moonSize?: number;
-  /** 由哪些原始星球改型而來：原始星球的 id → 機率。最早的五種沒有這一欄，因為它們直接生成 */
+  /** 由哪些原始星球改型而來：原始星球的 id → 機率。五種基本星球沒有這一欄，因為它們直接生成 */
   from?: Record<string, number>;
 }

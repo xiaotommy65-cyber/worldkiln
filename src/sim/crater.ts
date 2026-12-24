@@ -4,6 +4,9 @@
 import { type P3, PI, TAU, clamp, cross, lerp, rnd, side, sstep } from './math';
 import type { Hit } from './damage';
 
+/** 一顆星球最多幾個貫穿孔、幾片冰霜，和 planet.frag 的陣列一樣長 */
+export const BORES = 8,
+  FROST = 6;
 export const DW = 2048,
   DH = 1024,
   HW = 1024,

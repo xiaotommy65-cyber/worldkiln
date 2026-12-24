@@ -168,11 +168,8 @@ export const react: any = Object.assign(
     hit: () => scars.last,
     act: (name, n, a) => ACTS[name](react, new V3().copy(n as V3), a),
     begin(e) {
-      const bit = 1 << Sim.EVENTS.indexOf(e),
-        old = bit < 256 && Sim.EVENTS.indexOf(e) < 8 ? bit : 0;
-      if (!e.tip || store.s.ev[e.id] || store.s.react & old) return;
+      if (!e.tip || store.s.ev[e.id]) return;
       store.s.ev[e.id] = 1;
-      store.s.react |= old;
       hud.tip(e.tip);
     },
   }),

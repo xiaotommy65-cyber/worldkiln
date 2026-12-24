@@ -97,8 +97,7 @@ export function systemOf(s: any) {
   let y = systems.get(s);
   if (y) return y;
   y = Sim.planetsOf(s, i => {
-    const old = store.pl.get(s.id + '/' + i);
-    return old ? (old.k ?? 0) : undefined;
+    return store.rec(s.id + '/' + i)?.k;
   });
   y.forEach((p: any, i: string) => {
     p.pos = new V3();

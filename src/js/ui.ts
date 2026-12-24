@@ -5,6 +5,7 @@ import { camera, orbit } from './render';
 import { scars } from './planet';
 import { FEATS, store } from './store';
 import { CLS, ODD, info, rig, tint, univ } from './universe';
+import { CLASS_IDS, ODD_IDS } from '../sim/index';
 import { WEAPONS } from './weapons';
 import { foes } from './foes';
 import { sfx } from './sound';
@@ -176,6 +177,7 @@ export const ui: UiShape = {
       if (e.target === this.el) this.close();
     });
     this.el.addEventListener('cancel', (e: any) => {
+      if (e.target !== this.el) return; // 選檔視窗按取消也會送出 cancel
       e.preventDefault();
       this.close();
     });
@@ -531,27 +533,29 @@ export const ui: UiShape = {
       n = FEATS.filter(f => s.feats[f.id]).length,
       row = (a: string, b: string) => `<div><dt>${a}</dt><dd>${b}</dd></div>`,
       cls = [...CLS, ...ODD],
+      clsId = [...CLASS_IDS, ...ODD_IDS],
       loc = (v: number) => Math.floor(v).toLocaleString('zh-TW'),
       kill = fmt(s.kills).split(' ');
     $('#t-codex-p').innerHTML =
-      `<dl class="stats">${row('毀滅星球', big(loc(s.dead), '顆'))}${row('消滅人口', big(kill[0], kill[1] || '人'))}${row('最快毀滅', s.best ? clockText(s.best).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> ') : '—')}${row('航行', big(loc(s.ly), '光年'))}${row('擊落敵機', big(loc(s.down), '架'))}${row('躍遷', big(s.warps, '次'))}${row('遊玩', clockText(s.time).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> '))}</dl>${s.dead ? `<div class="kills" role="img" aria-label="擊毀標記">${'<i></i>'.repeat(Math.min(s.dead, 80))}</div>` : ''}
+      `<dl class="stats">${row('毀滅星球', big(loc(s.dead), '顆'))}${row('消滅人口', big(kill[0], kill[1] || '人'))}${row('最快毀滅', s.best ? clockText(s.best).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> ') : '—')}${row('航行', big(loc(s.ly), '光年'))}${row('擊落敵機', big(loc(s.down), '架'))}${row('躍遷', big(loc(s.warps), '次'))}${row('遊玩', clockText(s.time).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> '))}</dl>${s.dead ? `<div class="kills" role="img" aria-label="擊毀標記">${'<i></i>'.repeat(Math.min(s.dead, 80))}</div>` : ''}
    <h3>成就　${n}／${FEATS.length}</h3><div class="feats">${FEATS.map(f => {
      const d = s.feats[f.id],
        v = Math.min(f.goal, f.val(s));
      return `<div class="feat${d ? ' done' : ''}">${sealOf(f, d)}<span><b>${f.name}</b><small>${f.desc}${d || f.goal < 3 ? '' : `　<u>${fmt(v)}／${fmt(f.goal)}</u>`}</small></span></div>`;
    }).join('')}</div>
-   <h3>星球</h3><div class="orbs">${PLANETS.map((k, i) => `<div class="${s.seen[i] ? '' : 'no'}">${s.seen[i] && s.th[i] ? `<img class="orb" alt="" src="${s.th[i]}">` : '<i class="orb"></i>'}<b>${s.seen[i] ? k.name : '未發現'}</b><small>${s.seen[i] ? `毀滅 ${s.broke[i] || 0} 顆` : '躍遷去找'}</small></div>`).join('')}</div>
+   <h3>星球</h3><div class="orbs">${PLANETS.map(k => `<div class="${s.seen[k.id] ? '' : 'no'}">${s.seen[k.id] && s.th[k.id] ? `<img class="orb" alt="" src="${s.th[k.id]}">` : '<i class="orb"></i>'}<b>${s.seen[k.id] ? k.name : '未發現'}</b><small>${s.seen[k.id] ? `毀滅 ${s.broke[k.id] || 0} 顆` : '躍遷去找'}</small></div>`).join('')}</div>
    <h3>恆星</h3><div class="orbs">${cls
      .map((k, i) => {
        const T = [3100, 4300, 5700, 8400, 15000, 4000, 22000, 3400, 28000, 0, 5600, 3000, 17000, 7600][i],
          c = T ? tint(T).map(v => (v * 255) | 0) : [0, 0, 0],
          d = [26, 34, 42, 50, 60, 68, 78, 90, 18, 44, 46, 86, 14, 20][i];
-       return `<div class="${s.stars[k] ? '' : 'no'}"><i class="orb ${T ? 'st' : 'bh'}${k === '雙星' ? ' b2' : ''}" style="--c:${c};--d:${d}px"></i><b>${s.stars[k] ? k : '未發現'}</b><small>${s.stars[k] ? `造訪 ${s.stars[k]} 次` : '　'}</small></div>`;
+       const n = s.stars[clsId[i]];
+       return `<div class="${n ? '' : 'no'}"><i class="orb ${T ? 'st' : 'bh'}${k === '雙星' ? ' b2' : ''}" style="--c:${c};--d:${d}px"></i><b>${n ? k : '未發現'}</b><small>${n ? `造訪 ${n} 次` : '　'}</small></div>`;
      })
      .join('')}</div>`;
   },
   keep(P, c) {
-    if (!store.s.th[P.type]) store.s.th[P.type] = c.toDataURL();
+    store.s.th[PLANETS[P.type].id] ||= c.toDataURL();
   },
   foes() {
     const b = $('#bFoes'),
@@ -574,9 +578,10 @@ export const ui: UiShape = {
       i.value = TUNE[i.id.slice(2)];
       this.pct(i);
     }
-    $('#sstat').textContent =
-      store.ok && store.db
-        ? '進度會自動存在這個瀏覽器裡，換瀏覽器或清除瀏覽資料就會消失。'
+    $('#sstat').textContent = store.newer
+      ? '這台裝置上的存檔來自較新的版本，請重新整理更新遊戲；在那之前進度不會保留。'
+      : store.ok && store.db
+        ? '進度會自動存在這個瀏覽器裡，換瀏覽器或清除瀏覽資料就會消失，重要的進度請匯出備份。'
         : '這個瀏覽器目前不允許儲存，關掉分頁後進度不會保留。';
     $('#sstat').textContent += pwa.note();
   },
@@ -739,6 +744,6 @@ export const guide = {
   },
   tick() {
     const s = this.steps[this.i];
-    if (s && s.done(s.of(), this.b)) this.go(this.i + 1);
+    if (s && s.done(s.of() as any, this.b)) this.go(this.i + 1);
   },
 };
