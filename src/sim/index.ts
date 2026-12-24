@@ -18,6 +18,7 @@ export * from './fort';
 export { KINDS, SQUADS } from '../data/foes';
 export { FLAG, PARTS } from '../data/flagship';
 export * from './moon';
+export * from './moonskin';
 export * from './glide';
 export { HITS } from '../data/hits';
 export * from './range';

@@ -673,6 +673,7 @@ const univ: UnivShape = {
   // 分時載入：地表烘焙 12 步、CPU 查表 8 步，每幀一步，避免躍遷途中卡頓
   *load(p) {
     while (this.focus && this.focus !== p) yield;
+    moon.ahead(p);
     baked = null;
     for (const [rt, k] of [
       [texA, 0],
