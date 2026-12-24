@@ -10,7 +10,7 @@ import { univ } from './universe';
 import { sfx } from './sound';
 import { ruin } from './ruin';
 import { kit } from './kit';
-import { chime, ui } from './ui';
+import { ui } from './ui';
 
 export const shutter = {
   vis: undefined as any,
@@ -94,7 +94,7 @@ export const shutter = {
         }
       if (a.some(s => t > s && t - rd <= s)) {
         this.kick(2.5);
-        chime.play(0.3, 0.12);
+        sfx.play('shutter', { gain: 0.5, rate: 1.25, offset: 0.07, dur: 0.4, prio: true }); // 門往下頓一格
       }
       this.k = k;
     } else if (this.mode === 'slam') {

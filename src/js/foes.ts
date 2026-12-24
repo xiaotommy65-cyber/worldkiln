@@ -23,6 +23,8 @@ import { fort } from './fort';
 import { lance } from './lance';
 import { moon } from './moon';
 import { sfx } from './sound';
+import { clock } from './loop';
+import { dirt } from './weapons';
 import { aimAt, input, mid } from './input';
 import { hud } from './hud';
 import { TALL, guide, ui } from './ui';
@@ -451,6 +453,39 @@ export const foes = new (class extends Sim.Squad {
   vq = new THREE.Quaternion();
   m = new THREE.Matrix4();
   e = new THREE.Euler();
+  sear: any = null; // 正在熔切敵機的聲音
+  seared = 0; // 還要響幾秒
+  clinked = 0;
+  dt = 1 / 60;
+  /* 打中敵人要聽得到：子彈是一聲聲金屬脆響，光束是持續的熔切聲；大威力的本來就有爆炸聲 */
+  hurt(o: any, d: number, thru?: boolean) {
+    super.hurt(o, d, thru);
+    if (d >= 40) return;
+    if (d >= 8) {
+      if (clock - this.clinked < 0.07) return;
+      this.clinked = clock;
+      if (o.D.moon) dirt(o.w, false);
+      else
+        sfx.play('rack', {
+          gain: 0.6,
+          rate: rnd(1.15, 1.42),
+          offset: sfx.source.rack === 'file' ? 0.37 : 0.24,
+          dur: 0.17,
+          tag: 'clink',
+          at: o.w,
+        });
+    } else if (!o.D.moon && d > this.dt * 50) this.seared = 0.12;
+  }
+  // 每幀一次
+  burnt(dt: number) {
+    this.dt = dt || this.dt;
+    this.seared -= dt;
+    if (this.seared > 0) this.sear = sfx.hold(this.sear, 'cutter', { loop: true, gain: 0.26, rate: 1.3 });
+    else if (this.sear) {
+      this.sear.stop(0.12);
+      this.sear = null;
+    }
+  }
   constructor() {
     super({
       tune: TUNE as any,
@@ -1218,6 +1253,7 @@ export const foes = new (class extends Sim.Squad {
 
   /* ── 每幀 ── */
   update(dt: number, rd: number) {
+    this.burnt(dt);
     const f = univ.focus,
       R = rig,
       c = camera,

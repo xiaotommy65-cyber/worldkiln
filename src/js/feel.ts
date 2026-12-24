@@ -32,9 +32,11 @@ bus.table({
       tiny = foe.kind === 'swarm';
     if (big) back(0.35);
     fx.punch(big ? 0.7 : tiny ? 0.18 : 0.4, big ? 0.11 : tiny ? 0 : 0.06, big ? 0.07 : tiny ? 0 : 0.03, HOT);
-    sfx.play(big ? 'burst' : 'missile', {
+    sfx.play('burst', {
       gain: big ? 1 : tiny ? 0.5 : 0.8,
-      rate: big ? 1.1 : 1.25,
+      rate: big ? 1.1 : tiny ? 1.6 : 1.4, // 小型機只取第一下爆裂，和飛彈命中分得開
+      dur: big ? 0 : 0.6,
+      tag: big ? 'burst' : 'kill',
       at: foe.w,
       prio: true,
     });
