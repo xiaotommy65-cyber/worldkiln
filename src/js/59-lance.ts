@@ -309,7 +309,7 @@ const lance = {
   // 現在瞄準的東西，格式和其他武器的 n 一樣；沒對準任何東西時是 null
   aim() {
     const f = foes.find(input.x, input.y),
-      h = f ? f.w : hitAt(input.x, input.y);
+      h = f ? whereIs(f) : hitAt(input.x, input.y);
     if (!h) return null;
     const n = toLocal(h);
     if (f) n.foe = f;
@@ -630,7 +630,7 @@ const lance = {
       hit = null,
       size = a0;
     const D = 0.3,
-      aim = n ? null : ray(input.x, input.y).d.clone().applyQuaternion(foes.q.clone().invert()),
+      aim = n ? null : ray(input.x, input.y).d.clone().applyQuaternion(foes.i),
       d = Q && (F ? foes.into(spot(n)).sub(Q).normalize() : aim);
     const land = w => {
       hit = toLocal(w).normalize();
@@ -659,7 +659,7 @@ const lance = {
         } else {
           // 對敵人：先追著目標，穿過去之後沿直線繼續飛，碰到地面就插進去
           s += dt * (3 + 34 * t);
-          if (F && foes.live(F) && !set.has(F)) d.copy(foes.into(F.w.clone()).sub(q0)).normalize();
+          if (F && foes.live(F) && !set.has(F)) d.copy(foes.into(F.w).sub(q0)).normalize();
           foes.out(Q.copy(q0).addScaledVector(d, s), P);
           foes.sweep(L, P, 0.2 * foes.a, dmg, set, true);
           g.scale.setScalar(lerp(a0, Math.max(0.12, foes.a), Math.min(1, t * 4)));

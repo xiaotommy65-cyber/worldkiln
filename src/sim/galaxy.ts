@@ -41,6 +41,8 @@ export interface Orbit {
 }
 export interface Planet extends Orbit {
   star: Star;
+  /** 存檔用的代號：恆星／第幾顆 */
+  key: string;
   /** 在 PLANETS 裡的位置 */
   type: number;
   name: string;
@@ -235,6 +237,7 @@ function make(star: Star, type: number, name: string, a: number, r: Rand, o: Par
     crowd = Array.from({ length: BASE }, r)[type]; // 每種都抽、只用一個：舊存檔的亂數順序就是這樣
   const p: Planet = {
     star,
+    key: '',
     type,
     name,
     a,

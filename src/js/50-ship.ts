@@ -4,9 +4,9 @@
 // 靠近邊界時越來越推不動，但不會突然停住
 const soft = (v, lo, hi, m = 0.06) =>
   v > hi - m ? hi - m * Math.exp((hi - m - v) / m) : v < lo + m ? lo + m * Math.exp((v - lo - m) / m) : v;
+const pilot = new Sim.Pilot(); // 護盾、失控、無敵時間
 const ship = new (class {
   declare pose: any;
-  declare shield: any;
   declare cut: number[];
   declare u: any;
   declare hull: Mesh3;
@@ -17,7 +17,6 @@ const ship = new (class {
   declare ch: number;
   declare th: number;
   declare off: V3;
-  declare stun: number;
   declare pq: Quat;
   declare dq: Quat;
   declare eu: any;
@@ -31,6 +30,18 @@ const ship = new (class {
   declare _q: Quat;
   declare sh: any;
   declare rd: any;
+  get shield() {
+    return pilot.shield;
+  }
+  set shield(v) {
+    pilot.shield = v;
+  }
+  get stun() {
+    return pilot.stun;
+  }
+  set stun(v) {
+    pilot.stun = v;
+  }
   constructor() {
     let bn = 0;
     const P = [],
@@ -499,7 +510,7 @@ const ship = new (class {
       let h = null;
       if (rig.mode === 'orbit' || rig.mode === 'flight') {
         const [x, y] = aimAt();
-        h = foes.lock ? foes.lock.w : hitAt(x, y);
+        h = foes.lock ? whereIs(foes.lock) : hitAt(x, y);
         if (!h) {
           const r = ray(x, y);
           h = this._h.copy(r.o).addScaledVector(r.d, 6);

@@ -89,7 +89,12 @@ const flight: FlightShape = {
   dash: 0,
   slip: 0,
   slipV: new V3(),
-  inv: 0,
+  get inv() {
+    return pilot.inv;
+  },
+  set inv(v) {
+    pilot.inv = v;
+  },
   low: 0,
   h: 9,
   wind: null,

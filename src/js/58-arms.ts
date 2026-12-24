@@ -123,7 +123,7 @@ const tracers = {
     if (this.list.length >= this.MAX) return;
     o.p = o.A.clone();
     o.t = 0;
-    const w = o.f ? o.f.w : toWorld(o.n);
+    const w = o.f ? whereIs(o.f) : toWorld(o.n);
     o.w = w.clone();
     o.D = 0.09 + 0.055 * Math.min(2.6, o.A.distanceTo(w));
     this.list.push(o);
@@ -219,7 +219,7 @@ function gatling(n) {
   const g = gun,
     F = n.foe || foes.find(input.x, input.y, 1.7),
     A = ship.bow(),
-    w = F ? F.w : toWorld(n),
+    w = F ? whereIs(F) : toWorld(n),
     L = A.distanceTo(w),
     z = ship.rs,
     big = ++g.n % 6 === 0;
@@ -729,7 +729,7 @@ function flare(n) {
   // 路徑往旁邊鼓出的方向在出手時就定好，落點繞著星球走時整條才不會突然甩到另一側
   const M = new V3();
   {
-    const h = (F ? F.w : toWorld(n)).clone().normalize(),
+    const h = (F ? whereIs(F) : toWorld(n)).clone().normalize(),
       d = clamp(h.dot(SUN), -1, 1),
       T = h.clone().addScaledVector(SUN, -d);
     if (T.lengthSq() < 0.02) T.copy(tangent(SUN));
@@ -747,7 +747,7 @@ function flare(n) {
     u.uF.value = l + 5;
     u.uN.value = clamp(camera.position.distanceTo(w) * 0.8, 0.03, 1);
   };
-  end.copy(F ? F.w : toWorld(n));
+  end.copy(F ? whereIs(F) : toWorld(n));
   lay(end);
   // 錨：一點亮光拖著尾巴往恆星飛去
   for (let i = 0; i < 34; i++) {
@@ -1262,7 +1262,7 @@ scene.add(hive.mesh);
 function drones(n) {
   const H = hive,
     L = H.list;
-  H.site.copy(n.foe ? toLocal(n.foe.w) : n);
+  H.site.copy(n.foe ? toLocal(whereIs(n.foe)) : n);
   ship.kick(0.8);
   whoosh();
   // 同時最多兩隊；再放就把舊的補滿時間

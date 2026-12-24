@@ -183,7 +183,7 @@ function fire() {
   if (game.mode !== 'play' || !game.weapon) return;
   if (w.id === 'lance') return lance.begin(); // 按下只是開始蓄力，放開時才決定怎麼出手
   const f = foes.find(input.x, input.y),
-    h = f ? f.w : hitAt(input.x, input.y);
+    h = f ? whereIs(f) : hitAt(input.x, input.y);
   if (h) {
     const n = toLocal(h);
     if (f) n.foe = f;
