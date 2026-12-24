@@ -1,4 +1,4 @@
-precision highp float;varying float vM,vB;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;uniform vec3 uSunW,uSunC,uFill,uFd;uniform float uCh,uTh,uTime;uniform vec4 uTip;uniform vec3 uTipC;uniform vec2 uFk;${NOISE}${METAL}
+precision highp float;varying float vM,vB,vA;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;uniform vec3 uSunW,uSunC,uFill,uFd;uniform float uCh,uTh,uTime;uniform vec4 uTip;uniform vec3 uTipC;uniform vec2 uFk;${NOISE}${METAL}
 // 三種料：外裝甲是半光澤烤漆（石白、窯綠、橘），關節是深色金屬，武器與光刃握把是拋光金屬。編號的小數是這個零件自己的深淺
 void main(){vec3 V=-normalize(vW),n;float id=floor(vM+.5),tn=(vM-id)*2.86,px=length(fwidth(vO))*.7,e=edgeD(vE);bool mech=vB>7.5&&vB<19.5||vB>24.5;n=edgeN(vN,vG,e,px);if(!gl_FrontFacing)n=-n;
  float gr=vn(vO*46.+vB*5.),fi=px<.002?vn(vO*210.+vB):.5,wr=edgeW(e,px,gr,fi),z=smoothstep(.00055,.00016,px),ro,F0,met=0.,ln=0.;vec3 al;
@@ -10,8 +10,8 @@ void main(){vec3 V=-normalize(vW),n;float id=floor(vM+.5),tn=(vM-id)*2.86,px=len
   al=mix(al,vec3(.17,.175,.18),wr);F0=mix(F0,.46,wr);ro=mix(ro,.33,wr);met=wr*.85;}
  // 噴口燻黑
  float so=vB>19.5&&vB<22.5?smoothstep(.174,.210,vO.z):vB>16.5&&vB<18.5?smoothstep(.034,.006,length(vO-vec3(0.,-.0655,.026))):0.;so*=.55+.6*gr;al*=1.-.78*so;F0*=1.-.6*so;ro=mix(ro,.62,so);
- // 接縫與內側變暗：艦身越靠近主梁越少光，機甲靠近關節處也是
- float ao=mech?mix(.58,1.,smoothstep(.004,.030,length(vO.xz)+abs(vO.y)*.45)):mix(.62,1.,smoothstep(.010,.052,length(vO.xy)));ao*=1.-.66*ln;al*=1.-.45*ln;
+ // 接縫與內側變暗：艦身越靠近主梁越少光，機甲用組模型時照實際形狀算好的 vA（48-facet.js 的 shade），縫裡另外積一點灰
+ float ao=mech?mix(.22,1.,vA):mix(.62,1.,smoothstep(.010,.052,length(vO.xy)));ao*=1.-.66*ln;al*=1.-.45*ln;if(mech)al*=mix(.55,1.,vA);
  float nl=max(dot(n,uSunW),0.),nv=max(dot(n,V),.02),sh=selfSh(vS,nl);vec3 h=normalize(uSunW+V),R=reflect(-V,n);float nh=max(dot(n,h),0.),a=specA(n,ro),fr=F0+(1.-F0)*pow(1.-nv,5.)*mix(.5,1.-ro*.6,met);
  vec3 dif=al*(1.-met)*(uSunC*nl*sh*2.15+uFill*(pow(max(.5+.5*dot(n,uFd),0.),2.)*1.15+.06)*ao+vec3(.062,.070,.082)*(.6+.4*ao)+vec3(.15,.155,.16)*nv*ao),tint=mix(vec3(1.),al*2.2+.24,met);
  vec3 c=dif+uSunC*min(ggx(nh,a)*fr*nl*sh*.42,3.2)*tint+(envLight(R,ro)+studio(R,V)*met*1.6+uFill*met*.35*max(dot(R,uFd),0.))*fr*tint*mix(.45,1.,ao)*(1.-ro*.35);

@@ -32,7 +32,7 @@ const ship = new (class {
         M.push(mat + tn);
         BN.push(bn);
       }
-      facet.add(P.slice(p0), FC);
+      facet.add(P.slice(p0), FC, add.fine);
     };
     const box = new THREE.BoxGeometry(1, 1, 1),
       cyl = (a, b, h, n = 12, o = false) => new THREE.CylinderGeometry(a, b, h, n, 1, o),
@@ -123,12 +123,15 @@ const ship = new (class {
         0.004 + 0.016 * r(),
       );
     }
+    const own = P.length / 3; // 到這裡為止是星艦的零件，後面全是機甲的裝甲
     mecha.build(add, i => (bn = i));
     const g = new THREE.BufferGeometry();
     g.setAttribute('aB', new THREE.Float32BufferAttribute(BN, 1));
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
     facet.set(g, FC);
+    g.setAttribute('aO', new THREE.BufferAttribute(mecha.shade(P, FC.N, BN, own), 1, true));
+    this.cut = [own, facet.prune(g, i => (BN[i] === 9 || BN[i] === 26) && (M[i] < 1.5 || M[i] > 3.5))]; // 胸口與左肩疊了很多層，蓋住的面不用畫
     this.u = {
       uSunW: { value: SUN },
       uSunC: { value: new V3(1, 1, 1) },
@@ -160,7 +163,7 @@ const ship = new (class {
       new THREE.ShaderMaterial({
         uniforms: this.u,
         side: THREE.DoubleSide,
-        vertexShader: `attribute float aM,aB;attribute vec3 aN,aG;attribute vec4 aE;uniform mat4 uB[32];uniform float uEdge;uniform mat4 uShM;varying float vM,vB;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;void main(){vM=aM;vB=aB;vO=position;vE=aE;mat3 r=mat3(modelMatrix)*mat3(uB[int(aB+.5)]);vN=r*aN;vG=r*aG;vec3 p=position;if(aM>7.5&&aM<8.5)p.y=-.019+(p.y+.019)*uEdge;vec4 l=uB[int(aB+.5)]*vec4(p,1.);vS=(uShM*l).xyz;vec4 w=modelMatrix*l;vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
+        vertexShader: `attribute float aM,aB,aO;attribute vec3 aN,aG;attribute vec4 aE;uniform mat4 uB[32];uniform float uEdge;uniform mat4 uShM;varying float vM,vB,vA;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;void main(){vM=aM;vB=aB;vA=aO;vO=position;vE=aE;mat3 r=mat3(modelMatrix)*mat3(uB[int(aB+.5)]);vN=r*aN;vG=r*aG;vec3 p=position;if(aM>7.5&&aM<8.5)p.y=-.019+(p.y+.019)*uEdge;vec4 l=uB[int(aB+.5)]*vec4(p,1.);vS=(uShM*l).xyz;vec4 w=modelMatrix*l;vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
         fragmentShader: `/*@glsl ship.frag*/`,
       }),
     );
@@ -361,6 +364,7 @@ const ship = new (class {
       ns: fl ? R.ns || 0 : R.os || 0,
     });
     const m0 = this.m;
+    this.hull.geometry.setDrawRange(0, this.cut[m0 > 0 || this.mech ? 1 : 0]); // 星艦形態時裝甲縮到看不見，乾脆不送去畫
     this.m = clamp(this.m + ((this.mech ? 1 : -1) * rd) / (CALM ? 0.2 : 0.8), 0, 1);
     if (m0 < 1 && this.m >= 1 && !CALM) this.lock();
     const e = sstep(0.1, 0.95, this.m),
