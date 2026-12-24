@@ -21,10 +21,11 @@ const cockpit = new (class {
   declare mat: ShaderMat;
   declare bu: any;
   declare body: Mesh3;
-  declare faceM: ShaderMat[];
+  declare faceM: ShaderMat;
+  pm = Array.from({ length: 6 }, () => new THREE.Matrix4()); // 會動的零件各自的位置：0 不動的，1–3 指針，4–5 兩根桿
   declare nd: any;
-  declare nm: Mesh3;
-  declare lev: Mesh3;
+  declare nm: any[];
+  declare lev: any[] | null;
   constructor() {
     this.on = false;
     this.k = 0;
@@ -50,11 +51,12 @@ const cockpit = new (class {
       uTh: S.uTh,
       uTime: S.uTime,
       uWarn: { value: 0 },
+      uPm: { value: this.pm },
     };
     this.mat = new THREE.ShaderMaterial({
       uniforms: this.u,
       side: THREE.DoubleSide,
-      vertexShader: `attribute float aM;varying float vM;varying vec3 vO,vV;void main(){vM=aM;vO=position;vec4 p=modelViewMatrix*vec4(position,1.);vV=p.xyz;gl_Position=projectionMatrix*p;}`,
+      vertexShader: `attribute float aM,aP;uniform mat4 uPm[6];varying float vM;varying vec3 vO,vV;void main(){vM=aM;vO=position;vec4 p=modelViewMatrix*(uPm[int(aP+.5)]*vec4(position,1.));vV=p.xyz;gl_Position=projectionMatrix*p;}`,
       fragmentShader: COCKPIT_F,
     });
     // 機體：同一份頂點與骨頭，陽光改用鏡頭座標；看不到的骨頭收到裁切範圍外
@@ -87,15 +89,18 @@ const cockpit = new (class {
     this.body.frustumCulled = false;
     this.body.matrixAutoUpdate = false;
     this.scene.add(this.body);
-    this.faceM = [0, 1, 2].map(
-      i =>
-        new THREE.ShaderMaterial({
-          uniforms: { t: { value: this.face(i) }, uV: { value: 1 }, uW: this.u.uWarn },
-          vertexShader: `varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-          fragmentShader: `varying vec2 q;uniform sampler2D t;uniform float uV;void main(){vec2 p=q*2.-1.;float r=length(p);vec3 c=pow(texture2D(t,q).rgb,vec3(2.2));float a=atan(p.x,p.y),k=(a/3.14159265+.75)/1.5;float on=step(k,uV)*step(0.,k)*step(.74,r)*step(r,.86);c+=vec3(1.25,.36,.06)*on;
+    // 三個錶面一次畫完：aP 是第幾個
+    this.faceM = new THREE.ShaderMaterial({
+      uniforms: {
+        t0: { value: this.face(0) },
+        t1: { value: this.face(1) },
+        t2: { value: this.face(2) },
+        uV: { value: [1, 1, 1] },
+      },
+      vertexShader: `attribute float aP;varying vec2 q;flat varying int vK;void main(){q=uv;vK=int(aP+.5);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 q;flat varying int vK;uniform sampler2D t0,t1,t2;uniform float uV[3];void main(){vec2 p=q*2.-1.;float r=length(p);vec3 c=pow((vK==0?texture2D(t0,q):vK==1?texture2D(t1,q):texture2D(t2,q)).rgb,vec3(2.2));float a=atan(p.x,p.y),k=(a/3.14159265+.75)/1.5;float on=step(k,uV[vK])*step(0.,k)*step(.74,r)*step(r,.86);c+=vec3(1.25,.36,.06)*on;
     float g=smoothstep(.02,.0,abs(p.y-p.x*.5-.42)-.10)*.035*step(r,.95);gl_FragColor=vec4(c*1.02+g,1.);}`,
-        }),
-    );
+    });
     this.nd = [0, 1, 2].map(() => spring(2.2, 0.42));
   }
   // 錶面：只畫一次，指針是另外的立體零件
@@ -166,6 +171,10 @@ const cockpit = new (class {
       r = tall ? 0.04 : low ? 0.052 : 0.046,
       P = [],
       M = [],
+      A = [], // 每個頂點屬於哪個會動的零件
+      seal = k => {
+        while (A.length < M.length) A.push(k);
+      },
       v = new V3(),
       m4 = new THREE.Matrix4(),
       q = new THREE.Quaternion(),
@@ -359,27 +368,28 @@ const cockpit = new (class {
       }
       add(cy(r * 0.13, r * 0.15, 0.01, 14), 1, x, y, z + 0.01, PI / 2);
     });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
-    const f = new THREE.Mesh(g, this.mat);
-    f.frustumCulled = false;
-    this.rig.add(f);
-    this.nm = X.map((x, i) => {
-      const y = dy + (i === 1 ? 0 : -r * 0.12),
-        d = new THREE.Mesh(new THREE.CircleGeometry(r * 1.02, 36), this.faceM[i]);
-      d.position.set(x, y, dz + 0.001);
-      const n = new THREE.Mesh(this.needle(r), this.mat);
-      n.position.set(x, y, dz + 0.008);
-      this.rig.add(d, n);
+    seal(0);
+    const at0 = (i, z) => new V3(X[i], dy + (i === 1 ? 0 : -r * 0.12), dz + z);
+    this.nm = X.map((_, i) => {
+      push(this.needle(r), 6, m4.identity());
+      seal(1 + i);
+      const n = new THREE.Object3D();
+      n.position.copy(at0(i, 0.008));
       return n;
-    }) as any;
+    });
+    const dial = new THREE.Mesh(
+      fuse(
+        X.map((_, i) => {
+          const p = at0(i, 0.001);
+          return new THREE.CircleGeometry(r * 1.02, 36).translate(p.x, p.y, p.z);
+        }),
+      ),
+      this.faceM,
+    );
     // 星艦：左手油門桿、右手操縱桿會跟著動
     this.lev = null;
     if (!kind && !tall) {
-      const L = knob => {
-          P.length = 0;
-          M.length = 0;
+      const L = (knob, k) => {
           add(cy(0.0065, 0.0085, 0.1, 10), 2, 0, 0.05, 0);
           add(cy(0.02, 0.024, 0.014, 16), 1, 0, 0, 0);
           if (knob) {
@@ -397,21 +407,23 @@ const cockpit = new (class {
             );
             add(cy(0.0045, 0.0045, 0.01, 10), 3, 0, 0.128, -0.015, PI / 2);
           }
-          const h = new THREE.BufferGeometry();
-          h.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-          h.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
-          const o = new THREE.Mesh(h, this.mat);
-          o.frustumCulled = false;
-          this.rig.add(o);
-          return o;
+          seal(k);
+          return new THREE.Object3D();
         },
         lx = Math.min(W * 0.8, dx + 0.27);
-      const a = L(true),
-        b = L(false);
+      const a = L(true, 4),
+        b = L(false, 5);
       a.position.set(-lx, rim - 0.135, -0.8);
       b.position.set(lx, rim - 0.15, -0.8);
-      this.lev = [a, b] as any;
+      this.lev = [a, b];
     }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
+    g.setAttribute('aP', new THREE.Float32BufferAttribute(A, 1));
+    const f = new THREE.Mesh(g, this.mat);
+    f.frustumCulled = dial.frustumCulled = false;
+    this.rig.add(f, dial);
     this.cam.aspect = asp;
     if (lf) this.cam.setViewOffset(innerWidth, innerHeight, 0, ui.lift, innerWidth, innerHeight);
     else this.cam.clearViewOffset();
@@ -420,14 +432,11 @@ const cockpit = new (class {
     for (const i of kind ? [2, 3, 11, 12, 13, 14, 19, 28, 29] : [0, 2, 3]) K[i] = 1;
   }
   needle(r) {
-    const g = mecha.loft([
-        [-r * 0.18, r * 0.045, 0.0014, 0.3],
-        [r * 0.1, r * 0.05, 0.0016, 0.3],
-        [r * 0.66, r * 0.016, 0.001, 0.3],
-      ]),
-      n = g.attributes.position.count;
-    g.setAttribute('aM', new THREE.Float32BufferAttribute(new Float32Array(n).fill(6), 1));
-    return g;
+    return mecha.loft([
+      [-r * 0.18, r * 0.045, 0.0014, 0.3],
+      [r * 0.1, r * 0.05, 0.0016, 0.3],
+      [r * 0.66, r * 0.016, 0.001, 0.3],
+    ]);
   }
   // 眼睛在機體的哪裡（艦體座標）
   at() {
@@ -477,15 +486,19 @@ const cockpit = new (class {
         univ.focus ? clamp(game.integrity / 100, 0, 1) : 0,
       ],
       rd = ship.rd || 0.016;
-    (this.nm as any).forEach((n, i) => {
+    this.nm.forEach((n, i) => {
       const v = sprung(this.nd[i], V[i], rd);
       n.rotation.z = (0.75 - clamp(v, -0.03, 1.03) * 1.5) * PI;
-      this.faceM[i].uniforms.uV.value = v;
+      this.faceM.uniforms.uV.value[i] = v;
     });
     if (this.lev) {
       this.lev[0].rotation.set(0.55 - ship.th * 1.05, 0, 0.05);
       this.lev[1].rotation.set(clamp(-(rig.pit || 0) * 0.24, -0.4, 0.4), 0, clamp((rig.cy || 0) * 0.26, -0.45, 0.45));
     }
+    [...this.nm, ...(this.lev || [])].forEach((o, i) => {
+      o.updateMatrix();
+      this.pm[i + 1].copy(o.matrix);
+    });
     // 機體：從眼睛的位置看出去，用外面世界的視野角，砲口才會和光束接在一起；放大六十倍，讓它落在窗框之外
     this.bu.uProj.value.copy(cam.projectionMatrix);
     {

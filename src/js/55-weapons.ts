@@ -19,16 +19,122 @@ const camAxes = () => {
   const e = camera.matrixWorld.elements;
   return [new V3(e[0], e[1], e[2]), new V3(e[4], e[5], e[6])];
 };
-const metal = (c, g) =>
-  new THREE.ShaderMaterial({
-    uniforms: { uSunW: { value: SUN }, c: { value: new V3(...c) }, g: { value: new V3(...g) } },
-    vertexShader: `varying vec3 vN,vW;void main(){mat4 M=modelMatrix;
-#ifdef USE_INSTANCING
-M=M*instanceMatrix;
-#endif
-vec4 w=M*vec4(position,1.);vN=mat3(M)*normal;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `varying vec3 vN,vW;uniform vec3 uSunW,c,g;void main(){vec3 n=normalize(vN);float f=pow(1.-abs(dot(n,normalize(cameraPosition-vW))),2.);gl_FragColor=vec4(c*(.08+1.7*max(dot(n,uSunW),0.))+g*(.15+f),1.);}`,
+/* 一次畫完一群零件：零件在程式裡只是空的 Object3D（位置、大小、要不要顯示照常設定），
+   每幀要畫之前才把看得到的收成一份清單，用一道繪圖指令畫完。所以同時有幾顆、每顆幾個零件，都不會多花指令。
+   kinds 是各種零件的模型，併成一份；著色器用 aK 挑出這一份要畫哪一種，其餘縮成一點 */
+const PICK = `attribute float aP;attribute vec2 aK;varying float vA;`,
+  SKIP = `if(abs(aP-aK.x)>.5){gl_Position=vec4(2.,2.,2.,1.);return;}vA=aK.y;`;
+class Crowd {
+  parts: any[] = [];
+  mesh: any;
+  k: any;
+  sorted: boolean; // 半透明的要由遠到近，而且同一種的先畫完
+  constructor(kinds: Geo[], mat, N, order = 0, sorted = false) {
+    const g = fuse(kinds);
+    this.sorted = sorted;
+    this.k = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aK', this.k);
+    this.mesh = new THREE.InstancedMesh(g, mat, N);
+    this.mesh.N = N;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    setStage(this.mesh, order, true);
+    crowds.push(this);
+  }
+  /** 加一個第 kind 種的零件；a 是它自己的明暗（著色器裡的 vA） */
+  part(kind = 0) {
+    const o: any = new THREE.Object3D();
+    o.kind = kind;
+    o.a = 1;
+    this.parts.push(o);
+    return o;
+  }
+  gather(cam) {
+    let L = this.parts.filter(o => o.visible && o.parent?.visible);
+    if (this.sorted && L.length > 1) {
+      const e = cam.matrixWorldInverse.elements,
+        z = o =>
+          e[2] * o.matrixWorld.elements[12] + e[6] * o.matrixWorld.elements[13] + e[10] * o.matrixWorld.elements[14];
+      L = L.sort((a, b) => a.kind - b.kind || z(a) - z(b));
+    }
+    const n = Math.min(L.length, this.mesh.N);
+    for (let i = 0; i < n; i++) {
+      this.mesh.setMatrixAt(i, L[i].matrixWorld);
+      this.k.setXY(i, L[i].kind, L[i].a);
+    }
+    this.mesh.count = n;
+    this.mesh.visible = n > 0;
+    this.mesh.instanceMatrix.needsUpdate = this.k.needsUpdate = n > 0;
+  }
+}
+const crowds: Crowd[] = [];
+// 幾份模型併成一份，aP 記每個頂點屬於第幾份
+function fuse(L: Geo[]) {
+  const P = [],
+    N = [],
+    T = [],
+    K = [],
+    I = [];
+  L.forEach((g, k) => {
+    const n = K.length,
+      c = g.attributes.position.count;
+    P.push(...g.attributes.position.array);
+    N.push(...g.attributes.normal.array);
+    T.push(...g.attributes.uv.array);
+    for (let i = 0; i < c; i++) K.push(k);
+    if (g.index) for (const i of g.index.array) I.push(n + i);
+    else for (let i = 0; i < c; i++) I.push(n + i);
   });
+  const g = new THREE.BufferGeometry(),
+    f = (a, n) => new THREE.Float32BufferAttribute(a, n);
+  g.setAttribute('position', f(P, 3));
+  g.setAttribute('normal', f(N, 3));
+  g.setAttribute('uv', f(T, 2));
+  g.setAttribute('aP', f(K, 1));
+  g.setIndex(I);
+  return g;
+}
+scene.onBeforeRender = (_r, _s, cam) => {
+  for (const c of crowds) c.gather(cam);
+};
+
+/* 金屬彈體：飛彈、反物質彈的核與兩圈環、軌道棒 */
+const vec3s = L => L.map(c => new V3(...(c as [number, number, number])));
+const metals = new Crowd(
+  [
+    new THREE.CylinderGeometry(0.0012, 0.0075, 0.05, 8).translate(0, 0.01, 0),
+    new THREE.OctahedronGeometry(0.02, 0),
+    new THREE.TorusGeometry(0.036, 0.0028, 8, 36),
+    new THREE.TorusGeometry(0.046, 0.0028, 8, 36),
+    new THREE.CylinderGeometry(0.0035, 0.0075, 0.34, 10),
+  ],
+  new THREE.ShaderMaterial({
+    uniforms: {
+      uSunW: { value: SUN },
+      // 本色與邊緣的光
+      uC: {
+        value: vec3s([
+          [0.55, 0.58, 0.56],
+          [0.05, 0.05, 0.09],
+          [0.3, 0.32, 0.4],
+          [0.3, 0.32, 0.4],
+          [0.5, 0.5, 0.55],
+        ]),
+      },
+      uG: {
+        value: vec3s([
+          [0.25, 0.1, 0.02],
+          [0.9, 0.7, 3.6],
+          [0.35, 0.3, 1.3],
+          [0.35, 0.3, 1.3],
+          [1.6, 1, 0.5],
+        ]),
+      },
+    },
+    vertexShader: `${PICK}uniform vec3 uC[5],uG[5];varying vec3 vN,vW;flat varying vec3 c,g;void main(){${SKIP}int k=int(aP+.5);c=uC[k];g=uG[k];vec4 w=instanceMatrix*vec4(position,1.);vN=mat3(instanceMatrix)*normal;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `varying vec3 vN,vW;flat varying vec3 c,g;uniform vec3 uSunW;void main(){vec3 n=normalize(vN);float f=pow(1.-abs(dot(n,normalize(cameraPosition-vW))),2.);gl_FragColor=vec4(c*(.08+1.7*max(dot(n,uSunW),0.))+g*(.15+f),1.);}`,
+  }),
+  128,
+);
 
 /* 2 飛彈齊射 */
 const missiles = {
@@ -43,17 +149,10 @@ const missiles = {
   get list(): any[] {
     return this.logic.list;
   },
-  m: new THREE.Matrix4(),
-  q: new THREE.Quaternion(),
   up: new V3(0, 1, 0),
-  sc: new V3(),
   d: new V3(),
   thump: 0,
-  mesh: new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.0012, 0.0075, 0.05, 8).translate(0, 0.01, 0),
-    metal([0.55, 0.58, 0.56], [0.25, 0.1, 0.02]),
-    72,
-  ),
+  g: new THREE.Group(), // 每枚一個零件，用到幾個就長到幾個
   launch(n) {
     this.logic.launch(n);
     whoosh();
@@ -80,21 +179,17 @@ const missiles = {
       if (o.T < 0 || !o.p0) continue;
       this.d.subVectors(o.p, o.l);
       if (this.d.lengthSq() < 1e-10) continue;
-      this.q.setFromUnitVectors(this.up, this.d.normalize());
-      this.m.compose(
-        o.p,
-        this.q,
-        this.sc.setScalar(lerp(0.4, 1, sstep(0, 0.45, o.x)) * clamp(o.p.distanceTo(camera.position) / 1.3, 0.02, 1)),
-      );
-      this.mesh.setMatrixAt(k++, this.m);
+      if (k === this.g.children.length) this.g.add(metals.part(0));
+      const m = this.g.children[k++];
+      m.visible = true;
+      m.position.copy(o.p as any);
+      m.quaternion.setFromUnitVectors(this.up, this.d.normalize());
+      m.scale.setScalar(lerp(0.4, 1, sstep(0, 0.45, o.x)) * clamp(o.p.distanceTo(camera.position) / 1.3, 0.02, 1));
     }
-    this.mesh.count = k;
-    this.mesh.instanceMatrix.needsUpdate = true;
+    for (; k < this.g.children.length; k++) this.g.children[k].visible = false;
   },
 };
-missiles.mesh.count = 0;
-missiles.mesh.frustumCulled = false;
-scene.add(missiles.mesh);
+scene.add(missiles.g);
 
 /* 3 小行星：灼熱迎風面 + 雜訊火焰尾 */
 const asteroids = new Pool(() => {
@@ -242,15 +337,8 @@ function asteroid(n) {
 /* 4 反物質：內吸時畫面收縮、壓暗、短暫靜音，炸開是藍紫色的衝擊球 */
 const bombs = new Pool(() => {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.02, 0), metal([0.05, 0.05, 0.09], [0.9, 0.7, 3.6])));
-  (g as any).rings = [0, 1].map(i => {
-    const r = new THREE.Mesh(
-      new THREE.TorusGeometry(0.036 + i * 0.01, 0.0028, 8, 36),
-      metal([0.3, 0.32, 0.4], [0.35, 0.3, 1.3]),
-    );
-    g.add(r);
-    return r;
-  });
+  (g as any).rings = [metals.part(2), metals.part(3)];
+  g.add(metals.part(1), ...(g as any).rings);
   scene.add(g);
   return g;
 });
@@ -373,41 +461,42 @@ function antimatter(n) {
 }
 
 /* 5 微型黑洞：懸浮 4 秒，吸積盤吞噬碎片，最後蒸發引爆 */
-const holes = new Pool(() => {
-  const g = new THREE.Group(),
-    u = { uTime: U.uTime, uA: { value: 1 } };
-  (g as any).u = u;
-  (g as any).core = new THREE.Mesh(
-    new THREE.SphereGeometry(0.05, 40, 24),
-    new THREE.MeshBasicMaterial({ color: 0, transparent: true }),
-  );
-  (g as any).core.renderOrder = 6.2;
-  (g as any).disk = new THREE.Mesh(
-    new THREE.RingGeometry(0.058, 0.215, 96, 1),
+const HOLES = ARMS.blackhole.max,
+  horizons = new Crowd(
+    [new THREE.SphereGeometry(0.05, 40, 24)],
     new THREE.ShaderMaterial({
-      uniforms: u,
+      transparent: true, // 本身不透明，只是要排在煙與火花之後畫
+      vertexShader: `${PICK}void main(){${SKIP}gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}`,
+      fragmentShader: `void main(){gl_FragColor=vec4(0.,0.,0.,1.);}`,
+    }),
+    HOLES,
+    6.2,
+    true,
+  ),
+  // 零件 0 是光環、1 是吸積盤。光環是純加亮，所以透明度寫 0，就能和吸積盤用同一種混色
+  disks = new Crowd(
+    [new THREE.PlaneGeometry(0.3, 0.3), new THREE.RingGeometry(0.058, 0.215, 96, 1)],
+    new THREE.ShaderMaterial({
+      uniforms: { uTime: U.uTime },
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
       blending: THREE.CustomBlending,
       blendSrc: THREE.OneFactor,
       blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: `varying vec3 vO;varying float vD;void main(){vO=position;vec4 m=modelViewMatrix*vec4(position,1.);vec3 t=normalize(normalMatrix*vec3(-position.y,position.x,0.));vD=dot(t,normalize(-m.xyz));gl_Position=projectionMatrix*m;}`,
+      vertexShader: `${PICK}varying vec3 vO;varying float vD;varying vec2 q;flat varying int vK;void main(){${SKIP}vK=int(aP+.5);q=uv*2.-1.;vO=position;mat4 M=viewMatrix*instanceMatrix;vec4 m=M*vec4(position,1.);vec3 t=normalize(mat3(M)*vec3(-position.y,position.x,0.));vD=dot(t,normalize(-m.xyz));gl_Position=projectionMatrix*m;}`,
       fragmentShader: `/*@glsl accretion.frag*/`,
     }),
+    HOLES * 2,
+    6.4,
+    true,
   );
-  (g as any).halo = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.3, 0.3),
-    new THREE.ShaderMaterial({
-      uniforms: u,
-      ...GLOW,
-      vertexShader: `varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec2 q;uniform float uA;void main(){float r=length(q)*.15;float e=exp(-pow((r-.0535)/.0028,2.))*3.4+exp(-pow((r-.058)/.012,2.))*.5;gl_FragColor=vec4(vec3(1.,.78,.6)*e*.6*uA,1.);}`,
-    }),
-  );
-  (g as any).halo.renderOrder = 6.4;
-  (g as any).disk.renderOrder = 6.6;
-  g.add((g as any).core, (g as any).disk, (g as any).halo);
+const holes = new Pool(() => {
+  const g: any = new THREE.Group();
+  g.core = horizons.part();
+  g.halo = disks.part(0);
+  g.disk = disks.part(1);
+  g.add(g.core, g.disk, g.halo);
   scene.add(g);
   return g;
 });
@@ -434,7 +523,7 @@ function blackhole(n) {
     if (t < 0) {
       g.scale.setScalar(lerp(0.12, 0.3, x) * o.size);
       g.disk.visible = false;
-      g.u.uA.value = 2.4;
+      g.halo.a = g.disk.a = 2.4;
       for (let i = 0; i < 3; i++) {
         const j = rvec(0.05);
         parts.emit(K.MOTE, P.x + j.x, P.y + j.y, P.z + j.z, -j.x * 3, -j.y * 3, -j.z * 3, 0.3, 0.006, 1.6, 0.8, 1.1);
@@ -444,7 +533,7 @@ function blackhole(n) {
     const out = sstep(LIFE - 0.22, LIFE, t),
       z = o.size * sstep(0, 0.5, t) * (0.8 + 0.45 * x + 0.03 * Math.sin(t * 23)) * (1 - out * 0.86);
     g.scale.setScalar(Math.max(0.001, z));
-    g.u.uA.value = 1 + out * 5;
+    g.halo.a = g.disk.a = 1 + out * 5;
     g.disk.up.copy(tilt);
     g.disk.quaternion.setFromUnitVectors(new V3(0, 0, 1), w.clone().add(tilt).normalize());
     const L = toLocal(w);
@@ -554,10 +643,7 @@ function vein(n) {
   });
 }
 const rods = new Pool(() => {
-  const m = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0035, 0.0075, 0.34, 10),
-    metal([0.5, 0.5, 0.55], [1.6, 1, 0.5]),
-  );
+  const m = metals.part(4);
   scene.add(m);
   return m;
 });

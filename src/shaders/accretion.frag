@@ -1,2 +1,4 @@
-precision highp float;varying vec3 vO;varying float vD;uniform float uTime,uA;${NOISE}void main(){float r=length(vO.xy),x=(r-.058)/.157,a=atan(vO.y,vO.x)+uTime*(2.6/(.25+x))+log(r)*5.;vec2 c=vec2(cos(a),sin(a));float n=fbm(vec3(c*(1.4+x*2.),x*9.),5);float d=smoothstep(.28,.7,n+(1.-x)*.32)*smoothstep(0.,.06,x)*pow(1.-x,1.25);d*=.55+.9*pow(.5+.5*vD,2.);
+precision highp float;varying vec3 vO;varying float vD;varying float vA;varying vec2 q;flat varying int vK;uniform float uTime;${NOISE}void main(){float uA=vA;
+ if(vK==0){float r=length(q)*.15;float e=exp(-pow((r-.0535)/.0028,2.))*3.4+exp(-pow((r-.058)/.012,2.))*.5;gl_FragColor=vec4(vec3(1.,.78,.6)*e*.6*uA,0.);return;}
+ float r=length(vO.xy),x=(r-.058)/.157,a=atan(vO.y,vO.x)+uTime*(2.6/(.25+x))+log(r)*5.;vec2 c=vec2(cos(a),sin(a));float n=fbm(vec3(c*(1.4+x*2.),x*9.),5);float d=smoothstep(.28,.7,n+(1.-x)*.32)*smoothstep(0.,.06,x)*pow(1.-x,1.25);d*=.55+.9*pow(.5+.5*vD,2.);
    vec3 k=mix(vec3(2.,1.75,1.6),mix(vec3(2.2,.85,.22),vec3(.75,.12,.35),smoothstep(.3,1.,x)),smoothstep(0.,.35,x));gl_FragColor=vec4(k*d*.5*uA,clamp(d*1.1,0.,.97)*min(uA,1.));}
