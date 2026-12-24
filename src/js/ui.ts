@@ -14,6 +14,7 @@ import { input } from './input';
 import { bus } from './bus';
 import { late, lateFill, lateSrc, openTuner } from './late';
 import { kit } from './kit';
+import { buzz } from './haptics';
 import { fmt, hud } from './hud';
 import { bay } from './bay';
 import { map } from './map';
@@ -261,6 +262,17 @@ export const ui: UiShape = {
       store.mark = '';
       this.drag();
     };
+    for (const [id, k] of [
+      ['#bRadio', 'radio'],
+      ['#bBuzz', 'buzz'],
+    ] as const)
+      $(id).onclick = () => {
+        store.s[k] = store.s[k] ? 0 : 1;
+        store.mark = '';
+        this.drag();
+        if (k === 'buzz') buzz(24);
+      };
+    $('#bBuzz').hidden = !('vibrate' in navigator);
     $('#bTune').onclick = () => openTuner();
     $('#bTune').setAttribute(
       'aria-pressed',
@@ -570,6 +582,13 @@ export const ui: UiShape = {
     const on = !!store.s.inv;
     $('#bDrag').setAttribute('aria-pressed', on);
     $('#bDrag').textContent = on ? '拖曳時：鏡頭跟著手指' : '拖曳時：景物跟著手指';
+    for (const [id, k, t] of [
+      ['#bRadio', 'radio', '截聽無線電'],
+      ['#bBuzz', 'buzz', '震動回饋'],
+    ] as const) {
+      $(id).setAttribute('aria-pressed', !!store.s[k]);
+      $(id).textContent = t + (store.s[k] ? '：開' : '：關');
+    }
   },
   pct(i) {
     i.nextElementSibling.textContent = Math.round(i.value * 100) + '%';

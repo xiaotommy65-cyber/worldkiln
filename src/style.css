@@ -47,6 +47,13 @@ kbd{font:17px/1 var(--num);opacity:.62}
 #time button[aria-pressed=true]{color:var(--ink);text-shadow:none;border:0 solid;border-image:var(--kq) 26 fill/12px;height:36px;min-width:42px}#time button[aria-pressed=true] svg{filter:none}#time #mute[aria-pressed=true]{border-image:none;height:44px;color:#ff8a5c}
 #time i{width:16px}
 
+/* 截聽到的無線電：只有一行字，從左邊掃出來，三秒後散掉。冷：只用字白，左邊五根細線是訊號 */
+#radio{left:28px;top:192px;max-width:300px;display:flex;align-items:flex-start;gap:12px;opacity:0;zoom:var(--z,1)}#radio.on{opacity:1;animation:rin .24s cubic-bezier(.2,.8,.2,1)}@keyframes rin{from{clip-path:inset(0 100% 0 0)}}
+#radio b{display:block;font:13px/1.5 var(--txt);color:var(--dim);letter-spacing:.08em}#radio span{display:block;font-size:16px;line-height:1.5;color:var(--bone)}
+#radio i{flex:none;width:17px;height:16px;margin-top:2px;background:repeating-linear-gradient(90deg,var(--bone) 0 1px,transparent 1px 4px);-webkit-mask:linear-gradient(#000 0 0) 0 50%/1px 5px,linear-gradient(#000 0 0) 4px 50%/1px 11px,linear-gradient(#000 0 0) 8px 50%/1px 16px,linear-gradient(#000 0 0) 12px 50%/1px 8px,linear-gradient(#000 0 0) 16px 50%/1px 4px;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;opacity:.8}#radio.on i{animation:rsig .5s steps(2) infinite alternate}@keyframes rsig{to{transform:scaleY(.45)}}
+body.over #radio{opacity:0}
+@media(prefers-reduced-motion:reduce){#radio.on,#radio.on i{animation:none}}
+
 #rail{right:0}
 /* 右側：武器。沿著星球的同心圓弧排列：--o 是每一格離右緣的距離，--gh 是格高，--at 是整列的中心（都由 hud.arc 計算） */
 #arms{--gh:54px;right:0;top:var(--at,50%);transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-end}

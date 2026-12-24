@@ -42,6 +42,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none;touch-action:manip
  #time{top:calc(6px + var(--st));bottom:auto;right:calc(6px + var(--sr))}#time [data-t="1"]{display:none}
  #worlds{left:calc(8px + var(--sl));top:calc(104px + var(--st));bottom:auto;max-width:calc(100vw - 184px)}#worlds .set{padding-left:15px;gap:0;overflow-x:auto;scrollbar-width:none}.world{flex:none;width:36px;height:36px;padding:3px}.world canvas{width:30px;height:30px}.world span{display:none}#again{position:absolute;left:4px;top:40px;margin:0;white-space:nowrap}
  #nav{top:calc(100px + var(--st));right:calc(6px + var(--sr));bottom:auto;flex-direction:column-reverse;align-items:flex-end;gap:4px}#nb{gap:3px}#nb button{padding:0 10px}#nb #bJump{padding:0 32px 0 20px}#ntn{font-size:16px}
+ #radio{left:calc(20px + var(--sl));top:calc(196px + var(--st))}
  #boss{top:calc(184px + var(--st));width:200px;margin-left:-100px}#pname u{display:none}#toasts{top:calc(196px + var(--st))}body.boss #toasts{margin-top:44px}#guide{bottom:calc(262px + var(--sb));height:auto;min-height:52px}#end{bottom:calc(72px + var(--sb))}
  #title nav{bottom:calc(4vh + var(--sb))}#title h1{top:calc(5vh + var(--st))}#slab{top:calc(72px + var(--st))}#sbody{padding-bottom:calc(30px + var(--sb))}#mside{bottom:calc(62px + var(--sb))}#mbtn{bottom:calc(10px + var(--sb))}#tune{padding-top:calc(22px + var(--st));padding-bottom:calc(22px + var(--sb))}}
 @media(max-width:760px) and (orientation:portrait) and (pointer:coarse){
@@ -54,6 +55,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none;touch-action:manip
  #time{top:calc(6px + var(--st))}#time i{display:none}
  #nav{top:calc(6px + var(--st));bottom:auto;right:calc(10px + var(--sr));flex-direction:column-reverse;align-items:flex-end;gap:3px}#nb{gap:4px}#nb button{height:44px}#nb #bJump{padding:0 36px 0 22px}#ntn{font-size:16px}
  #marks{z-index:4}#worlds{left:calc(154px + var(--sl));max-width:calc(100vw - 400px - var(--sl) - var(--sr));bottom:calc(8px + var(--sb));gap:4px}#worlds .set{padding:2px 2px 2px 16px;gap:1px;overflow-x:auto;scrollbar-width:none}.world{flex:none}.world span{display:none}.world{width:38px;height:38px}.world canvas{width:30px;height:30px}#again{font-size:0;gap:0;width:40px;justify-content:center}
+ #radio{left:calc(84px + var(--sl));top:calc(194px + var(--st));max-width:250px}
  #boss{top:calc(56px + var(--st));width:180px;margin-left:-90px}#boss b{display:none}#toasts{top:calc(60px + var(--st))}body.boss #toasts{margin-top:28px}#guide{top:calc(102px + var(--st));bottom:auto;height:48px;padding:0 4px 0 28px;font-size:15px}#gn{font-size:24px}#gskip{padding:0 10px;height:44px}
  #end{left:calc(24px + var(--sl))}#title h1{left:calc(4vw + var(--sl))}#title nav{bottom:calc(5vh + var(--sb))}#title nav button{width:calc(230px + var(--sr))}#title nav #go,#title nav #go:hover{width:calc(270px + var(--sr))}
  /* 選單：窄左欄、兩欄武器、右側舷窗露出七成 */

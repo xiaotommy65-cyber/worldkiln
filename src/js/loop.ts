@@ -17,6 +17,7 @@ import { foes } from './foes';
 import { exodus } from './exodus';
 import { lance } from './lance';
 import { react } from './react';
+import { radio } from './radio';
 import { models } from './models';
 import { music } from './music';
 import { ruin } from './ruin';
@@ -271,6 +272,7 @@ export function advance(rd: number) {
   scars.cool(dt * (TUNE.cool as any));
   surf.sync(dt);
   fx.update(dt, rd);
+  radio.tick(rd);
   const target = Sim.cracked(game.integrity);
   U.uFrac.value += (target - U.uFrac.value) * (1 - Math.exp(-rd * 3));
   const fly = rig.mode === 'flight',

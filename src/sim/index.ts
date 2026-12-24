@@ -35,3 +35,4 @@ export { ARMS } from '../data/arms';
 export * from './melee';
 export * from './voyage';
 export * from './ruin';
+export * from './radio';

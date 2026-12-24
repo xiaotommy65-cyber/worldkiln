@@ -3,11 +3,12 @@
 import type { GameEvents } from '../sim/bus';
 import { CALM, TUNE } from './core';
 import { bus } from './bus';
+import { store } from './store';
 
 type Beat = number | number[];
-// 動態效果關掉、或畫面晃動調成 0 時不震；沒碰過畫面前瀏覽器也不允許
+// 設定裡關掉、動態效果關掉、或畫面晃動調成 0 時不震；沒碰過畫面前瀏覽器也不允許
 export const buzz = (p: Beat) => {
-  if (!CALM && TUNE.shake > 0 && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(p);
+  if (store.s.buzz && !CALM && TUNE.shake > 0 && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(p);
 };
 const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = {
   'weapon.swap': [6, 40, 6, 40, 16],

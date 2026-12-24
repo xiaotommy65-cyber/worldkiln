@@ -53,6 +53,7 @@ import { fort } from './fort';
 import { lance } from './lance';
 import { moon } from './moon';
 import { react } from './react';
+import { radio } from './radio';
 import { SoundManager, sfx } from './sound';
 import { music } from './music';
 import { ruin } from './ruin';
@@ -127,6 +128,7 @@ window.WORLDKILN = {
   music,
   exodus,
   react,
+  radio,
   chime,
   damage,
   motion,
