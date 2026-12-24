@@ -494,7 +494,4 @@ renderer.setAnimationLoop(function animate() {
 ## See Also
 
 - `threejs-fundamentals` - scenes, cameras, renderer setup and the animation loop
-- `threejs-animation` - animating objects in response to interaction
 - `threejs-postprocessing` - outline and bloom effects for selection highlights
-- `threejs-loaders`, `threejs-labels`, `threejs-webxr` - the models you make interactive, labels for them, and headset input
-- `threejs-react-three-fiber` - pointer-event props and drei controls when the scene is written in React

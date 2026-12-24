@@ -390,7 +390,5 @@ renderer.setAnimationLoop(animate);
 - `threejs-fundamentals` - renderer construction, the render loop and resize handling around everything measured here.
 - `threejs-geometry` - the full instancing, batching, merging and attribute APIs behind the draw-call cuts.
 - `threejs-materials` - which material settings compile into the shader and force a rebuild.
-- `threejs-loaders` - the KTX2, Draco and meshopt loader wiring for the compressed files these levers produce.
 - `threejs-lighting` - light types, units and shadow setup whose costs this skill measures.
 - `threejs-postprocessing` - the composer's own buffers, MSAA and pixel-ratio settings.
-- `threejs-asset-pipeline` - the gltf-transform commands that produce KTX2 textures and compressed, instanced or joined glTF files.

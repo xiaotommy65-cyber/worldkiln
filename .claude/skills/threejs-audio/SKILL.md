@@ -277,7 +277,5 @@ renderer.setAnimationLoop(() => {
 
 ## See Also
 
-- `threejs-animation` - syncing sounds with clips through the mixer's loop and finished events
 - `threejs-interaction` - triggering sounds from picked objects
-- `threejs-webxr` - headsets, where positional audio follows the real head
 - `threejs-shaders` - more ways to use the spectrum texture

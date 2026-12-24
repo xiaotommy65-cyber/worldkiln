@@ -1,6 +1,6 @@
 # 星窯 WORLDKILN
 
-**新對話先讀 `HANDOFF.md`**：目前做到哪、使用者的偏好、下一步。做完一段工作就更新它。
+**新對話先讀 `HANDOFF.md`**：目前做到哪、使用者的偏好、下一步。做完一段工作就更新它，過時的直接刪掉。
 
 原創的 3D 星球轟炸沙盒：駕駛星際艦在程序生成的銀河中航行並轟炸星球。成品是單一 `index.html`，雙擊即玩、完全離線。
 
@@ -36,8 +36,8 @@
 - `tools/shots.mjs`：桌機、直向、橫向三種尺寸一次拍齊，拼成 `.shots/sizes.png`。改介面後先自己看過。
 - `DESIGN.md`：介面與 3D 美術的設計規則、試過不要的方向。**改介面或外觀前先讀。**
 - `RENDERING.md`：畫面管線的順序、每項做法、沒採用的方案與出處。**改著色器或後製前先讀。**
-- `FEDERATION.md`：攻打聯邦駐軍的設計與進度；後半是擱置的舊提案。
-- `SPEC.md` 規格、`UNIVERSE_ALGORITHMS.md` 宇宙演算法與取捨、`MORNING_REPORT.md` 現況與已知限制。
+- `SPEC.md` 規格、`UNIVERSE_ALGORITHMS.md` 宇宙演算法與取捨。
+- 不要再新增 `.md`：現況與坑寫 `HANDOFF.md`，規則寫 `SPEC.md`，做完的事寫在 commit。
 
 ## 測試
 `node tests/verify.mjs` 跑全部（需要 Playwright 與 ffmpeg；同時最多開兩個瀏覽器，`save`、`universe`、`moon`、`tuner`、`perf` 排在最後單獨跑）。只看數字的分段不畫 3D 畫面（`verify.mjs` 的 `BLIND`），所以快很多，但也不會發現畫面壞掉：**改了外觀一定要跑 `render`、`core`、`exotic`**。這些分段裡若要看畫面，前後用 `g.draw(1)`、`g.draw(0)` 包起來；忘了開就讀畫面會直接判失敗。小改只跑相關分段，交付前跑全部：

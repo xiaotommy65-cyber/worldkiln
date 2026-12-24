@@ -494,7 +494,5 @@ mesh.visible = true;
 ## See Also
 
 - `threejs-materials` — material properties, blending, and physical materials beyond texture slots.
-- `threejs-loaders` — loading managers, glTF models, and the loader family generally.
 - `threejs-shaders` — custom GLSL texture sampling under WebGLRenderer.
 - `threejs-lighting` — environment lighting and light units.
-- `threejs-asset-pipeline` — encoding a model's textures to KTX2, WebP or AVIF with gltf-transform.

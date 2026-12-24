@@ -494,7 +494,4 @@ scene.add(mesh);
 - `threejs-fundamentals` - scene setup, the render loop, Object3D transforms and disposal.
 - `threejs-materials` - material types and settings for the meshes built here.
 - `threejs-shaders` - ShaderMaterial vertex and fragment code for WebGLRenderer.
-- `threejs-animation` - animating morph target influences and transforms over time.
-- `threejs-labels`, `threejs-exporters` - lighter alternatives to 3D text, and saving geometry as STL, OBJ or PLY.
-- `threejs-loaders` - glTF and other formats that bring their own geometry.
 - `threejs-performance` - choosing between merging, instancing, batching and LOD by measured draw calls.
