@@ -951,7 +951,7 @@ export const foes = new (class extends Sim.Squad {
       m = 1e9;
     let far = null;
     for (const o of this.list) {
-      if (!o.vis || o.st === 'gone') continue;
+      if (!o.vis || o.st === 'gone' || !this.prey(o)) continue;
       const d = Math.hypot(o.sx - x, o.sy - y) - o.sr,
         q = o === this.lock ? d - 30 : d;
       if (o.D.moon) {
@@ -1170,12 +1170,12 @@ export const foes = new (class extends Sim.Squad {
   draw() {
     for (const kind in HULLS) {
       const M = (this as any)[kind],
-        s = KINDS[kind].size,
         P = M.geometry.attributes.aP,
         Q3 = M.geometry.attributes.aQ;
       let n = 0;
       for (const o of fort.far.length ? [...this.list, ...fort.far] : this.list) {
         if (o.kind !== kind || n >= P.count) continue;
+        const s = o.D?.size ?? KINDS[kind].size;
         const z = this.vz.copy(o.fw).negate(),
           x = this.vx.set(0, 1, 0).cross(z).normalize(),
           y = this.vy.crossVectors(z, x);
@@ -1340,7 +1340,7 @@ export const foes = new (class extends Sim.Squad {
       ry = Math.min(H * 0.36, W * 0.62);
     if (!off)
       for (const o of [...this.list].sort((a, b) => b.chg - a.chg)) {
-        if (o.st === 'gone' || n >= 4 || o === L || o.D.moon) continue;
+        if (o.st === 'gone' || n >= 4 || o === L || o.D.moon || !this.prey(o)) continue;
         const hot = o.chg > 0.05,
           out = !o.vis;
         if (!out && !hot) continue;

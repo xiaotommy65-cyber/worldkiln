@@ -309,7 +309,7 @@ const PARTS = {
     if (process.env.GOLDEN) fs.writeFileSync(F, '{\n' + Object.entries(now).map(([k, v]) => JSON.stringify(k) + ':' + JSON.stringify(v)).join(',\n') + '\n}\n');
     const was = JSON.parse(fs.readFileSync(F, 'utf8')), bad = Object.keys(was).filter(k => JSON.stringify(was[k]) !== JSON.stringify(now[k])), v = Object.values(was), types = new Set(v.flatMap(s => s.行星.map(p => p[1]))), kinds = new Set(v.map(s => s.星[2]).filter(Boolean));
     ok(v.length >= 60 && types.size === 8 && kinds.size === 6, '固定答案涵蓋八種行星與六種特殊恆星', `${v.length} 個恆星系、${types.size} 種行星、${kinds.size} 種特殊恆星`);
-    ok(!bad.length && Object.keys(now).length === v.length, '宇宙生成和固定答案完全相同', bad.length ? `${bad.length} 個不同，例如 ${was[bad[0]].星[0]}（${bad[0]}）` : ''); await g.close('宇宙固定結果段');
+    const marks = await ev(() => WORLDKILN.stars.marks(WORLDKILN.HOME).map(x => x.s.id)); ok(marks.length > 0 && marks.every(id => !was[id] || bad.includes(id)) && bad.every(id => marks.includes(id)) && Object.keys(now).length === v.length, '宇宙生成和固定答案完全相同，只有地標星系被改寫', bad.some(id => !marks.includes(id)) ? `${bad.length} 個不同，例如 ${was[bad[0]].星[0]}（${bad[0]}）` : ''); await g.close('宇宙固定結果段');
   },
   // 視角方向：環繞與飛行時拖曳方向一致、放開不會被游標拉回去、躍遷全程機頭朝前
   async view() {

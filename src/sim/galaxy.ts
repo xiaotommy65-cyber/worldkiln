@@ -1,6 +1,7 @@
 /* 銀河、恆星、行星系的生成：種子進、資料出，沒有任何畫面。
    舊存檔靠固定的亂數順序對得上：改這裡時不能動既有 r() 的取用順序，新東西一律用獨立的雜湊（mix32）。 */
 import { type P3, type Rand, TAU, clamp, lerp, mix32, prng, sstep, unit } from './math';
+import { dressPlanets, dressSun } from './landmark';
 import type { PlanetType, RGB } from './planet-type';
 
 export const AU = 23481,
@@ -102,6 +103,11 @@ export function cellStars(l: number, ix: number, iy: number, iz: number, out: St
       out.push({ id: `${l}:${ix}:${iy}:${iz}:${k}`, l, x, y, z, w, seed: mix32(l, ix, iy, iz, k + 991) });
   }
   return out;
+}
+/** 由編號找回一顆恆星；沒有就是 undefined */
+export function starById(id: string): Star | undefined {
+  const [l, x, y, z] = id.split(':').map(Number);
+  return LV[l] && cellStars(l, x, y, z, []).find(s => s.id === id);
 }
 export const tint = (T: number): RGB => {
   const k = [
@@ -206,6 +212,7 @@ export function info(s: Star): Sun {
     : l > 3
       ? N1[(r() * 18) | 0] + N1[(r() * 18) | 0] + '宿'
       : N1[(r() * 18) | 0] + '-' + (100 + ((r() * 8900) | 0));
+  dressSun(s, i);
   return i;
 }
 export const HOME: Star = {
@@ -291,7 +298,10 @@ function turn(p: Planet, s: Star, i: number, old?: number) {
     x -= w;
   }
   if (old !== undefined) T = old >= BASE && TYPES[old] ? old : 0;
-  if (!T) return;
+  if (T) become(p, T, r);
+}
+/** 換成另一型 */
+function become(p: Planet, T: number, r: Rand) {
   const D = TYPES[T],
     j = () => 0.88 + r() * 0.24;
   p.type = T;
@@ -323,6 +333,12 @@ export function planetsOf(s: Star, saved: (i: number) => number | undefined = ()
     y.push(make(s, type, N1[(r() * 18) | 0] + N2[(r() * 16) | 0], a, r));
   }
   y.forEach((p, i) => turn(p, s, i, saved(i)));
+  dressPlanets(
+    s,
+    y,
+    (p, i, id) => become(p, at(id), prng(mix32(s.seed, i, 5021, 97, 13))),
+    (i, id) => saved(i) !== undefined && saved(i) !== at(id),
+  );
   return y;
 }
 function homeSystem(s: Star, r: Rand): Planet[] {

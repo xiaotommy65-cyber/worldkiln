@@ -43,6 +43,8 @@ export interface GameEvents {
   'foe.wave': { first: boolean; squad: SquadPlan | null };
   /** 擊落一架；chain 是連續擊落數 */
   'foe.down': { foe: Foe; chain: number };
+  /** 擊落後掉了東西；目前沒有艦船會掉，登記掉落表之後才會有 */
+  'foe.drop': { foe: Foe; item: string };
   /** 這一隊全滅 */
   'foe.clear': Nothing;
   /** 閃過敵方機甲的突擊 */

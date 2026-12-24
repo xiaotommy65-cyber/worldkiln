@@ -1,4 +1,5 @@
 /* ───────────── 星圖 ───────────── */
+import * as Sim from '../sim/index';
 import { $, TAU, clamp, lerp, sstep } from './core';
 import { HOME, LV, LY, cellStars, galaxy, info, rig, stars, systemOf, tint, univ } from './universe';
 import { belt } from './belt';
@@ -137,7 +138,8 @@ export const map = new (class {
         li.append(b);
         $('#mlist').append(li);
       }
-      const W = stars.wonders(univ.gal),
+      const marks = stars.marks(univ.gal),
+        W = [...marks, ...stars.wonders(univ.gal).filter((w: any) => !marks.some(m => m.s.id === w.s.id))],
         wl = $('#mwon');
       wl.innerHTML = '';
       for (const n of W) {
@@ -226,8 +228,9 @@ export const map = new (class {
       ps = systemOf(s),
       here = s.id === univ.star.id,
       d = Math.hypot(s.x - univ.gal.x, s.y - univ.gal.y, s.z - univ.gal.z) * LY,
-      c = $('#mcard');
-    c.innerHTML = `<b>${S.name}</b><p>${S.cls}　${Math.round(S.T).toLocaleString('zh-TW')} K<br>${here ? '本艦所在星系' : '距離 ' + hud.dist(d)}　${ps.length} 顆行星${belt.of(s) ? '　有小行星帶' : ''}</p>`;
+      c = $('#mcard'),
+      mark = Sim.landmarkOf(s);
+    c.innerHTML = `<b>${S.name}</b><p>${S.cls}　${Math.round(S.T).toLocaleString('zh-TW')} K<br>${here ? '本艦所在星系' : '距離 ' + hud.dist(d)}　${ps.length} 顆行星${belt.of(s) ? '　有小行星帶' : ''}</p>${mark ? `<p>${mark.note}</p>` : ''}`;
     if (!here) {
       const g = document.createElement('button');
       g.id = 'mgo';

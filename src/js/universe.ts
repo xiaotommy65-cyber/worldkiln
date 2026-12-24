@@ -242,6 +242,13 @@ export const stars = new (class {
         }
     return Object.values(b).sort((x, y) => (x as any).d - (y as any).d);
   } // 每一種奇特恆星各找最近的一顆
+  // 有名字的地標星系，由近到遠
+  marks(g: any) {
+    return Sim.LANDMARKS.map(m => oneStar(Sim.starById(m.star)))
+      .filter(s => s.id !== univ.star.id)
+      .map(s => ({ s, d: Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z) }))
+      .sort((a, b) => a.d - b.d);
+  }
   // 最近的 n 顆，由近到遠。掃一遍，只留目前最近的 n 顆；大多數恆星比一次距離就跳過
   near(g: any, n: number) {
     const a: any = [],

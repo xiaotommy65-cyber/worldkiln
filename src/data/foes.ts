@@ -1,3 +1,5 @@
+import type { UnitDef } from '../sim/units';
+
 /* 敵人種類與編隊。
    hp 血量、size 畫出來的大小、r 鎖定用的半徑、gap 彼此保持的距離、big 大型（爆炸、獎勵都加重）、
    back 擊落後回多少護盾、pop 爆炸大小、face 隨時盯著玩家、tail 尾焰的位置與疏密、max 同時最多畫幾架、
@@ -52,7 +54,10 @@ export const KINDS = {
   core: part(3000, 0.12, 2),
 };
 export type KindName = keyof typeof KINDS;
-export type Wave = Partial<Record<KindName, number>>;
+/** 以現有種類為底的艦船：like 是底，其餘寫不同的地方（欄位見 sim/units.ts 的 UnitDef） */
+export const VARIANTS: ({ id: string; like: KindName } & Partial<Omit<UnitDef, 'id' | 'kind'>>)[] = [];
+/** 每種艦船各幾架，鍵是登記過的 id */
+export type Wave = Record<string, number>;
 /* 編隊：n 是這一批的架數（5 以上），of 回傳各種各幾架，總數不能超過 n；有大型機時少放幾架攔截機。
    heavy 是完整度 55% 以下才會出現的 */
 export interface SquadPlan {

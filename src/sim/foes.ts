@@ -4,7 +4,9 @@
    敵彈不會自己拐彎；玩家轉向、平移或側閃時，彈道會往反方向錯開（ev），筆直飛才會被打中。
    這裡不碰畫面：要發出聲音、爆炸、提示時呼叫 port，由外面決定怎麼演。 */
 import type { Emit } from './bus';
-import { KINDS, SQUADS, type FoeKind, type KindName, type SquadPlan, type Wave } from '../data/foes';
+import { KINDS, SQUADS, VARIANTS, type FoeKind, type SquadPlan, type Wave } from '../data/foes';
+import { FACTIONS } from '../data/factions';
+import { UnitAndFactionRegistry } from './units';
 import { clamp, lerp, rnd, sstep, TAU, type P3 } from './math';
 import type { Garrison } from './fort';
 import type { Pilot } from './pilot';
@@ -19,8 +21,11 @@ interface Flock {
 }
 export interface Foe {
   id: number;
+  /** 造型與動作是哪一種；艦船本身的 id 在 D.id */
   kind: string;
   D: FoeKind;
+  /** 哪個陣營的 */
+  army?: string;
   hp: number;
   max: number;
   /** 戰場座標：位置、速度；w 是同一個位置的渲染座標 */
@@ -141,6 +146,11 @@ export interface FoePort {
 /** 正在對玩家出手的狀態：輪流進攻、警示與鎖定框都看這個 */
 const STRIKING = new Set(['attack', 'aim', 'rush', 'swoop', 'rack']);
 
+export const UNITS = new UnitAndFactionRegistry();
+for (const [id, D] of Object.entries(KINDS)) UNITS.unit({ id, ...D });
+VARIANTS.forEach(v => UNITS.unit(v));
+FACTIONS.forEach(f => UNITS.faction(f));
+
 export class Squad {
   list: Foe[] = [];
   bolts: Bolt[] = [];
@@ -198,9 +208,13 @@ export class Squad {
   }
 
   /* ── 名單 ── */
-  /** 還在場上的敵機（不含飛彈、零件與正在撤退的） */
+  /** 打得到嗎：敵對的一方，或衛星 */
+  prey(o: Foe) {
+    return !!o.D.moon || UNITS.hostile('player', o.army!);
+  }
+  /** 還在場上的敵機（不含友軍、飛彈、零件與正在撤退的） */
   crew() {
-    return this.list.filter(o => o.st !== 'gone' && !o.D.minor && !o.D.part);
+    return this.list.filter(o => o.st !== 'gone' && !o.D.minor && !o.D.part && this.prey(o));
   }
   /** 真正的敵人（名單裡還有衛星） */
   get rivals() {
@@ -222,12 +236,13 @@ export class Squad {
   cap() {
     return (this.fort.on ? [8, 12, 16] : [5, 7, 9])[this.port.tier];
   }
-  add(kind: KindName, pos: P3, slot: number) {
-    const D = KINDS[kind],
+  add(id: string, pos: P3, slot: number, side = this.fort.on ? 'fed' : 'militia') {
+    const D = UNITS.unitOf(id),
       o: Foe = {
         id: ++this.id,
-        kind,
+        kind: D.kind,
         D,
+        army: D.side || side,
         hp: D.hp,
         max: D.hp,
         p: new Vec3().copy(pos),
@@ -263,20 +278,22 @@ export class Squad {
     return o;
   }
   /** 放出一批；大型機從另一側進場，蜂群自成一團 */
-  deploy(M: Wave) {
+  deploy(M: Wave, side?: string) {
     const s = Math.random() < 0.5 ? -1 : 1,
       S = new Vec3(s * (1.6 + this.hw * 3), rnd(0.7, 1.5), -7);
     let big = 0;
-    for (const kind of Object.keys(M) as KindName[])
-      for (let i = 0; i < M[kind]!; i++) {
+    for (const id of Object.keys(M)) {
+      const { kind } = UNITS.unitOf(id);
+      for (let i = 0; i < M[id]; i++) {
         if (kind === 'jet') {
           const k = Math.ceil(i / 2);
-          this.add(kind, S.clone().add(new Vec3((i % 2 ? 1 : -1) * k * 0.36, i * 0.05, -k * 0.36)), i);
+          this.add(id, S.clone().add(new Vec3((i % 2 ? 1 : -1) * k * 0.36, i * 0.05, -k * 0.36)), i, side);
         } else if (kind === 'swarm') {
-          const o = this.add(kind, new Vec3(-s * (1.4 + this.hw * 2.6), 1.1, -6.2).add(rv(0.3)), i);
-          o.flock = i ? this.list[this.list.length - 2].flock : { id: o.id, n: M[kind]!, ph: rnd(0, TAU), s, t: 0 };
-        } else this.add(kind, new Vec3(-s * (1.2 + this.hw * 2) + big * 0.6, 1.4, -6.5), big++);
+          const o = this.add(id, new Vec3(-s * (1.4 + this.hw * 2.6), 1.1, -6.2).add(rv(0.3)), i, side);
+          o.flock = i ? this.list[this.list.length - 2].flock : { id: o.id, n: M[id], ph: rnd(0, TAU), s, t: 0 };
+        } else this.add(id, new Vec3(-s * (1.2 + this.hw * 2) + big * 0.6, 1.4, -6.5), big++, side);
       }
+    }
     this.gap = 1.6;
     this.port.sound('jump', { offset: 0.86, rate: 1.3, gain: 0.28 });
   }
@@ -322,7 +339,9 @@ export class Squad {
   chase<T extends { x: number; y: number; z: number; copy(v: P3): unknown }>(o: { f?: Foe | null }, last: T) {
     const far = (w: Vec3) => w.distanceTo(last);
     if (!this.live(o.f)) {
-      const n = this.list.filter(f => f.vis && f.st !== 'gone' && !f.D.moon).sort((a, b) => far(a.w) - far(b.w))[0];
+      const n = this.list
+        .filter(f => f.vis && f.st !== 'gone' && !f.D.moon && this.prey(f))
+        .sort((a, b) => far(a.w) - far(b.w))[0];
       if (n && far(n.w) < this.a * 1.6) o.f = n;
     }
     if (this.live(o.f)) last.copy(o.f.w);
@@ -333,13 +352,19 @@ export class Squad {
     if (o.D.minor || o.D.part || o.kind === 'aegis') return null;
     return (
       this.list.find(
-        g => g.kind === 'aegis' && g.st !== 'gone' && g.ice <= 0 && g.stag <= 0 && g.p.distanceTo(o.p) < 1.25,
+        g =>
+          g.kind === 'aegis' &&
+          g.army === o.army &&
+          g.st !== 'gone' &&
+          g.ice <= 0 &&
+          g.stag <= 0 &&
+          g.p.distanceTo(o.p) < 1.25,
       ) || null
     );
   }
   /** thru：穿甲棒與光刃不受護盾艦影響 */
   hurt(o: Foe, d: number, thru?: boolean) {
-    if (!this.live(o) || o.st === 'gone') return;
+    if (!this.live(o) || o.st === 'gone' || !this.prey(o)) return;
     if (!thru && this.ward(o)) {
       d *= 0.35;
       if (Math.random() < 0.4) this.port.sparks(o.w, 2, [1.5, 2.3, 2.1]);
@@ -362,7 +387,7 @@ export class Squad {
   targets(f?: Foe | null) {
     if (f?.D.moon) return [f];
     return this.list
-      .filter(o => o.vis && o.st !== 'gone' && !o.D.moon)
+      .filter(o => o.vis && o.st !== 'gone' && !o.D.moon && this.prey(o))
       .sort((a, b) => Number(b === f) - Number(a === f));
   }
   /** 打在地面的爆炸也會掃到低空的敵人 */
@@ -407,6 +432,7 @@ export class Squad {
     P.heal(o.D.back);
     this.port.died(o, o.v.clone().multiplyScalar(this.a).applyQuaternion(this.q));
     if (!o.D.minor) this.port.emit('foe.down', { foe: o, chain: this.chain });
+    for (const item of UNITS.loot(o)) this.port.emit('foe.drop', { foe: o, item });
     if (o.D.minor || this.crew().length || this.fort.on) return;
     P.shield = 1;
     this.next = rnd(15, 22) / Math.sqrt(Math.max(0.2, this.port.tune.foe));
@@ -516,6 +542,8 @@ export class Squad {
     o.dc -= dt;
     o.stung = Math.max(0, o.stung - dt);
     o.seen = o === this.lock ? o.seen + dt : Math.max(0, o.seen - dt * 2);
+    if (o.st !== 'gone' && UNITS.brainOf(o)?.(this, o, dt)) return;
+    if (o.st === 'hold' && !this.prey(o)) o.st = 'patrol'; // 友軍沒有自己的動作時，只在一旁巡邏
     switch (o.st) {
       case 'enter':
         T.set(
