@@ -1,18 +1,19 @@
 // 繪圖成本與畫面對照：同一個場景交錯畫很多次取中位數，並逐像素比較兩個版本。改著色器或繪圖順序前後都要跑。
 // 用法：node tools/cost.mjs [場景…] [--vs 舊版資料夾] [--parts]
 //   --vs    資料夾裡要有舊的 index.html（例：git worktree add /tmp/old HEAD），會列出省了幾成、畫面差多少，並把兩張圖存到 .shots/cost/
+//   --mech  改用機甲形態量（預設是星艦形態）
 //   --parts 逐一藏起場景裡的東西，看各佔多少
 // 只有軟體渲染，絕對數字沒有意義，只看比例。預設一倍解析度，DPR=2 較慢但接近真機。一次只跑一個，其他工作會干擾結果。
 import { start, ROOT } from '../tests/harness.mjs';
 import fs from 'node:fs'; import path from 'node:path';
-const av = process.argv.slice(2), at = av.indexOf('--vs'), old = at >= 0 ? path.resolve(av.splice(at, 2)[1]) : null, parts = av.includes('--parts'), want = av.filter(a => !a.startsWith('--')), N = 7;
+const av = process.argv.slice(2), at = av.indexOf('--vs'), old = at >= 0 ? path.resolve(av.splice(at, 2)[1]) : null, parts = av.includes('--parts'), mech = av.includes('--mech'), want = av.filter(a => !a.startsWith('--')), N = 7;
 const SCENES = { orbit: '軌道', low: '低空', night: '夜面', battle: '轟炸中', ocean: '海洋星低空', crystal: '結晶星低空', city: '都市星低空', gas: '氣態星低空', dwarf: '白矮星', belt: '小行星帶', foes: '交戰', fort: '旗艦戰' };
 const names = Object.keys(SCENES).filter(n => !want.length || want.includes(n)), DIR = path.join(ROOT, '.shots', 'cost'); fs.mkdirSync(DIR, { recursive: true });
 // 亂數與時間都固定，開機後只跑固定的影格數就停住，兩個版本才會停在同一刻
 const init = () => { let s = 1234567, vt = 0, n = 0; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => raf(() => { let up = false; try { up = !!WORLDKILN; } catch { /* 還沒載入完 */ } if (up && ++n > 3) { window.parked = true; return; } f(vt += 1000 / 60); }); };
 const open = async (root, foes) => { const g = await start({ query: `?q=mid&foes=${foes ? 1 : 0}`, width: 393, height: 852, deviceScaleFactor: +process.env.DPR || 1, hasTouch: true, isMobile: true, root, init }); await g.page.waitForFunction(() => window.parked, null, { polling: 50 }); await g.page.evaluate(() => { const W = WORLDKILN, u = W.univ; W.hold = true; W.store.s.guide = 99; for (let i = 0; i < 600 && (u.job || u.low.length); i++) u.step(true); W.game.t = 5; }); return g; };
-const setup = id => { const W = WORLDKILN, u = W.univ, V = W.camera.position.constructor, R = W.rig, adv = s => { for (let i = 0; i < s * 60; i++) W.advance(1 / 60); };
-  let seed = 99; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const setup = ([id, mech]) => { const W = WORLDKILN, u = W.univ, V = W.camera.position.constructor, R = W.rig, adv = s => { for (let i = 0; i < s * 60; i++) W.advance(1 / 60); };
+  if (mech) W.ship.morph(true, true); let seed = 99; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const go = i => { const q = u.planets[i]; if (u.focus !== q) { u.dropFocus(); u.finish(q); u.setFocus(q); } R.pos.copy(q.pos); }, drain = () => { for (let i = 0; i < 600 && (u.job || u.low.length); i++) u.step(true); }, far = k => { const s = W.stars.near(u.gal, 400).map(x => x.s).find(s => !W.info(s).kind && W.systemOf(s).some(p => p.type === k)); u.dropFocus(); u.enter(s); go(u.planets.findIndex(p => p.type === k)); drain(); };
   const cam = (a, y, d) => { const s = u.focus.pos.clone().negate().setY(0).normalize(); W.camera.position.copy(s.applyAxisAngle(new V(0, 1, 0), a).setY(y).setLength(d)); adv(1); W.camera.position.setLength(d); adv(1 / 60); };
   const low = () => { cam(-.6, .2, 2.4); u.undock(); const P = u.near.p, n = W.camera.position.clone().normalize(), t = new V(0, 1, 0).cross(n).normalize(); R.pos.copy(P.pos).addScaledVector(n, P.R * 1.13); W.camera.position.set(0, 0, 0); W.camera.up.copy(n); W.camera.lookAt(t.addScaledVector(n, -.35)); W.camera.up.set(0, 1, 0); W.input.over = false; adv(1); };
@@ -27,7 +28,7 @@ const setup = id => { const W = WORLDKILN, u = W.univ, V = W.camera.position.con
 const draw = ([n, hide]) => { const W = WORLDKILN, R = W.renderer, gl = R.getContext(), b = new Uint8Array(4), s = W.world.parent, a = []; if (hide != null) window.hideAll[hide].visible = false; for (let i = 0; i < n; i++) { const t = performance.now(); if (hide === undefined || hide === null) W.post.render(s, W.shakeCam, 0); else W.post.render(s, W.shakeCam, 0); R.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); a.push(performance.now() - t); } if (hide != null) window.hideAll[hide].visible = true; return a; };
 const mid = a => a.sort((x, y) => x - y)[a.length >> 1], pic = () => { const W = WORLDKILN, R = W.renderer, gl = R.getContext(); W.post.fresh = true; W.post.render(W.world.parent, W.shakeCam, 0); R.setRenderTarget(null); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(b.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; x.putImageData(im, 0, 0); return c.toDataURL().split(',')[1]; };
 for (const id of names) {
-  const G = await Promise.all((old ? [ROOT, old] : [ROOT]).map(r => open(r, id === 'foes' || id === 'fort'))); for (const g of G) { await g.page.evaluate(setup, id); await g.page.evaluate(draw, [2]); }
+  const G = await Promise.all((old ? [ROOT, old] : [ROOT]).map(r => open(r, id === 'foes' || id === 'fort'))); for (const g of G) { await g.page.evaluate(setup, [id, mech]); await g.page.evaluate(draw, [2]); }
   const T = G.map(() => []); for (let i = 0; i < N; i++) for (const k of i % 2 ? [...G.keys()].reverse() : G.keys()) T[k].push(...await G[k].page.evaluate(draw, [1])); const m = T.map(mid); let out = `${SCENES[id]}：${m[0].toFixed(0)} ms`;
   if (old) {
     const F = []; for (const [k, g] of G.entries()) { const b = await g.page.evaluate(pic), f = path.join(DIR, `${id}_${k ? 'old' : 'new'}.png`); fs.writeFileSync(f, Buffer.from(b, 'base64')); F.push(b); }
