@@ -7,7 +7,7 @@ vec3 envLight(vec3 R,float ro){vec3 r=uE*R,s=uE*uSunW,c=min(starSky(r),vec3(1.5)
  return c;}
 float selfSh(vec3 v,float nl){if(uShOn<.5||max(max(abs(v.x),abs(v.y)),abs(v.z))>.98)return 1.;vec2 u=v.xy*.5+.5;float z=.5-v.z*.5+.0045+.007*(1.-nl),s=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)s+=smoothstep(-.0035,.0015,z-texture2D(tSh,u+vec2(x,y)*.0022).r);return s/9.;}
 float ggx(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(d*d);}
-// ── 板子的邊 ──（資料由 48-facet.js 準備）e：到最近銳邊的距離；px：一個像素在模型上有多寬，用來在遠處淡出細節
+// ── 板子的邊 ──（資料由 48-facet.ts 準備）e：到最近銳邊的距離；px：一個像素在模型上有多寬，用來在遠處淡出細節
 float edgeD(vec4 E){return min(min(E.x,E.y),min(E.z,E.w));}
 // 倒圓：靠近銳邊時把法線彎向另一側，邊緣就會自己接到一道細反光
 vec3 edgeN(vec3 a,vec3 b,float e,float px){float q=max(.0011,px*1.25);return normalize(mix(normalize(a),normalize(b),.92*smoothstep(q,0.,e)*min(1.,.0024/px)));}

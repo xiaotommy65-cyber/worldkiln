@@ -988,7 +988,7 @@ const univ: UnivShape = {
     }
     hud.nav(true);
   },
-  // 自由飛行（fly、undock）在 52-flight.js
+  // 自由飛行（fly、undock）在 52-flight.ts
   update(dt, rd) {
     const fd = game.time ? rd : 0,
       R = rig;

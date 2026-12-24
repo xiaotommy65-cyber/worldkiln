@@ -232,7 +232,7 @@ Object.assign(orbit, {
   maxDistance: 9,
 });
 orbit.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
-orbit.touches = { ONE: null, TWO: null }; // 觸控全部由 82-touch.js 的 hand 處理，搖桿那根手指才不會被當成雙指縮放
+orbit.touches = { ONE: null, TWO: null }; // 觸控全部由 82-touch.ts 的 hand 處理，搖桿那根手指才不會被當成雙指縮放
 /* 沿著球面的大圓移動 x（畫面右）、y（畫面上）弧度。畫面的「上」跟著一起走，所以每個方向都一樣快，
    越過兩極也不會卡住。離開軌道後由 level() 擺回北極朝上 */
 const roamR = new V3();

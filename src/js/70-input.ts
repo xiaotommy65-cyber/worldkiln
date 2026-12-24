@@ -94,7 +94,7 @@ function setPos(e) {
   input.nx = (e.clientX / innerWidth) * 2 - 1;
   input.ny = 1 - (e.clientY / innerHeight) * 2;
 }
-// 自由飛行的轉向：右鍵拖曳。和環繞星球時一樣，景物跟著手走：往右拖，景物往右、機頭往左。觸控在 82-touch.js 的 hand
+// 自由飛行的轉向：右鍵拖曳。和環繞星球時一樣，景物跟著手走：往右拖，景物往右、機頭往左。觸控在 82-touch.ts 的 hand
 function steer(e) {
   if (rig.mode !== 'flight') return;
   input.sx = clamp(input.sx + (e.clientX - input.lx) * 0.02, -3, 3);

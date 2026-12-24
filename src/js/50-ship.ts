@@ -339,7 +339,7 @@ const ship = new (class {
   } // 艦體座標 → 渲染座標
   bow() {
     return this.m > 0.5 ? mecha.muz.clone().applyMatrix4(this.g.matrixWorld) : this.on(0, 0, 0, -0.205);
-  } // 光束與彈體的起點：艦艏；機甲形態時是目前這把武器的槍口（位置在 53-rack.js）
+  } // 光束與彈體的起點：艦艏；機甲形態時是目前這把武器的槍口（位置在 53-rack.ts）
   on(b, x, y, z) {
     return new V3(x, y, z).applyMatrix4(mecha.M[b]).applyMatrix4(this.g.matrixWorld);
   }
