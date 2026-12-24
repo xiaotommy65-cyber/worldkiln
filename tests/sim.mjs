@@ -35,6 +35,10 @@ const S0 = starsNear(Sim), before = S0.map(s => Sim.planetsOf(s));
 { // 星球的順序可以隨意排：存檔與宇宙生成只認 id
   const { Sim: X } = load(); X.PLANETS.reverse(); X.TYPES.length = 0; X.TYPES.push(...X.PLANETS); const id = (S, p) => [S.PLANETS[p.type].id, p.name, p.kind, p.R, p.pop, p.a, p.ring, ...p.tint, ...p.atm].join(), S = starsNear(X);
   ok(S0.every((s, i) => { const y = X.planetsOf(S[i]); return y.length === before[i].length && y.every((p, k) => id(X, p) === id(Sim, before[i][k])); }), '星球清單倒過來排，整個宇宙一模一樣', `${S.length} 個恆星系`); ok(!X.checkData(X.PLANETS, X.EVENTS).length, '倒過來排也通過資料檢查'); }
+{ // 星標網址：每顆星來回都認得，被改壞的一律不理
+  const back = s => { const q = new URLSearchParams(Sim.starQuery(s, 3)); return Sim.readStar(q.get('star'), q.get('p')); };
+  ok([Sim.HOME, ...S0.filter((_, i) => i % 40 === 0)].every(s => { const r = back(s); return r?.star.id === s.id && r.star.seed === s.seed && r.i === 3; }), '星標網址轉一圈回來是同一顆星、同一顆行星');
+  ok([null, '', 'x', '9:0:0:0:0', '2:0:0:0', '2:a:0:0:1', '2:999999:999999:999999:5', '__proto__', '2:1e9:0:0:1'].every(s => Sim.readStar(s, '1') === null) && Sim.readStar('home', '-4').i === 0, '不存在或被改壞的星標當作沒有'); }
 { // 存檔 v2：逐欄驗證、版本升級、備份檔
   const im = new Sim.CraterField(); im.stamp({ x: 0, y: 0, z: 1 }, { r: .3 }); const z = Sim.packScar(im.snapshot()), star = S0.find(s => !s.home && s.x < 0), J = o => JSON.parse(JSON.stringify(o));
   const meta = () => J({ v: 2, s: { ...Sim.newStats(), dead: 3, broke: { metro: 3 }, th: { metro: 'data:image/png;base64,AAAA' } }, t: 5, at: { star: { id: star.id, l: star.l, x: star.x, y: star.y, z: star.z, w: star.w, seed: star.seed }, i: 2 } }), planet = o => ({ v: 2, k: 'metro', integrity: 60, alive: 5e9, dead: false, run: { t: 3, w: { laser: 4 } }, snap: z, bores: [{ n: [0, 0, 1], r: .1, d: 1 }], frost: [], moon: 2, t: 9, ...o });
