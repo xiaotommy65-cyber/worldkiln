@@ -48,6 +48,7 @@ window.WORLDKILN = {
   moon,
   music,
   exodus,
+  react,
   damage,
   motion,
   moves,

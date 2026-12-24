@@ -9,7 +9,7 @@ const min = a => Math.min(...a), max = a => Math.max(...a);
 // 武器轉輪停穩才量版面：轉動途中，快淡出的按鈕會從武器庫鍵旁邊滑過
 const still = p => p.waitForFunction(() => WORLDKILN.wheel.p === WORLDKILN.wheel.goal, null, { timeout: 15000 });
 // 這些分段只看數字與介面，不看 3D 畫面，所以不畫圖（快約一倍）。畫面由 render、core、exotic 把關：改了外觀一定要跑那三段
-const BLIND = new Set('weapons arsenal collapse ship mecha rack lance motion view foes fort moon music universe save tuner menu touch phone fingers flight exodus'.split(' ')); let part = '';
+const BLIND = new Set('weapons arsenal collapse ship mecha rack lance motion view foes fort moon music universe save tuner menu touch phone fingers flight exodus react'.split(' ')); let part = '';
 async function open(opt = {}) {
   const t = await start({ width: 1000, height: 620, blind: BLIND.has(part), ...opt }), p = t.page;
   return { t, p, snap: t.snap, ev: (f, a) => p.evaluate(f, a), hold: () => p.evaluate(() => { WORLDKILN.hold = true; }),
@@ -418,6 +418,19 @@ const PARTS = {
     await ev(() => WORLDKILN.univ.jump(WORLDKILN.stars.near(WORLDKILN.univ.gal, 1)[0].s)); await until(ORBIT); await p.keyboard.press('Escape'); await adv(.2); await p.click('[data-tab=set]'); const menu = await ev(() => [WORLDKILN.music.shut, WORLDKILN.music.c.state, WORLDKILN.sfx.ctx.state]); ok(menu[0] === true && menu[1] === 'running' && menu[2] === 'suspended', '開選單時音效暫停，配樂隔著門板繼續', menu.join('、'));
     await ev(() => { const i = document.querySelector('#s-music'); i.value = 0; i.dispatchEvent(new Event('input', { bubbles: true })); }); await adv(.2); const n0 = (await now())[1]; await p.waitForTimeout(900); await adv(.2); const n1 = (await now())[1]; ok(n0 === n1 && await ev(() => JSON.parse(localStorage.getItem('worldkiln.tune')).music) === 0, '配樂音量拉到 0 就完全停下，設定會記住');
     await ev(() => { const i = document.querySelector('#s-music'); i.value = 1; i.dispatchEvent(new Event('input', { bubbles: true })); }); await p.waitForTimeout(2500); await adv(.05); const n2 = (await now())[1]; ok(n2 - n1 < 30 && n2 >= n1, '停很久再繼續，不會一次補播一大串', `補了 ${n2 - n1} 個音`); await g.close('配樂段');
+  },
+  async react() {
+    const g = await open({ query: '?foes=0' }), { ev } = g; await g.hold(); await g.adv(1);
+    const r = await ev(() => { const W = WORLDKILN, u = W.univ, out = []; const go = q => { if (u.focus !== q) { u.dropFocus(); u.finish(q); u.setFocus(q); } u.finish(q); for (let k = 0; k < 90; k++) W.advance(1 / 60); };
+      const far = i => { const s = W.stars.near(u.gal, 400).map(x => x.s).find(s => !W.info(s).kind && W.systemOf(s).some(p => p.type === i)); u.dropFocus(); u.enter(s); return u.planets.find(p => p.type === i); };
+      const home = u.planets.slice(); for (let i = 0; i < 8; i++) { const q = i < 5 ? home.find(p => p.type === i) : far(i); go(q); W.game.integrity = 100; W.react.reset(q); const n0 = W.react.count, n = W.scars.last.clone(); W.damage({ area: 0, deep: 0, kill: 0 }, 5); W.advance(1 / 60); const early = W.react.count - n0; W.damage({ area: 0, deep: 0, kill: 0 }, 13); const i0 = W.game.integrity, s0 = W.scars.stamps; for (let k = 0; k < 480; k++) W.advance(1 / 60);
+        out.push({ type: u.focus.type, early, hit: W.react.count - n0, lost: i0 - W.game.integrity, dug: W.scars.stamps - s0, tip: !!(W.store.s.react & 1 << i), left: W.react.q.length, sum: W.react.sum, last: n.angleTo(W.scars.last) }); } return out; });
+    ok(r.every((x, i) => x.type === i && x.early === 0 && x.hit === 1 && x.dug > 0), '八型星球打到一定程度各觸發一次反應，沒打夠不會觸發', r.map(x => `${x.type}:${x.early}/${x.hit}/${x.dug}`).join('、'));
+    ok(r.every(x => x.lost > .2 && x.lost < 5), '反應的傷害只是點綴，單次不超過 5%', r.map(x => x.lost.toFixed(2)).join('、'));
+    ok(r.every(x => x.sum < 1.5 && x.left === 0 && x.last < 1e-4), '反應不會自己引發下一次（只有落石算一點點），也不會改變最後中彈的位置', r.map(x => `${x.sum.toFixed(2)}/${x.left}/${x.last.toFixed(3)}`).join('、')); ok(r.every(x => x.tip), '每型第一次都有提示');
+    ok(await ev(() => { const W = WORLDKILN; W.game.integrity = 100; W.react.cd = 0; W.damage({ area: 0, deep: 0, kill: 0 }, 9); for (let k = 0; k < 6; k++) W.advance(1 / 60); const a = W.react.q.length, p = W.univ.focus; dispatchEvent(new KeyboardEvent('keydown', { key: 'r' })); W.advance(1 / 60); return a > 0 && W.react.q.length === 0 && W.react.sum === 0; }), '重建星球會立刻停掉進行中的反應');
+    await g.close('星球反應段');
+    const h = await open({ query: '?foes=0' }); await h.hold(); await h.adv(1); await h.p.keyboard.press('1'); await h.p.mouse.move(420, 300); await h.p.mouse.down(); await h.adv(14); await h.p.mouse.up(); const c = await h.ev(() => [WORLDKILN.react.count, WORLDKILN.game.integrity]); ok(c[0] >= 1, '持續照射的雷射也會觸發', c.map(v => +v.toFixed(1)).join('、')); await h.close('雷射反應');
   },
   async exodus() {
     const g = await open(), { p, ev, adv, fire } = g; await g.hold(); await p.mouse.move(500, 300); await adv(20);

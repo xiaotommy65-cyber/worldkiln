@@ -201,6 +201,7 @@ function advance(rd) {
   foes.update(dt, rd);
   music.update(rd);
   exodus.update(dt);
+  react.update(dt);
   soon.tick(rd);
   if (input.down && game.weapon && game.time) {
     input.cd -= dt;

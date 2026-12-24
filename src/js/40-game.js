@@ -15,11 +15,13 @@ const game = {
 function damage(r, base = 0) {
   // r：stamp() 回傳的受損面積／深度／死亡人口
   if (game.mode !== 'play') return;
+  const i0 = game.integrity;
   game.integrity = Math.max(
     0,
     game.integrity -
       (((r.area + r.deep) * 62 + base) * TUNE.damage * foes.mult * (fort.on ? 0.25 : 1)) / game.planet.tough,
   );
+  react.feel(i0 - game.integrity);
   const a0 = game.alive,
     cap = game.total * clamp(game.integrity / 24, 0, 1);
   game.alive = Math.max(0, Math.min(game.alive - r.kill, cap));
