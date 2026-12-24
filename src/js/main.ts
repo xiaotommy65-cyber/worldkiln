@@ -70,6 +70,8 @@ import { late } from './late';
 import { assets } from './assets';
 import { models } from './models';
 import { bgm } from './stream';
+import { back } from './back';
+import { course } from './course';
 
 ship.init();
 cockpit.init();
@@ -100,7 +102,7 @@ cockpit.on = !!store.s.fpv;
   if (!gpu.side) for (let i = 0; i < 200 && (univ.job || univ.low.length); i++) univ.step(true);
   if (!m) store.arrive(p);
   camera.position.copy(niceDir(p)).multiplyScalar(fitD);
-  univ.aim(univ.planets[univ.planets.indexOf(p) ? 0 : 1]);
+  if (!m) univ.aim(univ.planets[0]); // 新遊戲先帶去熔岩星；之後由領航決定
   univ.update(0, 0);
   skyJob.update(univ.gal, 0, true);
 }
@@ -110,6 +112,7 @@ if (Q.get('start') !== '0') {
     if (!store.s.guide) guide.begin();
   } else ui.enter();
 }
+if (!ui.title) back.arm();
 addEventListener('pagehide', () => store.save());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) store.save();
@@ -117,6 +120,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.WORLDKILN = {
   bus,
+  course,
   gpu,
   air,
   detail,

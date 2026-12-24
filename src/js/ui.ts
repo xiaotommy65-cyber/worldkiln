@@ -20,6 +20,8 @@ import { bay } from './bay';
 import { map } from './map';
 import { pace } from './loop';
 import { pwa } from './touch';
+import { back } from './back';
+import { course } from './course';
 
 export const SMALL = matchMedia('(max-width:760px),(max-height:480px)'),
   LOW = matchMedia('(max-height:480px) and (orientation:landscape)'),
@@ -656,7 +658,7 @@ export const ui: UiShape = {
       p = univ.focus;
     $('#go b').textContent = m ? '繼續' : '開始';
     $('#go small').textContent = m
-      ? `${p.name}　${game.mode === 'dead' ? '已毀滅' : '完整度 ' + game.integrity.toFixed(1) + '%'}`
+      ? `${p.name}　${game.mode === 'dead' ? '已毀滅' : '完整度 ' + game.integrity.toFixed(1) + '%'}　${course.left(univ.star) ? `${info(univ.star).name}還剩 ${course.left(univ.star)} 顆` : `${info(univ.star).name}已清空`}`
       : '';
     $('#gNew').hidden = !m;
     $('#go').focus({ focusVisible: false });
@@ -670,6 +672,7 @@ export const ui: UiShape = {
     orbit.enabled = rig.mode === 'orbit';
     $('#title').hidden = true;
     hud.hm = 0;
+    back.arm();
     if (!store.s.guide) guide.begin();
   },
 };

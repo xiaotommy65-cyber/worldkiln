@@ -4,7 +4,7 @@
 import { emit } from './bus';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
-import { CALM, V3, lerp, rnd, rvec } from './core';
+import { $, CALM, V3, lerp, rnd, rvec } from './core';
 import { game } from './state';
 import { NOISE } from './glsl';
 import { GLOW, camera, orbit, scene } from './render';
@@ -159,6 +159,27 @@ export function collapse() {
   ruin.snd = sfx.play('collapse', { gain: 1.25, prio: true });
   ruin.collapse(ruin.snd?.rate || 1);
   shutter.warn();
+}
+/* 按「重建星球」或 R：打到一半的要在兩秒半內再按一次，免得誤觸就全部復原。已經炸掉的、幾乎沒傷的直接重建 */
+let sure = 0,
+  asked: any = null; // 問的是哪一顆
+const askOff = () => {
+  clearTimeout(sure);
+  sure = 0;
+  $('#again').classList.remove('sure');
+  $('#agt').textContent = '重建星球';
+};
+export function askRebuild() {
+  if ((sure && asked === game.planet) || game.mode !== 'play' || game.integrity >= 90) {
+    askOff();
+    return rebuild();
+  }
+  clearTimeout(sure);
+  asked = game.planet;
+  $('#again').classList.add('sure');
+  $('#agt').textContent = '再按一次';
+  hud.tip('再按一次就重建，打出來的傷會全部復原', true);
+  sure = window.setTimeout(askOff, 2500);
 }
 export function rebuild() {
   // 只重建眼前這顆；換星球改用躍遷

@@ -29,6 +29,7 @@ import { hud } from './hud';
 import { FAN, ui } from './ui';
 import { map } from './map';
 import { hand, stick } from './touch';
+import { course } from './course';
 
 const glider = new Sim.Glider(),
   GLIDE = ['yaw', 'pit', 'roll', 'cy', 'thr', 'hold', 'speed', 'nf', 'ns'];
@@ -185,16 +186,15 @@ export const flight: FlightShape = {
     }
     if (!this.ok() || !['orbit', 'flight'].includes(rig.mode)) return;
     const U = univ,
-      l = U.planets,
-      T = U.target,
-      free = (t: any) => t && t !== U.focus && t !== U.star && t.id !== U.star.id;
+      T = course.goal();
     let t = null;
     if (rig.mode === 'orbit') {
-      t = free(T) ? T : l[(l.indexOf(U.focus) + 1) % l.length];
+      if (!T) return;
+      t = T;
       U.toggle();
     } else {
       t = this.lead() || this.seek(new V3(0, 0, -1).applyQuaternion(camera.quaternion), 9, 0.7);
-      if (!t) t = free(T) ? T : l[(l.indexOf(U.near?.p) + 1) % l.length];
+      if (!(t ||= T)) return;
     }
     input.boost = false;
     this.auto = true;
@@ -237,8 +237,10 @@ export const flight: FlightShape = {
     const n = univ.near,
       skip = n && n.d < 4 * n.p.R ? n.p : null,
       cur = !input.touch && input.over ? ray(input.x, input.y).d.clone() : f,
-      T = univ.target,
-      ok = (t: any) => t && t !== skip && t !== univ.focus && t.id !== univ.star.id;
+      T = course.goal(),
+      // 按「飛往」時不自作主張帶去殘骸；自己選的、或自己對準按住衝刺的不管
+      wreck = (t: any) => wide > 0.3 && t !== T && t.pos && course.gone(t),
+      ok = (t: any) => t && t !== skip && t !== univ.focus && t.id !== univ.star.id && !wreck(t);
     if (h < 0.35 && cur.dot(this.up) < 0.12) return null;
     let best = null,
       b = wide;
@@ -263,7 +265,7 @@ export const flight: FlightShape = {
   },
   // 按下的那一刻已經對準標示中的目的地：記住它，貼得再低也直接拉起來飛過去（不然機頭會被貼地輔助壓下去，永遠認不出目標）
   lead() {
-    const T = univ.target,
+    const T = course.goal(),
       n = univ.near,
       c =
         !input.touch && input.over

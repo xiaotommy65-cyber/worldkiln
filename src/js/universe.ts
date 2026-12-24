@@ -27,6 +27,7 @@ import { input } from './input';
 import { hud } from './hud';
 import { fitD } from './loop';
 import { stick } from './touch';
+import { course } from './course';
 import { gpu } from './gpu';
 import { AU, LY, LV, CLS, ODD, HOME, galaxy, cellStars, tint, info, orbitAt } from '../sim/index';
 import BLACKHOLE_FRAG from '../shaders/blackhole.frag';
@@ -78,6 +79,10 @@ export const systems = {
     const y = this.y.get(s);
     if (y && s !== this.last) this.use(s);
     return y;
+  },
+  /** 只看一眼，不算用過；沒生成過就是空的 */
+  peek(s: any): any {
+    return this.y.get(known.m.get(s.id)?.deref() || s);
   },
   set(s: any, y: any) {
     this.y.set(s, y);
@@ -683,6 +688,8 @@ interface UnivShape {
   focus: any;
   near: any;
   target: any;
+  /** 目的地是玩家自己選的；到了就作廢 */
+  picked: boolean;
   t: number;
   job: any;
   low: any[];
@@ -726,6 +733,7 @@ export const univ: UnivShape = {
   focus: null,
   near: null,
   target: null,
+  picked: false,
   t: 0,
   job: null,
   low: [],
@@ -856,6 +864,8 @@ export const univ: UnivShape = {
   setFocus(p) {
     this.settle();
     this.focus = p;
+    if (this.target === p) this.picked = false;
+    store.s.been[p.star.id] = 1;
     game.planet = p;
     surf.load(p.st);
     parts.n = 0;
@@ -943,7 +953,8 @@ export const univ: UnivShape = {
   },
   best(s) {
     const y = systemOf(s);
-    return y.reduce((a: any, b: any) => (b.pop * (b.st.dead ? 0 : 1) > a.pop * (a.st.dead ? 0 : 1) ? b : a));
+    // 已經毀滅的排最後；全毀滅時還是回傳一顆，玩家自己要去看殘骸也行
+    return y.reduce((a: any, b: any) => (b.pop * +!course.gone(b) > a.pop * +!course.gone(a) ? b : a));
   },
   distTo(t) {
     if (!t) return 0;
@@ -955,6 +966,7 @@ export const univ: UnivShape = {
   },
   aim(t) {
     this.target = t && !t.pos && !t.belt ? oneStar(t) : t;
+    this.picked = !!t;
     hud.nav(true);
   },
   /* 躍遷：路線、時間與閃避天體在 src/sim/voyage.ts */
@@ -1005,6 +1017,7 @@ export const univ: UnivShape = {
     this.want = p;
     gpu.baked(p, [0, 1, 2, 3]); // 目的地的著色器趁飛行途中先編
     this.target = p;
+    this.picked = false;
     ship.kick(1);
     emit('warp.start', { to: p, ly: w.D / LY });
     hud.end(false);

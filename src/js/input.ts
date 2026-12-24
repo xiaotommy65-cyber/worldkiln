@@ -18,7 +18,7 @@ import { blade } from './blade';
 import { foes, whereIs } from './foes';
 import { lance } from './lance';
 import { sfx } from './sound';
-import { rebuild } from './ruin';
+import { askRebuild } from './ruin';
 import { hud } from './hud';
 import { ui } from './ui';
 import { map } from './map';
@@ -238,7 +238,7 @@ addEventListener('keydown', e => {
   if (ui.title) return;
   if (map.on) {
     if (k === 'escape' || k === 'g') map.open(false);
-    else if (k === 'j') hud.jump();
+    else if (k === 'j') map.sail();
     return;
   }
   input.keys[k] = true;
@@ -287,7 +287,7 @@ addEventListener('keydown', e => {
   const slot = k.length === 1 ? hud.keys.indexOf(k) : -1;
   if (slot >= 0) {
     if (slot < hud.slots.length) hud.arm(hud.slots[slot]);
-  } else if (k === 'r') rebuild();
+  } else if (k === 'r') askRebuild();
   else if (k === 'm') hud.mute();
   else if (k === 'j') hud.jump();
   else if (k === 'f') univ.toggle();

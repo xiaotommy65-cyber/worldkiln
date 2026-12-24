@@ -118,4 +118,8 @@ const battle = (p, integrity, on, tick, sec) => { const pilot = new Sim.Pilot(),
   const C = { a: { who: '甲', rank: 2, say: ['一', '二'] }, b: { who: '乙', rank: 2, say: ['三'] }, c: { who: '丙', rank: 5, say: ['四'] } }, r = new Sim.Radio(C, () => 0), at = (dt, id) => { r.step(dt); return r.hear(id)?.text ?? '-'; };
   const got = [at(0, 'a'), at(2, 'b'), at(0, 'c'), at(6, 'b'), at(2, 'b'), at(9, 'a'), at(8, 'a'), at(30, '沒這個')]; ok(got.join('') === '一-四-三-二-', '無線電一次一句，要緊的插話，同一種時機隔一陣子才換下一句', got.join(' '));
   const { CALLS } = Function(`${esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/data/radio.ts')], bundle: true, write: false, format: 'iife', globalName: 'M' }).outputFiles[0].text};return M`)(), bad = Object.entries(CALLS).filter(([, c]) => !(c.who && c.rank >= 1 && c.rank <= 5 && c.say.length && c.say.every(x => x.length > 2 && x.length <= 18) && new Set(c.say).size === c.say.length)).map(([k]) => k); ok(!bad.length, '每種時機都有台詞、不重複，長度放得進手機', bad.join('、')); }
+{ // 接下來去哪：先走完眼前的恆星系，再去最近還沒清空的
+  const L = t => [...t].map(c => ({ gone: c === 'x', hurt: c !== 'o' })), n = (t, i) => Sim.nextOrb(L(t), i), T = { a: 'clear', b: 'part', c: 'new' };
+  ok(n('xoxoo', 3) === 4 && n('xoxoo', 4) === 1 && n('xxoxx', 2) === -1 && n('xxx', 0) === -1 && n('oo', -1) === 0 && n('', -1) === -1, '下一站跳過毀滅的，數到底再從頭'); ok(Sim.nextStar(['a', 'b', 'c'], s => T[s]) === 'b' && Sim.nextStar(['a'], s => T[s]) === null && [['xx', 1], ['xo', 1], ['ho', 1], ['oo', 1], ['oo', 0]].map(([t, b]) => Sim.trailOf(L(t), !!b)).join() === 'clear,part,part,been,new', '清空的恆星系不會再被推薦');
+}
 console.log(`結果：${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);

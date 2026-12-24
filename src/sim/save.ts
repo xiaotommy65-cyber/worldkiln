@@ -37,6 +37,7 @@ export const STAT0 = {
   broke: {} as Counts, // 毀滅的星球：星球 id → 顆數
   seen: {} as Counts, // 到過的星球：星球 id → 次數
   stars: {} as Counts, // 到過的恆星：型態代號（classId）→ 次數
+  been: {} as Counts, // 到過的恆星系：恆星代號 → 1
   feats: {} as Counts, // 成就 id → 達成時刻
   th: {} as Record<string, string>, // 圖鑑縮圖：星球 id → 圖片
   guide: 0,

@@ -8,6 +8,7 @@ import { input } from './input';
 import { kit } from './kit';
 import { hud } from './hud';
 import { chime, ui } from './ui';
+import { TRAIL, course } from './course';
 
 /* 奇觀的圖示：星圖與清單共用，畫在 24×24 裡 */
 const ODDI: Record<string, string> = {
@@ -115,7 +116,8 @@ export const map = new (class {
     };
   }
   open(v: boolean) {
-    if ((v && rig.mode === 'warp') || v === this.on) return;
+    if (v === this.on) return;
+    if (v && rig.mode === 'warp') return hud.busy();
     this.on = v;
     this.el.hidden = !v;
     v ? chime.cue('ui_map_scan', 0.45, 0) : chime.cue('ui_panel_close', 0.9, 0);
@@ -123,12 +125,21 @@ export const map = new (class {
     if (v) this.layout();
     input.keys = {};
     if (v) {
-      this.select(univ.target?.pos ? univ.target.star : univ.target || univ.star);
+      // 一打開就看附近，並且選好建議的下一站；目的地太遠時才拉遠到兩個都看得見
+      const T = course.goal(),
+        s = !T || T.belt ? univ.star : T.pos ? T.star : T;
+      this.span = clamp(Math.hypot(s.x - univ.gal.x, s.z - univ.gal.z) * 3, 40, 1.6e5);
+      this.cx = univ.gal.x;
+      this.cz = univ.gal.z;
+      this.select(s);
       $('#mlist').innerHTML = '';
-      for (const n of univ.nearStars) {
+      const near = stars.near(univ.gal, 12).map((n: any) => ({ ...n, trail: course.of(n.s) })),
+        open = near.filter((n: any) => n.trail !== 'clear').slice(0, 8);
+      for (const n of [...open, ...near.filter((n: any) => n.trail === 'clear')]) {
         const li = document.createElement('li'),
           b = document.createElement('button');
-        b.innerHTML = `${info(n.s).name}<small>${hud.dist(n.d * LY)}</small>`;
+        b.innerHTML = `<b>${info(n.s).name}</b><small>${n.trail === 'new' ? '' : TRAIL[n.trail as Sim.Trail] + '　'}${hud.dist(n.d * LY)}</small>`;
+        b.className = n.trail;
         b.onclick = () => {
           this.span = Math.min(this.span, 90);
           this.select(n.s);
@@ -227,42 +238,74 @@ export const map = new (class {
     const S = info(s),
       ps = systemOf(s),
       here = s.id === univ.star.id,
+      left = course.left(s),
       d = Math.hypot(s.x - univ.gal.x, s.y - univ.gal.y, s.z - univ.gal.z) * LY,
       c = $('#mcard'),
       mark = Sim.landmarkOf(s);
-    c.innerHTML = `<b>${S.name}</b><p>${S.cls}　${Math.round(S.T).toLocaleString('zh-TW')} K<br>${here ? '本艦所在星系' : '距離 ' + hud.dist(d)}　${ps.length} 顆行星${belt.of(s) ? '　有小行星帶' : ''}</p>${mark ? `<p>${mark.note}</p>` : ''}`;
-    if (!here) {
-      const g = document.createElement('button');
-      g.id = 'mgo';
-      g.textContent = '躍遷';
-      g.onclick = () => this.go(s);
-      c.append(g);
-    }
-    if (here && belt.spot) {
+    c.innerHTML = `<b>${S.name}</b><p>${S.cls}　${Math.round(S.T).toLocaleString('zh-TW')} K<br>${here ? '本艦所在星系' : '距離 ' + hud.dist(d) + '　' + TRAIL[course.of(s)]}<br>${left ? (left < ps.length ? `${ps.length} 顆行星還剩 ${left} 顆` : `${left} 顆行星`) : `${ps.length} 顆行星已全部毀滅`}${belt.of(s) ? '　有小行星帶' : ''}</p>${mark ? `<p>${mark.note}</p>` : ''}`;
+    const add = (cls: string, html: string, f: () => void) => {
       const b = document.createElement('button');
-      b.className = 'pl';
-      b.innerHTML = '小行星帶<small>飛過去看看</small>';
-      b.onclick = () => {
+      b.className = cls;
+      b.innerHTML = html;
+      b.onclick = f;
+      c.append(b);
+      return b;
+    };
+    // 點恆星只是看看；按「躍遷」或「設為目的地」才算數
+    if (!here) {
+      add('', '躍遷', () => this.go(s)).id = 'mgo';
+      const set = add('', '', () => {
+        univ.aim(s);
+        this.select(s);
+      });
+      set.id = 'maim';
+      set.disabled = univ.picked && univ.target?.id === s.id;
+      set.textContent = set.disabled ? '已設為目的地' : '設為目的地';
+    }
+    // 還沒毀滅的在前面，建議的下一站用橘色標出來
+    const next = course.goal(),
+      row = (p: any) => {
+        const gone = course.gone(p),
+          tag = p === univ.focus ? '眼前這顆' : p === next ? '下一站' : '';
+        const b = add(
+          'pl' + (gone ? ' gone' : '') + (p === next ? ' next' : ''),
+          `<b>${p.name}</b><small>${[tag, gone ? '已毀滅' : p.kind, fort.note(p)].filter(Boolean).join('　')}</small>`,
+          () => this.go(p),
+        );
+        b.classList.toggle('fort', fort.held(p));
+      };
+    ps.filter((p: any) => !course.gone(p)).forEach(row);
+    if (here && belt.spot)
+      add('pl', '<b>小行星帶</b><small>飛過去看看</small>', () => {
         this.open(false);
         univ.jump(belt.spot);
-      };
-      c.append(b);
-    }
-    for (const p of ps) {
-      const b = document.createElement('button');
-      b.className = 'pl';
-      b.innerHTML = `${p.name}<small>${p.st.dead ? '已毀滅' : p.kind}${fort.note(p) && '　' + fort.note(p)}</small>`;
-      b.classList.toggle('fort', fort.held(p));
-      b.onclick = () => this.go(p);
-      c.append(b);
-    }
-    if (!here) univ.aim(s);
+      });
+    ps.filter((p: any) => course.gone(p)).forEach(row);
     this.draw();
   }
   go(t: any) {
-    univ.aim(t);
     this.open(false);
-    univ.jump(t);
+    hud.visit(t);
+  }
+  // J：去正在看的那個恆星系；看的是自己這裡就去下一站
+  sail() {
+    if (this.sel && this.sel.id !== univ.star.id) this.go(this.sel);
+    else hud.jump();
+  }
+  // 去過的恆星系：去過是一圈細線，打到一半是半圈粗線，清空了是打叉
+  stamp(x: CanvasRenderingContext2D, a: number, b: number, t: Sim.Trail) {
+    if (t === 'new') return;
+    const r = 10;
+    x.strokeStyle = t === 'clear' ? '#a9bdb6' : '#e9e2d2';
+    x.lineWidth = t === 'been' ? 1 : 2.2;
+    x.beginPath();
+    if (t === 'clear') {
+      x.moveTo(a - 6, b - 6);
+      x.lineTo(a + 6, b + 6);
+      x.moveTo(a + 6, b - 6);
+      x.lineTo(a - 6, b + 6);
+    } else x.arc(a, b, r, t === 'part' ? Math.PI / 2 : 0, t === 'part' ? Math.PI * 1.5 : TAU);
+    x.stroke();
   }
   pick(x: number, y: number) {
     let b = null,
@@ -343,6 +386,7 @@ export const map = new (class {
       const px = X(s.x),
         pz = Z(s.z);
       if (px < -9 || pz < -9 || px > W + 9 || pz > H + 9) continue;
+      if (this.span < 260 && s.id !== univ.star.id) this.stamp(x, px, pz, course.of(s));
       const S = info(s),
         K = s.l < 6 && S.kind,
         dim = this.odd && !K,
@@ -405,7 +449,8 @@ export const map = new (class {
           b = Z(n.s.z);
         if (n.s === this.sel || n.s.home || u.some(v => Math.abs(v[0] - a) < 96 && Math.abs(v[1] - b) < 19)) continue;
         u.push([a, b]);
-        x.fillText(info(n.s).name, a + 9, b);
+        const t = course.of(n.s);
+        x.fillText(info(n.s).name + (t === 'new' ? '' : '　' + TRAIL[t]), a + 15, b);
       }
     }
     if (univ.star !== HOME && Math.hypot(HOME.x - univ.gal.x, HOME.z - univ.gal.z) / k > 46)

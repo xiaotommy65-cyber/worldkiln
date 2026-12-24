@@ -11,12 +11,13 @@ import { blade } from './blade';
 import { foes } from './foes';
 import { fort } from './fort';
 import { sfx } from './sound';
-import { rebuild } from './ruin';
+import { askRebuild } from './ruin';
 import { input } from './input';
 import { gauge } from './gauge';
 import { FAN, guide, ui } from './ui';
 import { bay } from './bay';
 import { hand, pwa, stick, taps, wheel } from './touch';
+import { course } from './course';
 
 export const fmt = (n: number) =>
   n >= 1e8
@@ -79,7 +80,7 @@ export const hud: HudShape = {
         }),
     );
     $('#mute').onclick = () => this.mute();
-    $('#again').onclick = $('#bAgain').onclick = () => rebuild();
+    $('#again').onclick = $('#bAgain').onclick = () => askRebuild();
     this.initNav();
     $('#bMech').onclick = () => ship.morph();
     $('#bView').onclick = () => cockpit.toggle();
@@ -348,9 +349,10 @@ export const hud: HudShape = {
       q.btn?.setAttribute('aria-pressed', q === p);
       if (q.btn) {
         q.btn.classList.toggle('fort', fort.held(q));
-        q.btn.querySelector('small').textContent = q.kind + (fort.note(q) && '　' + fort.note(q));
+        q.btn.querySelector('small').textContent =
+          (course.gone(q) ? '已毀滅' : q.kind) + (fort.note(q) && '　' + fort.note(q));
       }
-      q.btn?.classList.toggle('dead', !!q.st.dead || (q === p && game.mode === 'dead'));
+      q.btn?.classList.toggle('dead', course.gone(q));
     }
     this.nav(true);
   },
@@ -373,7 +375,14 @@ export const hud: HudShape = {
     $('#end').classList.toggle('on', on);
     document.body.classList.toggle('over', on);
     if (!on) ui.pop();
-    if (on) $('#end p').textContent = `${game.planet.name}已化為碎片，${fmt(game.total)}人無一倖存。`;
+    if (on) {
+      const t = course.goal(),
+        n = course.left(univ.star);
+      $('#end p').textContent =
+        `${game.planet.name}已化為碎片，${fmt(game.total)}人無一倖存。` +
+        (n ? `${info(univ.star).name}還剩 ${n} 顆。` : `${info(univ.star).name}已經全部清空。`);
+      $('#bNext span:last-child').textContent = t ? '前往' + course.name(t) : '前往下一站';
+    }
     if (on) ui.result();
   },
   cache: {},

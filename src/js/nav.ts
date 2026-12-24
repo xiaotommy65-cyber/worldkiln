@@ -12,6 +12,7 @@ import { input } from './input';
 import { hud } from './hud';
 import { LOW, guide, ui } from './ui';
 import { map } from './map';
+import { course } from './course';
 import { clock } from './loop';
 
 const HINT = {
@@ -77,10 +78,12 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
     };
     $('#pFar').onclick = () => flight.pilot();
   },
-  // 目的地就是眼前這顆（或還沒選）時，自動改成本星系的下一顆，連按 J 就能巡遊
   // 一行提示，兩秒後消失；同一句不會連續出現
-  tip(s: any) {
-    if (this.tq) return;
+  tip(s: any, now?: boolean) {
+    // now：回應玩家剛按下的操作，蓋過還在顯示的那一句
+    if (this.tq && !now) return;
+    if (now) document.querySelectorAll('.toast.tip').forEach(e => e.remove());
+    clearTimeout(this.tq);
     const e = document.createElement('div');
     e.className = 'toast tip';
     e.textContent = s;
@@ -92,10 +95,27 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
     setTimeout(() => e.remove(), 2700);
   },
   jump() {
-    const l = univ.planets,
-      t = univ.target;
-    if (!t || t === univ.focus || t === univ.star) univ.aim(l[(l.indexOf(univ.focus) + 1) % l.length]);
-    if (univ.jump()) map.open(false);
+    const t = course.goal();
+    if (t && univ.jump(t)) map.open(false);
+    else if (!t?.belt) this.busy();
+  },
+  // 現在按了沒用的時候，說一句為什麼
+  busy() {
+    const m = game.mode;
+    this.tip(
+      ['warp', 'dock'].includes(rig.mode)
+        ? '正在躍遷，抵達後再選'
+        : m === 'critical'
+          ? '核心快炸了，等它炸完再走'
+          : m === 'heal' || m === 'reform'
+            ? '星球重建中，馬上就好'
+            : '現在還不能躍遷',
+      true,
+    );
+  },
+  // 玩家自己點了一顆星球：已經在那裡就不必說
+  visit(p: any) {
+    if (!univ.jump(p) && p !== univ.focus) this.busy();
   },
   system() {
     const set = $('#worlds .set');
@@ -105,7 +125,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
       b.className = 'world';
       b.setAttribute('aria-label', `躍遷到${p.name}，${p.kind}`);
       b.innerHTML = `<canvas width="92" height="92"></canvas><span><b>${p.name}</b><small></small></span>`;
-      b.onclick = () => univ.jump(p);
+      b.onclick = () => this.visit(p);
       p.btn = b;
       set.append(b);
     }
@@ -116,11 +136,12 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
     this.nt = clock + 0.2;
     this.txt = true;
     const R = rig,
-      T = univ.target,
+      T = course.goal(),
       f = univ.focus,
       m = R.mode,
       warp = m === 'warp',
-      here = T && (T === f || (T === univ.star && f));
+      own = T && T === univ.target, // 玩家自己選的；不然就是建議的下一站
+      left = own || !T ? 0 : course.left(univ.star);
     document.body.classList.toggle('fly', m === 'flight');
     document.body.classList.toggle('warp', warp || m === 'dock');
     this.set('#ntn', warp ? `躍遷：${this.name(R.w.p)}` : T ? this.name(T) : '未選擇目的地');
@@ -131,14 +152,16 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         : flight.goal
           ? `${this.speed(R.speed)}　約 ${Math.max(1, Math.ceil(flight.eta()))} 秒抵達`
           : m === 'flight'
-            ? `${this.speed(R.speed)}${R.hold ? `　推力 ${Math.round(R.hold * 100)}%` : ''}${T && !here ? `　距 ${this.dist(univ.distTo(T))}` : ''}`
-            : here
-              ? '環繞中'
-              : T
+            ? `${this.speed(R.speed)}${R.hold ? `　推力 ${Math.round(R.hold * 100)}%` : ''}${T ? `　距 ${this.dist(univ.distTo(T))}` : ''}`
+            : !T
+              ? ''
+              : own
                 ? `距離 ${this.dist(univ.distTo(T))}`
-                : '',
+                : left
+                  ? `下一站　還剩 ${left} 顆`
+                  : `下一個星系　${this.dist(univ.distTo(T))}`,
     );
-    this.set('#bJt', warp ? '躍遷中' : here ? '下一站' : '躍遷');
+    this.set('#bJt', warp ? '躍遷中' : own ? '躍遷' : '下一站');
     this.set('#bFt', m === 'flight' ? '入軌' : '離軌');
     this.set('#pNo', flight.rest ? '巡航' : '煞車');
     this.set('#pFar', flight.auto ? '取消' : '飛往');
@@ -186,7 +209,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
   },
   marks() {
     const f = univ.focus,
-      T = univ.target,
+      T = course.goal(),
       show: any[] = [],
       m = rig.mode;
     if (!map.on && (m === 'flight' || m === 'orbit')) {

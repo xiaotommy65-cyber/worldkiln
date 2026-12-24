@@ -19,7 +19,7 @@
 </section>
 
 <section class="hud" id="worlds"><div class="set" role="group" aria-label="本星系的行星，點擊躍遷"></div>
-  <button id="again"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.300-5.200M7.500 3v4.200h4.200"/></svg>重建星球 <kbd>R</kbd></button></section>
+  <button id="again"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.300-5.200M7.500 3v4.200h4.200"/></svg><span id="agt">重建星球</span> <kbd>R</kbd></button></section>
 
 <nav class="hud" id="time" aria-label="時間控制">
   <button data-t="0" aria-label="暫停（空白鍵）"><svg viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13" stroke-width="3"/></svg></button>
@@ -50,11 +50,11 @@
 <svg class="hud" id="thr" viewBox="-60 -60 120 120" aria-hidden="true" style="display:none"></svg>
 <div class="hud" id="foe" aria-hidden="true"></div>
 <div class="hud" id="radio" role="status"><i></i><p><b></b><span></span></p></div>
-<section id="map" role="dialog" aria-label="銀河星圖" hidden><canvas></canvas><canvas id="mwall"></canvas><div id="mhud"><h2>銀河星圖</h2><p id="mtip">點選恆星，拖曳與滾輪縮放</p><div id="mscale"></div>
-  <aside id="mside"><div id="mcard"></div><h3>附近的奇觀<button id="mflt" aria-pressed="false">只標奇觀</button></h3><ul id="mwon"></ul><h3>離本艦最近的恆星</h3><ul id="mlist"></ul></aside>
+<section id="map" role="dialog" aria-label="銀河星圖" hidden><canvas></canvas><canvas id="mwall"></canvas><div id="mhud"><h2>銀河星圖</h2><p id="mtip">點恆星看資料，拖曳與滾輪縮放</p><div id="mscale"></div>
+  <aside id="mside"><div id="mcard"></div><h3>離本艦最近的恆星</h3><ul id="mlist"></ul><h3>附近的奇觀<button id="mflt" aria-pressed="false">只標奇觀</button></h3><ul id="mwon"></ul></aside>
   <div id="mbtn"><button data-z=".45" aria-label="放大">＋</button><button data-z="2.2" aria-label="縮小">−</button><button id="mhome">回到本艦</button><button id="mfull">整個銀河</button><button id="mx">關閉 <kbd>G</kbd></button></div></div>
 </section>
-<div class="hud" id="end" role="status"><h1 class="split" data-t="核心崩解">核心崩解</h1><p></p><div id="sum"></div><div id="ebtn"><button id="bNext"><span class="key">按 J </span>前往下一站</button><button id="bAgain">重建星球<span class="key"> R</span></button></div></div>
+<div class="hud" id="end" role="status"><h1 class="split" data-t="核心崩解">核心崩解</h1><p></p><div id="sum"></div><div id="ebtn"><button id="bNext"><span class="key">按 J </span><span>前往下一站</span></button><button id="bAgain">重建星球<span class="key"> R</span></button></div></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 <div id="guide" role="status" hidden><span id="gn"></span><span id="gt"></span><button id="gskip">略過教學</button></div>
 <section id="title" aria-label="開始畫面" hidden><h1 class="split" data-t="星&#10;窯" aria-label="星窯">星
