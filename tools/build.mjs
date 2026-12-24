@@ -4,7 +4,7 @@
 //       node tools/build.mjs --check   只檢查 index.html 是否為最新，不寫檔
 //       加 --raw 組出未壓縮的版本到 index.raw.html（除錯用，不進版本庫）
 //       node tools/build.mjs --pwa     另外產生 pwa/，整個資料夾放上任何 https 網站，就能安裝成 App 並離線遊玩
-// 規則：src/js/*.js 依檔名順序串接，共用同一個作用域；`/*@glsl 檔名*/` 會換成 src/shaders/ 裡的內容，
+// 規則：src/js/*.ts 依檔名順序串接，共用同一個作用域；`/*@glsl 檔名*/` 會換成 src/shaders/ 裡的內容，
 //       著色器內可用 ${NOISE}、${RAMP}、${UNI} 等 JS 常數。
 // 成品用 esbuild 壓縮 JS 與 CSS，需要先 npm ci。著色器在樣板字串裡，esbuild 不會動它的換行與 #define。
 // esbuild 的版本要鎖死：版本不同，壓縮結果可能不同，--check 就會說不一致。
@@ -14,19 +14,21 @@ export const esbuild = (() => { try { return createRequire(import.meta.url)('esb
 const minify = (code, loader) => {
   if (!esbuild) throw new Error('缺少 esbuild，無法壓縮成品。請先在專案資料夾執行 npm ci');
   // target 用 esnext：只壓縮，不改寫語法。charset 用 utf8：中文不要變成 \u 跳脫碼
-  const opt = { loader, minify: true, target: 'esnext', charset: 'utf8', legalComments: 'inline' };
-  return esbuild.transformSync(code, loader === 'js' ? { ...opt, format: 'esm' } : opt).code.trim();
+  const opt = { loader, minify: true, target: 'esnext', charset: 'utf8', legalComments: 'inline', tsconfigRaw: {} };
+  return esbuild.transformSync(code, loader === 'ts' ? { ...opt, format: 'esm' } : opt).code.trim();
 };
 // 著色器瘦身：拿掉註解與多餘空白。# 開頭的行與 ${…} 前後要保留換行；「- -」「+ +」中間的空白不能省
 const squeeze = s => s.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').split(/\n|(\$\{\w+\})/).filter(l => l && l.trim()).map(l => /^\s*#|^\$\{/.test(l) ? '\n' + l.trim() + '\n' : l.trim().replace(/\s+/g, ' ').replace(/ ?([{}()[\];,=*/<>!&|?:]) ?/g, '$1').replace(/([\w.)\]]) ([+-]) (?![+-])/g, '$1$2') + ' ').join('').replace(/ ?\n+/g, '\n').replace(/([;{},(]) /g, '$1');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), SRC = path.join(ROOT, 'src'), OUT = path.join(ROOT, 'index.html');
 const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
+// 拿掉 TypeScript 的型別，變回瀏覽器看得懂的 JS；型別對不對由 npm run types 檢查
+const plain = code => esbuild ? esbuild.transformSync(code, { loader: 'ts', target: 'esnext', charset: 'utf8', legalComments: 'inline', tsconfigRaw: {} }).code : code;
 // 組裝前先檢查語法，直接指出是哪個檔案哪一行；最後再整包檢查一次，抓出不同檔案重複宣告同一個名字
-const lint = (code, file) => { try { new vm.Script(`(async()=>{${code}\n})`, { filename: file }); } catch (e) { throw new Error(`語法錯誤：${e.message}\n${String(e.stack).split('\n').slice(0, 1)[0]}`); } return code; };
+const lint = (code, file) => { try { new vm.Script(`(async()=>{${plain(code)}\n})`, { filename: file }); } catch (e) { throw new Error(`語法錯誤：${e.message}\n${String(e.stack).split('\n').slice(0, 1)[0]}`); } return code; };
 // raw：不壓縮，給展示間與除錯用；sizes：傳入空物件，會填上各部分的位元組數
 export function build(head = '', { raw = false, sizes = null } = {}) {
   const all = new Set(fs.readdirSync(path.join(SRC, 'shaders'))), used = new Set(); let glsl = 0;
-  const js = lint(fs.readdirSync(path.join(SRC, 'js')).filter(f => f.endsWith('.js')).sort().map(f => lint(read('js/' + f), 'src/js/' + f).replace(/\/\*@glsl ([\w.-]+)\*\//g, (_, n) => {
+  const js = lint(fs.readdirSync(path.join(SRC, 'js')).filter(f => f.endsWith('.ts') && !f.endsWith('.d.ts')).sort().map(f => lint(read('js/' + f).replace(/^export \{\};.*\n/, ''), 'src/js/' + f).replace(/\/\*@glsl ([\w.-]+)\*\//g, (_, n) => {
     if (!all.has(n)) throw new Error(`src/js/${f} 引用了不存在的著色器 ${n}`);
     used.add(n); const s = read('shaders/' + n); if (s.includes('`')) throw new Error(`src/shaders/${n} 不能含有反引號`); const t = raw ? s : squeeze(s); glsl += Buffer.byteLength(t); return t;
   })).join(''), '整包');
@@ -34,7 +36,7 @@ export function build(head = '', { raw = false, sizes = null } = {}) {
   // 介面用到、但內嵌字體沒有的字，會變成系統字體而顯得突兀
   const css = read('vendor/fonts.css'), have = new Set(css.slice(css.lastIndexOf('/*chars:'))), miss = new Set([...(js + read('index.html')).replace(/\/\*[\s\S]*?\*\/|\/\/ .*/g, '')].filter(c => c > '\x7f' && !have.has(c)));
   if (miss.size) console.warn('內嵌字體缺少：' + [...miss].join('') + '。請重跑 tools/bundle-fonts.py');
-  const code = raw ? js : minify(js, 'js'), part = {}, bytes = s => Buffer.byteLength(s);
+  const code = raw ? plain(js) : minify(js, 'ts'), part = {}, bytes = s => Buffer.byteLength(s);
   const html = read('index.html').replace('<!--@pwa-->\n', () => head).replace(/<!--@include ([\w./-]+)-->/g, (_, f) => part[f] = !raw && f.endsWith('.css') ? minify(read(f), 'css') : read(f)).replace('<!--@scripts-->', () => code);
   if (sizes) {
     const three = bytes(part['vendor/three.js']), fonts = bytes(part['vendor/fonts.css']);
