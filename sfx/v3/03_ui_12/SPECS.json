@@ -1,0 +1,210 @@
+{
+  "pack": "worldkiln-sfx-ui-web",
+  "license": "CC0 1.0",
+  "cues": [
+    {
+      "name": "ui_click",
+      "ogg": {
+        "bytes": 6687,
+        "samples": 7810,
+        "durationSec": 0.1771,
+        "peakLinear": 0.7942,
+        "lufs": -70
+      },
+      "m4a": {
+        "bytes": 3800,
+        "samples": 8192,
+        "durationSec": 0.1858,
+        "peakLinear": 0.6792,
+        "lufs": -70
+      }
+    },
+    {
+      "name": "ui_confirm",
+      "ogg": {
+        "bytes": 8251,
+        "samples": 15307,
+        "durationSec": 0.3471,
+        "peakLinear": 0.6128,
+        "lufs": -70
+      },
+      "m4a": {
+        "bytes": 6123,
+        "samples": 16384,
+        "durationSec": 0.3715,
+        "peakLinear": 0.6991,
+        "lufs": -70
+      }
+    },
+    {
+      "name": "ui_cancel",
+      "ogg": {
+        "bytes": 8096,
+        "samples": 12220,
+        "durationSec": 0.2771,
+        "peakLinear": 0.8522,
+        "lufs": -70
+      },
+      "m4a": {
+        "bytes": 4485,
+        "samples": 13312,
+        "durationSec": 0.3019,
+        "peakLinear": 0.8425,
+        "lufs": -70
+      }
+    },
+    {
+      "name": "ui_wheel",
+      "ogg": {
+        "bytes": 5949,
+        "samples": 5164,
+        "durationSec": 0.1171,
+        "peakLinear": 0.5258,
+        "lufs": -70
+      },
+      "m4a": {
+        "bytes": 2038,
+        "samples": 6144,
+        "durationSec": 0.1393,
+        "peakLinear": 0.4236,
+        "lufs": -70
+      }
+    },
+    {
+      "name": "ui_panel_open",
+      "ogg": {
+        "bytes": 11539,
+        "samples": 21040,
+        "durationSec": 0.4771,
+        "peakLinear": 0.5478,
+        "lufs": -15.6
+      },
+      "m4a": {
+        "bytes": 8442,
+        "samples": 21504,
+        "durationSec": 0.4876,
+        "peakLinear": 0.5344,
+        "lufs": -15.5
+      }
+    },
+    {
+      "name": "ui_panel_close",
+      "ogg": {
+        "bytes": 10102,
+        "samples": 18394,
+        "durationSec": 0.4171,
+        "peakLinear": 0.6032,
+        "lufs": -27.4
+      },
+      "m4a": {
+        "bytes": 7195,
+        "samples": 19456,
+        "durationSec": 0.4412,
+        "peakLinear": 0.418,
+        "lufs": -27.4
+      }
+    },
+    {
+      "name": "ui_map_scan",
+      "ogg": {
+        "bytes": 12312,
+        "samples": 48510,
+        "durationSec": 1.1,
+        "peakLinear": 0.5336,
+        "lufs": -16.1
+      },
+      "m4a": {
+        "bytes": 18704,
+        "samples": 49152,
+        "durationSec": 1.1146,
+        "peakLinear": 0.5208,
+        "lufs": -16
+      }
+    },
+    {
+      "name": "ui_map_select",
+      "ogg": {
+        "bytes": 7700,
+        "samples": 13984,
+        "durationSec": 0.3171,
+        "peakLinear": 0.7165,
+        "lufs": -70
+      },
+      "m4a": {
+        "bytes": 5985,
+        "samples": 14336,
+        "durationSec": 0.3251,
+        "peakLinear": 0.7917,
+        "lufs": -70
+      }
+    },
+    {
+      "name": "ui_feat",
+      "ogg": {
+        "bytes": 24383,
+        "samples": 70560,
+        "durationSec": 1.6,
+        "peakLinear": 0.849,
+        "lufs": -14.6
+      },
+      "m4a": {
+        "bytes": 24536,
+        "samples": 70656,
+        "durationSec": 1.6022,
+        "peakLinear": 0.7776,
+        "lufs": -14.6
+      }
+    },
+    {
+      "name": "ui_hover",
+      "ogg": {
+        "bytes": 5394,
+        "samples": 3841,
+        "durationSec": 0.0871,
+        "peakLinear": 0.3566,
+        "lufs": -70
+      },
+      "m4a": {
+        "bytes": 1885,
+        "samples": 4096,
+        "durationSec": 0.0929,
+        "peakLinear": 0.2886,
+        "lufs": -70
+      }
+    },
+    {
+      "name": "ui_error",
+      "ogg": {
+        "bytes": 8085,
+        "samples": 17728,
+        "durationSec": 0.402,
+        "peakLinear": 0.6274,
+        "lufs": -14.6
+      },
+      "m4a": {
+        "bytes": 5942,
+        "samples": 17408,
+        "durationSec": 0.3947,
+        "peakLinear": 0.6045,
+        "lufs": -70
+      }
+    },
+    {
+      "name": "ui_toggle",
+      "ogg": {
+        "bytes": 7272,
+        "samples": 9574,
+        "durationSec": 0.2171,
+        "peakLinear": 0.6442,
+        "lufs": -70
+      },
+      "m4a": {
+        "bytes": 3713,
+        "samples": 10240,
+        "durationSec": 0.2322,
+        "peakLinear": 0.4321,
+        "lufs": -70
+      }
+    }
+  ]
+}
