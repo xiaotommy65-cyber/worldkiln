@@ -103,7 +103,7 @@ export class Volley {
       L.splice(i, 1);
       if (o.fw) foes.boom(w, A.foe.r * foes.a, A.foe.hurt, 0.55);
       else this.R.impact(o.t, HITS.missile);
-      if (!L.length) return; // 這一發打爆星球時，崩解會把清單清空
+      if (L.length < i) return; // 這一發打爆星球時，崩解會把清單清空，後面幾枚不用再算
       this.show.hit(o, w);
     }
   }
@@ -273,8 +273,8 @@ export class BlackHole extends Strike {
     const x = (this.x = t / T.life);
     P.copy(w).multiplyScalar(H + (C ? 0 : 0.012 * Math.sin(t * 3)));
     this.well.p.copy(P);
-    const far = n.foe?.D.moon; // 吞的是衛星，不會挖到星球
-    if (this.tick > T.tick && dt > 0 && !far) {
+    // 對著敵人或衛星放的懸在半空，只吞它們，不會挖到底下的星球
+    if (this.tick > T.tick && dt > 0 && !C) {
       const h = R.port.stamp(n, { r: 0.05 + 0.17 * x, depth: 0.035, heat: 0.36 + 0.24 * x, jag: 0.6, dark: 1.7 });
       R.port.damage(h, this.tick * T.burn);
       this.tick = 0;
@@ -282,7 +282,7 @@ export class BlackHole extends Strike {
     if (t < T.life) return true;
     this.end('hit');
     if (C) R.foes.boom(P, T.foe.r * R.foes.a, T.foe.hurt, 1.4);
-    if (!far) R.impact(n, HITS.evaporate);
+    else R.impact(n, HITS.evaporate);
     return false;
   }
 }

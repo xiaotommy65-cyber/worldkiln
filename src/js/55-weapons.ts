@@ -553,19 +553,23 @@ function blackhole(n) {
     post.comp.uniforms.uLens.value[s].set(c.x, c.y, c.z, 1 - out);
     fx.shake = Math.max(fx.shake, 0.1 + 0.16 * x);
     const e1 = tangent(w),
-      e2 = new V3().crossVectors(w, e1);
+      e2 = new V3().crossVectors(w, e1),
+      h = o.C ? H : 1.004; // 碎屑從地面捲起；懸在半空吞敵人時，繞著黑洞轉
     for (let k = dt * (70 + 90 * x); k > 0; k--)
       if (Math.random() < k) {
         const a = rnd(0, TAU),
-          r = rnd(0.05, 0.12 + 0.26 * x),
+          r = (rnd(0.05, 0.12 + 0.26 * x) * o.size) / h,
           p = w
             .clone()
             .addScaledVector(e1, Math.cos(a) * r)
             .addScaledVector(e2, Math.sin(a) * r)
             .normalize()
-            .multiplyScalar(1.004),
-          v = new V3().crossVectors(w, p).multiplyScalar(2.2).addScaledVector(w, rnd(0.25, 0.6));
-        if (Math.random() < 0.24) rocks.emit(p, v, rnd(0.003, 0.011), rnd(0.5, 1));
+            .multiplyScalar(h),
+          v = new V3()
+            .crossVectors(w, p)
+            .multiplyScalar(2.2)
+            .addScaledVector(w, rnd(0.25, 0.6) * o.size);
+        if (!o.C && Math.random() < 0.24) rocks.emit(p, v, rnd(0.003, 0.011), rnd(0.5, 1));
         else
           parts.emit(
             Math.random() < 0.7 ? K.SPARK : K.FIRE,

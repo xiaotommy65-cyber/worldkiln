@@ -905,7 +905,7 @@ export class Squad {
     this.a = V.a;
     if (V.flight && V.focus && this.pc.lengthSq() > 0.5)
       this.q.premultiply(this.r.setFromUnitVectors(this.y.copy(this.pc).normalize(), this.z.copy(V.cam).normalize())); // 貼地飛時跟著星球弧度一起轉，敵人才不會越落越高
-    this.q.slerp(V.look, V.focus && this.list.length ? 1 - Math.exp(-rd * (V.flight ? 1.5 : 2.4)) : 1);
+    this.q.slerp(V.look, V.focus && this.busy ? 1 - Math.exp(-rd * (V.flight ? 1.5 : 2.4)) : 1);
     this.i.copy(this.q).invert();
     const D = this.x.subVectors(V.cam, this.pc);
     this.pc.copy(V.cam);
