@@ -39,6 +39,9 @@ const soft = (v: number, lo: number, hi: number, m = 0.06) =>
 export const ship = new (class {
   declare pose: any;
   declare cut: number[];
+  span: [number, number][] = []; // 星艦形態、其餘形態各從第幾個頂點畫幾個
+  nose = [0, 0, -0.205]; // 星艦形態的槍口
+  declare jets: { inn: any; ext: any } | null; // 換上外部造型時，尾焰的兩份位置
   declare u: any;
   declare hull: Mesh3;
   declare flame: Mesh3;
@@ -201,6 +204,8 @@ export const ship = new (class {
     facet.set(g, FC);
     g.setAttribute('aO', new THREE.BufferAttribute(mecha.shade(P, FC.N, BN, own), 1, true));
     this.cut = [own, facet.prune(g, (i: any) => (BN[i] === 9 || BN[i] === 26) && (M[i] < 1.5 || M[i] > 3.5))]; // 胸口與左肩疊了很多層，蓋住的面不用畫
+    this.span = this.cut.map(n => [0, n]);
+    this.jets = null;
     this.u = {
       ...lightU,
       uCh: { value: 0 },
@@ -358,7 +363,9 @@ export const ship = new (class {
     return new V3(x, y, z).applyMatrix4(this.g.matrixWorld);
   } // 艦體座標 → 渲染座標
   bow() {
-    return this.m > 0.5 ? mecha.muz.clone().applyMatrix4(this.g.matrixWorld) : this.on(0, 0, 0, -0.205);
+    return this.m > 0.5
+      ? mecha.muz.clone().applyMatrix4(this.g.matrixWorld)
+      : this.on(0, ...(this.nose as [number, number, number]));
   } // 光束與彈體的起點：艦艏；機甲形態時是目前這把武器的槍口（位置在 53-rack.ts）
   on(b: number, x: any, y: any, z: any) {
     return new V3(x, y, z).applyMatrix4(mecha.M[b]).applyMatrix4(this.g.matrixWorld);
@@ -419,7 +426,9 @@ export const ship = new (class {
       ns: fl ? R.ns || 0 : R.os || 0,
     });
     const m0 = this.m;
-    this.hull.geometry.setDrawRange(0, this.cut[m0 > 0 || this.mech ? 1 : 0]); // 星艦形態時裝甲縮到看不見，乾脆不送去畫
+    const form = m0 > 0 || this.mech ? 1 : 0;
+    this.hull.geometry.setDrawRange(...this.span[form]); // 星艦形態時裝甲縮到看不見，乾脆不送去畫
+    if (this.jets) this.flame.geometry.setAttribute('position', form ? this.jets.inn : this.jets.ext);
     this.m = clamp(this.m + ((this.mech ? 1 : -1) * rd) / (CALM ? 0.2 : 0.8), 0, 1);
     if (m0 < 1 && this.m >= 1 && !CALM) this.lock();
     const e = sstep(0.1, 0.95, this.m),

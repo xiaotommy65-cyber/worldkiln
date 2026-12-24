@@ -1,10 +1,17 @@
 precision highp float;varying float vM,vH;varying vec3 vO,vW,vQ,vN,vG;varying vec4 vE;uniform vec3 uSunW,uSunC,uFill,uFd;uniform float uTime,uLiv;${NOISE}${METAL}
+#ifdef OWN
+varying vec4 vC;varying vec2 vUv;uniform sampler2D tMap;
+#endif
 // 敵方：無光澤的氧化紅舊漆，邊緣磨掉一大圈、露出暗鋼；和我方乾淨的半光澤烤漆一眼就分得開
 void main(){vec3 V=-normalize(vW);float id=floor(vM+.5),tn=(vM-id)*2.86,px=length(fwidth(vO))*.7,e=edgeD(vE),w=vn(vO*70.),fi=px<.002?vn(vO*230.):.5,wr=edgeW(e*.55,px,w,fi);vec3 n=edgeN(vN,vG,e,px);if(!gl_FrontFacing)n=-n;
  float ln=edgeL(e,px,.0040),ro=.50,F0=.05,met=0.;vec3 al=(uLiv<.5?vec3(.265,.046,.026):vec3(.046,.072,.112))*(1.+.26*tn)*(.74+.46*w);
  if(uLiv>1.5&&id==1.){al=vec3(.300,.270,.205)*(1.+.3*tn)*(.74+.42*w);ro=.52;}                                                                   // 旗艦的骨白機件
  else if(id==1.){float st=vn(vO*vec3(180.,180.,24.));al=vec3(.105,.105,.112)*(.7+.5*st)*(1.+.9*wr);ro=.44-.1*wr;F0=.44;met=1.;ln*=.5;}
- else{if(id==4.&&uLiv>1.5){al=vec3(.62,.34,.026)*(.8+.3*w);ro=.42;}else if(id==4.){al=vec3(.265,.225,.150)*(1.+.2*tn)*(.78+.36*w);ro=.56;}al=mix(al,vec3(.115,.100,.095),wr*.9);F0=mix(F0,.42,wr);ro=mix(ro,.40,wr);met=wr*.6;}
+ else{if(id==4.&&uLiv>1.5){al=vec3(.62,.34,.026)*(.8+.3*w);ro=.42;}else if(id==4.){al=vec3(.265,.225,.150)*(1.+.2*tn)*(.78+.36*w);ro=.56;}
+#ifdef OWN
+ if(vC.a>.25)al=vC.rgb*vC.rgb*(vC.a>.75?texture2D(tMap,vUv).rgb:vec3(1.));   // 外部模型自己的顏色
+#endif
+ al=mix(al,vec3(.115,.100,.095),wr*.9);F0=mix(F0,.42,wr);ro=mix(ro,.40,wr);met=wr*.6;}
  if(uLiv>1.5)al*=1.-.7*smoothstep(.9,1.,vQ.z);
  al=mix(al,vec3(.62,.80,.92)*(.8+.4*w),vQ.y*.85);ro=mix(ro,.12,vQ.y);met*=1.-vQ.y;al*=(1.-.55*vQ.z*smoothstep(.35,.65,w))*(1.-.5*ln);
  float nl=max(dot(n,uSunW),0.),nv=max(dot(n,V),.02),a=specA(n,ro),fr=F0+(1.-F0)*pow(1.-nv,5.)*(1.-ro*.6);vec3 h=normalize(uSunW+V),R=reflect(-V,n),tint=mix(vec3(1.),al*2.4+.25,met);

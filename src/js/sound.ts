@@ -2,6 +2,7 @@
    SoundManager.play(name)：優先使用 ./sfx/<name>.ogg（或 .m4a），缺檔、壞檔就用程序化合成；
    兩種來源最後都是 AudioBuffer，播放時統一套用 ±8% 隨機 playbackRate。 */
 import { Q, TUNE, rnd } from './core';
+import { assets, bytes } from './assets';
 import { music } from './music';
 
 export const SR = 44100;
@@ -664,6 +665,17 @@ const tame = (r: number) => {
     a = Math.abs(x);
   return a <= 0.35 ? r : Math.exp(Math.sign(x) * (0.35 + 0.2 * Math.tanh((a - 0.35) / 0.2)));
 };
+// 一次只解一顆，開場才不會搶走處理器
+let decoding: Promise<any> = Promise.resolve();
+assets.kind<AudioBuffer>('sound', {
+  async open(url, { fix }) {
+    const raw = await bytes(url),
+      job = decoding.then(() => new OfflineAudioContext(1, 1, SR).decodeAudioData(raw));
+    decoding = job.catch(() => {});
+    const b = await job;
+    return fix ? fix(b) : b;
+  },
+});
 export class SoundManager {
   declare dir: string;
   declare buffers: any;
@@ -779,7 +791,7 @@ export class SoundManager {
     this.buffers[n] = b;
     this.source[n] = 'synth';
   }
-  // 用 Worker 抓檔：缺檔的 404 不會在主控台留下錯誤。file:// 下瀏覽器禁止讀取鄰檔，會直接降級；
+  // file:// 下瀏覽器禁止讀取鄰檔，會直接降級；
   // 若要在 file:// 使用自備 ogg，網址加 ?sfx=1 改走 <audio>（缺檔時瀏覽器會自行列出找不到檔案）。
   async _files() {
     const out: Record<string, any> = {},
@@ -803,34 +815,19 @@ export class SoundManager {
         );
       return out;
     }
-    try {
-      const src =
-          'onmessage=async e=>{const o={};await Promise.all(e.data.map(async([n,u])=>{try{const r=await fetch(u);if(r.ok)o[n]=await r.arrayBuffer()}catch{}}));postMessage(o)}',
-        u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })),
-        w = new Worker(u);
-      const c = new OfflineAudioContext(1, 1, SR);
-      // 先抓一種格式；有抓到檔卻解不開的，再換另一種
-      for (const x of oggFirst ? ['ogg', 'm4a'] : ['m4a', 'ogg']) {
-        const want = [...SoundManager.NAMES, ...SoundManager.EXTRA].filter(n => !out[n]);
-        const raw: any = await new Promise(r => {
-          w.onmessage = e => r(e.data);
-          w.onerror = e => {
-            e.preventDefault();
-            r({});
-          };
-          w.postMessage(want.map(n => [n, url(n, x)]));
-        });
-        if (!Object.keys(raw).length) break;
-        for (const n in raw)
-          try {
-            const b = await c.decodeAudioData(raw[n]);
-            out[n] = LOOPS.includes(n) ? this._loop(b) : b;
-          } catch {}
-        if (want.every(n => out[n])) break;
-      }
-      w.terminate();
-      URL.revokeObjectURL(u);
-    } catch {}
+    await Promise.all(
+      [...SoundManager.NAMES, ...SoundManager.EXTRA].map(async n => {
+        // 先抓一種格式；缺檔或解不開的，再換另一種
+        assets.add(
+          'sfx/' + n,
+          'sound',
+          (oggFirst ? ['ogg', 'm4a'] : ['m4a', 'ogg']).map(x => url(n, x)),
+          LOOPS.includes(n) ? { fix: this._loop } : {},
+        );
+        const b = await assets.load('sfx/' + n);
+        if (b) out[n] = b;
+      }),
+    );
     return out;
   }
   // 循環音只留 2 秒：去掉 m4a 在頭尾多塞的空白，再把結尾 6 毫秒慢慢推到和開頭一樣高，

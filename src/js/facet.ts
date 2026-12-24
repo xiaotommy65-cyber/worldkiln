@@ -29,7 +29,7 @@ export const facet = {
       T.push(v);
       at[(vid[i] = ids.get(k))].push(i);
     }
-    const ek = (a: number, b: number) => (a < b ? a * 65536 + b : b * 65536 + a);
+    const ek = (a: number, b: number) => (a < b ? a * 2 ** 26 + b : b * 2 ** 26 + a);
     for (let t = 0; t < n; t++) {
       const [a, b, c] = [T[t * 3], T[t * 3 + 1], T[t * 3 + 2]];
       U.push(b.clone().sub(a).cross(c.clone().sub(a)).normalize());

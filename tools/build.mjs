@@ -48,7 +48,21 @@ const squeeze = s =>
     .replace(/ ?\n+/g, '\n')
     .replace(/([;{},(]) /g, '$1');
 
-const plugin = raw => ({
+// models/、music/ 裡的檔案：'models/x.glb' → 帶雜湊的實際檔名與內容
+const LOAD = { models: /^[\w-]+\.(glb|wkm)$/, music: /^[\w-]+\.(ogg|m4a|mp3)$/ };
+const gather = dirs => {
+  const out = new Map();
+  for (const k in LOAD) {
+    const d = dirs[k];
+    if (d && fs.existsSync(d)) for (const f of fs.readdirSync(d).sort()) if (LOAD[k].test(f)) {
+      const b = fs.readFileSync(path.join(d, f)), { name, ext } = path.parse(f);
+      out.set(`${k}/${f}`, { to: `${k}/${name}-${sha(b)}${ext}`, b });
+    }
+  }
+  return out;
+};
+
+const plugin = (raw, files) => ({
   name: 'worldkiln',
   setup(b) {
     b.onLoad({ filter: /\.(frag|vert|glsl)$/ }, a => {
@@ -58,6 +72,9 @@ const plugin = raw => ({
       const head = (G.length ? `import {${G}} from ${from('glsl.ts')};` : '') + (names.includes('GFX') ? `import {GFX} from ${from('core.ts')};` : '');
       return { contents: `${head}export default \`${(raw ? text : squeeze(text)).replace(/\\/g, '\\\\')}\`;`, loader: 'js', resolveDir: path.dirname(a.path) };
     });
+    b.onLoad({ filter: /src[\\/]js[\\/]files\.ts$/ }, () => ({ contents: `export const FILES=${JSON.stringify(Object.fromEntries([...files].map(([k, v]) => [k, v.to])))};`, loader: 'js' }));
+    // GLTFLoader 自己帶一份它要用的 Three.js 零件：併進主要那份的話，每個玩家開場都要多下載，而多半用不到
+    b.onResolve({ filter: /^three$/ }, a => (/[\\/]jsm[\\/](loaders|utils)[\\/]/.test(a.importer) ? { path: path.join(ROOT, 'node_modules/three/build/three.core.js'), suffix: '?gltf' } : undefined));
     // Three.js 自成一塊，只含用到的名稱：遊戲更新時玩家不必重新下載它
     b.onLoad({ filter: /src[\\/]js[\\/]three\.ts$/ }, () => {
       const code = list('js', /\.ts$/).map(read).join('\n'), names = [...new Set([...code.matchAll(/\bTHREE\.([A-Z]\w*)/g)].map(m => m[1]))].filter(n => n !== 'OrbitControls').sort();
@@ -67,7 +84,7 @@ const plugin = raw => ({
   },
 });
 
-const options = (raw, single) => ({
+const options = (raw, single, files) => ({
   entryPoints: { main: path.join(SRC, 'js/main.ts'), style: path.join(SRC, 'app.css'), ...(single ? {} : { three: path.join(SRC, 'js/three.ts') }) },
   bundle: true,
   write: false,
@@ -87,31 +104,31 @@ const options = (raw, single) => ({
   chunkNames: 'part-[hash]',
   assetNames: 'fonts/[name]-[hash]',
   loader: { '.woff2': single ? 'dataurl' : 'file' },
-  plugins: [plugin(raw)],
+  plugins: [plugin(raw, files)],
 });
 
-const pack = async (raw, single) => {
+const pack = async (raw, single, files = new Map()) => {
   try {
-    return await need().build(options(raw, single));
+    return await need().build(options(raw, single, files));
   } catch (e) {
     if (!e.errors) throw e;
     throw new Error(e.errors.map(x => `${x.location ? `${x.location.file}:${x.location.line}　` : ''}${x.text}`).join('\n'));
   }
 };
 
-// 介面用到、但內嵌字體沒有的字，會變成系統字體而顯得突兀；沒人用的著色器直接擋下
+// 介面用到、但內嵌字體沒有的字（給開發者看的錯誤訊息不算），會變成系統字體而顯得突兀；沒人用的著色器直接擋下
 function check(meta) {
   const css = read('fonts/fonts.css'), have = new Set(css.slice(css.lastIndexOf('/*chars:')));
-  const text = [...list('js', /\.ts$/), ...list('sim', /\.ts$/), ...list('data', /\.ts$/), 'index.html'].map(read).join('').replace(/\/\*[\s\S]*?\*\/|\/\/ .*/g, '');
+  const text = [...list('js', /\.ts$/), ...list('sim', /\.ts$/), ...list('data', /\.ts$/), 'index.html'].map(read).join('').replace(/\/\*[\s\S]*?\*\/|\/\/ .*/g, '').replace(/\b(Error|warn|bad)\((['`]).*?\2/g, '');
   const miss = new Set([...text].filter(c => c > '\x7f' && !have.has(c)));
   if (miss.size) console.warn('內嵌字體缺少：' + [...miss].join('') + '。請重跑 tools/bundle-fonts.py');
   const spare = fs.readdirSync(path.join(SRC, 'shaders')).filter(f => !meta.inputs['src/shaders/' + f]);
   if (spare.length) throw new Error('沒有用到的著色器：' + spare.join('、'));
 }
 
-/** 組裝網站版到 dir。sfx 是錄音資料夾，給 null 就不放錄音。回傳各部分的位元組數 */
-export async function build(dir = DIST, { raw = false, sfx = path.join(ROOT, 'sfx') } = {}) {
-  const r = await pack(raw, false), out = r.metafile.outputs, name = f => path.relative(DIST, path.resolve(ROOT, f)).replaceAll('\\', '/');
+/** 組裝網站版到 dir。sfx、models、music 是素材資料夾，給 null 就不放。回傳各部分的位元組數 */
+export async function build(dir = DIST, { raw = false, sfx = path.join(ROOT, 'sfx'), models = path.join(ROOT, 'models'), music = path.join(ROOT, 'music') } = {}) {
+  const extra = gather({ models, music }), r = await pack(raw, false, extra), out = r.metafile.outputs, name = f => path.relative(DIST, path.resolve(ROOT, f)).replaceAll('\\', '/');
   check(r.metafile);
   const files = new Map(r.outputFiles.map(f => [name(f.path), f.contents])), entry = k => Object.keys(out).find(f => out[f].entryPoint === k);
   // 從進入點往下找：first 是一開始就要的，其餘用到才抓
@@ -152,15 +169,23 @@ export async function build(dir = DIST, { raw = false, sfx = path.join(ROOT, 'sf
       sounds.push(`sfx/${f}?v=${sha(b)}`);
     }
   }
-  const hashed = [...all].map(name), plain = ['./', 'manifest.webmanifest', ...icons];
-  const version = sha([html, read('pwa/manifest.webmanifest'), ...hashed, ...sounds, ...icons.map(f => sha(fs.readFileSync(path.join(SRC, 'pwa', f))))].join('\n'));
-  put('sw.js', read('pwa/sw.js').replace("'@version'", `'${version}'`).replace("['@hashed']", JSON.stringify(hashed)).replace("['@files']", JSON.stringify(plain)).replace("['@sounds']", JSON.stringify(sounds)));
+  for (const [k, { to, b }] of extra) {
+    fs.mkdirSync(path.join(dir, path.dirname(k)), { recursive: true });
+    put(to, b);
+  }
+  // 沒有 .glb 時不必把讀檔器存進離線快取；配樂太大，也只在播的時候抓
+  const glb = [...extra.keys()].some(k => k.endsWith('.glb')), reader = f => Object.keys(out[f].inputs).some(i => /GLTFLoader|three\.core\.js\?gltf/.test(i));
+  const shapes = [...extra].filter(([k]) => k.startsWith('models/')).map(([, v]) => v.to);
+  const hashed = [...all].filter(f => glb || !reader(f)).map(name), plain = ['./', 'manifest.webmanifest', ...icons];
+  const version = sha([html, read('pwa/manifest.webmanifest'), ...hashed, ...shapes, ...sounds, ...icons.map(f => sha(fs.readFileSync(path.join(SRC, 'pwa', f))))].join('\n'));
+  put('sw.js', read('pwa/sw.js').replace("'@version'", `'${version}'`).replace("['@hashed']", JSON.stringify(hashed)).replace("['@files']", JSON.stringify(plain)).replace("['@models']", JSON.stringify(shapes)).replace("['@sounds']", JSON.stringify(sounds)));
 
-  const size = f => files.get(name(f)).length, sum = L => L.reduce((n, f) => n + size(f), 0), three = [...all].find(f => Object.keys(out[f].inputs).some(i => i.includes('three.core')));
+  const size = f => files.get(name(f)).length, sum = L => L.reduce((n, f) => n + size(f), 0), three = [...all].find(f => Object.keys(out[f].inputs).some(i => i.endsWith('three.core.js')));
   return {
     遊戲程式: sum(first.filter(f => f.endsWith('.js') && f !== three)),
     用到才載: sum([...all].filter(f => !first.includes(f))),
     'Three.js': size(three),
+    ...(shapes.length ? { 模型: [...extra].filter(([k]) => k.startsWith('models/')).reduce((n, [, v]) => n + v.b.length, 0) } : {}),
     字型: sum(fonts),
     樣式: size(css),
     頁面骨架: bytes(html),

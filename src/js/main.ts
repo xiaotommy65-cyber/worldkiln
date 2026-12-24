@@ -61,6 +61,9 @@ import { advance, begin, fitD, pace, perf, resize, scale } from './loop';
 import { hand, pwa, stick, wheel } from './touch';
 import { gpu } from './gpu';
 import { late } from './late';
+import { assets } from './assets';
+import { models } from './models';
+import { bgm } from './stream';
 
 ship.init();
 cockpit.init();
@@ -185,6 +188,9 @@ window.WORLDKILN = {
   input,
   bay,
   late,
+  assets,
+  models,
+  bgm,
   THREE: {
     WebGLRenderTarget: THREE.WebGLRenderTarget,
     ShaderMaterial: THREE.ShaderMaterial,
@@ -211,5 +217,8 @@ window.WORLDKILN = {
 requestAnimationFrame(t => {
   begin(t);
   $('#boot').classList.add('off');
-  setTimeout(() => gpu.warm(), 30);
+  setTimeout(() => {
+    gpu.warm();
+    models.start();
+  }, 30);
 });

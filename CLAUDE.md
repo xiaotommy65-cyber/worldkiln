@@ -27,6 +27,10 @@
 - 常用指令都在 `package.json` 的 `scripts`：`npm run build`、`check`、`test:smoke`（core 與 render）、`gallery`、`shots`、`cost`；參數接在 `--` 後面，例如 `npm test -- weapons touch`。
 - `tools/bundle-three.mjs`：重新嵌入 Three.js。用到新的 `THREE.xxx` 或升級版本後必跑，用法在檔案開頭。
 - `tools/slim-three.mjs`：清掉 Three.js 用不到的內建著色器（約 115 KB），`bundle-three.mjs` 會自動呼叫。要用別種內建材質時，先把它加進 `KEEP`。組裝時還會去掉我們自己著色器的註解與空白（`build.mjs` 的 `squeeze()`），`--raw` 不會。
+- `src/js/assets.ts`：素材管理，錄音、外部模型、串流配樂都從這裡載：同一份只載一次、來源依序試、全失敗回傳 `undefined`（呼叫的人改用內建的）。每份記著誰在用，`app` 一直留、`star:代號` 離開那個恆星系就釋放。新的素材種類用 `assets.kind()` 登記，不要自己寫 `fetch`。
+- 外部 3D 模型：檔案放 `models/`，在 `src/data/models.ts` 加一筆（插槽、材質命名、關節、槍口標記的規則都寫在那裡）。`.glb` 直接能用；正式放上去前用 `node tools/model.mjs 檔案.glb --slot ship` 轉成 `.wkm`，載入快、也不必多下載讀檔器。擺在太空裡的用 `models.place(id, { by: 行星, pos, R })`，離開恆星系自動收掉。`own()` 是帶自己顏色的模型另編的著色器（`#ifdef OWN`）。
+- 錄好的配樂：檔案放 `music/`，在 `src/data/tracks.ts` 加一筆。`stream.ts` 邊下載邊播，沒有曲子的場面照舊由 `music.ts` 即時作曲。
+- 上面兩種都要有檔案才會被打包，實際檔名由 `build.mjs` 填進 `src/js/files.ts`；單檔版一律用內建造型。
 - `tools/gallery.mjs`：自動圖鑑，替每種武器、特殊恆星、星球、機體與敵人拍照拼成 `.shots/gallery.png`。改了外觀就跑，例：`node tools/gallery.mjs rod hole`。
 - `node tools/build.mjs --pwa`：另外產生可安裝、可離線的網站版 `pwa/`（不進版本庫），整個資料夾放上 https 網站即可。安裝資訊與離線快取在 `src/pwa/`，圖示用 `node tools/icons.mjs` 重畫。單檔版不含這些。
 - `tools/cost.mjs`：比較兩個版本的繪圖成本與畫面差異，改著色器前後都要跑（用法在檔案開頭，要單獨跑）。
@@ -70,6 +74,7 @@
 | 開始畫面、教學、選單、成就、結算 | `menu` |
 | 存檔、任何改到 `planet.st` 的事 | `save` |
 | 開檔方式、音檔載入 | `files` |
+| 素材管理、外部模型、串流配樂 | `models` |
 | 主迴圈、幀率、自動解析度、傷痕貼圖上傳、切到背景、顯示卡中斷復原 | `core` |
 | 著色器、放大、曝光、大氣、影子、畫質分級 | `render` |
 | 繪圖指令數、換恆星系、記憶體 | `lean` |
