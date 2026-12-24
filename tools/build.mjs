@@ -1,74 +1,204 @@
-// 組裝 index.html：把 src/ 的程式、著色器、樣式拼回單一離線檔案。
-// 用法：node tools/build.mjs           組裝一次
-//       node tools/build.mjs --watch   存檔就自動重組（重新整理網頁即可看到）
-//       node tools/build.mjs --check   只檢查 index.html 是否為最新，不寫檔
-//       加 --raw 組出未壓縮的版本到 index.raw.html（除錯用，不進版本庫）
-//       node tools/build.mjs --pwa     另外產生 pwa/，整個資料夾放上任何 https 網站，就能安裝成 App 並離線遊玩
-// 規則：src/js/*.ts 依檔名順序串接，共用同一個作用域；`/*@glsl 檔名*/` 會換成 src/shaders/ 裡的內容，
-//       著色器內可用 ${NOISE}、${RAMP}、${UNI} 等 JS 常數。
-// 成品用 esbuild 壓縮 JS 與 CSS，需要先 npm ci。著色器在樣板字串裡，esbuild 不會動它的換行與 #define。
-// esbuild 的版本要鎖死：版本不同，壓縮結果可能不同，--check 就會說不一致。
-import crypto from 'node:crypto'; import vm from 'node:vm'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
-const LIMIT = 2_000_000; // 單檔體積門檻（位元組），超過就警告
-export const esbuild = (() => { try { return createRequire(import.meta.url)('esbuild'); } catch { return null; } })();
-const minify = (code, loader) => {
-  if (!esbuild) throw new Error('缺少 esbuild，無法壓縮成品。請先在專案資料夾執行 npm ci');
-  // target 用 esnext：只壓縮，不改寫語法。charset 用 utf8：中文不要變成 \u 跳脫碼
-  const opt = { loader, minify: true, target: 'esnext', charset: 'utf8', legalComments: 'inline', tsconfigRaw: {} };
-  return esbuild.transformSync(code, loader === 'ts' ? { ...opt, format: 'esm' } : opt).code.trim();
-};
-// 著色器瘦身：拿掉註解與多餘空白。# 開頭的行與 ${…} 前後要保留換行；「- -」「+ +」中間的空白不能省
-const squeeze = s => s.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').split(/\n|(\$\{\w+\})/).filter(l => l && l.trim()).map(l => /^\s*#|^\$\{/.test(l) ? '\n' + l.trim() + '\n' : l.trim().replace(/\s+/g, ' ').replace(/ ?([{}()[\];,=*/<>!&|?:]) ?/g, '$1').replace(/([\w.)\]]) ([+-]) (?![+-])/g, '$1$2') + ' ').join('').replace(/ ?\n+/g, '\n').replace(/([;{},(]) /g, '$1');
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), SRC = path.join(ROOT, 'src'), OUT = path.join(ROOT, 'index.html');
+// 組裝網站版：把 src/ 打包成 dist/，整個資料夾放上任何 https 網站就能玩、能安裝成 App、能離線。
+// 用法：node tools/build.mjs           組裝到 dist/
+//       node tools/build.mjs --watch   存檔就自動重組
+//       node tools/build.mjs --raw     不壓縮（除錯用）
+//       node tools/build.mjs --single  另外產生 worldkiln.html：單一檔案、雙擊即玩，沒有錄音與安裝功能
+// 檔名都帶內容雜湊，內容沒變檔名就不變，所以更新時玩家只下載變過的部分。
+// 著色器（.frag .vert .glsl）當成模組 import；裡面的 ${名字} 會自動從 src/js/glsl.ts 接進來，GFX 從 core.ts。
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { slim } from './slim-three.mjs';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const DIST = path.join(ROOT, 'dist');
+const SRC = path.join(ROOT, 'src');
+const LIMIT = 700_000; // 第一次開啟要下載的程式（壓縮前，不含 Three.js 與字型），超過就警告
 const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
-// 拿掉 TypeScript 的型別，變回瀏覽器看得懂的 JS；型別對不對由 npm run types 檢查
-const plain = code => esbuild ? esbuild.transformSync(code, { loader: 'ts', target: 'esnext', charset: 'utf8', legalComments: 'inline', tsconfigRaw: {} }).code : code;
-// 組裝前先檢查語法，直接指出是哪個檔案哪一行；最後再整包檢查一次，抓出不同檔案重複宣告同一個名字
-const lint = (code, file) => { try { new vm.Script(`(async()=>{${plain(code)}\n})`, { filename: file }); } catch (e) { throw new Error(`語法錯誤：${e.message}\n${String(e.stack).split('\n').slice(0, 1)[0]}`); } return code; };
-// 純邏輯（src/sim 與 src/data）是正規的模組，先打包成一個叫 Sim 的物件，放在最前面
-export const engine = () => {
-  if (!esbuild) throw new Error('缺少 esbuild。請先在專案資料夾執行 npm ci');
-  return esbuild.buildSync({ entryPoints: [path.join(SRC, 'sim/index.ts')], bundle: true, write: false, format: 'iife', globalName: 'Sim', target: 'esnext', charset: 'utf8', legalComments: 'none', tsconfigRaw: {} }).outputFiles[0].text;
-};
-// raw：不壓縮，給展示間與除錯用；sizes：傳入空物件，會填上各部分的位元組數
-export function build(head = '', { raw = false, sizes = null } = {}) {
-  const all = new Set(fs.readdirSync(path.join(SRC, 'shaders'))), used = new Set(); let glsl = 0;
-  const sim = engine(), js = sim + lint(fs.readdirSync(path.join(SRC, 'js')).filter(f => f.endsWith('.ts') && !f.endsWith('.d.ts')).sort().map(f => lint(read('js/' + f).replace(/^export \{\};.*\n/, ''), 'src/js/' + f).replace(/\/\*@glsl ([\w.-]+)\*\//g, (_, n) => {
-    if (!all.has(n)) throw new Error(`src/js/${f} 引用了不存在的著色器 ${n}`);
-    used.add(n); const s = read('shaders/' + n); if (s.includes('`')) throw new Error(`src/shaders/${n} 不能含有反引號`); const t = raw ? s : squeeze(s); glsl += Buffer.byteLength(t); return t;
-  })).join(''), '整包');
-  const spare = [...all].filter(n => !used.has(n)); if (spare.length) throw new Error('沒有用到的著色器：' + spare.join('、'));
-  // 介面用到、但內嵌字體沒有的字，會變成系統字體而顯得突兀
-  const css = read('vendor/fonts.css'), have = new Set(css.slice(css.lastIndexOf('/*chars:'))), miss = new Set([...(js + read('index.html')).replace(/\/\*[\s\S]*?\*\/|\/\/ .*/g, '')].filter(c => c > '\x7f' && !have.has(c)));
-  if (miss.size) console.warn('內嵌字體缺少：' + [...miss].join('') + '。請重跑 tools/bundle-fonts.py');
-  const code = raw ? plain(js) : minify(js, 'ts'), part = {}, bytes = s => Buffer.byteLength(s);
-  const html = read('index.html').replace('<!--@pwa-->\n', () => head).replace(/<!--@include ([\w./-]+)-->/g, (_, f) => part[f] = !raw && f.endsWith('.css') ? minify(read(f), 'css') : read(f)).replace('<!--@scripts-->', () => code);
-  if (sizes) {
-    const three = bytes(part['vendor/three.js']), fonts = bytes(part['vendor/fonts.css']);
-    const css = Object.entries(part).reduce((n, [f, s]) => n + (f.endsWith('.css') && !f.startsWith('vendor/') ? bytes(s) : 0), 0), game = bytes(code) - glsl;
-    Object.assign(sizes, { 'Three.js': three, '遊戲程式': game, '字型': fonts, '著色器': glsl, '樣式': css, '頁面骨架': bytes(html) - three - bytes(code) - fonts - css, '合計': bytes(html) });
+const list = (d, re) => fs.readdirSync(path.join(SRC, d)).filter(f => re.test(f)).map(f => d + '/' + f);
+const bytes = s => Buffer.byteLength(s);
+const sha = b => crypto.createHash('sha256').update(b).digest('hex').slice(0, 10);
+
+const need = () => {
+  try {
+    return createRequire(import.meta.url)('esbuild');
+  } catch {
+    throw new Error('缺少 esbuild。請先在專案資料夾執行 npm ci');
   }
-  return html;
+};
+
+// 著色器瘦身：拿掉註解與多餘空白。# 開頭的行與 ${…} 前後要保留換行；「- -」「+ +」中間的空白不能省
+const squeeze = s =>
+  s
+    .replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')
+    .split(/\n|(\$\{\w+\})/)
+    .filter(l => l && l.trim())
+    .map(l =>
+      /^\s*#|^\$\{/.test(l)
+        ? '\n' + l.trim() + '\n'
+        : l
+            .trim()
+            .replace(/\s+/g, ' ')
+            .replace(/ ?([{}()[\];,=*/<>!&|?:]) ?/g, '$1')
+            .replace(/([\w.)\]]) ([+-]) (?![+-])/g, '$1$2') + ' ',
+    )
+    .join('')
+    .replace(/ ?\n+/g, '\n')
+    .replace(/([;{},(]) /g, '$1');
+
+const plugin = raw => ({
+  name: 'worldkiln',
+  setup(b) {
+    b.onLoad({ filter: /\.(frag|vert|glsl)$/ }, a => {
+      const text = fs.readFileSync(a.path, 'utf8'), names = [...new Set([...text.matchAll(/\$\{(\w+)/g)].map(m => m[1]))];
+      if (text.includes('`')) return { errors: [{ text: path.basename(a.path) + ' 不能含有反引號' }] };
+      const from = f => JSON.stringify(path.join(SRC, 'js', f)), G = names.filter(n => n !== 'GFX');
+      const head = (G.length ? `import {${G}} from ${from('glsl.ts')};` : '') + (names.includes('GFX') ? `import {GFX} from ${from('core.ts')};` : '');
+      return { contents: `${head}export default \`${(raw ? text : squeeze(text)).replace(/\\/g, '\\\\')}\`;`, loader: 'js', resolveDir: path.dirname(a.path) };
+    });
+    // Three.js 自成一塊，只含用到的名稱：遊戲更新時玩家不必重新下載它
+    b.onLoad({ filter: /src[\\/]js[\\/]three\.ts$/ }, () => {
+      const code = list('js', /\.ts$/).map(read).join('\n'), names = [...new Set([...code.matchAll(/\bTHREE\.([A-Z]\w*)/g)].map(m => m[1]))].filter(n => n !== 'OrbitControls').sort();
+      return { contents: `export {${names}} from 'three';export {OrbitControls} from 'three/addons/controls/OrbitControls.js';`, loader: 'js', resolveDir: path.join(SRC, 'js') };
+    });
+    b.onLoad({ filter: /three\.module\.js$/ }, a => ({ contents: slim(fs.readFileSync(a.path, 'utf8')).js, loader: 'js' }));
+  },
+});
+
+const options = (raw, single) => ({
+  entryPoints: { main: path.join(SRC, 'js/main.ts'), style: path.join(SRC, 'app.css'), ...(single ? {} : { three: path.join(SRC, 'js/three.ts') }) },
+  bundle: true,
+  write: false,
+  metafile: true,
+  outdir: DIST,
+  format: 'esm',
+  splitting: !single,
+  minify: !raw,
+  target: 'esnext',
+  charset: 'utf8',
+  legalComments: 'none',
+  tsconfigRaw: {},
+  logLevel: 'silent',
+  absWorkingDir: ROOT,
+  logOverride: { 'import-is-undefined': 'error' },
+  entryNames: single ? '[name]' : '[name]-[hash]',
+  chunkNames: 'part-[hash]',
+  assetNames: 'fonts/[name]-[hash]',
+  loader: { '.woff2': single ? 'dataurl' : 'file' },
+  plugins: [plugin(raw)],
+});
+
+const pack = async (raw, single) => {
+  try {
+    return await need().build(options(raw, single));
+  } catch (e) {
+    if (!e.errors) throw e;
+    throw new Error(e.errors.map(x => `${x.location ? `${x.location.file}:${x.location.line}　` : ''}${x.text}`).join('\n'));
+  }
+};
+
+// 介面用到、但內嵌字體沒有的字，會變成系統字體而顯得突兀；沒人用的著色器直接擋下
+function check(meta) {
+  const css = read('fonts/fonts.css'), have = new Set(css.slice(css.lastIndexOf('/*chars:')));
+  const text = [...list('js', /\.ts$/), ...list('sim', /\.ts$/), ...list('data', /\.ts$/), 'index.html'].map(read).join('').replace(/\/\*[\s\S]*?\*\/|\/\/ .*/g, '');
+  const miss = new Set([...text].filter(c => c > '\x7f' && !have.has(c)));
+  if (miss.size) console.warn('內嵌字體缺少：' + [...miss].join('') + '。請重跑 tools/bundle-fonts.py');
+  const spare = fs.readdirSync(path.join(SRC, 'shaders')).filter(f => !meta.inputs['src/shaders/' + f]);
+  if (spare.length) throw new Error('沒有用到的著色器：' + spare.join('、'));
 }
-export function report(sizes) {
-  const total = sizes['合計'];
-  console.log('體積：' + Object.entries(sizes).map(([k, n]) => `${k} ${(n / 1000).toFixed(0)} KB`).join('、'));
-  if (total > LIMIT) console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' : '警告：'}成品 ${(total / 1e6).toFixed(2)} MB，超過 ${LIMIT / 1e6} MB 門檻`);
+
+/** 組裝網站版到 dir。sfx 是錄音資料夾，給 null 就不放錄音。回傳各部分的位元組數 */
+export async function build(dir = DIST, { raw = false, sfx = path.join(ROOT, 'sfx') } = {}) {
+  const r = await pack(raw, false), out = r.metafile.outputs, name = f => path.relative(DIST, path.resolve(ROOT, f)).replaceAll('\\', '/');
+  check(r.metafile);
+  const files = new Map(r.outputFiles.map(f => [name(f.path), f.contents])), entry = k => Object.keys(out).find(f => out[f].entryPoint === k);
+  // 從進入點往下找：first 是一開始就要的，其餘用到才抓
+  const first = [], all = new Set(), walk = (f, now) => {
+    if (all.has(f) && !(now && !first.includes(f))) return;
+    all.add(f);
+    if (now) first.push(f);
+    for (const i of out[f].imports) if (out[i.path]) walk(i.path, now && i.kind !== 'dynamic-import');
+  };
+  const main = entry('src/js/main.ts'), css = entry('src/app.css');
+  walk(main, true);
+  walk(css, true);
+  const fonts = first.filter(f => f.endsWith('.woff2')), html = read('index.html')
+    .replace('<!--@head-->', () => [
+      read('pwa/head.html').trim(),
+      ...fonts.map(f => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${name(f)}">`),
+      ...first.filter(f => f !== main && f.endsWith('.js')).map(f => `<link rel="modulepreload" href="${name(f)}">`),
+      `<link rel="stylesheet" href="${name(css)}">`,
+    ].join('\n'))
+    .replace('<!--@main-->', () => `<script type="module" src="${name(main)}"></script>`);
+
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(dir, 'fonts'), { recursive: true });
+  const put = (f, c) => fs.writeFileSync(path.join(dir, f), c);
+  for (const f of all) put(name(f), files.get(name(f)));
+  const icons = list('pwa', /\.png$/).map(f => path.basename(f));
+  for (const f of icons) put(f, fs.readFileSync(path.join(SRC, 'pwa', f)));
+  put('fonts/OFL.txt', read('fonts/OFL.txt'));
+  put('manifest.webmanifest', read('pwa/manifest.webmanifest'));
+  put('index.html', html);
+  // 錄音帶著內容的雜湊：沒換過的，更新時直接沿用玩家手上那份
+  const sounds = [];
+  if (sfx && fs.existsSync(sfx)) {
+    fs.mkdirSync(path.join(dir, 'sfx'));
+    for (const f of fs.readdirSync(sfx).sort()) if (/^[a-z0-9_]+\.(ogg|m4a)$/.test(f)) {
+      const b = fs.readFileSync(path.join(sfx, f));
+      put('sfx/' + f, b);
+      sounds.push(`sfx/${f}?v=${sha(b)}`);
+    }
+  }
+  const hashed = [...all].map(name), plain = ['./', 'manifest.webmanifest', ...icons];
+  const version = sha([html, read('pwa/manifest.webmanifest'), ...hashed, ...sounds, ...icons.map(f => sha(fs.readFileSync(path.join(SRC, 'pwa', f))))].join('\n'));
+  put('sw.js', read('pwa/sw.js').replace("'@version'", `'${version}'`).replace("['@hashed']", JSON.stringify(hashed)).replace("['@files']", JSON.stringify(plain)).replace("['@sounds']", JSON.stringify(sounds)));
+
+  const size = f => files.get(name(f)).length, sum = L => L.reduce((n, f) => n + size(f), 0), three = [...all].find(f => Object.keys(out[f].inputs).some(i => i.includes('three.core')));
+  return {
+    遊戲程式: sum(first.filter(f => f.endsWith('.js') && f !== three)),
+    用到才載: sum([...all].filter(f => !first.includes(f))),
+    'Three.js': size(three),
+    字型: sum(fonts),
+    樣式: size(css),
+    頁面骨架: bytes(html),
+  };
 }
-// 網站版：同一份遊戲，加上安裝資訊與離線快取。快取名稱取自內容雜湊，內容一變使用者就會拿到新版
-export function pwa(dir = path.join(ROOT, 'pwa'), S = path.join(ROOT, 'sfx')) {
-  const P = path.join(SRC, 'pwa'), html = build(read('pwa/head.html')), pics = fs.readdirSync(P).filter(f => f.endsWith('.png')), man = read('pwa/manifest.webmanifest');
-  // 錄音只給網站版：放在專案根目錄的 sfx/，不算進單檔的體積，單檔版照舊用合成音
-  const snd = fs.existsSync(S) ? fs.readdirSync(S).filter(f => /^[a-z0-9_]+\.(ogg|m4a)$/.test(f)).sort() : [];
-  const h = crypto.createHash('sha256').update(html).update(man); pics.forEach(f => h.update(fs.readFileSync(path.join(P, f)))); snd.forEach(f => h.update(f).update(fs.readFileSync(path.join(S, f))));
-  fs.mkdirSync(dir, { recursive: true }); for (const f of pics) fs.copyFileSync(path.join(P, f), path.join(dir, f));
-  fs.rmSync(path.join(dir, 'sfx'), { recursive: true, force: true }); if (snd.length) fs.mkdirSync(path.join(dir, 'sfx')); for (const f of snd) fs.copyFileSync(path.join(S, f), path.join(dir, 'sfx', f));
-  fs.writeFileSync(path.join(dir, 'index.html'), html); fs.writeFileSync(path.join(dir, 'manifest.webmanifest'), man);
-  fs.writeFileSync(path.join(dir, 'sw.js'), read('pwa/sw.js').replace("'@version'", JSON.stringify(h.digest('hex').slice(0, 12))).replace("'@files'", JSON.stringify(['./', 'manifest.webmanifest', ...pics]).slice(1, -1)).replace("'@sounds'", JSON.stringify(snd.map(f => 'sfx/' + f)).slice(1, -1)));
-  return dir;
+
+/** 精簡的單檔版：全部塞進一個 html，雙擊就能玩 */
+export async function single({ raw = false } = {}) {
+  const r = await pack(raw, true), get = x => r.outputFiles.find(f => f.path.endsWith(x)).text;
+  return read('index.html')
+    .replace('<!--@head-->', () => `<style>${get('.css')}</style>`)
+    .replace('<!--@main-->', () => `<script type="module">${get('.js').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}</script>`);
 }
+
+export function report(s) {
+  console.log('體積：' + Object.entries(s).map(([k, n]) => `${k} ${(n / 1000).toFixed(0)} KB`).join('、'));
+  if (s.遊戲程式 > LIMIT) console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' : '警告：'}一開始要載的遊戲程式 ${(s.遊戲程式 / 1000).toFixed(0)} KB，超過 ${LIMIT / 1000} KB 門檻`);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const make = () => { try { const sizes = {}, h = build('', { sizes }), same = fs.existsSync(OUT) && fs.readFileSync(OUT, 'utf8') === h; if (process.argv.includes('--check')) { console.log(same ? 'index.html 是最新的' : 'index.html 與 src/ 不一致，請執行 node tools/build.mjs'); process.exitCode = same ? 0 : 1; } else if (!same) { fs.writeFileSync(OUT, h); console.log(`${new Date().toLocaleTimeString()} 已組裝 index.html`); } report(sizes); } catch (e) { console.error(e.message); process.exitCode = 1; } };
-  make(); if (process.argv.includes('--raw')) { fs.writeFileSync(path.join(ROOT, 'index.raw.html'), build('', { raw: true })); console.log('已產生未壓縮版 index.raw.html'); }
-  if (process.argv.includes('--pwa')) console.log('已產生網站版 ' + pwa()); if (process.argv.includes('--watch')) { let t; fs.watch(SRC, { recursive: true }, () => { clearTimeout(t); t = setTimeout(make, 80); }); console.log('監看 src/ 中，Ctrl+C 結束'); }
+  const has = k => process.argv.includes(k), raw = has('--raw');
+  const make = async () => {
+    try {
+      report(await build(DIST, { raw }));
+      if (has('--single')) fs.writeFileSync(path.join(ROOT, 'worldkiln.html'), await single({ raw }));
+      console.log(`${new Date().toLocaleTimeString()} 已組裝 dist/${has('--single') ? ' 與 worldkiln.html' : ''}`);
+    } catch (e) {
+      console.error(e.message);
+      process.exitCode = 1;
+    }
+  };
+  await make();
+  if (has('--watch')) {
+    let t;
+    fs.watch(SRC, { recursive: true }, () => {
+      clearTimeout(t);
+      t = setTimeout(make, 80);
+    });
+    console.log('監看 src/ 中，Ctrl+C 結束');
+  }
 }

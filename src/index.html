@@ -3,12 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>星窯 WORLDKILN</title>
-<!--@pwa-->
 <meta name="claude:search" content="星窯 WORLDKILN is an original 3D space sandbox game with a starship. Fly from planet to planet across a full-size procedural galaxy, warp to any star, open the galaxy map, and fire eight weapons from the ship at planets: drill a beam straight through the core, slice a world with an energy ring, freeze it, burn molten grooves and craters that cool into black crust until the core breaks apart. Dark space scene, spiral galaxy, glowing lava. Space exploration, planet destruction simulator, starship, galaxy map, cosmic sandbox.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#04070a">
-<style>
-<!--@include vendor/fonts.css--><!--@include style.css--><!--@include ui.css--><!--@include phone.css--></style>
+<!--@head-->
 </head>
 <body>
 <canvas id="view" aria-label="太空視窗"></canvas>
@@ -76,10 +74,6 @@
 setTimeout(()=>{if(!window.WORLDKILN)document.getElementById('bootmsg').textContent='遊戲還沒啟動。請確認瀏覽器支援 WebGL 2 並已開啟硬體加速，然後重新整理。'},12000);
 </script>
 
-<!-- Three.js：由 tools/bundle-three.mjs 產生，請勿手動修改 -->
-<script id="three-bundle"><!--@include vendor/three.js--></script>
-
-<script type="module">
-<!--@scripts--></script>
+<!--@main-->
 </body>
 </html>

@@ -1,0 +1,89 @@
+/* ───────────── 把星球、敵人、機體的現況接給靶場 ───────────── */
+import * as Sim from '../sim/index';
+import { TUNE, V3 } from './core';
+import { game } from './state';
+import { camera } from './render';
+import { scars, surf, world } from './planet';
+import { _q, burst, fx, wells } from './fx';
+import { damage } from './damage';
+import { store } from './store';
+import { rig, univ } from './universe';
+import { port } from './range';
+import { ship } from './ship';
+import { jet } from './weapons';
+import { foes } from './foes';
+import { react } from './react';
+import { sfx } from './sound';
+
+const live: ConstructorParameters<typeof Sim.Range>[0] = {
+  get foes() {
+    return foes;
+  },
+  get ok() {
+    return game.mode === 'play';
+  },
+  get free() {
+    return game.mode === 'play' && rig.mode !== 'warp';
+  },
+  get planet() {
+    return !!univ.focus;
+  },
+  get flying() {
+    return rig.mode === 'flight';
+  },
+  get eye() {
+    return camera.position;
+  },
+  get look() {
+    return camera.quaternion;
+  },
+  get size() {
+    return TUNE.crater as any;
+  },
+  gunner: {
+    bow: () => ship.bow(),
+    pod: (s, k) => ship.pod(s, k),
+    hand: () => ship.on(ship.m > 0.5 ? 29 : 0, 0, 0, 0),
+    get at() {
+      return ship.g.position;
+    },
+    get q() {
+      return ship.g.quaternion;
+    },
+    get s() {
+      return ship.g.scale.x;
+    },
+    get rs() {
+      return ship.rs;
+    },
+  },
+  wells,
+  turn: () => world.getWorldQuaternion(_q),
+  stamp: (n, o) => scars.stamp(n, o),
+  blast: (n, o, done) => scars.blast(n, o, done),
+  damage: (r, base, iced) => damage(r, base, iced),
+  bore: (n, r) => surf.bore(new V3().copy(n as V3), r),
+  freeze: (n, r) => surf.freeze(new V3().copy(n as V3), r),
+  iced: n => surf.iced(n),
+  scar: n => scars.scarAt(n)[0],
+  count: k => store.s[k]++,
+  later: (t, f) => react.at(t, f),
+  dig: (n, o, base) => react.dig(n, o, base),
+  hit(n, w, h, axis) {
+    h.waves.forEach(o => fx.wave(n, o));
+    fx.light(n, h.light);
+    burst(w, { ...h.fx, axis } as any);
+    fx.punch(...(h.punch as [any, any, any]));
+  },
+  shatter(n, w, h) {
+    burst(w, { sparks: 60, debris: 16, smoke: 6, v: 1.2, s: 1, col: [0.7, 1.6, 2.4] });
+    fx.wave(n, { d: 0.9, max: h.st.r * 5, w: 0.02, c: [0.5, 1.6, 2.4] });
+  },
+  through(n, o) {
+    jet(o, 2.6, 1.3);
+    jet(n, 1.3, 0.7);
+    sfx.play('asteroid', { gain: 1.1, rate: 1.15, prio: true });
+  },
+};
+// getter 要原樣搬過去，不能用 Object.assign（那會當場取值）
+Object.defineProperties(port, Object.getOwnPropertyDescriptors(live));

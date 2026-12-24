@@ -1,0 +1,26 @@
+/* ───────────── GLSL 共用 ───────────── */
+import LIB_AIR_GLSL from '../shaders/lib-air.glsl';
+import LIB_METAL_GLSL from '../shaders/lib-metal.glsl';
+import LIB_NOISE_GLSL from '../shaders/lib-noise.glsl';
+import LIB_RAMP_GLSL from '../shaders/lib-ramp.glsl';
+export const NOISE = LIB_NOISE_GLSL;
+export const METAL = LIB_METAL_GLSL;
+export const RAMP = LIB_RAMP_GLSL;
+export const FSQ_V = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+export const AIR = LIB_AIR_GLSL;
+// 星球材質的震波與光源各留幾格
+export const NW = 8,
+  NL = 6;
+// 星球各層共用的輸入。fy：破壞場貼圖的第 0 列是北極，取樣時上下對調
+export const UNI = `uniform sampler2D tA,tB,tC,tD,tH,tG,tAir;uniform vec3 uSun,uCam,uAtm,uCity,uSunC;uniform float uTime,uCloudRot,uFrac,uCrit,uHeal,uLava,uCloud,uIce,uAir,uRing;uniform vec4 uLook;uniform ivec4 uAny;
+uniform vec4 uWA[${NW}],uWB[${NW}],uLA[${NL}],uBH[3],uBore[8],uFz[6];uniform vec2 uBoreD[8];uniform vec3 uLB[${NL}];
+vec2 fy(vec2 u){return vec2(u.x,1.-u.y);}`;
+// 三平面投影取細節貼圖：回傳高度與世界方向的坡度，沒有接縫也沒有極點。幾乎看不到的方向直接不取樣，平均只取一到兩次；
+// 模糊層級自己算（長短軸取中間值），不靠昂貴的非等向取樣
+export const TRI = `vec4 tri(vec3 p,vec3 q,float f,out float m){vec3 w=p*p;w*=w;w*=w;w/=w.x+w.y+w.z;w=max(w-.05,0.);w/=w.x+w.y+w.z;q*=f;vec3 dx=dFdx(q),dy=dFdy(q);float l=max(.25*log2(max(dot(dx,dx)*dot(dy,dy),1e-24))+9.2,0.);vec4 a=vec4(.5),b=a,c=a;
+ if(w.x>0.)a=textureLod(tG,q.yz,l);if(w.y>0.)b=textureLod(tG,q.zx+.37,l);if(w.z>0.)c=textureLod(tG,q.xy+.71,l);m=a.a*w.x+b.a*w.y+c.a*w.z;
+ vec2 x=(a.gb-.5)*w.x,y=(b.gb-.5)*w.y,z=(c.gb-.5)*w.z;return vec4(vec3(y.y+z.x,x.x+z.y,x.y+y.x)*20.,a.r*w.x+b.r*w.y+c.r*w.z);}`;
+// 光行差與速度拖尾（恆星場）
+export const AB = `uniform vec3 uV;uniform float uB;vec3 ab(vec3 n){float c=dot(n,uV),k=1.+uB*c;return normalize(uV*((c+uB)/k)+(n-uV*c)*(sqrt(1.-uB*uB)/k));}`;
+export const STREAK = `vec4 P0=projectionMatrix*vec4(mat3(viewMatrix)*d0,1.),P1=projectionMatrix*vec4(mat3(viewMatrix)*d1,1.);if(P0.w<.05||P1.w<.05){gl_Position=vec4(2.,2.,2.,1.);return;}
+ vec2 a=P0.xy/P0.w*uRes,b=P1.xy/P1.w*uRes,dl=a-b;float L=length(dl);vec2 e=L>.5?dl/L:vec2(1.,0.);q=position.xy;vec2 s=mix(b,a,q.x*.5+.5)+e*q.x*sz+vec2(-e.y,e.x)*q.y*sz;gl_Position=vec4(s/uRes,.99999,1.);`;

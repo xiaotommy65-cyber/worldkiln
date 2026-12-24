@@ -1,7 +1,6 @@
 node_modules/
 .shots/
-pwa/
-!src/pwa/
+dist/
+worldkiln.html
 .cache/
 review/
-index.raw.html

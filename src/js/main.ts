@@ -1,0 +1,214 @@
+/* ───────────── 啟動 ─────────────
+   進入點。模組之間可以互相 import，但載入當下只能用底層的東西（core、state、render、planet、space、fx、pool、spring、range），
+   其餘要等這裡呼叫 init()、join() 或第一幀之後才用，這樣載入順序才不會有影響。 */
+import './nav';
+import './wire';
+import * as THREE from './three';
+import { $, GFX, PLANETS, Q, QUALITY, TUNE } from './core';
+import { game } from './state';
+import { camera, post, renderer, shakeCam } from './render';
+import { U, air, detail, scars, surf, world } from './planet';
+import { fx, parts, rocks, toLocal, toWorld } from './fx';
+import { damage } from './damage';
+import { FEATS, packScar, store, unpackScar } from './store';
+import {
+  AU,
+  HOME,
+  LY,
+  ODD,
+  comp,
+  far,
+  galaxy,
+  info,
+  kepler,
+  known,
+  niceDir,
+  rig,
+  skyJob,
+  stars,
+  systemOf,
+  systems,
+  univ,
+} from './universe';
+import { belt } from './belt';
+import { moves, soon } from './moves';
+import { motion } from './motion';
+import { mecha } from './mecha';
+import { entities } from './range';
+import { laser, ship } from './ship';
+import { cockpit } from './cockpit';
+import { flight, gust, lane } from './flight';
+import { pike } from './pike';
+import { RACK, rack } from './rack';
+import { WEAPONS, missiles } from './weapons';
+import { blade, crescent } from './blade';
+import { foes } from './foes';
+import { exodus } from './exodus';
+import { fort } from './fort';
+import { lance } from './lance';
+import { moon } from './moon';
+import { react } from './react';
+import { SoundManager, sfx } from './sound';
+import { music } from './music';
+import { ruin } from './ruin';
+import { input, pick } from './input';
+import { armory } from './armory';
+import { hud } from './hud';
+import { chime, guide, sessionTake, ui } from './ui';
+import { bay } from './bay';
+import { map } from './map';
+import { shutter } from './shutter';
+import { advance, begin, fitD, pace, perf, resize, scale } from './loop';
+import { hand, pwa, stick, wheel } from './touch';
+import { gpu } from './gpu';
+import { bench } from './tuner';
+
+ship.init();
+cockpit.init();
+fort.join(foes);
+await store.open();
+FEATS.find(f => f.id === 'arms').goal = WEAPONS.length;
+resize();
+{
+  const m = store.meta?.at,
+    L = systemOf(m?.star || HOME);
+  await gpu.first(L, L[m ? m.i : 1] || L[0]);
+  gpu.boot = false;
+}
+detail.bake();
+hud.init();
+if (store.s.mech) ship.morph(true, true);
+cockpit.on = !!store.s.fpv;
+{
+  const m = store.meta?.at;
+  univ.t = store.meta?.t || 0;
+  univ.enter(m?.star || HOME);
+  const p = univ.planets[m ? m.i : 1] || univ.planets[0];
+  univ.finish(p);
+  univ.setFocus(p);
+  // 不能在背景編譯的裝置，趁開始畫面還蓋著先把同一個恆星系的都畫好
+  if (!gpu.side) for (let i = 0; i < 200 && (univ.job || univ.low.length); i++) univ.step(true);
+  if (!m) store.arrive(p);
+  camera.position.copy(niceDir(p)).multiplyScalar(fitD);
+  univ.aim(univ.planets[univ.planets.indexOf(p) ? 0 : 1]);
+  univ.update(0, 0);
+  skyJob.update(univ.gal, 0, true);
+}
+if (Q.get('start') !== '0') {
+  if (sessionTake('go')) {
+    if (!store.s.guide) guide.begin();
+  } else ui.enter();
+}
+addEventListener('pagehide', () => store.save());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) store.save();
+  sfx.hide(document.hidden);
+});
+window.WORLDKILN = {
+  gpu,
+  air,
+  detail,
+  QUALITY,
+  cockpit,
+  foes,
+  fort,
+  moon,
+  music,
+  exodus,
+  react,
+  chime,
+  damage,
+  motion,
+  moves,
+  rack,
+  soon,
+  RACK,
+  flight,
+  gust,
+  lane,
+  get scale() {
+    return scale;
+  },
+  game,
+  scars,
+  fx,
+  parts,
+  rocks,
+  entities,
+  perf,
+  pace,
+  advance,
+  camera,
+  shakeCam,
+  world,
+  U,
+  post,
+  renderer,
+  sfx,
+  missiles,
+  ruin,
+  SoundManager,
+  pick,
+  toLocal,
+  toWorld,
+  univ,
+  far,
+  rig,
+  ship,
+  stars,
+  map,
+  laser,
+  skyJob,
+  TUNE,
+  bench,
+  WEAPONS,
+  surf,
+  store,
+  packScar,
+  unpackScar,
+  FEATS,
+  ui,
+  guide,
+  hud,
+  shutter,
+  stick,
+  hand,
+  wheel,
+  mecha,
+  blade,
+  lance,
+  pike,
+
+  crescent,
+  pwa,
+  input,
+  bay,
+  armory,
+  THREE: {
+    WebGLRenderTarget: THREE.WebGLRenderTarget,
+    ShaderMaterial: THREE.ShaderMaterial,
+    PlaneGeometry: THREE.PlaneGeometry,
+    Scene: THREE.Scene,
+    Camera: THREE.Camera,
+    Mesh: THREE.Mesh,
+  },
+  LOOKS: PLANETS.map(t => t.look),
+  GFX,
+  systemOf,
+  systems,
+  known,
+  info,
+  belt,
+  ODD,
+  kepler,
+  galaxy,
+  HOME,
+  AU,
+  LY,
+  comp,
+}; // 除錯與自動驗證用
+requestAnimationFrame(t => {
+  begin(t);
+  $('#boot').classList.add('off');
+  setTimeout(() => gpu.warm(), 30);
+});
