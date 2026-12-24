@@ -1,5 +1,5 @@
 /* ───────────── 音效 ─────────────
-   SoundManager.play(name)：優先使用 ./sfx/<name>.ogg，缺檔就用程序化合成；
+   SoundManager.play(name)：優先使用 ./sfx/<name>.ogg（或 .m4a），缺檔、壞檔就用程序化合成；
    兩種來源最後都是 AudioBuffer，播放時統一套用 ±8% 隨機 playbackRate。 */
 const SR = 44100;
 const synth = {
@@ -627,6 +627,10 @@ const synth = {
     });
   },
 };
+// 這個瀏覽器先試哪種音檔：舊款 iPhone 讀不了 ogg
+const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
+  // 按住才響的循環音，錄音檔一律剛好 2 秒
+  LOOPS = ['laser', 'wind', 'cutter', 'freeze', 'gatling'];
 class SoundManager {
   declare dir: string;
   declare buffers: any;
@@ -708,7 +712,7 @@ class SoundManager {
   // 若要在 file:// 使用自備 ogg，網址加 ?sfx=1 改走 <audio>（缺檔時瀏覽器會自行列出找不到檔案）。
   async _files() {
     const out = {},
-      url = n => new URL(this.dir + n + '.ogg', document.baseURI).href;
+      url = (n, x = 'ogg') => new URL(`${this.dir}${n}.${x}`, document.baseURI).href;
     if (location.protocol === 'file:') {
       if (Q.get('sfx') === '1')
         await Promise.all(
@@ -733,23 +737,43 @@ class SoundManager {
           'onmessage=async e=>{const o={};await Promise.all(e.data.map(async([n,u])=>{try{const r=await fetch(u);if(r.ok)o[n]=await r.arrayBuffer()}catch{}}));postMessage(o)}',
         u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })),
         w = new Worker(u);
-      const raw = await new Promise(r => {
-        w.onmessage = e => r(e.data);
-        w.onerror = e => {
-          e.preventDefault();
-          r({});
-        };
-        w.postMessage(SoundManager.NAMES.map(n => [n, url(n)]));
-      });
+      const c = new OfflineAudioContext(1, 1, SR);
+      // 先抓一種格式；有抓到檔卻解不開的，再換另一種
+      for (const x of oggFirst ? ['ogg', 'm4a'] : ['m4a', 'ogg']) {
+        const want = SoundManager.NAMES.filter(n => !out[n]);
+        const raw: any = await new Promise(r => {
+          w.onmessage = e => r(e.data);
+          w.onerror = e => {
+            e.preventDefault();
+            r({});
+          };
+          w.postMessage(want.map(n => [n, url(n, x)]));
+        });
+        if (!Object.keys(raw).length) break;
+        for (const n in raw)
+          try {
+            const b = await c.decodeAudioData(raw[n]);
+            out[n] = LOOPS.includes(n) ? this._trim(b) : b;
+          } catch {}
+        if (want.every(n => out[n])) break;
+      }
       w.terminate();
       URL.revokeObjectURL(u);
-      const c = new OfflineAudioContext(1, 1, SR);
-      for (const n in raw as any)
-        try {
-          out[n] = await c.decodeAudioData(raw[n]);
-        } catch {}
     } catch {}
     return out;
+  }
+  // 循環音去掉 m4a 在頭尾多塞的空白，只留 2 秒，否則每繞一圈會「喀」一聲
+  _trim(b) {
+    const N = 2 * SR,
+      D = Array.from({ length: b.numberOfChannels }, (_, k) => b.getChannelData(k));
+    if (b.length <= N) return b;
+    // 有些瀏覽器不會自動跳過編碼器開頭的 1024 個取樣，解出來就是完整的 88 格
+    let i = b.length >= 90112 ? 1024 : 0;
+    const end = Math.min(b.length - N, 4096);
+    while (i < end && D.every(d => Math.abs(d[i]) < 1e-3)) i++;
+    const r = new AudioBuffer({ numberOfChannels: D.length, length: N, sampleRate: SR });
+    D.forEach((d, k) => r.copyToChannel(d.subarray(i, i + N), k));
+    return r;
   }
   unlock() {
     music.unlock();

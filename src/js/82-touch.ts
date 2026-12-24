@@ -535,7 +535,7 @@ const pwa = {
     const had = !!navigator.serviceWorker.controller;
     if (this.alone) navigator.storage?.persist?.().catch(() => {});
     navigator.serviceWorker
-      .register('sw.js')
+      .register('sw.js?a=' + (oggFirst ? 'ogg' : 'm4a'))
       .then(() => navigator.serviceWorker.ready)
       .then(() => {
         this.state ||= 'ready';

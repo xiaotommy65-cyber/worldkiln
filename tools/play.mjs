@@ -29,7 +29,7 @@ const server = http.createServer((q, r) => {
     if (q.headers.origin !== `http://${q.headers.host}`) return send(403, 'text/plain', ''); let b = ''; q.on('data', d => { b += d; if (b.length > 1e5) q.destroy(); });
     return q.on('end', () => { try { const o = JSON.parse(b), s = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n), d = load(), id = s(o.id, 40); if (!/^[\w:-]+$/.test(id) || id === '__proto__') throw 0; const x = { group: s(o.group, 20), name: s(o.name, 40), v: WORD[o.v] ? o.v : '', note: s(o.note, 500) }; if (x.v || x.note) d[id] = x; else delete d[id]; save(d); send(200, 'application/json', '{}'); } catch { send(400, 'text/plain', ''); } });
   }
-  const f = /^\/sfx\/([\w-]+\.ogg)$/.exec(p); if (f && fs.existsSync(path.join(ROOT, 'sfx', f[1]))) return send(200, 'audio/ogg', fs.readFileSync(path.join(ROOT, 'sfx', f[1])));
+  const f = /^\/sfx\/([\w-]+\.(?:ogg|m4a))$/.exec(p); if (f && fs.existsSync(path.join(ROOT, 'sfx', f[1]))) return send(200, f[1].endsWith('.ogg') ? 'audio/ogg' : 'audio/mp4', fs.readFileSync(path.join(ROOT, 'sfx', f[1])));
   send(p === '/favicon.ico' ? 204 : 404, 'text/plain', '');
 });
 server.on('error', async e => {

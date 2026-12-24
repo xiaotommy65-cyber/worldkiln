@@ -99,7 +99,8 @@
 
 ## 6. 音效 `SoundManager`
 - `play(name)`，共 28 種，清單在 `SoundManager.NAMES`
-- 優先載入 `./sfx/<name>.ogg`；缺檔自動降級為 Web Audio 程序化合成。
+- 優先載入 `./sfx/<name>.ogg`，讀不了 ogg 的瀏覽器先抓 `.m4a`；缺檔、壞檔自動降級為 Web Audio 程序化合成。
+- 錄音檔放在專案根目錄的 `sfx/`，只有網站版帶著走，並存進離線快取；單檔版一律用合成音。五顆循環音（`laser`、`wind`、`cutter`、`freeze`、`gatling`）剛好 2 秒。
 - 每次播放統一套用 ±8% 隨機 `playbackRate`。
 
 ### 配樂

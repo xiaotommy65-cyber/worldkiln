@@ -56,12 +56,15 @@ export function report(sizes) {
   if (total > LIMIT) console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' : '警告：'}成品 ${(total / 1e6).toFixed(2)} MB，超過 ${LIMIT / 1e6} MB 門檻`);
 }
 // 網站版：同一份遊戲，加上安裝資訊與離線快取。快取名稱取自內容雜湊，內容一變使用者就會拿到新版
-export function pwa(dir = path.join(ROOT, 'pwa')) {
+export function pwa(dir = path.join(ROOT, 'pwa'), S = path.join(ROOT, 'sfx')) {
   const P = path.join(SRC, 'pwa'), html = build(read('pwa/head.html')), pics = fs.readdirSync(P).filter(f => f.endsWith('.png')), man = read('pwa/manifest.webmanifest');
-  const h = crypto.createHash('sha256').update(html).update(man); pics.forEach(f => h.update(fs.readFileSync(path.join(P, f))));
+  // 錄音只給網站版：放在專案根目錄的 sfx/，不算進單檔的體積，單檔版照舊用合成音
+  const snd = fs.existsSync(S) ? fs.readdirSync(S).filter(f => /^[a-z_]+\.(ogg|m4a)$/.test(f)).sort() : [];
+  const h = crypto.createHash('sha256').update(html).update(man); pics.forEach(f => h.update(fs.readFileSync(path.join(P, f)))); snd.forEach(f => h.update(f).update(fs.readFileSync(path.join(S, f))));
   fs.mkdirSync(dir, { recursive: true }); for (const f of pics) fs.copyFileSync(path.join(P, f), path.join(dir, f));
+  fs.rmSync(path.join(dir, 'sfx'), { recursive: true, force: true }); if (snd.length) fs.mkdirSync(path.join(dir, 'sfx')); for (const f of snd) fs.copyFileSync(path.join(S, f), path.join(dir, 'sfx', f));
   fs.writeFileSync(path.join(dir, 'index.html'), html); fs.writeFileSync(path.join(dir, 'manifest.webmanifest'), man);
-  fs.writeFileSync(path.join(dir, 'sw.js'), read('pwa/sw.js').replace("'@version'", JSON.stringify(h.digest('hex').slice(0, 12))).replace("'@files'", JSON.stringify(['./', 'manifest.webmanifest', ...pics]).slice(1, -1)));
+  fs.writeFileSync(path.join(dir, 'sw.js'), read('pwa/sw.js').replace("'@version'", JSON.stringify(h.digest('hex').slice(0, 12))).replace("'@files'", JSON.stringify(['./', 'manifest.webmanifest', ...pics]).slice(1, -1)).replace("'@sounds'", JSON.stringify(snd.map(f => 'sfx/' + f)).slice(1, -1)));
   return dir;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
