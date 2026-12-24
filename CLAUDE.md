@@ -72,6 +72,7 @@
 | 開檔方式、音檔載入 | `files` |
 | 主迴圈、幀率、自動解析度、傷痕貼圖上傳、切到背景、顯示卡中斷復原 | `core` |
 | 著色器、放大、曝光、大氣、影子、畫質分級 | `render` |
+| 繪圖指令數、換恆星系、記憶體 | `lean` |
 | 每幀成本 | `perf`（要單獨跑） |
 
 例：`node tests/verify.mjs weapons touch`。雲端環境只有軟體渲染，FPS 沒有參考價值，實際流暢度要請使用者跑遊戲內的效能測試。
@@ -87,6 +88,9 @@
 - 顯示卡資源隨時可能被收走（`84-gpu.ts`）：新增用 GPU 烤出來、之後不再重畫的貼圖時，要在 `univ.regen()` 補上重畫。
 - 畫布固定在螢幕解析度，自動降解析度只改 3D 的內部尺寸（`post.rt`）；要內部尺寸就讀 `viewU.uRes`，不要讀畫布。
 - 機體、敵機、座艙外的手臂共用 `lib-metal.glsl` 的光照；環境數值每幀由 `ship.light()` 填，自陰影由 `ship.shade()` 畫。大氣查表是 `air`，近地細節貼圖是 `detail`（著色器用 `tri()` 取樣，模糊層級自己算，不要改回 `textureGrad` 加非等向過濾，會慢六成）。
+- 整幀繪圖指令要少於 50 道（`lean` 分段會量最滿的畫面）。會同時出現好幾個的小零件用 `55-weapons.ts` 的 `Crowd`：`crowd.part(種類)` 拿到一個空的 `Object3D`，位置、大小、`visible` 照常設定，畫之前才收成一道指令；自己的數值放 `o.a`、`o.b`。零件要直接放在場景或一層群組底下。`renderer.info.render.calls` 平常每畫一趟就歸零，要先關 `autoReset` 才是整幀。
+- 遠方的行星與星環由 `far` 畫，`p.mesh` 只是記位置的空物件、沒有材質；地表在多層貼圖 `far.a`、`far.b` 的第 `p.seat` 層。最多八顆行星，要更多得改 `SEATS` 與 `far-planet.frag` 的陣列長度。
+- `systemOf()` 只保證最近 64 個恆星系是同一份物件，更舊的只留動過手腳的（`touched()`），其餘之後重算。在 `st` 加新欄位時，`touched()` 也要認得；恆星不要自己用編號存，用 `oneStar()`。
 - 發光的東西要考慮低空：鏡頭離地只有 0.11，亮度與大小要隨距離縮小，否則整片發白（雷射用 `sp`，地表用 `nr`）。
 - 每顆星球的損傷存在 `planet.st`，由 `42-store.ts` 存檔。在 `st` 加新欄位時，要同時改 `store.apply`、`store.put` 與 `rebuild`，並維持舊存檔讀得回來（格式版本 `v:1`）。貫穿孔與冰霜由 `surf` 管理（最多 8 個與 6 片），在 `planetMat` 裡畫。
 
@@ -113,6 +117,7 @@
 - `76-ui.ts` 是所有選單。新頁面做成 `#sheet` 的分頁，不要另開視窗。選單開啟時 `ui.on` 為真，遊戲按鍵會停用。
 - 統計放 `store.s`（預設值在 `STAT0`），成就在 `FEATS` 加一列即可。武器 id、成就 id、`planet.type` 的順序都寫進存檔，不要改名或重排。
 - `59-fort.ts` 是聯邦駐軍的畫面，流程與數值在 `src/sim/fort.ts`：`fort.of(star)` 決定哪一顆、`fort.held(p)` 問現在有沒有、`fort.st.stage` 是第幾波（0 巡邏、1、2、3 旗艦）。旗艦的模型在 `58-flagship.ts`；它的每個零件都是 `foes.list` 裡的一筆（`KINDS` 的 `part`），所以鎖定、血條與所有武器都不必另外寫。凡是「清掉所有敵人」的地方都走 `foes.clear()`，它會順便收掉旗艦。敵機塗裝用 `foes.livery()` 切換。
+- 衛星的隕石坑貼圖在 `src/sim/moonskin.ts`，會被轉成文字送到背景執行緒，裡面不能用到函式外的任何東西。
 - `59-moon.ts` 是衛星的畫面，公轉與墜落在 `src/sim/moon.ts`：`moon.of(p)` 決定有幾顆與長相，`moon.stage()` 擺在抵達時看得到的位置。它也是 `foes.list` 的一筆（`D.moon`，血量歸零交給 `moon.broke`），所以武器都通用；但它不是敵人，要數敵人用 `foes.crew()`、`foes.rivals` 或 `foes.busy`，不要用 `foes.list.length`。衛星很大，算距離用 `foes.near(o, w)`。打掉哪幾顆記在 `p.st.moon`（位元）。隕石坑貼圖在記憶體裡算好，顯示卡中斷後會自己補上傳。
 - `59-exodus.ts` 是城市間的航班與挨打後的撤離船：只是畫面，不改人口。每艘船出發時寫一次資料，路線與尾煙在 `exodus.vert` 裡用時間算；`enter()` 依人口密度挑 220 座城市，`scars.last` 是剛被打中的地方。
 - `59-react.ts` 是八種星球各自的反應（斷層、岩漿噴泉、冰裂、落石雨、雷暴、巨浪、晶體共鳴、城市連爆）：`damage()` 把每次損失交給 `react.feel()`，累積到 8% 就在 `scars.last` 觸發，所以新武器不必另外接。反應的坑一律用 `react.dig()`（不再累積、不改 `scars.last`），延後的動作用 `react.at()`，離開或重建會自動取消。
