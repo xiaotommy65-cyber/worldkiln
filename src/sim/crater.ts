@@ -97,6 +97,8 @@ export class CraterField {
   protected send(_L: Layer, _x0: number, _x1: number, _y0: number, _y1: number) {}
   /** 整張都變了 */
   protected changed(_L: Layer) {}
+  /** 上次清乾淨之後有沒有寫過東西。沒寫過就不必再清、再送一次 */
+  used = true;
 
   /** 填入星球的雜訊與人口分布：b 是第 s 條（共 n 條）的 RGBA，由下往上。回傳這一條的人口總和 */
   field(b: Uint8Array, s: number, n: number) {
@@ -116,17 +118,18 @@ export class CraterField {
     }
     return sum;
   }
-  // 離開星球時存半解析度快照；星球本體可由種子重建，只需記住差異
-  snapshot(): Shot {
+  // 離開星球時存半解析度快照；星球本體可由種子重建，只需記住差異。
+  // 給 to 與 s、n 就只填第 s 條（共 n 條），可以攤到多個影格；填完之前不能改傷痕
+  snapshot(to?: Shot, s = 0, n = 1): Shot {
     const S = this.scar.d,
       U4 = this.scar.u,
       w = DW / 2,
       h = DH / 2,
-      im = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) },
+      im = to || { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) },
       d = im.data,
       o4 = new Uint32Array(d.buffer),
       R = DW * 4;
-    for (let y = 0, k = 0; y < h; y++)
+    for (let y = (h * s) / n, k = y * w; y < (h * (s + 1)) / n; y++)
       for (let x = 0, a = y * 2 * DW; x < w; x++, k++, a += 2) {
         const v = U4[a];
         if (v === U4[a + 1] && v === U4[a + DW] && v === U4[a + DW + 1]) {
@@ -140,8 +143,9 @@ export class CraterField {
       }
     return im;
   }
-  // 雙線性放大回原尺寸；s/n 與 bake 一樣，可分條帶攤到多個影格
+  // 雙線性放大回原尺寸；s/n 與 bake 一樣，可分條帶攤到多個影格，每次只送出這一條
   restore(im: Shot, s = 0, n = 1) {
+    this.used = true;
     const S = this.scar.d,
       U4 = this.scar.u,
       d = im.data,
@@ -169,19 +173,39 @@ export class CraterField {
         S[k * 4 + 3] = 255;
       }
     }
-    this.changed(this.scar);
+    if (n === 1) this.changed(this.scar);
+    else this.send(this.scar, 0, DW - 1, (DH * s) / n, (DH * (s + 1)) / n - 1);
   }
   clear() {
-    this.jobs.length = 0;
     for (const L of [this.scar, this.heat]) {
       L.u.fill(0xff000000);
       this.changed(L);
     }
+    this._reset();
+  }
+  /** 和 clear() 一樣，但分 n 次做，每次只清、只送一條；整張 10 MB 一次送會卡一幀 */
+  *wipe(n: number): Generator<void> {
+    if (!this.used) return;
+    this._reset();
+    for (let s = 0; s < n; s++) {
+      for (const [L, w, h] of [
+        [this.scar, DW, DH],
+        [this.heat, HW, HH],
+      ] as const) {
+        L.u.fill(0xff000000, (w * h * s) / n, (w * h * (s + 1)) / n);
+        this.send(L, 0, w - 1, (h * s) / n, (h * (s + 1)) / n - 1);
+      }
+      yield;
+    }
+  }
+  private _reset() {
+    this.jobs.length = 0;
     this.H.fill(0);
     this.X.fill(0);
     this.hotRow.fill(0);
     this._clean();
     this.stamps = 0;
+    this.used = false;
   }
   protected _clean() {
     this.d0 = DH;
@@ -249,6 +273,7 @@ export class CraterField {
     while (this.jobs.length) this._step(this.jobs[0]);
   }
   private *_work(n: P3, o: Crater, parts: number): Generator<void, Hit> {
+    this.used = true;
     if (!o.drop) Object.assign(this.last, { x: n.x, y: n.y, z: n.z }); // 剛被打中的地方，撤離船會從附近起飛；濺出去的碎石落地（drop）不算
     const {
         r,

@@ -194,6 +194,14 @@ export const belt = new (class {
   ];
   // 眼前每一格的內容 { i, j, k, o }，o 是石頭，null 是空的。每層的位子數剛好等於看得到的格數，走遠了自然被蓋掉
   slots: any[][] = this.LAY.map(() => []);
+  // 每層看得到的格子（相對鏡頭所在那格），由近到遠；一幀最多新算 MAX 格，剛進來時六百格才不會擠在同一幀。遠的晚幾幀出現，反正也是淡入
+  near0: number[][][] = this.LAY.map(L => {
+    const n = L.n === 3 && this.low ? 2 : L.n,
+      r = Array.from({ length: 2 * n + 1 }, (_, i) => i - n);
+    return r.flatMap(i => r.flatMap(j => r.map(k => [i, j, k]))).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  });
+  MAX = 72;
+  todo = false; // 還有格子沒算完
   // 每一格的石頭：格子座標貼在旋轉的帶子上（往外、往上、沿軌道）
   cell(l: any, i: any, j: any, k: any) {
     const L = this.LAY[l],
@@ -234,7 +242,8 @@ export const belt = new (class {
     this.lx = x;
     this.lz = z;
     this.ly = p.y;
-    let same = !!this.key;
+    let same = !!this.key && !this.todo,
+      left = this.MAX;
     this.key ||= this.LAY.map(() => [0, 0, 0]);
     this.LAY.forEach((L, l) => {
       const K = this.key[l],
@@ -249,20 +258,28 @@ export const belt = new (class {
     });
     if (same) return;
     this.list.length = 0;
+    this.todo = false;
     this.LAY.forEach((L, l) => {
       const n = L.n === 3 && this.low ? 2 : L.n,
         N = 2 * n + 1,
         w = (v: number) => ((v % N) + N) % N,
         [a, c, d] = this.key[l],
         S = this.slots[l];
-      for (let i = a - n; i <= a + n; i++)
-        for (let j = c - n; j <= c + n; j++)
-          for (let k = d - n; k <= d + n; k++) {
-            const q = (w(i) * N + w(j)) * N + w(k);
-            let e = S[q];
-            if (!e || e.i !== i || e.j !== j || e.k !== k) e = S[q] = { i, j, k, o: this.cell(l, i, j, k) };
-            if (e.o) this.list.push(e.o);
+      for (const g of this.near0[l]) {
+        const i = a + g[0],
+          j = c + g[1],
+          k = d + g[2],
+          q = (w(i) * N + w(j)) * N + w(k);
+        let e = S[q];
+        if (!e || e.i !== i || e.j !== j || e.k !== k) {
+          if (left-- <= 0) {
+            this.todo = true;
+            continue;
           }
+          e = S[q] = { i, j, k, o: this.cell(l, i, j, k) };
+        }
+        if (e.o) this.list.push(e.o);
+      }
     });
   }
   // 離開小行星帶：全部忘掉

@@ -702,6 +702,8 @@ interface UnivShape {
   step(now?: any): void;
   regen(): void;
   finish(p: any): void;
+  tidy: { p: any; im: Sim.Shot; s: number } | null;
+  settle(all?: boolean): void;
   setFocus(p: any): void;
   dropFocus(): void;
   best(s: any): any;
@@ -758,7 +760,7 @@ export const univ: UnivShape = {
     stars.dirty();
     hud.system();
   },
-  // 分時載入：地表烘焙 12 步、CPU 查表 8 步，每幀一步，避免躍遷途中卡頓
+  // 分時載入：地表烘焙 12 步、CPU 查表 16 步、清傷痕 8 步，每幀一步，避免躍遷途中卡頓
   *load(p) {
     while (this.focus && this.focus !== p) yield;
     moon.ahead(p);
@@ -773,19 +775,19 @@ export const univ: UnivShape = {
         yield;
       }
     let sum = 0;
-    for (let s = 0; s < 8; s++) {
-      const r = scars.ask(p, s, 8);
+    for (let s = 0; s < 16; s++) {
+      const r = scars.ask(p, s, 16);
       for (let i = 0; i < 12 && !r.ok && !scars.rush; i++) yield; // 通常一兩幀就好；等太久就當場讀
       sum += scars.take(r);
       yield;
     }
     scars.popK = p.pop / sum;
-    scars.clear();
+    yield* scars.wipe(8);
     if (p.st.snap) {
       const im = p.st.snap.z ? unpackScar(p.st.snap.z) : p.st.snap;
-      for (let s = 0; s < 4; s++) {
+      for (let s = 0; s < 8; s++) {
         yield;
-        scars.restore(im, s, 4);
+        scars.restore(im, s, 8);
       }
     }
     baked = p;
@@ -811,6 +813,7 @@ export const univ: UnivShape = {
   rush: false,
   step(now) {
     scars.rush = !!now; // 馬上要：不等顯示卡慢慢送回來
+    if (this.tidy) return this.settle(!!now);
     if (!this.job) {
       if (this.want && baked !== this.want && !(this.focus && this.focus !== this.want)) {
         if (this.wait(this.want, [0, 1, 2, 3], now)) return;
@@ -848,6 +851,7 @@ export const univ: UnivShape = {
     while (baked !== p && n++ < 400) this.step(true);
   },
   setFocus(p) {
+    this.settle();
     this.focus = p;
     game.planet = p;
     surf.load(p.st);
@@ -900,7 +904,8 @@ export const univ: UnivShape = {
     p.st.dead = g.mode === 'dead' || g.mode === 'critical';
     p.st.integrity = g.integrity;
     p.st.alive = g.alive;
-    p.st.snap = p.st.dead || !scars.stamps ? (p.st.dead ? null : p.st.snap) : scars.snapshot();
+    if (p.st.dead) p.st.snap = null;
+    else if (scars.stamps) this.tidy = { p, im: (p.st.snap = scars.snapshot(undefined, 0, 8)), s: 1 };
     far.mark(p);
     g.mode = 'void';
     g.slow = 1;
@@ -920,7 +925,18 @@ export const univ: UnivShape = {
     this.focus = null;
     hud.end(false);
     hud.planet();
-    store.later(p);
+    if (!this.tidy) store.later(p);
+  },
+  // 剛離開的星球，傷痕快照分 8 幀拍完再存檔。有人馬上要用（存檔、又飛回來）就先 settle() 一次拍完
+  tidy: null,
+  settle(all = true) {
+    const T = this.tidy;
+    if (!T) return;
+    do scars.snapshot(T.im, T.s++, 8);
+    while (all && T.s < 8);
+    if (T.s < 8) return;
+    this.tidy = null;
+    store.later(T.p);
   },
   best(s) {
     const y = systemOf(s);

@@ -67,8 +67,12 @@ export const input: InputShape = {
 const TAP = 280,
   _tap = { k: '', t: 0 };
 const _ray = { o: new V3(), d: new V3() };
+// 畫布的位置與大小記下來，變了才重量。每幀去問的話，瀏覽器會被迫當場重排整個介面，按下躍遷那一刻最明顯
+let box: DOMRect | null = null;
+new ResizeObserver(() => (box = null)).observe(canvas);
+addEventListener('resize', () => (box = null));
 export function ray(x: number, y?: any) {
-  const r = canvas.getBoundingClientRect();
+  const r = (box ||= canvas.getBoundingClientRect());
   _ray.o.copy(camera.position);
   _ray.d
     .set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2, 0.5)
