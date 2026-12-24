@@ -604,7 +604,29 @@ const PARTS = {
     await fire('3', 500, 300); await adv(3); const b = 100 - (await snap()).integrity; ok(b > a * 1.25, '坑洞調大 1.5 倍後傷害明顯增加（基礎傷害與落石不隨之放大）', `${a.toFixed(2)}% → ${b.toFixed(2)}%`);
     await p.reload(); await p.waitForFunction(() => window.WORLDKILN?.game.mode === 'play', null, { timeout: 60000 }); ok(await ev(() => WORLDKILN.TUNE.crater) === 1.5, '重新整理後設定還在');
     await p.click('#bMenu'); await p.click('[data-tab=set]'); await p.click('#bTune'); await p.click('#treset'); ok(await ev(() => WORLDKILN.TUNE.crater) === 1, '全部還原');
-    await p.click('#tbench'); await p.waitForFunction(() => !WORLDKILN.bench.on, null, { timeout: 140000 }); const rep = await ev(() => WORLDKILN.bench.report || document.querySelector('#tmsg').textContent); ok(['靜止：', '轟炸：', '躍遷：', '抵達：', '低空：', '流暢度：', '顯示卡：', '顯示卡耗時：'].every(s => rep.includes(s)), '效能測試產生完整報告', '\n' + rep); await g.close('調整面板段');
+    await p.click('#tbench'); await p.waitForFunction(() => !WORLDKILN.bench.on, null, { timeout: 280000 }); const rep = await ev(() => WORLDKILN.bench.report || document.querySelector('#tmsg').textContent); ok(['靜止：', '轟炸：', '躍遷：', '抵達：', '低空：', '縮放：', '小行星帶：', '換星系：', '回程：', '繪圖指令：', '換星系時新增的著色器：', '流暢度：', '顯示卡：', '顯示卡耗時：'].every(s => rep.includes(s)), '效能測試產生完整報告', '\n' + rep); await g.close('調整面板段');
+  },
+
+  // 執行效率的底線：繪圖指令數、換恆星系不重編著色器、記憶體不會一直長
+  async lean() {
+    const g = await open({ query: '?q=high&foes=1', width: 320, height: 200 }), { ev } = g; await g.hold(); await ev(async () => { const u = WORLDKILN.univ; WORLDKILN.store.s.guide = 99; await WORLDKILN.gpu.warm(true); for (let i = 0; i < 600 && (u.job || u.low.length); i++) u.step(true); });
+    // 最近的恆星：和老老實實全部排序的結果相同
+    ok(await ev(() => { const W = WORLDKILN, u = W.univ, d = s => Math.hypot(s.x - u.gal.x, s.y - u.gal.y, s.z - u.gal.z), L = [W.HOME, ...W.stars.L.filter(o => o.l < 6 && o.al > .5).flatMap(o => o.list)].filter(s => s.id !== u.star.id).sort((a, b) => d(a) - d(b)).slice(0, 7), N = W.stars.near(u.gal, 7); return N.length === 7 && N.every((n, i) => n.s.id === L[i].id); }), '最近的七顆恆星沒有找錯');
+    // 走一格再走回來：星空要和重新生成的一樣
+    ok(await ev(() => { const W = WORLDKILN, S = W.stars, g = W.univ.gal.clone(), v = g.clone().set(0, 0, 0), all = () => { for (let i = 0; i < 8; i++) S.update(g, v); return S.A.map((x, i) => S.A[i | 3] ? x : 0); }, a = all(); g.x += 200; g.z -= 90; all(); g.x -= 200; g.z += 90; all(); const b = all(); for (const o of S.L) o.cells.length = 0; S.dirty(); const c = all(); return a.some(x => x) && a.every((x, i) => x === b[i] && x === c[i]); }), '星空只補新的格子，結果和整片重算相同');
+    // 連換恆星系
+    const go = n => ev(async n => { const W = WORLDKILN, u = W.univ, I = W.renderer.info; if (u.focus) u.dropFocus(); W.rig.mode = 'flight'; window.TRIP ||= W.stars.near(u.gal, 60).map(x => x.s); for (let i = 0; i < n; i++) { u.enter(TRIP[i]); u.step(true); u.low = []; W.rig.pos.copy(u.planets[0].pos).multiplyScalar(1.02); W.rig.vel.set(0, 0, 0); W.advance(1 / 60); await new Promise(r => requestAnimationFrame(r)); } return [I.programs.length, I.memory.geometries, I.memory.textures]; }, n);
+    const m0 = await go(12), m1 = await go(12); ok(m1[1] === m0[1] && m1[2] === m0[2], '同樣 12 個恆星系再走一遍，模型與貼圖數量不變', `${m0.slice(1)} → ${m1.slice(1)}`);
+    ok(await ev(async () => { const W = WORLDKILN, u = W.univ, P = () => W.renderer.info.programs.map(p => p.id).join(), a = P(); for (const s of TRIP.slice(20, 26)) { u.enter(s); u.low = []; W.advance(1 / 60); await new Promise(r => requestAnimationFrame(r)); } return P() === a; }), '換恆星系不重編任何著色器');
+    // 記憶體：只留最近的 64 個，動過手腳的一定留著
+    const kept = await ev(() => { const W = WORLDKILN, u = W.univ, L = []; for (let i = 0; L.length < 90; i++) W.stars.cells(2, 100 + i, 0, 70, L); const a = W.systemOf(L[0]); a[0].st.moon = 1; W.systemOf(L[1])[0].name = 'x'; for (const s of L.slice(2, 90)) W.systemOf(s); return { n: W.systems.recent.size, a: W.systems.kept.has(a[0].star) && W.systemOf(L[0]) === a, k: W.systems.kept.size }; });
+    ok(kept.n <= 64 && kept.a && kept.k < 5, '走過的恆星系只留 64 個，打掉的衛星不會復活', JSON.stringify(kept));
+    // 最滿的畫面：八顆行星、旗艦、第一人稱，十一種武器同時在場
+    const calls = await ev(async () => { const W = WORLDKILN, u = W.univ, I = W.renderer.info, fr = () => new Promise(r => requestAnimationFrame(r)), adv = s => { for (let i = 0; i < s * 60; i++) W.advance(1 / 60); }; I.autoReset = false; let top = 0;
+      let best = null; for (const { s } of W.stars.near(u.gal, 600)) { const y = W.systemOf(s), q = y.length + y.filter(p => p.ring).length + (W.info(s).kind === 'binary' ? 3 : 0); if (!best || q > best.q) best = { s, q }; } u.enter(best.s); const q = u.planets.find(p => W.fort.of(best.s) === p) || u.planets[0]; u.finish(q); u.setFocus(q); for (let i = 0; i < 600 && (u.job || u.low.length); i++) u.step(true); W.rig.mode = 'orbit'; W.camera.position.set(1, .4, 1).setLength(3.4); W.ship.morph(true, true); adv(.5);
+      if (W.fort.st) { W.fort.st.stage = 3; W.foes.clear(); W.fort.wait = .01; adv(5); } W.cockpit.toggle(true); adv(1); const one = async () => { await fr(); const o = W.post.render, c = []; W.post.render = function (...a) { I.reset(); o.apply(this, a); c.push(I.render.calls); }; W.post.render(W.world.parent, W.shakeCam, 0); W.post.render = o; top = Math.max(top, ...c); }; await one();
+      for (let w = 1; w < 12; w++) if (W.game.mode === 'play') { W.game.integrity = 100; const h = W.pick(160 + w * 3 - 18, 100); if (h) W.WEAPONS[w].fire(W.toLocal(h)); adv(.12); await one(); } for (let i = 0; i < 8; i++) { adv(.25); await one(); } I.autoReset = true; return top; });
+    ok(calls > 25 && calls < 50, '最滿的畫面，整幀繪圖指令少於 50 道', calls); await g.close('效率段');
   },
 
   async core() {

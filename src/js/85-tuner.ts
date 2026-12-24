@@ -74,7 +74,8 @@ const tuner = {
     }
   },
 };
-// 固定流程：靜止 5 秒 → 轟炸 9 秒 → 躍遷到下一顆行星 → 抵達後 2 秒 → 低空 5 秒，記錄每一幀的實際間隔
+// 固定流程：靜止 5 秒 → 快速縮放 4 秒 → 轟炸 9 秒 → 躍遷到下一顆行星 → 抵達後 2 秒 → 低空 5 秒 → 小行星帶 5 秒 → 換到隔壁恆星系 → 飛回來。
+// 記錄每一幀的實際間隔、繪圖指令數，以及換星系前後的著色器、模型與貼圖數量
 const bench = {
   on: false,
   run() {
@@ -88,9 +89,17 @@ const bench = {
     this.ph = '靜止';
     this.t = this.all = this.n = this.cpu = 0;
     this.s0 = scale;
-    this.home = univ.focus;
+    this.home = univ.star;
+    this.z0 = camera.position.length();
+    this.mem = this.stock();
+    renderer.info.autoReset = false; // 整幀一起數，平常每畫一趟就歸零
+    renderer.info.reset();
     $('#tbench').disabled = true;
     tuner.say('測試中，請不要操作或切換分頁…');
+  },
+  stock() {
+    const { memory: m, programs: p } = renderer.info;
+    return { geo: m.geometries, tex: m.textures, prog: p.length };
   },
   next(p) {
     this.ph = p;
@@ -103,10 +112,18 @@ const bench = {
     if (document.hidden) return this.end('分頁被切到背景，測試已取消');
     this.t += ms / 1000;
     this.all += ms / 1000;
-    this.f.push([this.ph, ms, c, this.all]);
-    if (this.all > 90) return this.end('測試超時，已取消');
+    this.f.push([this.ph, ms, c, this.all, renderer.info.render.calls, renderer.info.programs.length]);
+    renderer.info.reset();
+    if (this.all > 240) return this.end('測試超時，已取消');
     if (this.ph === '靜止') {
-      if (this.t > 5) this.next('轟炸');
+      if (this.t > 5) this.next('縮放');
+    } else if (this.ph === '縮放') {
+      // 一秒一趟，從遠處衝到貼近再拉開
+      camera.position.setLength(lerp(1.35, 5.5, 0.5 + 0.5 * Math.cos(this.t * TAU)));
+      if (this.t > 4) {
+        camera.position.setLength(this.z0);
+        this.next('轟炸');
+      }
     } else if (this.ph === '轟炸') {
       if (this.t > this.n * 0.8 && this.n < 11) {
         const w = [1, 2, 1, 3, 2, 4, 1, 2, 3, 1, 2][this.n],
@@ -128,10 +145,38 @@ const bench = {
         this.skim();
         this.next('低空');
       }
-    } else if (this.t > 5) {
-      if (univ.focus) univ.dock();
-      this.end();
+    } else if (this.ph === '低空') {
+      if (this.t > 5) {
+        const b = belt.def;
+        if (b) {
+          this.drift(b);
+          this.next('小行星帶');
+        } else this.away();
+      }
+    } else if (this.ph === '小行星帶') {
+      if (this.t > 5) this.away();
+    } else if (rig.mode === 'orbit' && this.t > 1) {
+      if (this.ph === '回程') return this.end();
+      univ.aim(this.home);
+      univ.jump();
+      this.next('回程');
     }
+  },
+  // 飛進小行星帶最密的地方，順著帶子往前
+  drift(b) {
+    if (univ.focus) univ.undock();
+    univ.dropFocus();
+    const a = belt.ang + 0.6;
+    rig.pos.set(Math.cos(a) * b.R, 0.1 * b.h, -Math.sin(a) * b.R);
+    camera.position.set(0, 0, 0);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(new V3(Math.sin(a), 0.04, Math.cos(a)));
+    rig.thr = 0.35;
+  },
+  away() {
+    univ.aim(stars.near(univ.gal, 1)[0].s);
+    univ.jump();
+    this.next('換星系');
   },
   // 低空：從離地一成多的高度往前飛，這是畫面最重的情況
   skim() {
@@ -149,6 +194,7 @@ const bench = {
   },
   end(err) {
     this.on = false;
+    renderer.info.autoReset = true;
     $('#tbench').disabled = false;
     const G = gpu.time(false);
     if (err) return tuner.say(err);
@@ -164,7 +210,7 @@ const bench = {
         `解析度：內部 ${r.width}×${r.height}，螢幕 ${s.x}×${s.y}，畫質${GFX.name}，倍率 ${this.s0.toFixed(2)} → ${scale.toFixed(2)}`,
         `流暢度：螢幕每秒更新 ${pace.hz} 次，目標 ${Math.round(pace.goal())}（設定「${{ auto: '跟著螢幕', 60: '約 60', 30: '約 30' }[pace.pref]}」${pace.lock ? '，撐不住已自動降低' : ''}）`,
       ];
-    for (const p of ['靜止', '轟炸', '躍遷', '抵達', '低空']) {
+    for (const p of ['靜止', '縮放', '轟炸', '躍遷', '抵達', '低空', '小行星帶', '換星系', '回程']) {
       const a = F.filter(f => f[0] === p)
         .map(f => f[1])
         .sort((a, b) => a - b);
@@ -189,6 +235,14 @@ const bench = {
               .map(([n, v]) => `${n} 平均 ${(v[0] / v[1]).toFixed(1)} ms（最高 ${v[2].toFixed(1)}）`)
               .join('；')
         : '顯示卡耗時：這個瀏覽器不開放測量',
+    );
+    const m = this.mem,
+      e = this.stock(),
+      t = F.filter(f => f[0] === '換星系' || f[0] === '回程');
+    out.push(
+      `繪圖指令：每幀最多 ${Math.max(...F.map(f => f[4]))} 道，平均 ${(F.reduce((a, f) => a + f[4], 0) / F.length).toFixed(0)} 道`,
+      `換星系時新增的著色器：${t.length ? t[t.length - 1][5] - t[0][5] : 0} 支${gpu.full ? '' : '（背景編譯還沒做完或不支援）'}`,
+      `模型 ${m.geo} → ${e.geo}，貼圖 ${m.tex} → ${e.tex}`,
     );
     const d = tuner.diff();
     if (Object.keys(d).length) out.push('調整值：' + JSON.stringify(d));

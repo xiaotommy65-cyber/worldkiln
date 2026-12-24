@@ -22,7 +22,7 @@ const camAxes = () => {
 /* 一次畫完一群零件：零件在程式裡只是空的 Object3D（位置、大小、要不要顯示照常設定），
    每幀要畫之前才把看得到的收成一份清單，用一道繪圖指令畫完。所以同時有幾顆、每顆幾個零件，都不會多花指令。
    kinds 是各種零件的模型，併成一份；著色器用 aK 挑出這一份要畫哪一種，其餘縮成一點 */
-const PICK = `attribute float aP;attribute vec2 aK;varying float vA;`,
+const PICK = `attribute float aP;attribute vec3 aK;varying float vA;`,
   SKIP = `if(abs(aP-aK.x)>.5){gl_Position=vec4(2.,2.,2.,1.);return;}vA=aK.y;`;
 class Crowd {
   parts: any[] = [];
@@ -32,7 +32,7 @@ class Crowd {
   constructor(kinds: Geo[], mat, N, order = 0, sorted = false) {
     const g = fuse(kinds);
     this.sorted = sorted;
-    this.k = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage);
+    this.k = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('aK', this.k);
     this.mesh = new THREE.InstancedMesh(g, mat, N);
     this.mesh.N = N;
@@ -40,11 +40,12 @@ class Crowd {
     setStage(this.mesh, order, true);
     crowds.push(this);
   }
-  /** 加一個第 kind 種的零件；a 是它自己的明暗（著色器裡的 vA） */
+  /** 加一個第 kind 種的零件；a 是它自己的數值（著色器裡的 vA），b 留給各材質用（aK.z） */
   part(kind = 0) {
     const o: any = new THREE.Object3D();
     o.kind = kind;
     o.a = 1;
+    o.b = 0;
     this.parts.push(o);
     return o;
   }
@@ -59,7 +60,7 @@ class Crowd {
     const n = Math.min(L.length, this.mesh.N);
     for (let i = 0; i < n; i++) {
       this.mesh.setMatrixAt(i, L[i].matrixWorld);
-      this.k.setXY(i, L[i].kind, L[i].a);
+      this.k.setXYZ(i, L[i].kind, L[i].a, L[i].b);
     }
     this.mesh.count = n;
     this.mesh.visible = n > 0;
@@ -342,26 +343,36 @@ const bombs = new Pool(() => {
   scene.add(g);
   return g;
 });
-const shells = new Pool(() => {
-  const m = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 64, 40),
+// 衝擊球：b 是用哪一格的顏色，a 是進度
+const SHELLS = 12,
+  shellU = {
+    c1: { value: Array.from({ length: SHELLS }, () => new V3()) },
+    c2: { value: Array.from({ length: SHELLS }, () => new V3()) },
+  },
+  blasts = new Crowd(
+    [new THREE.SphereGeometry(1, 64, 40)],
     new THREE.ShaderMaterial({
       ...GLOW,
       side: THREE.DoubleSide,
-      uniforms: { uT: { value: 0 }, c1: { value: new V3() }, c2: { value: new V3() } },
-      vertexShader: `varying vec3 vN,vV,vO;void main(){vO=position;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `precision highp float;varying vec3 vN,vV,vO;uniform float uT;uniform vec3 c1,c2;${NOISE}void main(){float f=1.-abs(dot(normalize(vN),normalize(vV))),n=fbm(vO*4.+uT*2.,5),w=smoothstep(.52,.6,n)*smoothstep(.7,.6,n);float a=pow(f,2.4)*1.3+w*.8+.08;float o=pow(1.-uT,1.7);gl_FragColor=vec4(mix(c1,c2,clamp(f+uT*.5,0.,1.))*a*o+vec3(1.)*pow(1.-uT,18.)*.9,1.);}`,
+      uniforms: shellU,
+      vertexShader: `${PICK}varying vec3 vN,vV,vO;flat varying int vK;void main(){${SKIP}vK=int(aK.z+.5);vO=position;vec4 w=instanceMatrix*vec4(position,1.);vN=normalize(mat3(instanceMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
+      fragmentShader: `precision highp float;varying vec3 vN,vV,vO;varying float vA;flat varying int vK;uniform vec3 c1[${SHELLS}],c2[${SHELLS}];${NOISE}void main(){float uT=vA,f=1.-abs(dot(normalize(vN),normalize(vV))),n=fbm(vO*4.+uT*2.,5),w=smoothstep(.52,.6,n)*smoothstep(.7,.6,n);float a=pow(f,2.4)*1.3+w*.8+.08;float o=pow(1.-uT,1.7);gl_FragColor=vec4(mix(c1[vK],c2[vK],clamp(f+uT*.5,0.,1.))*a*o+vec3(1.)*pow(1.-uT,18.)*.9,1.);}`,
     }),
+    SHELLS,
+    5,
+    true,
   );
-  m.renderOrder = 5;
+const shells = new Pool(() => {
+  const m = blasts.part();
+  m.b = (blasts.parts.length - 1) % SHELLS;
   scene.add(m);
   return m;
 });
 function shell(w, size, d, c1, c2) {
   const m = shells.get();
   let t = 0;
-  m.material.uniforms.c1.value.set(...c1);
-  m.material.uniforms.c2.value.set(...c2);
+  shellU.c1.value[m.b].set(...(c1 as [number, number, number]));
+  shellU.c2.value[m.b].set(...(c2 as [number, number, number]));
   m.position.copy(w);
   m.scale.setScalar(0.01);
   m.rotation.set(rnd(0, 6), rnd(0, 6), 0);
@@ -372,7 +383,7 @@ function shell(w, size, d, c1, c2) {
       return false;
     }
     const x = t / d;
-    m.material.uniforms.uT.value = x;
+    m.a = x;
     m.scale.setScalar(size * (1 - Math.pow(1 - x, 3)) + 0.01);
   });
 }

@@ -45,6 +45,9 @@ const battle = (p, integrity, on, tick, sec) => { const pilot = new Sim.Pilot(),
 { // 衛星：打碎之後一定砸得到星球（十四塊裡朝外的那幾塊會擦過去，不留坑）
   const p = S0.flatMap(s => Sim.planetsOf(s).map((p, i) => [p, Sim.moonsOf(p, i)])).find(x => x[1].length)[1], M = new Sim.Moon(p[0]); M.place(CAM, 3.4, false, { x: .9, y: .36, z: .24 }); const far = M.p.length(); M.st = 'orbit'; for (let i = 0; i < 600; i++) M.orbit(1 / 60); const W = { pos: CAM, look: LOOK, speed: 0 }; M.shatter(W); let hit = 0, n = 0, t = 0, end = false, r = 0;
   for (; t < 20 && !end; t += 1 / 60) { M.fall(1 / 60, W); end = M.land({ playing: true, crash: w => { hit++; r = w.length(); }, shard: () => n++, trail() {} }); } ok(far > 3 && hit === 1 && n > 3 && r < 1.2 && end, '衛星打碎後沿弧線砸在地面，碎片各自落地', `${t.toFixed(1)} 秒，${n} 塊，撞擊 ${hit} 次，高度 ${r.toFixed(2)}`); }
+{ // 隕石坑貼圖：整個函式會轉成文字送到背景執行緒，不能用到外面的東西，算出來也要一模一樣
+  const run = g => { let r; do r = g.next(); while (!r.done); return r.value; }, far = new Function(`const skin=${Sim.moonSkin},prng=${Sim.prng};return skin(123,.3,128,prng)`), a = run(Sim.moonSkin(123, .3, 128, Sim.prng)), b = run(far());
+  ok(a.length === 128 * 64 * 4 && a.every((v, i) => v === b[i]) && new Set(a).size > 100, '衛星貼圖搬到背景算，結果相同'); }
 { // 武器：給一個空的靶場，十三把都能在沒有畫面的地方開火
   const lab = () => { const scars = new Sim.CraterField(); scars.popK = 8e9 / scars.field(new Uint8Array(Sim.DW * Sim.DH * 4).fill(128), 0, 1); const g = { integrity: 100, alive: 8e9, total: 8e9 }, pilot = new Sim.Pilot(), log = { hit: 0, pierce: 0 }, wait = [], home = {};
     const foes = new Sim.Squad(quiet({ tune: { damage: 1, foe: 1 }, pilot, tier: 2, playing: true, blade: false, duel: false, wells: [], integrity: 100, downs: 9 })); new Sim.Garrison(foes, quiet({ on: false, taken: {}, calm: true, system: () => [], won() {} }));

@@ -120,6 +120,8 @@ window.WORLDKILN = {
   LOOKS: PLANETS.map(t => t.look),
   GFX,
   systemOf,
+  systems,
+  known,
   info,
   belt,
   ODD,
