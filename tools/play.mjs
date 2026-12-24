@@ -11,7 +11,7 @@ const PORT = +process.env.PORT || 5210, URL0 = `http://localhost:${PORT}/`, firs
 const open = u => { if (process.argv.includes('--no-open')) return; const [c, a] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', u]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [u]]; spawn(c, a, { stdio: 'ignore', detached: true, windowsHide: true }).on('error', () => console.log('請自己打開瀏覽器，輸入 ' + u)).unref(); };
 
 let html = '', bad = ''; const tabs = new Set(), tell = m => { for (const r of tabs) r.write(`data: ${JSON.stringify(m)}\n\n`); };
-const TYPE = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4' };
+const TYPE = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.glb': 'model/gltf-binary', '.wkm': 'application/octet-stream', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4' };
 // 開發時不要離線快取，否則改了看不到，所以拿掉安裝資訊
 let busy = Promise.resolve(); const make = () => busy = busy.then(async () => { try { await build(OUT, { raw: true, sfx: null }); const h = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8').replace(/<link rel="manifest"[^>]*>/, ''); bad = ''; if (h !== html) { html = h; console.log(new Date().toLocaleTimeString() + ' 已重組'); tell({ reload: 1 }); } else tell({ ok: 1 }); } catch (e) { bad = e.message; console.error(bad); tell({ bad }); } });
 const page = show => (html || '<!doctype html><meta charset="utf-8"><body>').replace(/<\/body>\s*<\/html>\s*$|$/, m => `<script>window.PANEL=${JSON.stringify({ show, bad, PLANETS, STARS, CRAFT }).replace(/</g, '\\u003c')};PANEL.VIEW={${Object.entries(VIEW).map(([k, f]) => `${k}:${f}`).join(',')}}</script><script src="/panel.js"></script>` + m);
@@ -31,7 +31,7 @@ const server = http.createServer((q, r) => {
     if (q.headers.origin !== `http://${q.headers.host}`) return send(403, 'text/plain', ''); let b = ''; q.on('data', d => { b += d; if (b.length > 1e5) q.destroy(); });
     return q.on('end', () => { try { const o = JSON.parse(b), s = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n), d = load(), id = s(o.id, 40); if (!/^[\w:-]+$/.test(id) || id === '__proto__') throw 0; const x = { group: s(o.group, 20), name: s(o.name, 40), v: WORD[o.v] ? o.v : '', note: s(o.note, 500) }; if (x.v || x.note) d[id] = x; else delete d[id]; save(d); send(200, 'application/json', '{}'); } catch { send(400, 'text/plain', ''); } });
   }
-  const f = /^\/((?:sfx|fonts)\/)?([\w.-]+)$/.exec(p), at = f && path.join(f[1] === 'sfx/' ? ROOT : OUT, f[1] || '', f[2]), ty = at && TYPE[path.extname(at)]; if (ty && fs.existsSync(at)) return send(200, ty, fs.readFileSync(at));
+  const f = /^\/((?:sfx|fonts|models|music)\/)?([\w.-]+)$/.exec(p), at = f && path.join(f[1] === 'sfx/' ? ROOT : OUT, f[1] || '', f[2]), ty = at && TYPE[path.extname(at)]; if (ty && fs.existsSync(at)) return send(200, ty, fs.readFileSync(at));
   send(p === '/favicon.ico' ? 204 : 404, 'text/plain', '');
 });
 server.on('error', async e => {

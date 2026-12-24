@@ -1,10 +1,16 @@
 precision highp float;varying float vM,vB,vA;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;uniform vec3 uSunW,uSunC,uFill,uFd;uniform float uCh,uTh,uTime;uniform vec4 uTip;uniform vec3 uTipC;uniform vec2 uFk;${NOISE}${METAL}
+#ifdef OWN
+varying vec4 vC;varying vec2 vUv;uniform sampler2D tMap;
+#endif
 // 三種料：外裝甲是半光澤烤漆（石白、窯綠、橘），關節是深色金屬，武器與光刃握把是拋光金屬。編號的小數是這個零件自己的深淺
 void main(){vec3 V=-normalize(vW),n;float id=floor(vM+.5),tn=(vM-id)*2.86,px=length(fwidth(vO))*.7,e=edgeD(vE);bool mech=vB>7.5&&vB<19.5||vB>24.5;n=edgeN(vN,vG,e,px);if(!gl_FrontFacing)n=-n;
  float gr=vn(vO*46.+vB*5.),fi=px<.002?vn(vO*210.+vB):.5,wr=edgeW(e,px,gr,fi),z=smoothstep(.00055,.00016,px),ro,F0,met=0.,ln=0.;vec3 al;
  if(id==5.||id==9.){float st=vn(vO*(mech?vec3(190.,26.,190.):vec3(190.,190.,22.)));met=1.;                                                            // 金屬：順著零件方向拉絲，常摩擦的邊磨亮
   if(id==5.){al=vec3(.088,.093,.102)*(.78+.44*st)*(1.+.22*tn);ro=.40-.10*wr+.08*gr;F0=.42;al*=1.+1.1*wr;}else{al=vec3(.335,.340,.345)*(.92+.16*st);ro=.17+.12*gr-.03*wr;F0=.62;}ln=.5*edgeL(e,px,.0030);}
  else{al=vec3(.330,.330,.312);ro=.36;F0=.055;if(id==1.){al=vec3(.024,.142,.120);ro=.25;F0=.065;}if(id==6.){al=vec3(.60,.128,.017);ro=.31;}                      // 烤漆：越靠近邊越可能磨到底材
+#ifdef OWN
+  if(vC.a>.25)al=vC.rgb*vC.rgb*(vC.a>.75?texture2D(tMap,vUv).rgb:vec3(1.));   // 外部模型自己的顏色
+#endif
   al*=(1.+.15*tn)*(.84+.26*gr);ln=edgeL(e,px,.0044);al*=1.-.05*smoothstep(.0044,.0048,e);ro+=(gr-.5)*.18;
   if(z>0.){float sc=smoothstep(.80,.90,vn(vO*vec3(1100.,60.,1100.)+7.))*smoothstep(.45,.7,gr),rv=smoothstep(.17,.11,length(fract(vO*185.)-.5))*(1.-smoothstep(.0008,.0014,abs(e-.0068)));al*=1.-z*.5*rv;wr=max(wr,z*sc*.7);ro+=z*(fi-.5)*.16;}  // 貼近才看得到：鉚釘與刮痕
   al=mix(al,vec3(.17,.175,.18),wr);F0=mix(F0,.46,wr);ro=mix(ro,.33,wr);met=wr*.85;}

@@ -17,6 +17,7 @@ import { foes } from './foes';
 import { exodus } from './exodus';
 import { lance } from './lance';
 import { react } from './react';
+import { models } from './models';
 import { music } from './music';
 import { ruin } from './ruin';
 import { aim, fire, hitAt, input, mid, pause, reticle, thrust } from './input';
@@ -242,6 +243,7 @@ export function advance(rd: number) {
   ruin.update(dt, rd);
   if (game.time) shutter.update(rd);
   univ.update(dt, rd);
+  models.update(rd);
   if (univ.focus) world.rotation.set(0, univ.focus.rot, univ.focus.tilt, 'ZYX');
   U.uCloudRot.value -= dt * 0.0016;
   world.updateMatrixWorld(true);

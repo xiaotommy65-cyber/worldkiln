@@ -23,6 +23,8 @@ export const late = {
   patches: part(() => import('./patches')),
   /** 旗艦的造型 */
   flagship: part(() => import('./flagship')),
+  /** 讀 .glb 的工具：有登記 .glb 才會下載 */
+  gltf: part(() => import('./gltf')),
   /** 調整面板與效能測試 */
   tuner: part(() => import('./tuner')),
 };

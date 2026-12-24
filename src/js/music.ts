@@ -12,6 +12,7 @@ import { fort } from './fort';
 import { moon } from './moon';
 import { SR, sfx, synth } from './sound';
 import { ui } from './ui';
+import { bgm } from './stream';
 
 const BPM = 100,
   STEP = 60 / BPM / 4;
@@ -414,6 +415,7 @@ class Score {
 export const music = {
   shut: undefined as any,
   wet: undefined as any,
+  live: undefined as any, // 即時作曲那一條；有錄好的曲子在播時收起來
   bed: undefined as any,
   door: undefined as any,
   master: undefined as any,
@@ -423,6 +425,7 @@ export const music = {
   score: null as any,
   c: null as any,
   now: 'silent',
+  rec: false,
   heat: 0,
   hush: 0,
   hold: 0,
@@ -463,6 +466,9 @@ export const music = {
       cp.threshold.value = -12;
       cp.ratio.value = 4;
       this.bed = g(1);
+      this.live = g(1);
+      this.live.connect(this.master);
+      bgm.join(c, this.master);
       this.master.connect(this.door).connect(cp).connect(this.bed).connect(c.destination);
       if (GFX !== QUALITY.low) {
         const ir = c.createBuffer(2, c.sampleRate * 3, c.sampleRate);
@@ -476,11 +482,12 @@ export const music = {
         }
         this.wet = c.createConvolver();
         this.wet.buffer = ir;
-        this.wet.connect(this.master);
+        this.wet.connect(this.live);
       }
       this.make();
     }
     if (this.c.state !== 'running' && !document.hidden) this.c.resume();
+    bgm.wake();
   },
   // 大爆炸時退到一半以下，兩秒內慢慢回來
   dip() {
@@ -493,6 +500,7 @@ export const music = {
   },
   hide(on: any) {
     if (this.c) on ? this.c.suspend() : this.c.resume();
+    bgm.hide(on);
   },
   // 現在該是什麼場面
   mood() {
@@ -529,8 +537,11 @@ export const music = {
       shut = ui.on && !ui.title;
     if (v !== this.vol) this.master.gain.setTargetAtTime((this.vol = v), t, 0.08);
     if (shut !== this.shut) this.door.frequency.setTargetAtTime((this.shut = shut) ? 480 : 18000, t, 0.12);
+    bgm.want(v ? this.now : 'silent');
+    const rec = bgm.on;
+    if (rec !== this.rec) this.live.gain.setTargetAtTime((this.rec = rec) ? 0 : 1, t, 0.6);
     if (!v) return;
-    const S = (this.score ||= new Score(c, this.master, this.wet, this.inst)),
+    const S = (this.score ||= new Score(c, this.live, this.wet, this.inst)),
       s = univ.star.home ? 0 : univ.star.seed | 0,
       T = typeOf(univ.focus || { type: 0 }).music;
     if (S.seed !== s) S.count ? (S.next = s) : S.key(s);
@@ -540,6 +551,8 @@ export const music = {
       S.lp.frequency.setTargetAtTime(T[0], t, 1.5);
     }
     S.want = this.now;
+    // 錄好的曲子完全接手之後就不必再作曲；要用時從現在的拍子接著走
+    if (rec && t - bgm.since > 4) return;
     if (won) S.cheer(t + 0.05);
     S.run(t + 0.4);
   },

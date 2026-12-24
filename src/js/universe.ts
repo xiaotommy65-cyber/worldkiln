@@ -20,6 +20,8 @@ import { flight, lane } from './flight';
 import { missiles } from './weapons';
 import { lance } from './lance';
 import { moon } from './moon';
+import { assets } from './assets';
+import { models } from './models';
 import { ember, novaRing, ruin, ruinT, whole } from './ruin';
 import { input } from './input';
 import { hud } from './hud';
@@ -747,6 +749,8 @@ export const univ: UnivShape = {
     this.planets = systemOf(s);
     this.suns = sunsOf(s, this.t);
     belt.enter(s);
+    models.arrive(s.id);
+    assets.stay(s.id);
     this.low = [...this.planets];
     const c = info(s).col;
     sunLight.value.set(...(c.map(v => lerp(v, 1, 0.45)) as [number, number, number]));
