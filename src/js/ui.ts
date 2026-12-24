@@ -734,8 +734,8 @@ export const guide = {
       done: () => rig.mode === 'flight' && camera.position.length() < 1.5,
     },
     {
-      t: '<b>Shift</b> 衝刺，按住會飛往準心旁的星球。再按 <b>F</b> 回到軌道',
-      m: '<b>衝刺</b>點一下噴射，按住越飛越快。再點<b>入軌鍵</b>回去',
+      t: '<b>Shift</b> 衝刺，按住就直飛亮框的星球。再按 <b>F</b> 回到軌道',
+      m: '<b>衝刺</b>點一下噴射，看到亮框就按住直飛。再點<b>入軌鍵</b>回去',
       of: () => 0,
       done: () => rig.mode === 'orbit',
     },

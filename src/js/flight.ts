@@ -2,7 +2,9 @@
    速限和最近天體的距離成正比：靠近自動變慢、遠離自動變快，不必換檔。
    低空時多三樣東西：機頭沿著星球弧度自動下彎（貼地飛）、快撞地時自動拉起、掠過的氣流與風聲。
    長程推進（burn）：按住 Shift 超過 0.3 秒就接上，自動對準準心旁的星球，速度與最近天體的距離成正比，所以兩端都是平順的加減速。
-   手機的衝刺鍵只加速、不自動導航；自動導航是另一顆「飛往」鍵（pilot）。
+   公轉和飛行是連著的：抬頭看到鄰星會亮框（eye），按住衝刺 0.4 秒就直接飛過去，在軌道上也一樣，不必先離軌；
+   鬆手或往後拉就煞停。抵達後放手，會自己接上公轉（nest）。手機推著搖桿按衝刺只加速，不自動導航。
+   途中拖曳是轉頭看風景（gaze）：只轉鏡頭，機頭照樣對著目標。「飛往」鍵（pilot）是不必按住的版本。
    運動本身（速限、轉向、貼地、推進）在 src/sim/glide.ts；這裡負責按鍵、目標、聲音與鏡頭。
    衝刺、急煞、側閃的身體動作在 motion.ts。 */
 import { emit } from './bus';
@@ -71,10 +73,10 @@ interface FlightShape {
   cruise(set?: boolean): void;
   mouse(): number[];
   boost(): any;
-  seek(f: any, h: any, wide?: number): any;
+  seek(f: any, h: any, wide?: number, strict?: boolean): any;
   lead(): any;
   way(t: any): any;
-  eta(): number;
+  eta(t?: any): number;
   arrive(t: any): void;
   ok(): boolean;
   qn: number;
@@ -102,7 +104,25 @@ interface FlightShape {
   feel(rd: any): void;
   rest?: any;
   sd?: any;
+  ig: number;
+  pulse: boolean;
+  eye: any;
+  et: number;
+  nest: number;
+  spent: boolean;
+  gy: number;
+  gp: number;
+  gt: number;
+  gz: Quat;
+  nose(q: Quat): Quat;
+  glance(): any;
+  ignite(rd: number): void;
+  settle(rd: number): void;
+  turnHead(look: number[], fd: number): number[];
 }
+/** 按住衝刺幾秒就直飛 */
+const IGNITE = 0.4;
+const _nose = new THREE.Quaternion();
 export const flight: FlightShape = {
   bank: 0,
   burn: 0,
@@ -140,9 +160,114 @@ export const flight: FlightShape = {
   auto: false,
   // 有搖桿的手機放手就停在原地，不自動巡航
   still: () => input.touch && FAN.matches,
+  ig: 0,
+  pulse: false,
+  eye: null,
+  et: 0,
+  nest: 0,
+  spent: false, // 這一次按住已經用完（抵達或煞停了），放開重按才會再加速
+  gy: 0,
+  gp: 0,
+  gt: 0,
+  gz: new THREE.Quaternion(),
+  // 機頭的方向：鏡頭方向扣掉轉頭看風景的部分
+  nose(q) {
+    return this.gy || this.gp ? _nose.copy(this.gz).invert().premultiply(q) : q;
+  },
+  // 抬頭看到的是哪一顆。飛行時是準心附近的；環繞時鏡頭總是對著腳下，改看畫面裡、沒被星球擋住的
+  glance() {
+    if (!this.ok()) return null;
+    const f = this.a.set(0, 0, -1).applyQuaternion(camera.quaternion).clone();
+    if (rig.mode === 'flight') return this.goal || this.seek(f, this.h, 0.3, true);
+    if (rig.mode !== 'orbit') return null;
+    const T = course.goal(),
+      o = camera.position,
+      seen = (t: any) => {
+        const v = this.way(t),
+          b = o.dot(v);
+        if (b < 0 && o.lengthSq() - b * b < 1.02) return 9;
+        const s = v.multiplyScalar(150).add(o).project(camera);
+        return s.z < 1 && Math.abs(s.x) < 0.86 && Math.abs(s.y) < 0.7 ? Math.hypot(s.x, s.y) : 9;
+      };
+    if (T && !T.belt && T !== univ.focus && seen(T) < 9) return T;
+    let best = null,
+      b = 9;
+    for (const t of [...univ.planets, ...univ.nearStars.slice(0, 5).map(x => x.s)]) {
+      if (t === univ.focus || t.id === univ.star.id || (t.pos && course.gone(t))) continue;
+      const s = seen(t) + (t.pos ? 0 : 2); // 行星優先
+      if (s < b) {
+        b = s;
+        best = t;
+      }
+    }
+    return best;
+  },
+  // 按住衝刺滿 0.4 秒：往亮框的那顆直飛。推著方向時只是加速，不搶操作
+  ignite(rd) {
+    const R = rig,
+      k = input.keys,
+      free = ['orbit', 'flight'].includes(R.mode);
+    if ((this.et -= rd) <= 0) {
+      this.et = 0.1;
+      this.eye = this.glance();
+    }
+    if (!this.boost() || ship.stun > 0) this.ig = 0;
+    else if (!free)
+      this.ig = -1e9; // 躍遷或入軌時就按著的不算，放開重按才會點火
+    else if (input.boost ? Math.hypot(stick.x, stick.y) > 0.25 : R.mode === 'orbit' && (k.w || k.a || k.s || k.d))
+      this.ig = Math.min(this.ig, 0);
+    else this.ig += rd;
+    if (!this.boost()) this.pulse = this.spent = false;
+    if (this.ig < IGNITE || !this.ok() || this.goal || this.pulse) return;
+    if (R.mode === 'orbit') {
+      const t = this.eye || course.goal();
+      if (!t) return;
+      univ.undock();
+      this.mark = t;
+      this.held = IGNITE + 0.01;
+      this.gx = false;
+    } else if (!input.boost || this.gx || !this.eye) return;
+    else this.mark = this.eye;
+    this.pulse = true;
+    fx.punch(0.2, 0, 0.03, [0.7, 0.95, 1]);
+  },
+  // 直飛抵達後放手，就自己接上公轉；想繼續自己飛，推一下搖桿或按方向鍵就不會被接走
+  settle(rd) {
+    if (!this.nest) return;
+    const k = input.keys,
+      n = univ.near;
+    if (
+      rig.mode !== 'flight' ||
+      k.w ||
+      k.a ||
+      k.s ||
+      k.d ||
+      Math.hypot(stick.x, stick.y) > 0.25 ||
+      !n ||
+      n.d > 14 * n.p.R
+    )
+      this.nest = 0;
+    else if (!this.boost() && !input.down && !input.look && hand.mode !== 'look' && this.ok()) this.nest += rd;
+    if (this.nest < 0.9 || univ.focus !== n?.p) return;
+    this.nest = 0;
+    univ.dock();
+    hud.nav(true);
+  },
+  // 直飛途中的拖曳改成轉頭。停手一會兒、或不再直飛，視線就回到正前方
+  turnHead(look, fd) {
+    const on = this.burn > 0.3 && this.goal && !cockpit.on,
+      [x, y] = on ? [look[0] - input.sx * fd, look[1] - input.sy * fd] : [0, 0];
+    this.gt = Math.abs(x) + Math.abs(y) > 1e-4 ? 1.6 : on ? Math.max(0, this.gt - fd) : 0;
+    const k = this.gt > 0 ? 1 : Math.exp(-fd * (on ? 2 : 5));
+    this.gy = clamp(this.gy - x, -2.8, 2.8) * k;
+    this.gp = clamp(this.gp - y, -1.2, 1.2) * k;
+    if (Math.abs(this.gy) + Math.abs(this.gp) < 1e-4) this.gy = this.gp = 0;
+    this.gz.setFromEuler(_eu.set(this.gp, this.gy, 0, 'YXZ'));
+    return on ? [0, 0] : look;
+  },
   drive(rd) {
     const on = ['orbit', 'flight'].includes(rig.mode) && !ship.stun,
-      hb = on && input.boost,
+      hb = on && input.boost && !this.spent,
       l = Math.hypot(stick.x, stick.y),
       e = (r: number) => 1 - Math.exp(-rd * r);
     this.hb = hb ? this.hb + rd : 0;
@@ -198,7 +323,7 @@ export const flight: FlightShape = {
     }
     input.boost = false;
     this.auto = true;
-    this.held = 0.31;
+    this.held = IGNITE + 0.01;
     this.goal = null;
     this.mark = t;
     emit('auto.go', { name: t.name || info(t).name });
@@ -210,7 +335,8 @@ export const flight: FlightShape = {
     R.yaw = R.pit = R.roll = R.nf = R.ns = this.k = 0;
     R.cy = 0;
     this.cruise(true);
-    this.auto = false;
+    this.auto = this.pulse = false;
+    this.nest = 0;
     this.burn = glider.burn = this.held = 0;
     this.goal = null;
     this.gx = true;
@@ -233,7 +359,7 @@ export const flight: FlightShape = {
     return !!input.keys.shift || input.boost || !!input.wb;
   },
   // 推進要去哪：準心（滑鼠時是游標）附近最近的一顆；附近沒有就去標示中的目的地。貼地時一定要自己指向天空，才不會掃射到一半被帶走
-  seek(f, h, wide = 0.3) {
+  seek(f, h, wide = 0.3, strict = false) {
     const n = univ.near,
       skip = n && n.d < 4 * n.p.R ? n.p : null,
       cur = !input.touch && input.over ? ray(input.x, input.y).d.clone() : f,
@@ -261,7 +387,7 @@ export const flight: FlightShape = {
         best = t;
       }
     }
-    return best || (h > 0.35 && ok(T) ? T : null);
+    return best || (!strict && h > 0.35 && ok(T) ? T : null); // strict：沒看著就不算，不拿目的地頂替
   },
   // 按下的那一刻已經對準標示中的目的地：記住它，貼得再低也直接拉起來飛過去（不然機頭會被貼地輔助壓下去，永遠認不出目標）
   lead() {
@@ -282,8 +408,8 @@ export const flight: FlightShape = {
     return new V3(s.x - univ.gal.x, s.y - univ.gal.y, s.z - univ.gal.z).applyMatrix3(G2W).normalize();
   },
   // 還要幾秒：前半程由起點天體的距離、後半程由終點的距離決定，都是對數
-  eta() {
-    const t = this.goal,
+  eta(to) {
+    const t = to || this.goal,
       n = univ.near;
     if (!t || !n) return 0;
     const D = univ.distTo(t),
@@ -301,7 +427,9 @@ export const flight: FlightShape = {
   arrive(t) {
     this.goal = null;
     this.gx = true;
-    this.auto = false;
+    this.spent = this.pulse;
+    this.auto = this.pulse = false;
+    this.nest = t.belt ? 0 : 1e-3;
     this.cruise(true);
     motion.play('brake');
     emit('auto.end', { name: t.name, belt: !!t.belt });
@@ -504,6 +632,9 @@ export const flight: FlightShape = {
     if (rig.mode !== 'orbit') level();
     this.weave(rd);
     this.drive(rd);
+    this.ignite(rd);
+    this.settle(rd);
+    if (rig.mode !== 'flight' && (this.gy || this.gp)) this.turnHead([0, 0], rd);
     this.dcd = Math.max(0, this.dcd - rd);
     this.scd = Math.max(0, this.scd - rd);
     this.inv = Math.max(0, this.inv - rd);
@@ -562,22 +693,31 @@ export const flight: FlightShape = {
       this.goal = this.mark = null;
       this.gx = this.auto = false;
     }
+    // 直飛途中往後拉：立刻煞停，放開再按才會重新點火
+    if ((this.goal || this.pulse) && !this.auto && !this.gx && (k.s || stick.y > 0.5)) {
+      this.goal = this.mark = null;
+      this.pulse = false;
+      this.gx = this.spent = true;
+      this.stop();
+    }
     if (this.goal && !this.goal.pos && this.goal.id === U.star.id) U.aim((this.goal = U.best(U.star)));
     if (k.s && on && !this.rest) this.stop();
     if (!k.s && k.w) this.rest = false;
     G.pos.copy(R.pos);
     G.vel.copy(R.vel);
-    G.q.copy(camera.quaternion);
+    G.q.copy(this.nose(camera.quaternion));
+    const look = this.turnHead(hand.take(fd), fd),
+      ahead = this.gt > 0; // 正在轉頭：右鍵拖曳也不轉機頭
     for (const e of GLIDE) (G as any)[e] = (R as any)[e] || 0;
     const there = G.step(
       fd,
       {
         on,
-        yaw: ax('arrowleft', 'arrowright') * 1.15 + input.sx,
-        pit: ax('arrowup', 'arrowdown') * 0.95 + input.sy,
+        yaw: ax('arrowleft', 'arrowright') * 1.15 + (ahead ? 0 : input.sx),
+        pit: ax('arrowup', 'arrowdown') * 0.95 + (ahead ? 0 : input.sy),
         roll: ax('q', 'e'),
         mouse: this.mouse() as [number, number],
-        look: hand.take(fd) as [number, number],
+        look: look as [number, number],
         back: !!k.s,
         fwd: !!k.w,
         side: ax('d', 'a'),
@@ -585,7 +725,7 @@ export const flight: FlightShape = {
         run: this.run,
         boost: !input.boost && this.boost(),
         auto: this.auto,
-        go: this.auto || (this.held > 0.3 && !this.gx && !input.boost), // 手機的衝刺鍵只加速，不接管方向
+        go: this.auto || (this.held > IGNITE && !this.gx && (!input.boost || this.pulse)), // 手機的衝刺鍵要先亮框、點火才接管方向
         settle: this.gx,
         still: this.still(),
         dash: this.dash,
@@ -633,7 +773,7 @@ export const flight: FlightShape = {
     input.sy *= Math.exp(-fd * 9);
     R.pos.copy(G.pos);
     R.vel.copy(G.vel);
-    camera.quaternion.copy(G.q as any);
+    camera.quaternion.copy(G.q as any).multiply(this.gz);
     for (const e of GLIDE) (R as any)[e] = (G as any)[e];
     this.up.copy(G.up);
     this.burn = G.burn;

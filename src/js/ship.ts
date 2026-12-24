@@ -471,8 +471,9 @@ export const ship = new (class {
     this.rs = alt == null ? 1 : clamp(alt * 0.42, 0.034, 1);
     this.ch *= Math.exp(-rd * 4);
     this.th += (thr * (1 - W.brake) * (1 - W.stun * 0.8) - this.th) * (1 - Math.exp(-rd * (thr > this.th ? 7 : 4)));
-    this.dq.copy(this.pq).invert().multiply(q);
-    this.pq.copy(q);
+    const nose = flight.nose(q); // 直飛途中轉頭看風景時，機體仍朝著目標
+    this.dq.copy(this.pq).invert().multiply(nose);
+    this.pq.copy(nose);
     const iv = rd > 0 ? 1 / rd : 0,
       sg = this.dq.w < 0 ? -1 : 1,
       yaw = clamp(this.dq.y * 2 * sg * iv, -2.5, 2.5),
@@ -558,7 +559,7 @@ export const ship = new (class {
         sh * 0.25 +
         st * Math.sin(t * 3.1) * 0.7;
     this.g.quaternion
-      .copy(q)
+      .copy(nose)
       .multiply(
         this.dq.setFromEuler(
           this.eu.set(

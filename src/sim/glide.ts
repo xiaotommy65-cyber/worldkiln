@@ -10,6 +10,8 @@ import { Quat, Vec3 } from './vec';
 export const FLOOR = 1.11;
 /** 長程推進的速度：離最近天體多遠，每秒就飛那段距離的幾倍 */
 export const PUSH = 2.6;
+/** 機頭高過地平線幾度就完全不幫忙貼地（正弦）：平飛輕輕扶著，拉高就立刻放手 */
+export const LET = Math.sin((18 * Math.PI) / 180);
 const FRONT = { x: 0, y: 0, z: -1 },
   RIGHT = { x: 1, y: 0, z: 0 },
   UP = { x: 0, y: 1, z: 0 };
@@ -287,8 +289,9 @@ export class Glider {
   private hug(dt: number, c: Body, h: number, gk: number, assist: number, level: boolean) {
     const q = this.q,
       t = this.t,
-      g = this.low * assist * gk,
       u = this.pos.clone().sub(c.pos).normalize(),
+      rise = u.dot(new Vec3().copy(FRONT).applyQuaternion(q)),
+      g = this.low * assist * gk * (1 - sstep(LET * 0.6, LET, rise)),
       K = Math.min(1, g * 1.2);
     t.setFromUnitVectors(this.up, u);
     if (K < 1) t.slerp({ x: 0, y: 0, z: 0, w: 1 }, 1 - K);

@@ -17,7 +17,7 @@ import { clock } from './loop';
 
 const HINT = {
   orbit:
-    '完整度打到 <b>0%</b> 就能毀掉星球　<b>左鍵</b> 開火　<b>右鍵</b> 環繞　<b>J</b> 躍遷　<b>F</b> 離軌　<b>G</b> 星圖',
+    '完整度打到 <b>0%</b> 就能毀掉星球　<b>左鍵</b> 開火　<b>右鍵</b> 環繞　<b>按住 Shift</b> 直飛亮框的星球　<b>J</b> 躍遷　<b>F</b> 離軌　<b>G</b> 星圖',
   flight:
     '<b>滑鼠</b> 轉向　<b>左鍵</b> 開火　<b>按住 Shift</b> 飛往準心旁的星球　<b>S</b> 煞車　<b>A／D 連按</b> 側閃　<b>C</b> 視角　<b>F</b> 入軌',
   warp: '<b>滑鼠</b> 在航道裡游移　<b>Q／E</b> 翻滾　<b>A／D 連按兩下</b> 側閃',
@@ -211,7 +211,8 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
     const f = univ.focus,
       T = course.goal(),
       show: any[] = [],
-      m = rig.mode;
+      m = rig.mode,
+      eye = flight.eye; // 按住衝刺就會直飛的那一顆
     if (!map.on && (m === 'flight' || m === 'orbit')) {
       if (T && T !== f && T !== univ.star) show.push(T);
       if (m === 'flight' && rig.wf < 0.8) {
@@ -219,6 +220,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         if (belt.spot && belt.spot !== T && belt.k < 0.05) show.push(belt.spot);
         for (const n of univ.nearStars.slice(0, 5)) if (n.s !== T) show.push(n.s);
       }
+      if (eye && eye !== f && !show.includes(eye)) show.push(eye);
     }
     for (const [t, e] of this.mk)
       if (!show.includes(t)) {
@@ -278,13 +280,15 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         'mk' +
         (t.pos ? '' : ' star') +
         (tg ? ' tg' : '') +
-        ((near && !tg) || (LOW.matches && x > W - 300 && y > H - 250) ? ' mini' : '');
+        (t === eye ? ' eye' : '') +
+        ((near && !tg && t !== eye) || (LOW.matches && x > W - 300 && y > H - 250) ? ' mini' : '');
       const flip = x > W - 250;
       e.classList.toggle('l', flip);
       e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)${flip ? ' translateX(calc(-100% + 28px))' : ''}`;
       if (this.txt || e.fresh) {
         e.fresh = false;
-        e.querySelector('small').textContent = this.dist(univ.distTo(t));
+        e.querySelector('small').textContent =
+          t === eye ? `${Math.max(1, Math.ceil(flight.eta(t)))} 秒` : this.dist(univ.distTo(t));
       }
     }
     this.txt = false;
