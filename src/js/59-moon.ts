@@ -250,7 +250,12 @@ const moon = new (class {
     for (const o of L) if (!(((p.st.moon || 0) >> o.i) & 1)) this.ask(o);
   }
   *paint(info, m) {
-    for (let n = 0; n < 120 && this.skins.get(info.seed) === null; n++) yield;
+    for (let n = 0, idle = true; idle && n < 120 && this.skins.get(info.seed) === null; n++) {
+      // 測試與拍照會一口氣跑很多幀、中間不讓瀏覽器喘氣，那樣永遠等不到背景的結果：發現沒喘氣就不等了
+      idle = false;
+      Promise.resolve().then(() => (idle = true));
+      yield;
+    }
     const D = this.skins.get(info.seed) || (yield* Sim.moonSkin(info.seed, info.lump, MW, Sim.prng));
     this.skins.delete(info.seed);
     m.t.image.data.set(D);
