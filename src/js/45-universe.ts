@@ -436,25 +436,89 @@ const coils = new THREE.Mesh(
 for (const m of [flow, coils]) {
   setStage(m, -1, true);
 }
-const farGeo = new THREE.SphereGeometry(1, 64, 32);
-const farMat = p =>
-  new THREE.ShaderMaterial({
-    uniforms: {
-      tA: { value: null },
-      tB: { value: null },
-      uS: { value: new V3() },
-      uAt: { value: new V3(...p.atm) },
-      uCi: { value: new V3(...p.city) },
-      uSc: sunLight,
-      uLava: { value: p.lava },
-      uFr: { value: 0 },
-      uDead: { value: 0 },
-      uOn: { value: 0 },
-    },
-    vertexShader: `varying vec2 vUv;varying vec3 vN,vV,vO;void main(){vUv=uv;vO=position;vN=normalize(mat3(modelMatrix)*position);vec4 w=modelMatrix*vec4(position,1.);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `/*@glsl far-planet.frag*/`,
-  });
 const sunLight = U.uSunC;
+/* 遠方行星：固定八個位子重複使用，換恆星系只換內容，所以不必重編著色器，貼圖數量也不會變。
+   地表放在多層貼圖裡，一層一顆；全部的行星一次畫完，全部的星環也一次畫完 */
+const SEATS = 8;
+const far = new (class {
+  a = new THREE.WebGLArrayRenderTarget(512, 256, SEATS, mapOpt() as any);
+  b = new THREE.WebGLArrayRenderTarget(512, 256, SEATS, mapOpt() as any);
+  u = {
+    tA: { value: this.a.texture },
+    tB: { value: this.b.texture },
+    uSun: { value: vec4s(SEATS) }, // 太陽方向、貼圖好了沒
+    uAtL: { value: vec4s(SEATS) }, // 空氣顏色、岩漿
+    uCiF: { value: vec4s(SEATS) }, // 城市燈火、裂紋
+    uDd: { value: new Array(SEATS).fill(0) }, // 已經毀滅
+    uSc: sunLight,
+  };
+  seat = new THREE.InstancedBufferAttribute(new Float32Array(SEATS), 1);
+  sun = new THREE.InstancedBufferAttribute(new Float32Array(SEATS * 3), 3);
+  mesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(1, 64, 32).setAttribute('aSeat', this.seat),
+    new THREE.ShaderMaterial({
+      uniforms: this.u,
+      vertexShader: `attribute float aSeat;varying vec2 vUv;varying vec3 vN,vV,vO;flat varying int vK;void main(){vK=int(aSeat+.5);vUv=uv;vO=position;vN=normalize(mat3(instanceMatrix)*position);vec4 w=instanceMatrix*vec4(position,1.);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
+      fragmentShader: `/*@glsl far-planet.frag*/`,
+    }),
+    SEATS,
+  );
+  ring = new THREE.InstancedMesh(
+    ring.geometry.clone().setAttribute('aSun', this.sun),
+    ringMat({ uFade: { value: 1 }, uSunC: sunLight }, { FAR: 1 }),
+    SEATS,
+  );
+  flat = new THREE.Matrix4().makeRotationX(-PI / 2);
+  m = new THREE.Matrix4();
+  constructor() {
+    setStage(this.mesh, -1, true);
+    setStage(this.ring, 1, true);
+    this.ring.boundingSphere = new THREE.Sphere(); // 只用來決定和其他半透明的東西誰先畫
+  }
+  /** 這顆行星坐第 i 個位子。p.mesh 只記位置、大小與角度，本身不會畫 */
+  sit(p, i) {
+    p.seat = i;
+    p.mesh = new THREE.Object3D();
+    p.mesh.rotation.order = 'ZYX';
+    const u = this.u;
+    p.on = 0;
+    u.uAtL.value[i].set(p.atm[0], p.atm[1], p.atm[2], p.lava);
+    u.uCiF.value[i].set(p.city[0], p.city[1], p.city[2], 0);
+    u.uDd.value[i] = 0;
+  }
+  bake(p) {
+    bake(this.a, p, 0, 0, 1, p.seat);
+    bake(this.b, p, 1, 0, 1, p.seat);
+    p.on = 1;
+  }
+  /** 離開一顆星球時，把它現在的樣子記在位子上 */
+  mark(p) {
+    const s = p.st;
+    this.u.uCiF.value[p.seat].w = s.dead ? 0 : Sim.cracked(s.integrity);
+    this.u.uDd.value[p.seat] = s.dead ? 1 : 0;
+  }
+  /** 每幀：L 是看得到的行星，由遠到近（星環半透明，遠的要先畫） */
+  put(L) {
+    let n = 0;
+    L.forEach((p, i) => {
+      const o = p.mesh,
+        d = this.u.uSun.value[p.seat];
+      o.updateMatrix();
+      this.mesh.setMatrixAt(i, o.matrix);
+      this.seat.array[i] = p.seat;
+      d.set(-p.pos.x, -p.pos.y, -p.pos.z, 0).normalize().setW(p.on);
+      if (!p.ring || p.st.dead) return;
+      if (!n) this.ring.boundingSphere.center.copy(o.position);
+      this.sun.set([d.x, d.y, d.z], n * 3);
+      this.ring.setMatrixAt(n++, this.m.multiplyMatrices(o.matrix, this.flat));
+    });
+    this.mesh.count = L.length;
+    this.ring.count = n;
+    this.mesh.visible = L.length > 0;
+    this.ring.visible = n > 0;
+    for (const a of [this.mesh.instanceMatrix, this.seat, this.ring.instanceMatrix, this.sun]) a.needsUpdate = true;
+  }
+})();
 
 /* 導航與躍遷 */
 interface RigShape {
@@ -545,6 +609,7 @@ interface UnivShape {
   load(p: any): Generator<any, void, unknown>;
   small(p: any): Generator<any, void, unknown>;
   hang: number;
+  rush: boolean;
   hp: any;
   wait(p: any, ks: any, now: any): boolean;
   step(now: any): void;
@@ -589,14 +654,6 @@ const univ: UnivShape = {
   },
   enter(s) {
     if (this.job && !this.job.big) this.job = null;
-    for (const p of this.planets) {
-      scene.remove(p.mesh);
-      p.mesh.material.dispose();
-      p.rg?.material.dispose();
-      p.la?.dispose();
-      p.lb?.dispose();
-      p.la = p.lb = null;
-    }
     s = this.star = oneStar(s);
     this.planets = systemOf(s);
     this.suns = sunsOf(s, this.t);
@@ -605,23 +662,11 @@ const univ: UnivShape = {
     const c = info(s).col;
     sunLight.value.set(...(c.map(v => lerp(v, 1, 0.45)) as [number, number, number]));
     sunU.uC.value.set(...(c as [number, number, number]));
-    for (const p of this.planets) {
+    this.planets.forEach((p, i) => {
       kepler(p, this.t);
       p.prev.copy(p.pos);
-      p.mesh = new THREE.Mesh(farGeo, farMat(p));
-      p.mesh.frustumCulled = false;
-      p.mesh.rotation.order = 'ZYX';
-      p.mesh.renderOrder = -1;
-      scene.add(p.mesh);
-      if (p.ring) {
-        const u = { uSunW: p.mesh.material.uniforms.uS, uFade: { value: 1 } };
-        p.rg = new THREE.Mesh(ring.geometry, ringMat({ ...u, uSunC: sunLight }));
-        p.rg.rotation.x = -PI / 2;
-        p.rg.frustumCulled = false;
-        p.rg.renderOrder = 1;
-        p.mesh.add(p.rg);
-      }
-    }
+      far.sit(p, i);
+    });
     stars.dirty();
     hud.system();
   },
@@ -640,7 +685,9 @@ const univ: UnivShape = {
       }
     let sum = 0;
     for (let s = 0; s < 8; s++) {
-      sum += scars.loadStrip(p, s, 8);
+      const r = scars.ask(p, s, 8);
+      for (let i = 0; i < 12 && !r.ok && !this.rush; i++) yield; // 通常一兩幀就好；等太久就當場讀
+      sum += scars.take(r);
       yield;
     }
     scars.popK = p.pop / sum;
@@ -655,15 +702,7 @@ const univ: UnivShape = {
     baked = p;
   },
   *small(p) {
-    p.la ||= mapRT(512, 256);
-    p.lb ||= mapRT(512, 256);
-    bake(p.la, p, 0);
-    bake(p.lb, p, 1);
-    yield;
-    const u = p.mesh.material.uniforms;
-    u.tA.value = p.la.texture;
-    u.tB.value = p.lb.texture;
-    u.uOn.value = 1;
+    far.bake(p);
     hud.thumb(p);
     yield;
   },
@@ -680,7 +719,9 @@ const univ: UnivShape = {
     this.hp = null;
     return false;
   },
+  rush: false,
   step(now) {
+    this.rush = !!now; // 馬上要：不等顯示卡慢慢送回來
     if (!this.job) {
       if (this.want && baked !== this.want && !(this.focus && this.focus !== this.want)) {
         if (this.wait(this.want, [0, 1, 2, 3], now)) return;
@@ -771,9 +812,7 @@ const univ: UnivShape = {
     p.st.integrity = g.integrity;
     p.st.alive = g.alive;
     p.st.snap = p.st.dead || !scars.stamps ? (p.st.dead ? null : p.st.snap) : scars.snapshot();
-    const u = p.mesh.material.uniforms;
-    u.uFr.value = p.st.dead ? 0 : Sim.cracked(p.st.integrity);
-    u.uDead.value = p.st.dead ? 1 : 0;
+    far.mark(p);
     g.mode = 'void';
     g.slow = 1;
     for (let i = entities.length - 1; i >= 0; i--) if (entities[i](0, 0) === false) entities.splice(i, 1);
@@ -1215,16 +1254,14 @@ const univ: UnivShape = {
       exoU.uSz.value = D * Math.tan(Math.min(1.36, ea * 1.03)) * 1.25;
     }
     belt.place(cam, un, o, !!f);
+    const seen = [];
     for (const p of this.planets) {
-      const m = p.mesh;
-      m.visible = p !== f;
-      if (!m.visible) continue;
-      const q = put(m, p.pos, p.R * (p.st.dead ? 0.45 : 1), 0.9);
-      if (q > 2000 * AU) m.visible = false;
-      m.rotation.set(0, p.rot, p.tilt, 'ZYX');
-      m.material.uniforms.uS.value.copy(p.pos).normalize().negate();
-      if (p.rg) p.rg.visible = !p.st.dead;
+      if (p === f) continue;
+      p.far = put(p.mesh, p.pos, p.R * (p.st.dead ? 0.45 : 1), 0.9);
+      p.mesh.rotation.set(0, p.rot, p.tilt, 'ZYX');
+      if (p.far <= 2000 * AU) seen.push(p);
     }
+    far.put(seen.sort((a, b) => b.far - a.far));
   },
 };
 // 進場視角：太陽在右前方，明暗交界線落在畫面偏左

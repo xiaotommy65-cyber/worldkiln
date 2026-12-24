@@ -240,12 +240,24 @@ interface RingUShape {
   uSunW?: any;
 }
 const ringU: RingUShape = { ...U, uFade: { value: 1 } };
-const ringMat = uniforms =>
+const ringMat = (uniforms, defines = {}) =>
   new THREE.ShaderMaterial({
     uniforms,
+    defines,
     side: THREE.DoubleSide,
     transparent: true,
-    vertexShader: `varying vec3 vP;void main(){mat3 m=mat3(modelMatrix);vP=m*position/length(m[0]);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    vertexShader: `varying vec3 vP;
+#ifdef FAR
+attribute vec3 aSun;flat varying vec3 uSunW;
+#define M instanceMatrix
+#else
+#define M modelMatrix
+#endif
+void main(){mat3 m=mat3(M);vP=m*position/length(m[0]);
+#ifdef FAR
+uSunW=aSun;
+#endif
+gl_Position=projectionMatrix*viewMatrix*M*vec4(position,1.);}`,
     fragmentShader: `/*@glsl ring.frag*/`,
   });
 const ring = new THREE.Mesh(new THREE.RingGeometry(1.34, 2.25, 220, 1), ringMat(ringU));

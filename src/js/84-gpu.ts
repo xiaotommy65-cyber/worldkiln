@@ -36,7 +36,7 @@ const gpu = {
     const q = m => new THREE.Mesh(quad.geometry, m),
       L = [detail.m, air.m, skyBake, post.down, post.up, post.meter, post.comp, post.upx].map(q);
     for (const k of [0, 1, 2, 3]) L.push(q(bakeMat(typeOf(p).surface, k)));
-    L.push(new THREE.Mesh(farGeo, farMat(p)) as any);
+    L.push(far.mesh as any);
     scene.traverseVisible(o => (o as any).material && L.push(o as any));
     armory.get(WEAPONS[0].id).traverse(o => o.material && L.push(o));
     // 這一版在這台開過的話，瀏覽器多半記得編好的結果，照原本的方式一支一支拿最快；而且背景編的有時不會被記住，這樣也會補上。
@@ -91,7 +91,23 @@ const gpu = {
     w.push(renderer.compileAsync(cockpit.scene, cockpit.cam));
     renderer.setRenderTarget(rt);
     await Promise.all(w);
+    if (!now) this.stock();
   },
+  // 各種星球的烘焙著色器趁空檔一種一種編好，之後躍遷到沒去過的星球種類也不必等。一次只編一種，免得搶走太多時間
+  async stock() {
+    if (!this.side) return;
+    const T = [...new Set([...univ.planets, ...PLANETS].map(p => (p.surface ?? typeOf(p).surface) as number))];
+    for (const t of T) {
+      const L = [0, 1, 2, 3].map(k => bakeMat(t, k)).filter(m => !(renderer.properties.get(m) as any).currentProgram);
+      if (L.length) this.send(L.map(m => new THREE.Mesh(quad.geometry, m)));
+      while (this.lost || rig.mode === 'warp' || !L.every(m => this.ready(m))) {
+        if (this.lost) return; // 復原後 warm() 會再叫一次
+        await new Promise(r => setTimeout(r, 60));
+      }
+    }
+    this.full = true;
+  },
+  full: false, // 全部編好了沒
   // 分段計時（效能測試時才開）。多數手機瀏覽器不開放這個功能，報告會寫明量不到
   tm: null,
   mark(n?) {

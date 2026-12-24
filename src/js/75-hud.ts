@@ -9,7 +9,7 @@ interface HudShape {
   lastT: number;
   say: number;
   init(): void;
-  thumb(P: any): void;
+  thumb(P: any): Promise<void>;
   keys: string;
   key(k: any): any;
   bar(): void;
@@ -74,18 +74,16 @@ const hud: HudShape = {
     this.arm(0, true);
     this.time(1);
   },
-  thumb(P) {
+  // 剛烤完就呼叫：讀的是最後畫進去的那一層。不等顯示卡，資料到了才畫
+  async thumb(P) {
     const c = P.btn?.firstChild;
     if (!c) return;
     const W = 512,
       H = 256,
-      rd = rt => {
-        const b = new Uint8Array(W * H * 4);
-        renderer.readRenderTargetPixels(rt, 0, 0, W, H, b);
-        return b;
-      },
-      a = rd(P.la),
-      b = rd(P.lb),
+      rd = rt => renderer.readRenderTargetPixelsAsync(rt, 0, 0, W, H, new Uint8Array(W * H * 4)),
+      got = await Promise.all([rd(far.a), rd(far.b)]).catch(() => null);
+    if (!got || P.btn?.firstChild !== c) return; // 顯示卡中斷，或已經離開這個恆星系
+    const [a, b] = got,
       x = c.getContext('2d'),
       im = x.createImageData(92, 92);
     for (let v = 0; v < 92; v++)

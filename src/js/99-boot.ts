@@ -85,6 +85,7 @@ window.WORLDKILN = {
   toLocal,
   toWorld,
   univ,
+  far,
   rig,
   ship,
   stars,

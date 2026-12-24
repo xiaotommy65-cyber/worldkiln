@@ -28,16 +28,26 @@ class ScarField extends Sim.CraterField {
     }
     this.clear();
   }
-  // 讀回 GPU 烘焙的雜訊與人口密度（分條帶，避免一次卡住）
-  loadStrip(p, s, n) {
+  // 讀回 GPU 烘焙的雜訊與人口密度，分條帶做。ask 先請顯示卡準備，不停下來等；ok 變成 true 之後用 take 收下
+  ask(p, s, n) {
     const h = DH / n;
-    if (!this.rb) {
-      this.rb = mapRT(DW, DH, false);
-      this.buf = new Uint8Array(DW * h * 4);
-    }
+    this.rb ||= mapRT(DW, DH, false);
+    this.buf ||= new Uint8Array(DW * h * 4);
     bake(this.rb, p, 3, s, n);
-    renderer.readRenderTargetPixels(this.rb, 0, s * h, DW, h, this.buf);
-    return this.field(this.buf, s, n);
+    const r = { s, n, b: this.buf, ok: false };
+    if (!univ.rush)
+      renderer.readRenderTargetPixelsAsync(this.rb, 0, s * h, DW, h, r.b).then(
+        () => (r.ok = true),
+        () => {}, // 顯示卡中斷：由 take 當場讀
+      );
+    return r;
+  }
+  take(r) {
+    const h = DH / r.n;
+    // 還沒好就當場讀。先前那次之後可能還會寫進舊的緩衝，所以換一塊新的
+    if (!r.ok)
+      renderer.readRenderTargetPixels(this.rb, 0, r.s * h, DW, h, (r.b = this.buf = new Uint8Array(DW * h * 4)));
+    return this.field(r.b, r.s, r.n);
   }
   changed(L) {
     L.t.needsUpdate = true;

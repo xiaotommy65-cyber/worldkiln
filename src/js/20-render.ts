@@ -9,9 +9,10 @@ const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)),
   quadCam = new THREE.Camera();
 quad.frustumCulled = false;
 quadScene.add(quad);
-const blit = (mat, rt) => {
+// layer：畫進多層貼圖的第幾層
+const blit = (mat, rt, layer = 0) => {
   quad.material = mat;
-  renderer.setRenderTarget(rt);
+  renderer.setRenderTarget(rt, layer);
   renderer.render(quadScene, quadCam);
 };
 const pass = (frag, uniforms, extra?) =>
@@ -37,7 +38,7 @@ function bakeMat(t, k) {
   return (bakeMats[t + '.' + k] ||= pass(BAKE_F, bakeU, { defines: { BAKE: 1, uType: t, uPass: k } }));
 }
 // 分條帶烘焙：s/n 指定第幾條，讓一張大貼圖分攤到多個影格
-function bake(rt, p, k, s = 0, n = 1) {
+function bake(rt, p, k, s = 0, n = 1, layer = 0) {
   const u = bakeU;
   u.uSeed.value.set(...(p.seed as [number, number, number]));
   u.uTint.value.set(...(p.tint as [number, number, number]));
@@ -45,19 +46,19 @@ function bake(rt, p, k, s = 0, n = 1) {
   const h = rt.height / n;
   rt.scissorTest = n > 1;
   rt.scissor.set(0, s * h, rt.width, h);
-  blit(bakeMat(typeOf(p).surface, k), rt);
+  blit(bakeMat(typeOf(p).surface, k), rt, layer);
   rt.scissorTest = false;
   renderer.setRenderTarget(null);
 }
-const mapRT = (w, h, mip = true) =>
-  new THREE.WebGLRenderTarget(w, h, {
+const mapOpt = (mip = true) => ({
     depthBuffer: false,
     generateMipmaps: mip,
     minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     wrapS: THREE.RepeatWrapping,
     anisotropy: GFX.aniso,
-  });
+  }),
+  mapRT = (w, h, mip = true) => new THREE.WebGLRenderTarget(w, h, mapOpt(mip) as any);
 
 const _mq = new THREE.Quaternion(),
   NOLOOK = { con: 1.04, sat: 1.06 };
