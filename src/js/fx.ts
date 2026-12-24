@@ -294,6 +294,9 @@ interface FxShape {
   li: number;
   wave(n: any, a1: any): void;
   light(n: any, a1: any): void;
+  /** 大爆炸時鏡頭往後讓一下（0–1）：pull 是目標，far 是現在 */
+  pull: number;
+  far: number;
   punch(shake: any, stop?: number, flash?: number, c?: number[]): void;
   update(dt: any, rd: any): void;
   nova?: any;
@@ -301,6 +304,8 @@ interface FxShape {
 export const fx: FxShape = {
   shake: 0,
   stop: 0,
+  pull: 0,
+  far: 0,
   flash: new V3(),
   expo: 0,
   ca: 0,
@@ -357,6 +362,9 @@ export const fx: FxShape = {
     this.flash.multiplyScalar(Math.exp(-rd * lerp(8.5, 2.2, this.nova)));
     this.shake = Math.max(0, this.shake - rd * (1.1 + this.shake * 0.9));
     this.ca *= Math.exp(-rd * 7);
+    // 很快讓開，慢慢靠回來
+    this.pull *= Math.exp(-rd * 2.4);
+    this.far += (this.pull - this.far) * (1 - Math.exp(-rd * (this.pull > this.far ? 16 : 5)));
   },
 };
 

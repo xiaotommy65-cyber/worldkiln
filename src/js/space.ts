@@ -36,6 +36,7 @@ export const lightU: Record<string, { value: any }> = {
   uSunW: { value: SUN },
   uSunC: { value: new V3(1, 1, 1) },
   uFill: { value: new V3() },
+  uEmb: { value: new V3() }, // 岩漿映上來的紅光，ship.ember() 填
   uFd: { value: new V3(0, 0, -1) },
   uTime: { value: 0 },
   tS0: { value: null },

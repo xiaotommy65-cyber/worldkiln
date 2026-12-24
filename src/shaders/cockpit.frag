@@ -1,4 +1,4 @@
-precision highp float;varying float vM;varying vec3 vO,vV;uniform vec3 uSunV,uSunC,uFill,uFd;uniform float uCh,uTh,uTime,uWarn;varying vec2 vQ;uniform sampler2D t0,t1,t2;uniform float uV[3];${NOISE}
+precision highp float;varying float vM;varying vec3 vO,vV;uniform vec3 uSunV,uSunC,uFill,uFd,uEmb;uniform float uCh,uTh,uTime,uWarn;varying vec2 vQ;uniform sampler2D t0,t1,t2;uniform float uV[3];${NOISE}
 // 錶面
 vec3 dial(int k,vec2 q){vec2 p=q*2.-1.;float r=length(p);vec3 c=pow((k==0?texture2D(t0,q):k==1?texture2D(t1,q):texture2D(t2,q)).rgb,vec3(2.2));float a=atan(p.x,p.y),x=(a/3.14159265+.75)/1.5,on=step(x,uV[k])*step(0.,x)*step(.74,r)*step(r,.86);c+=vec3(1.25,.36,.06)*on;float g=smoothstep(.02,.0,abs(p.y-p.x*.5-.42)-.10)*.035*step(r,.95);return c*1.02+g;}
 // 座艙內裝：磨損的石墨漆、橡膠、裸金屬。陽光從窗外斜射進來，窗外星球的顏色染在朝外的面上，儀表的小燈照亮附近
@@ -12,6 +12,7 @@ void main(){vec3 n=normalize(cross(dFdx(vV),dFdy(vV))),V=-normalize(vV);if(dot(n
  float d=max(dot(n,uSunV),0.),sh=smoothstep(-.25,.35,uSunV.z*-1.+.25)*.55+.45*smoothstep(.0,.6,n.y);
  vec3 c=al*(uSunC*d*1.9*sh+uFill*(max(dot(n,uFd),0.)*1.6+.25)+vec3(.050,.060,.066)*(.55+.45*n.y+.25*n.z));
  c+=uSunC*pow(max(dot(n,normalize(uSunV+V)),0.),38.)*gl*d*sh*.55;c+=(uFill*1.2+vec3(.03,.04,.045))*pow(1.-max(dot(n,V),0.),3.)*gl*.35;
+ {float w=.5+.5*dot(n,uFd);c+=uEmb*(al*w*w*3.2+pow(1.-max(dot(n,V),0.),3.)*w*gl*.16);}                                  // 岩漿的紅光
  c+=al*vec3(3.4,1.5,.5)*uCh*max(dot(n,normalize(vec3(0.,-.25,-1.)-vO*.3)),0.)*1.6;                 // 開火的火光照進來
  if(m>.5&&m<1.5)c=vec3(1.9,1.2,.55)*(.55+.15*sin(uTime*2.+vO.x*90.))+vec3(2.6,.5,.1)*uWarn*step(0.,sin(uTime*18.)); // 琥珀小燈，被瞄準時閃紅
  if(m>1.5&&m<2.5)c=vec3(.85,1.05,1.)*.75;if(m>2.5)c=vec3(2.6,.62,.10);

@@ -11,6 +11,7 @@ import { FOV, rig, univ } from './universe';
 import { soon } from './moves';
 import { entities } from './range';
 import { laser, ship } from './ship';
+import { cockpit } from './cockpit';
 import { flight } from './flight';
 import { WEAPONS, missiles, pinch } from './weapons';
 import { foes } from './foes';
@@ -321,6 +322,14 @@ function frame(now: number) {
   shakeCam.copy(camera);
   ui.view(shakeCam, rd);
   bay.update(shakeCam, rd);
+  // 往後讓：環繞時照離地高度算，低空只退一點點；座艙裡更少，免得頭往後縮
+  if (fx.far > 1e-3)
+    shakeCam.translateZ(
+      fx.far *
+        0.075 *
+        (univ.focus ? Math.min(2.4, camera.position.length() - 1) : ship.rs * 0.6) *
+        (1 - 0.7 * cockpit.k),
+    );
   const a = fx.shake * fx.shake * (CALM ? 0.008 : 0.034) * (TUNE.shake as any),
     t = clock * 38;
   if (a > 1e-5) {

@@ -10,7 +10,11 @@ import { sfx } from './sound';
 import { hud } from './hud';
 
 const HOT = [1, 0.75, 0.5];
+// 電影感：夠大的爆炸，鏡頭往後讓一下再靠回來；停頓的時間寫在 punch 裡
+const back = (k: number) => (fx.pull = Math.max(fx.pull, CALM ? 0 : k));
 bus.table({
+  'planet.hit': ({ h }) => h.punch && h.punch[0] >= 0.7 && back(Math.min(0.85, h.punch[0] * 0.6)),
+  'planet.dead': () => back(1),
   'weapon.swap': e => sfx.play('rack', { gain: 0.55, rate: e.rate }),
   // 刀聲：三刀各有高低
   'blade.hit': e => sfx.play('blade', { gain: 1, rate: [1, 1.12, 0.84][e.step], prio: true }),
@@ -27,6 +31,7 @@ bus.table({
   'foe.down'({ foe }) {
     const big = foe.D.big,
       tiny = foe.kind === 'swarm';
+    if (big) back(0.35);
     fx.punch(big ? 0.7 : tiny ? 0.18 : 0.4, big ? 0.11 : tiny ? 0 : 0.06, big ? 0.07 : tiny ? 0 : 0.03, HOT);
     sfx.play(big ? 'burst' : 'missile', {
       gain: big ? 1 : tiny ? 0.5 : 0.8,
@@ -60,6 +65,7 @@ bus.table({
     fx.punch(0.5, 0.03, 0.04, [1, 0.7, 0.4]);
   },
   'flag.split'() {
+    back(0.8);
     fx.punch(CALM ? 0.4 : 1.2, 0.14, 0.3, [1, 0.8, 0.55]);
     sfx.own('flag_sink', { gain: 1.4, prio: true }, () => {
       sfx.play('burst', { gain: 1.4, rate: 0.62, prio: true });
@@ -73,11 +79,13 @@ bus.table({
       sfx.play('quake', { gain: 0.9, rate: 0.6 });
     });
   },
-  'moon.crash': () =>
+  'moon.crash'() {
+    back(0.7);
     sfx.own('moon_impact', { gain: 1.4, prio: true }, () => {
       sfx.play('asteroid', { gain: 1.3, rate: 0.5, prio: true });
       sfx.play('antimatter', { offset: 0.35, gain: 0.9, rate: 0.55 });
-    }),
+    });
+  },
   'warp.start': () => sfx.play('jump', { gain: 0.9, prio: true }),
   'warp.end'() {
     sfx.play('jump', { gain: 0.5, rate: 0.62, offset: 0.8 });

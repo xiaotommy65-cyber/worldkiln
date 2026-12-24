@@ -9,7 +9,7 @@ const min = a => Math.min(...a), max = a => Math.max(...a);
 // 武器轉輪停穩才量版面：轉動途中，快淡出的按鈕會從武器庫鍵旁邊滑過
 const still = p => p.waitForFunction(() => WORLDKILN.wheel.p === WORLDKILN.wheel.goal, null, { timeout: 15000 });
 // 這些分段只看數字與介面，不看 3D 畫面，所以不畫圖（快約一倍）。畫面由 render、core、exotic 把關：改了外觀一定要跑那三段
-const BLIND = new Set('weapons arsenal collapse ship mecha rack lance motion view foes fort moon music universe save backup tuner menu touch phone fingers flight exodus react'.split(' ')); let part = '';
+const BLIND = new Set('weapons arsenal collapse ship mecha rack lance motion view foes fort moon music universe save backup tuner menu touch phone fingers flight exodus react feel'.split(' ')); let part = '';
 async function open(opt = {}) {
   const t = await start({ width: 1000, height: 620, blind: BLIND.has(part), ...opt }), p = t.page;
   return { t, p, snap: t.snap, ev: (f, a) => p.evaluate(f, a), hold: () => p.evaluate(() => { WORLDKILN.hold = true; }),
@@ -393,12 +393,13 @@ const PARTS = {
     ok(!routes.bad.length, '十條不同路線都飛得到，回到去過的恆星系也不迷路', routes.bad.join('、') || `最久 ${routes.worst.toFixed(1)} 秒`);
     // 中途放開就停在半路；貼地平飛時按住只會貼地加速；W 連按兩下並按住也能推進；游標指到哪顆就飛哪顆
     const more = await ev(() => { const W = WORLDKILN, u = W.univ, R = W.rig, F = W.flight, V = W.camera.position.constructor, q = W.camera.quaternion, run = s => { for (let i = 0; i < s * 60; i++) W.advance(1 / 60); }, face = d => q.premultiply(q.clone().setFromUnitVectors(new V(0, 0, -1).applyQuaternion(q), d)).normalize(), o = {};
-      const from = u.focus; u.target = null; run(.5); W.input.keys.shift = true; F.go(); run(3); o.skim = F.goal === null && F.h < .5 && u.focus === from; W.input.keys = {}; run(.5);
+      for (let i = 0; i < 100 && !u.focus; i++) run(.1); // 上一趟剛到，地表可能還沒畫完
+      const from = u.focus; u.target = null; run(.5); W.input.keys.shift = true; F.go(); run(3); o.skim = F.goal === null && F.h < .5 && u.focus === from; o.how = `目的地 ${F.goal?.name || F.goal?.id || '無'}、離地 ${F.h.toFixed(2)}、${from?.name || from}→${u.focus?.name || u.focus}（最近的是 ${u.near.p?.name}）`; W.input.keys = {}; run(.5);
       const up = R.pos.clone().sub(u.near.p.pos).normalize(); R.pos.addScaledVector(up, u.near.p.R * 3); const A = u.planets.filter(p => p !== u.near.p && F.way(p).dot(up) > -.6).sort((a, b) => F.way(b).dot(up) - F.way(a).dot(up))[0]; face(F.way(A)); W.input.wb = true; run(3); o.wb = F.goal === A; const v = R.speed / u.near.d; W.input.wb = false; run(1.5); o.stop = v > 1.5 && F.goal === null && R.speed / u.near.d < .6; run(.5);
       face(F.way(A)); face(new V(.25, 0, -1).normalize().applyQuaternion(q)); run(.05); W.input.touch = false; const s = F.way(A).multiplyScalar(5).add(W.camera.position).project(W.camera); W.input.x = (s.x * .5 + .5) * innerWidth; W.input.y = (.5 - s.y * .5) * innerHeight; W.input.over = true; W.input.nx = s.x; W.input.ny = -s.y; W.input.keys.shift = true; run(.6); o.cur = F.goal === A; W.input.keys = {}; W.input.over = false; run(2); return o; });
     const arm = await ev(() => { const W = WORLDKILN, run = s => { for (let i = 0; i < s * 60; i++) W.advance(1 / 60); }, V = W.camera.position.constructor; W.ship.morph(true, true); W.cockpit.toggle(true); run(3); W.input.keys.shift = true; W.flight.go(); let x = 9; for (let i = 0; i < 6; i++) { run(.12); x = Math.min(x, new V().setFromMatrixPosition(W.mecha.M[14]).sub(W.cockpit.at()).x); } W.input.keys = {}; W.cockpit.toggle(false); W.ship.morph(false, true); run(.5); return x; });
     ok(arm > .04, '機甲第一人稱衝刺時，手臂不會擋在眼前', arm.toFixed(3));
-    ok(more.skim, '貼地平飛時按住 Shift 只會加速，不會被帶離星球'); ok(more.wb && more.stop, 'W 連按兩下並按住也能推進，放開就停在半路'); ok(more.cur, '游標指著哪顆星球，推進就飛往哪顆');
+    ok(more.skim, '貼地平飛時按住 Shift 只會加速，不會被帶離星球', more.how); ok(more.wb && more.stop, 'W 連按兩下並按住也能推進，放開就停在半路'); ok(more.cur, '游標指著哪顆星球，推進就飛往哪顆');
     await g.close('飛行段（桌機）');
     // 手機：左手移動、右手開火同時進行；搖桿輕甩側閃；空白處拖曳轉視角
     const h = await open({ width: 393, height: 852, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }); await h.hold(); await h.p.tap('#bFly'); await h.adv(5); const cdp = await h.p.context().newCDPSession(h.p), tp = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) }), mid = async s => { const b = await h.p.locator(s).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; }, [sx, sy] = await mid('#stick'), [fx, fy] = await mid('#bFire');
@@ -500,6 +501,21 @@ const PARTS = {
     ok(await ev(() => { const W = WORLDKILN; W.game.integrity = 100; W.react.cd = 0; W.damage({ area: 0, deep: 0, kill: 0 }, 9); for (let k = 0; k < 6; k++) W.advance(1 / 60); const a = W.react.q.length, p = W.univ.focus; dispatchEvent(new KeyboardEvent('keydown', { key: 'r' })); W.advance(1 / 60); return a > 0 && W.react.q.length === 0 && W.react.sum === 0; }), '重建星球會立刻停掉進行中的反應');
     await g.close('星球反應段');
     const h = await open({ query: '?foes=0' }); await h.hold(); await h.adv(1); await h.p.keyboard.press('1'); await h.p.mouse.move(420, 300); await h.p.mouse.down(); await h.adv(14); await h.p.mouse.up(); const c = await h.ev(() => [WORLDKILN.react.count, WORLDKILN.game.integrity]); ok(c[0] >= 1, '持續照射的雷射也會觸發', c.map(v => +v.toFixed(1)).join('、')); await h.close('雷射反應');
+  },
+  async feel() { // 截聽無線電、爆炸時鏡頭後退、岩漿的紅光
+    const seen = () => ({ on: document.querySelector('#radio').classList.contains('on'), who: document.querySelector('#radio b').textContent, say: document.querySelector('#radio span').textContent });
+    for (const [name, o] of [['桌機', { width: 1280, height: 720 }], ['直向', { width: 390, height: 844, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }], ['橫向', { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }]]) {
+      const g = await open({ query: '?foes=0', ...o }), { ev } = g; await g.hold(); await g.adv(1); const none = await ev(seen);
+      await ev(() => { const r = WORLDKILN.radio; r.net.step(60); WORLDKILN.damage({ area: 0, deep: 0, kill: 0 }, 3); }); await g.adv(.1); const a = await ev(seen); await still(g.p);
+      const hit = await ev(() => { const e = document.querySelector('#radio'), r = e.getBoundingClientRect(), a = [...document.querySelectorAll('.arm,#bArms,.world,#again,#nb button,#time button,#stick,#bFire,#pad button,#gauge')].filter(x => getComputedStyle(x).visibility !== 'hidden').map(x => [x.id || x.className, x.getBoundingClientRect()]).filter(([, b]) => b.width > 0 && b.left < r.right - 1 && r.left < b.right - 1 && b.top < r.bottom - 1 && r.top < b.bottom - 1).map(([n]) => n); if (r.left < 0 || r.right > innerWidth) a.push('超出畫面'); if (getComputedStyle(e).pointerEvents !== 'none') a.push('會擋住點擊'); return a; });
+      await g.adv(3.1); const b = await ev(seen); ok(!none.on && a.on && a.who && a.say && !b.on && !hit.length, `${name}：打中有人住的星球會截聽到一句，三秒散掉，不壓按鍵也不擋點擊`, hit.join('、') || `${a.who}：${a.say}`);
+      if (name === '桌機') {
+        const off = await ev(() => { const W = WORLDKILN; W.store.s.radio = 0; W.radio.net.step(60); W.radio.hear('gone'); const on = document.querySelector('#radio').classList.contains('on'); W.store.s.radio = 1; return on; }); ok(!off, '設定關掉就不會再出現');
+        const cam = await ev(() => { const W = WORLDKILN, F = W.fx; const p = W.camera.position.length(); W.bus.emit('planet.hit', { h: { punch: [1.2, 0, 0] } }); let top = 0; for (let i = 0; i < 180; i++) { W.advance(1 / 60); top = Math.max(top, F.far); } return { top, end: F.far, move: Math.abs(W.camera.position.length() - p) }; }); ok(cam.top > .25 && cam.end < .01 && cam.move < .02, '大爆炸時鏡頭往後讓一下再回來，操作用的鏡頭不動', `${cam.top.toFixed(2)} → ${cam.end.toFixed(3)}`);
+        const lava = await ev(() => { const W = WORLDKILN, E = W.ship.u.uEmb.value, run = () => { let lo = 9, hi = 0; for (let i = 0; i < 240; i++) { W.advance(1 / 60); if (i > 60) { lo = Math.min(lo, E.x); hi = Math.max(hi, E.x); } } return [lo, hi]; }; W.game.integrity = 100; const cool = run(); W.game.integrity = 20; const hot = run(); W.univ.undock(); W.univ.dropFocus(); W.advance(1 / 60); return { cool, hot, away: W.univ.focus ? -1 : E.x }; }); ok(lava.cool[1] < .03 && lava.hot[0] > .1 && lava.hot[1] > lava.hot[0] * 1.3 && lava.away <= 0, '星球裂開後，岩漿的紅光會在機體上脈動；完好時沒有', `${lava.cool[1].toFixed(2)} → ${lava.hot.map(x => x.toFixed(2)).join('–')}`);
+      }
+      await g.close(`氣氛段（${name}）`);
+    }
   },
   async exodus() {
     const g = await open(), { p, ev, adv, fire } = g; await g.hold(); await p.mouse.move(500, 300); await adv(20);

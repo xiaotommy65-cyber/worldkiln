@@ -1,4 +1,4 @@
-precision highp float;varying float vM,vB,vA;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;uniform vec3 uSunW,uSunC,uFill,uFd;uniform float uCh,uTh,uTime;uniform vec4 uTip;uniform vec3 uTipC;uniform vec2 uFk;${NOISE}${METAL}
+precision highp float;varying float vM,vB,vA;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;uniform vec3 uSunW,uSunC,uFill,uFd,uEmb;uniform float uCh,uTh,uTime;uniform vec4 uTip;uniform vec3 uTipC;uniform vec2 uFk;${NOISE}${METAL}
 #ifdef OWN
 varying vec4 vC;varying vec2 vUv;uniform sampler2D tMap;
 #endif
@@ -21,6 +21,7 @@ void main(){vec3 V=-normalize(vW),n;float id=floor(vM+.5),tn=(vM-id)*2.86,px=len
  float nl=max(dot(n,uSunW),0.),nv=max(dot(n,V),.02),sh=selfSh(vS,nl);vec3 h=normalize(uSunW+V),R=reflect(-V,n);float nh=max(dot(n,h),0.),a=specA(n,ro),fr=F0+(1.-F0)*pow(1.-nv,5.)*mix(.5,1.-ro*.6,met);
  vec3 dif=al*(1.-met)*(uSunC*nl*sh*2.15+uFill*(pow(max(.5+.5*dot(n,uFd),0.),2.)*1.15+.06)*ao+vec3(.062,.070,.082)*(.6+.4*ao)+vec3(.15,.155,.16)*nv*ao),tint=mix(vec3(1.),al*2.2+.24,met);
  vec3 c=dif+uSunC*min(ggx(nh,a)*fr*nl*sh*.42,3.2)*tint+(envLight(R,ro)+studio(R,V)*met*1.6+uFill*met*.35*max(dot(R,uFd),0.))*fr*tint*mix(.45,1.,ao)*(1.-ro*.35);
+ {float w=.5+.5*dot(n,uFd);c+=uEmb*ao*(al*(1.-met*.6)*w*w*2.6+(F0+.10)*tint*(pow(max(dot(R,uFd),0.),3.)*.9+pow(1.-nv,3.)*smoothstep(.15,.8,w)*2.4));} // 岩漿的紅光：朝下的面、反射與輪廓
  {vec3 L=uTip.xyz-vW;float d=dot(L,L);c+=(al*2.+F0*tint)*uTipC*max(dot(n,L)*inversesqrt(d+1e-9),0.)*ao*uTip.w/(uTip.w+d);} // 蓄力時槍尖的光
  if(id==2.){float hk=abs(vB-2.)<.5?uFk.x:abs(vB-3.)<.5?uFk.y:1.;c=vec3(1.9,.55,.09)*((.55+.25*sin(uTime*3.+vO.z*60.))*(.35+.65*hk)+uCh*3.2*hk);}if(id==3.)c=vec3(.7,1.5,1.7)*(.12+uTh*(.6+uTh*2.2));if(id==4.)c=mix(vec3(.02,.03,.035)+envLight(R,.05)*fr,vec3(1.7,1.15,.6),step(.35,fract(vO.x*260.)));
  if(id==7.)c=vec3(2.9,.95,.16)*(1.+uCh);if(id==8.)c=mix(vec3(.55,2.6,2.2),vec3(3.2,4.2,4.),pow(max(dot(n,V),0.),1.5));

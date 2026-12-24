@@ -65,6 +65,7 @@ export const cockpit = new (class {
       uSunV: { value: this.sun },
       uSunC: S.uSunC,
       uFill: S.uFill,
+      uEmb: S.uEmb,
       uFd: { value: this.fd },
       uCh: S.uCh,
       uTh: S.uTh,

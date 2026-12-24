@@ -1224,7 +1224,12 @@ export const univ: UnivShape = {
           (f.atm[2] * a + G[2] * 1.5) * S.z * dy + G[5] * 1.3,
         )
         .multiplyScalar(k);
-    } else su.uFill.value.set(0.02, 0.03, 0.04);
+      ship.ember(cd, rd);
+    } else {
+      su.uFill.value.set(0.02, 0.03, 0.04);
+      su.uEmb.value.set(0, 0, 0);
+      ship.hotK = 0;
+    }
     belt.update(dt, rd);
     lane.update(rd);
     if (lane.a > 0.01 && !f) {

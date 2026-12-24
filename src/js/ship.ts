@@ -8,7 +8,7 @@ import { CALM, GFX, PI, TAU, TUNE, V3, clamp, lerp, rnd, rvec, sstep, typeOf } f
 import { game, pilot } from './state';
 import { NOISE } from './glsl';
 import { GLOW, SUN, camera, renderer, scene, setStage } from './render';
-import { U } from './planet';
+import { U, scars } from './planet';
 import { lightU } from './space';
 import { K, fx, parts, rocks, toLocal, toWorld } from './fx';
 import { store } from './store';
@@ -62,6 +62,8 @@ export const ship = new (class {
   declare tgt: V3;
   declare _t: V3;
   declare _h: V3;
+  _t2 = new V3();
+  _t3 = new V3();
   declare _q: Quat;
   declare sh: any;
   declare rd: any;
@@ -397,6 +399,29 @@ export const ship = new (class {
     u.uGnd.value.set(G[0] * t[0] * s, G[1] * t[1] * s, G[2] * t[2] * s);
     u.uGlow.value.set(G[3] + d * 0.22, G[4] + d * 0.055, G[5] + d * 0.008);
     u.uAirC.value.set(...f.atm).multiplyScalar(typeOf(f).look.air * 0.8);
+  }
+  /* 岩漿的反光：星球裂得越開、腳下的傷痕越燙，艦腹與座艙就映上越亮的暗紅，像呼吸一樣起伏。
+     放進 uEmb，著色器把它染在朝向星球的面與輪廓上，不必多畫任何東西 */
+  hotK = 0;
+  ember(cd: number, rd: number) {
+    const n = toLocal(camera.position),
+      a = clamp((cd - 1) * 0.5, 0.04, 0.6),
+      X = this._h.set(n.y, -n.x, 0.01).normalize(),
+      Y = this._t2.crossVectors(n, X);
+    let h = scars.heatAt(n);
+    for (let i = 0; i < 6; i++) {
+      const w = (i * TAU) / 6;
+      const q = this._t3
+        .copy(n)
+        .addScaledVector(X, Math.cos(w) * a)
+        .addScaledVector(Y, Math.sin(w) * a);
+      h += scars.heatAt(q.normalize());
+    }
+    this.hotK += (h / 7 - this.hotK) * (1 - Math.exp(-rd * 3));
+    const t = U.uTime.value,
+      beat = CALM ? 0.8 : 0.68 + 0.26 * Math.sin(t * 2.3) + 0.06 * Math.sin(t * 5.9 + 1),
+      k = ((Math.pow(U.uFrac.value, 1.2) * 1.9 + this.hotK * 2.6) * beat) / (1 + (cd - 1) * 0.9);
+    this.u.uEmb.value.set(k, k * (0.17 + 0.16 * this.hotK), k * 0.03);
   }
   at(x: any, y: any, z: any) {
     return new V3(x, y, z).applyMatrix4(this.g.matrixWorld);
