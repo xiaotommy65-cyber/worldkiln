@@ -19,6 +19,7 @@
 
 **毀滅重播**（在分支 `claude/project-thread-jx3exm`，等使用者試玩）：星球炸掉後按 Y 或「看重播」，鏡頭表在 `data/shots.ts` 的 `FILM`。
 - 不是錄影，是當場重演：先把現場收起來（`replay.ts` 的 `stash()`），演完原樣放回。平常只由 `witness.ts` 記幾個數字。新增會留在畫面上的爆炸效果，要在 `sweep()` 收掉、在 `stash()` 收放；用 `Pool` 建的會自動收放。重播不走 `advance()`，會隨時間變的東西要在 `play()` 補一行。
+- 和「爆炸碎屑」分支 `claude/project-thread-3fpvtx` 合併時：`swarm.nova()` 放進 `ruin.burst()`；`replay.ts` 的 `play()` 在 `parts.update(dt)` 後加 `swarm.update(dt)`，`stash()`／`unstash()` 用 `swarm.keep()`，`sweep()` 加 `swarm.clear()`；`record()` 設 `swarm.free = true`，`stopRec()` 設回。合併後刪掉這條。
 - 存影片是一格一格離線畫，慢的機器只是等久一點，不會掉格。先試 H.264，不行換 VP9；影片裡沒有配樂。
 - 沒驗證：真手機能不能編碼、要等多久、存進相簿後能不能播；iPhone 與 Firefox。
 
