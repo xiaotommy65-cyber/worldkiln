@@ -153,6 +153,8 @@ interface UiShape {
   show(tab: any): void;
   port(): void;
   skin(): void;
+  pics: HTMLImageElement[];
+  worn: Promise<void>;
   side(a: any, b: any, c?: string): void;
   here(): void;
   view(cam: any, rd: any): void;
@@ -173,6 +175,8 @@ interface UiShape {
 }
 export const ui: UiShape = {
   on: false,
+  pics: [],
+  worn: Promise.resolve(),
   title: false,
   tab: 'arms',
   z: 1,
@@ -453,12 +457,24 @@ export const ui: UiShape = {
     $('#dial').innerHTML =
       `<path d="${off}" stroke="rgba(200,214,211,.2)" stroke-width="2.200" stroke-linecap="butt"/><path d="${on}" stroke="${I < 50 ? 'var(--fire)' : '#eef4f2'}" stroke-width="2.600" stroke-linecap="butt"/>`;
   },
-  // 把材質畫成圖片，交給 CSS 變數
+  /* 把材質畫成圖片，交給 CSS 變數。
+     變數裡只放短短的 blob 網址：直接放圖片內容的話共兩百萬字，每個用到的按鈕換樣式時瀏覽器都要整串重讀，
+     選單打開、星球崩解時會頓好幾幀。圖先解碼好、留著不放（pics），第一次出現才不會閃 */
   skin() {
-    const v = (k: string, w: number, h: number, f: any) => {
+    const jobs: Promise<[string, string]>[] = [],
+      v = (k: string, w: number, h: number, f: any) => {
         const c = document.createElement('canvas');
         f(c, { w, h, dp: 2 });
-        document.documentElement.style.setProperty(k, `url(${c.toDataURL()})`);
+        jobs.push(
+          new Promise<Blob | null>(r => c.toBlob(r)).then(async b => {
+            if (!b) return [k, c.toDataURL()];
+            const i = new Image();
+            i.src = URL.createObjectURL(b);
+            this.pics.push(i);
+            await i.decode().catch(() => {});
+            return [k, i.src];
+          }),
+        );
       },
       b =
         (tone: string, state = 'up') =>
@@ -499,6 +515,10 @@ export const ui: UiShape = {
     v('--kp', 340, 760, (c: any, o: any) =>
       kit.wall(c, { ...o, dp: 1.5, wr: 0, wx: 0, wy: 0, cols: [], light: [0.6, 0.7, 0.75], horizon: false }),
     );
+    // 一次換上：每改一個，整頁的樣式都要重算
+    this.worn = Promise.all(jobs).then(L => {
+      for (const [k, u] of L) document.documentElement.style.setProperty(k, `url(${u})`);
+    });
   },
   side(a, b, c = '') {
     $('#side').innerHTML = `<b>${a}</b><p>${b}</p><small>${c}</small>`;

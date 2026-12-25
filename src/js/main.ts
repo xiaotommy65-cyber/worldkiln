@@ -122,6 +122,7 @@ cockpit.on = !!store.s.fpv;
   univ.update(0, 0);
   skyJob.update(univ.gal, 0, true);
 }
+await ui.worn; // 介面的材質圖換好了才掀開
 ship.idle();
 if (Q.get('start') !== '0' && !testing) {
   if (sessionTake('go')) {

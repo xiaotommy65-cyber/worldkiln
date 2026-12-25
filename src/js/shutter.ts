@@ -26,6 +26,7 @@ export const shutter = {
   bits: [] as any[],
   el: null as any,
   blade: null as any,
+  nums: null as any,
   get busy() {
     return this.mode !== '';
   },
@@ -41,6 +42,15 @@ export const shutter = {
     this.len = this.R * 1.5;
     this.blade = document.createElement('canvas');
     kit.blade(this.blade, { len: this.len, dp: Math.min(1.25, Math.max(0.8, 1100 / this.len)) });
+    // 葉片編號先畫成圖：每幀在畫布上寫字，瀏覽器都要先把整個介面的樣式重算完，崩解那一刻會頓一下
+    const c = (this.nums = document.createElement('canvas'));
+    c.width = 192 * 8;
+    c.height = 144;
+    const x = c.getContext('2d')!;
+    x.scale(3, 3);
+    x.font = '30px "WK Num",sans-serif';
+    x.fillStyle = 'rgba(214,222,219,.55)';
+    for (let i = 0; i < 8; i++) x.fillText('0' + (i + 1), i * 64, 32);
   },
   warn() {
     if (CALM) return;
@@ -273,11 +283,9 @@ export const shutter = {
       x.translate(a, 0);
       x.rotate(PI * 0.375);
       x.drawImage(this.blade, -2, 0, L + 2, L * Math.SQRT1_2 + 2);
-      x.font = '30px "WK Num",sans-serif';
-      x.fillStyle = 'rgba(214,222,219,.55)';
       x.translate(this.R * 0.42, this.R * 0.13);
       x.rotate(PI / 8);
-      x.fillText('0' + (i + 1), 0, 0);
+      x.drawImage(this.nums, i * 192, 0, 192, 144, 0, -32, 64, 48);
       x.restore();
     }
     // 縫隙透光：沿著每條接縫疊亮線
