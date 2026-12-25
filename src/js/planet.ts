@@ -1,7 +1,7 @@
 /* ───────────── 星球材質 ───────────── */
 import { NL, NW, UNI } from './glsl';
 import * as THREE from './three';
-import { PI, V3 } from './core';
+import { GFX, PI, QUALITY, V3, sstep } from './core';
 import { SUN, blit, camera, mapRT, pass, renderer, scene } from './render';
 import { ScarField } from './scars';
 import { BORES, FROST } from '../sim/index';
@@ -77,6 +77,7 @@ export const U = {
   uRing: { value: 0 },
   uLook: { value: new THREE.Vector4(1, 1, 1, 0) },
   uAny: { value: new THREE.Vector4() },
+  uVol: { value: 0 },
 };
 // 大氣查表：星球的空氣顏色或破損程度改變時才重烤，平常不花時間
 export const air = {
@@ -158,12 +159,22 @@ const planetMat = new THREE.ShaderMaterial({
   vertexShader: PLANET_VERT,
   fragmentShader: PLANET_FRAG,
 });
+// 低空立體雲只給精緻畫質：VOL 是沿視線分幾段
+const VOL = GFX === QUALITY.high ? 6 : 0;
 const cloudMat = new THREE.ShaderMaterial({
   uniforms: U,
+  defines: VOL ? { VOL } : {},
   transparent: true,
   depthWrite: false,
   vertexShader: `${UNI}varying vec2 vUv;varying vec3 vP;
-void main(){vUv=uv;vec3 q=position;for(int i=0;i<3;i++){if(uBH[i].w<=0.)continue;vec3 d=uBH[i].xyz-q;float l=length(d);q+=d/l*uBH[i].w*.09*exp(-l*l*9.);}vP=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
+#ifdef VOL
+uniform float uVol;
+#endif
+void main(){vUv=uv;vec3 q=position;for(int i=0;i<3;i++){if(uBH[i].w<=0.)continue;vec3 d=uBH[i].xyz-q;float l=length(d);q+=d/l*uBH[i].w*.09*exp(-l*l*9.);}
+#ifdef VOL
+q*=1.+.0148*uVol;
+#endif
+vP=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
   fragmentShader: CLOUDS_FRAG,
 });
 const atmoMat = new THREE.ShaderMaterial({
@@ -202,6 +213,13 @@ globe.onBeforeRender = () => {
 
 export const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.0175, 128, 64), cloudMat);
 clouds.renderOrder = 2;
+clouds.geometry.boundingSphere = new THREE.Sphere(new V3(), 1.04);
+// 離地一個半徑以內漸漸長出厚度；拍照的無人機會貼到雲裡，那時收回成一層，鏡頭才不會卡在殼裡
+if (VOL)
+  clouds.onBeforeRender = () => {
+    const d = U.uCam.value.length();
+    U.uVol.value = sstep(1.7, 1.3, d) * sstep(1.035, 1.08, d);
+  };
 export const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.104, 128, 64), atmoMat);
 atmo.renderOrder = 3;
 body.add(globe, clouds, atmo);
@@ -240,6 +258,7 @@ interface RingUShape {
   uRing: any;
   uLook: any;
   uAny: any;
+  uVol: any;
   uSunW?: any;
 }
 export const ringU: RingUShape = { ...U, uFade: { value: 1 } };
