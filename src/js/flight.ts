@@ -25,6 +25,7 @@ import { ship } from './ship';
 import { cockpit } from './cockpit';
 import { blade } from './blade';
 import { lance } from './lance';
+import { mark } from './hits';
 import { moon } from './moon';
 import { sfx } from './sound';
 import { input, ray } from './input';
@@ -57,6 +58,7 @@ interface FlightShape {
   h: number;
   wind: any;
   fov: number;
+  shove: number; // 衝刺時多撐開幾度
   k: number;
   up: V3;
   q: Quat;
@@ -149,6 +151,7 @@ export const flight: FlightShape = {
   h: 9,
   wind: null,
   fov: 0,
+  shove: 0,
   k: 0,
   up: new V3(),
   q: new THREE.Quaternion(),
@@ -723,7 +726,8 @@ export const flight: FlightShape = {
     G.vel.copy(R.vel);
     G.q.copy(this.nose(camera.quaternion));
     const lock = latch.aim();
-    let drag = hand.take(fd);
+    const slow = lock ? 1 : mark.drag();
+    let drag = hand.take(fd).map(v => v * slow);
     const tilt = gyro.look(fd);
     if (lock) {
       latch.tug += Math.abs(drag[0]) + Math.abs(drag[1]) + (Math.abs(input.sx) + Math.abs(input.sy)) * fd * 0.5;
@@ -822,14 +826,13 @@ export const flight: FlightShape = {
         ? 0
         : Math.min(
             13,
-            (v > 0.6 ? (v - 0.6) * 4 : 0) +
-              L * Math.min(1, v) * 6 +
-              (this.dash > 0 ? 4 : 0) +
-              this.burn * 5 +
-              this.run * this.mv.length() * 5,
+            (v > 0.6 ? (v - 0.6) * 4 : 0) + L * Math.min(1, v) * 6 + this.burn * 5 + this.run * this.mv.length() * 5,
           )) -
         this.fov) *
       (1 - Math.exp(-rd * 4));
+    // 衝刺的推背感：視野瞬間撐開 8 度，再穩在 3 度，停下來才收回
+    const push = CALM || !on ? 0 : this.dash > 0 ? 3 + 5 * sstep(0.34, 0.6, this.dash) : 0;
+    this.shove += (push - this.shove) * (1 - Math.exp(-rd * (push > this.shove ? 26 : 7)));
     const alt = univ.focus ? camera.position.length() - 1 : 9,
       nr = clamp(alt * 0.13, 0.008, 0.05);
     if (Math.abs(nr - camera.near) > camera.near * 0.04) {

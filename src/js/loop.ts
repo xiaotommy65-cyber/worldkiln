@@ -9,6 +9,8 @@ import { _q, fx, parts, rocks } from './fx';
 import { swarm } from './swarm';
 import { plasma } from './plasma';
 import { ink } from './ink';
+import { mark } from './hits';
+import { sway } from './sway';
 import { store } from './store';
 import { FOV, rig, univ } from './universe';
 import { soon } from './moves';
@@ -315,6 +317,7 @@ export function advance(rd: number) {
             : null;
   aim.tick(rd, fly, h || foes.lock);
   thrust.tick(rd);
+  mark.tick(rd);
   reticle.visible = !!h && !(fly && flight.low > 0.6);
   if (h) {
     reticle.position.copy(h).multiplyScalar(1.02);
@@ -347,6 +350,7 @@ function frame(now: number) {
   }
   if (!WORLDKILN.hold) advance(rd);
   shakeCam.copy(camera);
+  sway.apply(shakeCam, rd);
   ui.view(shakeCam, rd);
   bay.update(shakeCam, rd);
   // 往後讓：環繞時照離地高度算，低空只退一點點；座艙裡更少，免得頭往後縮

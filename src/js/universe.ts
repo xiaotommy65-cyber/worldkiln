@@ -1371,7 +1371,7 @@ export const univ: UnivShape = {
     R.wf += (sstep(3.1, 8.6, Math.log10(sp + 1)) - R.wf) * (1 - Math.exp(-rd * 5));
     flight.feel(rd);
     const fov =
-      FOV + (CALM ? 10 : 34) * R.wf + flight.fov + (R.mode === 'orbit' || R.mode === 'dock' ? 0 : cockpit.k * 12);
+      FOV + (CALM ? 10 : 34) * R.wf + flight.fov + flight.shove + (R.mode === 'orbit' || R.mode === 'dock' ? 0 : cockpit.k * 12);
     if (Math.abs(fov - camera.fov) > 0.02) {
       camera.fov = fov;
       camera.updateProjectionMatrix();

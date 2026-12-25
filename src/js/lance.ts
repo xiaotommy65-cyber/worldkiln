@@ -28,6 +28,7 @@ import { WEAPONS, _s, camAxes, jet, jetPuff, toScreen, launch } from './weapons'
 import { blade } from './blade';
 import { foes, whereIs } from './foes';
 import { sfx } from './sound';
+import { tap } from './haptics';
 import { hitAt, input, ray } from './input';
 
 interface LANCEShape {
@@ -131,9 +132,14 @@ const wob = (x: number, h: number) => Math.sin(x * 2.3 + h * 5.1) * 0.6 + Math.s
 /* 飛在外面的那支槍：和手上的是同一支（pike.ts），槍尖朝 -Z */
 export const lances = new Pool(() => pike.loose());
 
-// 從地裡噴出來的火花；上次停格是什麼時候
+// 從地裡噴出來的火花
 const SPIT = [0.9, 1.6, 2.8];
-let halt = -9;
+// 蓄力時手機的心跳：[隔幾秒, 怎麼震]，一段比一段急、一段比一段重
+const PULSE: [number, number | number[]][] = [
+  [0.5, 8],
+  [0.35, 12],
+  [0.26, [10, 25, 16]],
+];
 /** 命中的那一下：十字閃光，很快就收掉 */
 const star = (w: any, r: number) => {
   const c = new V3().copy(w),
@@ -154,6 +160,7 @@ export const lance = new (class extends Sim.Charge {
   out: any = null; // 飛在外面的那一支
   mesh: any = null;
   cd = 0;
+  beat = 0; // 下一次心跳還有幾秒
   snd: any = null;
   get busy() {
     return this.on || !!this.sq || !!this.out || this.cd > 0 || !!blade.act;
@@ -161,6 +168,7 @@ export const lance = new (class extends Sim.Charge {
   begin() {
     if (this.busy) return false;
     super.begin();
+    this.beat = 0.5;
     return true;
   }
   // 蓄力中被打中
@@ -397,6 +405,11 @@ export const lance = new (class extends Sim.Charge {
   }
   /* 蓄力的光：每一段多一層，越靠近槍尖越熱。數量照畫質倍率，手機再減半 */
   charge(dt: number) {
+    if ((this.beat -= dt) <= 0) {
+      const [T, p] = PULSE[Math.max(1, this.lv) - 1];
+      this.beat = T;
+      tap(p);
+    }
     const A = ship.bow(),
       z = ship.g.scale.x,
       e = this.e,
@@ -543,9 +556,6 @@ export const lance = new (class extends Sim.Charge {
             pierce(w, i) {
               sfx.own('lance_pierce', { gain: 1, prio: true, rate: Math.min(1.4, 0.96 + 0.06 * (i - 1)), at: w }, null);
               star(w, 0.5 * foes.a);
-              // 連續貫穿時不要每個都停一下，會變成卡頓
-              if (game.t - halt < 0.25 && game.t >= halt) return;
-              halt = game.t;
               fx.punch(0.2, 0.045, 0);
             },
             burst(j) {

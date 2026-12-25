@@ -286,6 +286,9 @@ export const rocks = new (class {
 interface FxShape {
   shake: number;
   stop: number;
+  /** 還要幾秒才能再停頓一次、上次停多久 */
+  rest: number;
+  held: number;
   flash: V3;
   expo: number;
   ca: number;
@@ -307,6 +310,8 @@ interface FxShape {
 export const fx: FxShape = {
   shake: 0,
   stop: 0,
+  rest: 0,
+  held: 0,
   pull: 0,
   far: 0,
   jab: 0,
@@ -329,7 +334,12 @@ export const fx: FxShape = {
   },
   punch(shake, stop = 0, flash = 0, c = [1, 0.85, 0.65]) {
     this.shake = Math.min(1.7, this.shake + shake);
-    this.stop = Math.max(this.stop, stop * (TUNE.stop as any));
+    // 連續命中時，0.25 秒內不再重複停頓，除非這一下明顯更重，否則會變成卡頓
+    if (stop && (this.rest <= 0 || stop > this.held * 1.4)) {
+      this.stop = Math.max(this.stop, stop * (TUNE.stop as any));
+      this.held = stop;
+      this.rest = 0.25;
+    }
     const k = flash * (CALM ? 0.25 : 1) * (TUNE.flash as any);
     this.flash.x += c[0] * k;
     this.flash.y += c[1] * k;
@@ -365,6 +375,7 @@ export const fx: FxShape = {
     this.nova = Math.max(0, (this.nova || 0) - rd * 0.55);
     this.flash.multiplyScalar(Math.exp(-rd * lerp(8.5, 2.2, this.nova)));
     this.shake = Math.max(0, this.shake - rd * (1.1 + this.shake * 0.9));
+    this.rest = Math.max(0, this.rest - rd);
     this.ca *= Math.exp(-rd * 7);
     this.jab *= Math.exp(-rd * 15);
     // 很快讓開，慢慢靠回來

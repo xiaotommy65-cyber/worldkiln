@@ -1004,6 +1004,25 @@ export const mecha = new (class {
     o.tw += yw * 0.42 * A;
     o.wx += pt * 0.24 * A;
     o.tp += pt * 0.3 * A;
+    // 待機：重心落在一腳、胯與肩往反方向斜成 S 型，胸口起伏；頭先看向準心，身體慢一點跟過去
+    const idle =
+      (1 - F) * (1 - A) * (1 - lance.w) * (1 - W.stun) * (cut || fp ? 0 : 1) * (1 - Math.min(1, flight.mv.length()));
+    X.air = Math.sin(t * 1.3 - 0.9) * idle;
+    if (idle > 0.01) {
+      o.rz += 0.055 * idle;
+      o.wz -= 0.1 * idle;
+      o.tr += 0.075 * idle;
+      o.wx -= 0.05 * idle;
+      o.tp += (0.05 + b * 0.02) * idle;
+      o.ax += 0.1 * idle;
+      o.ak -= 0.2 * idle;
+      o.bx += 0.05 * idle;
+      o.bk -= 0.07 * idle;
+      o.hy += yw * 0.6 * idle;
+      o.hx += pt * 0.45 * idle;
+      o.tw += yw * 0.14 * idle;
+      o.wy += yw * 0.06 * idle;
+    }
     if (flight.burn > 0.02 && !A) mix(THRUST.fwd, flight.burn * 0.75);
     // 推搖桿移動：全身順著那個方向，衝刺越久姿勢越完整；舉槍時收小，槍口才不會飄
     const mv = flight.mv,

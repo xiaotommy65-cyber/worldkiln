@@ -68,6 +68,8 @@ export const motion = {
   late: { head: [0, 0], chest: [0, 0], hip: [0, 0], wing: [0, 0] } as Record<keyof typeof LATE, number[]>,
   /* 姿態小噴口：噴流的方向與強度（機體座標，+Z 是背後），畫法在 ship.ts。x 右 y 上 z 前是機體被推去的方向，所以噴流相反 */
   vent: new V3(),
+  /** 機甲待機時胸口的呼吸，背翼慢一拍跟著開合（mecha.ts 每幀寫入） */
+  air: 0,
   back: null as null | { t: number; d: number[] },
   puff(x: number, y: number, z: number, k = 1) {
     this.vent.set(-x * k, -y * k, z * k);
@@ -180,7 +182,11 @@ export const motion = {
       case 4:
       case 5:
         C.set(s * 0.08, -0.002, 0.055);
-        E.set(this.pit.x * 0.05 - this.fork.x * 0.05, 0, s * this.side.x * 0.12);
+        E.set(
+          this.pit.x * 0.05 - this.fork.x * 0.05,
+          0,
+          s * (this.side.x * 0.12 + this.air * 0.05) - this.late.wing[0] * 0.3 * ship.m,
+        );
         return true;
       case 6:
       case 7:
@@ -188,7 +194,13 @@ export const motion = {
         E.set(
           clamp(-this.pit.x * 0.3 - s * this.lean.x * 0.34, -0.8, 0.8) + this.flare.x * 0.75,
           s * this.sweep.x * -0.42,
-          s * (this.flare.x * 0.55 - this.sweep.x * 0.28 + s * this.trail.x * 0.1 + this.shake.x * 0.12),
+          s *
+            (this.flare.x * 0.55 -
+              this.sweep.x * 0.28 +
+              s * this.trail.x * 0.1 +
+              this.shake.x * 0.12 +
+              this.air * 0.07) -
+            this.late.wing[0] * 0.35 * ship.m,
         );
         return true;
       case 20:
