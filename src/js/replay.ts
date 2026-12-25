@@ -7,6 +7,7 @@
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import type { HitSpec } from '../data/hits';
+import { Pool } from './pool';
 import { FILM } from '../data/shots';
 import { Director } from '../sim/replay';
 import { $, CALM, GFX, QUALITY, V3, clamp, sstep } from './core';
@@ -135,7 +136,7 @@ export const replay = {
     this.mode('');
     $('#fend').classList.remove('on');
     $('#fend b').textContent = p.name;
-    $('#fend span').textContent = `${fmt(p.pop)}人，無一倖存`;
+    $('#fend span').textContent = LOST(p);
   },
   /** 收掉演出中的東西：飛到一半的武器、碎片、餘光 */
   sweep() {
@@ -358,7 +359,7 @@ export const replay = {
       const c = _b.copy(camera.position).normalize();
       at.copy(c).applyAxisAngle(Y, p[0]);
       at.y += p[1];
-      at.setLength(p[2]);
+      at.setLength(p[2] * (tall ? 1.1 : 1.22)); // 橫的上下有黑邊，要再退一點
     }
     drone.q.setFromRotationMatrix(_m.lookAt(at, to, up));
     const s = fx.shake * fx.shake * (CALM ? 0.2 : 1) * 0.006,
@@ -379,12 +380,11 @@ export const replay = {
   },
 
   /* ── 存成影片 ── */
+  /** 影片的長邊、短邊、每秒幾格。兩邊都取 16 的倍數：有些手機的編碼晶片只吃這種尺寸 */
+  spec: () => [...(GFX === QUALITY.low ? [1280, 720] : [1920, 1088]), GFX === QUALITY.high ? 60 : 30],
   async record() {
     const tall = innerWidth < innerHeight,
-      low = GFX === QUALITY.low,
-      // 兩邊都取 16 的倍數：有些手機的編碼晶片只吃這種尺寸
-      [a, b] = low ? [1280, 720] : [1920, 1088],
-      fps = GFX === QUALITY.high ? 60 : 30,
+      [a, b, fps] = this.spec(),
       [W, H] = tall ? [b, a] : [a, b];
     this.mode('rec');
     this.bar(0);
@@ -401,7 +401,7 @@ export const replay = {
       mark = document.createElement('canvas');
     cv.width = mark.width = W;
     cv.height = mark.height = H;
-    drone.stamp(mark.getContext('2d')!, W, H);
+    this.title(mark.getContext('2d')!, W, H);
     this.out = { c: cv, g: cv.getContext('2d', { alpha: false })!, wide: !tall, mark };
     this.cues = [];
     this.rec = new Recorder(c, fps);
@@ -423,6 +423,18 @@ export const replay = {
     sfx.duck = () => {};
     this.start();
     this.mode('rec');
+  },
+  /** 片尾：星球名字、人口，加上和照片一樣的浮水印 */
+  title(g: CanvasRenderingContext2D, W: number, H: number) {
+    const p = univ.focus!,
+      u = Math.min(W, H * 1.6) / 60,
+      F = (s: string) => getComputedStyle(document.documentElement).getPropertyValue(s) || 'sans-serif',
+      y = W > H ? H - (H - W / Sim.WIDE) / 2 - u * 3.4 : H - u * 9;
+    drone.stamp(g, W, H);
+    g.font = `${u * 3.4}px ${F('--head')}`;
+    g.fillText(p.name, u * 1.7, y);
+    g.font = `${u * 1.3}px ${F('--txt')}`;
+    g.fillText(LOST(p), u * 1.7, y + u * 2);
   },
   canvas(W: number, H: number) {
     renderer.setDrawingBufferSize(W, H, 1);
@@ -513,6 +525,7 @@ export const replay = {
     navigator.share({ files: [this.pack()] }).catch(() => {});
   },
 };
+const LOST = (p: Sim.Planet) => `${fmt(p.pop)}人，無一倖存`;
 /** 耳朵的位置（渲染座標） */
 const ear = () => new V3().copy(drone.at).sub(univ.focus!.pos).divideScalar(univ.focus!.R);
 /** 雷射燒在地上的一下 */
@@ -553,9 +566,10 @@ const stage: Partial<Record<keyof typeof port, PropertyDescriptor>> = {
 function stash(was: { time: number; fpv: boolean }) {
   const inv = _q.copy(camera.quaternion).invert(),
     s = ship.g,
-    hid = scene.children.filter(
-      o => o.visible && [foes, fort, exodus].some(m => Object.values(m as object).includes(o)),
-    ),
+    hid = [
+      ...scene.children.filter(o => [foes, fort, exodus].some(m => Object.values(m as object).includes(o))),
+      ...Pool.out, // 上一次爆炸還沒散的殘雲
+    ].filter(o => o.visible),
     n = parts.n * 4,
     k = {
       ...was,

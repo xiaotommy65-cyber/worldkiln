@@ -72,8 +72,8 @@ export const FILM = {
       from: 2.7,
       len: 5.3,
       anchor: 'ship',
-      a: { p: [-0.7, 0.3, 1.9], hit: 0, mm: 28 },
-      b: { p: [-1.3, 0.75, 4.4], hit: 0, mm: 26 },
+      a: { p: [-0.4, 0.22, 1.2], hit: 0, mm: 24 },
+      b: { p: [-0.8, 0.5, 3.1], hit: 0, mm: 24 },
     },
   ] as FilmShot[],
 };

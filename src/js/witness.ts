@@ -31,6 +31,7 @@ const reel = (on: boolean) => {
 };
 bus.table({
   'planet.hit'({ n, h }) {
+    if (!n) return;
     last.n.copy(n as V3);
     last.h = h;
     last.arm = range.arm;
