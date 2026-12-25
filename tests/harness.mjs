@@ -42,6 +42,7 @@ const PAWS = () => { const L = window.PAWS = []; for (const t of ['pointerdown',
 export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = '', root = DIST, sw = false, init = null, blind = false, real = false, ...ctxOpt } = {}) {
   if (!query.includes('start=')) query += (query ? '&' : '?') + 'start=0'; // 預設跳過開始畫面與教學
   if (!query.includes('foes=')) query += '&foes=0'; // 預設關掉會反擊的敵人，結果才可重現；測敵人時明寫 foes=1
+  if (!query.includes('cine=')) query += '&cine=0'; // 預設不要武器鏡頭：它會移動畫面，量位置的檢查就不準。測它時明寫 cine=1
   if (!query.includes('wear=')) query += '&wear=' + (process.env.WEAR || 0); // 預設不做地形沖刷：背景算好的時間不固定，畫面就不可重現。wear=2 當場算完
   // 預設用軟體渲染，每台電腦結果一致；設 GPU=1 會打開看得見的視窗、改用真的顯示卡（桌機量效能、拍圖鑑時用）
   const gpu = !!process.env.GPU, browser = await chromium.launch({ headless: !gpu, args: [...gpu ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });

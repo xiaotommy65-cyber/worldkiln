@@ -45,6 +45,7 @@ import { mecha } from './mecha';
 import { entities, range, refit } from './range';
 import { ink } from './ink';
 import { mark } from './hits';
+import { shot } from './shot';
 import { sway } from './sway';
 import { plasma, plasmaC } from './plasma';
 import { vfx } from './vfx';
@@ -209,6 +210,7 @@ window.WORLDKILN = {
   plasmaC,
   vfx,
   sway,
+  shot,
   mark,
   mid,
   SoundManager,

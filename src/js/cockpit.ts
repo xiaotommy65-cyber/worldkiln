@@ -13,6 +13,7 @@ import { store } from './store';
 import { rig, univ } from './universe';
 import { motion } from './motion';
 import { mecha } from './mecha';
+import { BONES } from './bones';
 import { ship } from './ship';
 import { rack } from './rack';
 import { blade } from './blade';
@@ -104,7 +105,7 @@ export const cockpit = new (class {
       uFd: { value: this.fd },
       uE: { value: new THREE.Matrix3() },
       uShOn: { value: 0 },
-      uKeep: { value: new Float32Array(32) },
+      uKeep: { value: new Float32Array(BONES) },
       uProj: { value: new THREE.Matrix4() },
     };
     this.body = new THREE.Mesh(
@@ -116,7 +117,7 @@ export const cockpit = new (class {
         vertexShader: src.vertexShader
           .replace(
             'void main(){',
-            'uniform float uKeep[32];uniform mat4 uProj;void main(){if(uKeep[int(aB+.5)]<.5){gl_Position=vec4(2.,2.,2.,1.);return;}',
+            `uniform float uKeep[${BONES}];uniform mat4 uProj;void main(){if(uKeep[int(aB+.5)]<.5){gl_Position=vec4(2.,2.,2.,1.);return;}`,
           )
           .replace('vW=w.xyz-cameraPosition', 'vW=w.xyz')
           .replace('projectionMatrix*viewMatrix*w', 'uProj*w'),
@@ -458,7 +459,7 @@ export const cockpit = new (class {
     else this.cam.clearViewOffset();
     this.cam.updateProjectionMatrix();
     const K = this.bu.uKeep.value.fill(0);
-    for (const i of kind ? [2, 3, 11, 12, 13, 14, 19, 28, 29] : [0, 2, 3]) K[i] = 1;
+    for (const i of kind ? [2, 3, 11, 12, 13, 14, 19, 28, 29, 40, 41, 42, 43, 44, 45] : [0, 2, 3]) K[i] = 1;
   }
   needle(r: number) {
     return loft([

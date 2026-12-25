@@ -110,6 +110,8 @@ export const post = new (class {
     prep() {},
     draw() {},
   };
+  /** 場景畫好之後、調色之前：景深（dof.ts） */
+  lens: (cam: any) => void = () => {};
   mark: (name?: string) => void = () => {};
   constructor() {
     const hf = { type: THREE.HalfFloatType, depthBuffer: false };
@@ -155,6 +157,8 @@ export const post = new (class {
       uInk: { value: new THREE.Vector4() }, // 黑白閃（ink.ts）：命中點在畫面上的位置、第幾格、亂數
       uLens: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 0)) },
       uPinch: { value: new THREE.Vector4(0, 0, 1, 0) },
+      tDof: { value: null },
+      uDof: { value: new THREE.Vector2() }, // 景深：多糊、1＝糊遠方 0＝糊機體
     });
     // 3D 用內部解析度畫，調色後放大到螢幕原生解析度。自動降解析度時只換這幾張圖，不動畫布，所以不會閃
     const ld = { depthBuffer: false };
@@ -218,6 +222,7 @@ export const post = new (class {
       const gl = renderer.getContext() as WebGL2RenderingContext; // 合併完就告訴顯示卡：抗鋸齒的大圖不必寫回記憶體
       gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     }
+    this.lens(cam);
     this.mark('光暈');
     let src = this.rt;
     const D = this.down.uniforms,
@@ -263,7 +268,9 @@ export const post = new (class {
 
 export const scene = new THREE.Scene(),
   camera = new THREE.PerspectiveCamera(38, 1, 0.05, 300),
-  shakeCam = camera.clone();
+  shakeCam = camera.clone(),
+  /** 畫面實際上從哪裡看：平常就是 camera，武器鏡頭（shot.ts）演出時換成它的。算螢幕位置、面向鏡頭的東西用這個 */
+  eye = { cam: camera };
 // 發光的東西都是同一種畫法：疊加、半透明、不擋住後面
 export const GLOW = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 // 放進場景：不做視野剔除（位置在著色器裡算，Three.js 判斷不準），order 大的後畫

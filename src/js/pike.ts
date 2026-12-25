@@ -6,6 +6,7 @@ import * as THREE from './three';
 import { V3, clamp, lerp } from './core';
 import { spring, sprung } from './spring';
 import { scene } from './render';
+import { BONES } from './bones';
 import { PIKE } from './pike-spec';
 import { armoryKit, armoryMat, armoryPool } from './solid';
 import { facet } from './facet';
@@ -54,7 +55,7 @@ export const pike = {
   _m: new THREE.Matrix4(),
   // 武器庫座標 → 武器座標：+X 變成 -Z，並縮放、對齊握把
   A: new THREE.Matrix4().set(0, 0, PIKE.s, 0, 0, PIKE.s, 0, 0, -PIKE.s, 0, 0, PIKE.x0 * PIKE.s, 0, 0, 0, 1),
-  bones: () => Array.from({ length: 32 }, () => new THREE.Matrix4()),
+  bones: () => Array.from({ length: BONES }, () => new THREE.Matrix4()),
   // 第一次用到時才建模
   build() {
     if (this.geo) return this.geo;

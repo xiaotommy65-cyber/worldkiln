@@ -10,6 +10,7 @@ import { swarm } from './swarm';
 import { plasma } from './plasma';
 import { ink } from './ink';
 import { mark } from './hits';
+import { shot } from './shot';
 import { sway } from './sway';
 import { store } from './store';
 import { FOV, rig, univ } from './universe';
@@ -261,7 +262,7 @@ export function advance(rd: number) {
   if (fx.stop > 0) {
     fx.stop -= rd;
     ts *= 0.03;
-  }
+  } else ts *= shot.slow(rd);
   const dt = rd * ts;
   plasma.clear(rd);
   game.t += dt;
@@ -301,6 +302,7 @@ export function advance(rd: number) {
   scars.cool(dt * (TUNE.cool as any));
   surf.sync(dt);
   fx.update(dt, rd);
+  shot.update(rd);
   radio.tick(rd);
   sfx.listen(camera, !!store.s.space);
   const target = Sim.cracked(game.integrity);
@@ -318,7 +320,7 @@ export function advance(rd: number) {
   aim.tick(rd, fly, h || foes.lock);
   thrust.tick(rd);
   mark.tick(rd);
-  reticle.visible = !!h && !(fly && flight.low > 0.6);
+  reticle.visible = !!h && !(fly && flight.low > 0.6) && !shot.play;
   if (h) {
     reticle.position.copy(h).multiplyScalar(1.02);
     reticle.lookAt(h.clone().multiplyScalar(3));
@@ -350,6 +352,7 @@ function frame(now: number) {
   }
   if (!WORLDKILN.hold) advance(rd);
   shakeCam.copy(camera);
+  if (!late.drone.now?.drone.on) shot.apply(shakeCam);
   sway.apply(shakeCam, rd);
   ui.view(shakeCam, rd);
   bay.update(shakeCam, rd);

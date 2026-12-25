@@ -1,4 +1,4 @@
-precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloom,uExpo,uCA,uAsp,uTime,uDim;uniform float uSharp;uniform vec2 uGrade,uPx;uniform vec3 uFlash,uHush;uniform vec4 uLens[3],uPinch,uRush,uInk;uniform sampler2D tE;uniform float uAd,uOut,uMB;uniform mat4 uMV;
+precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloom,uExpo,uCA,uAsp,uTime,uDim;uniform float uSharp;uniform vec2 uGrade,uPx;uniform vec3 uFlash,uHush;uniform vec4 uLens[3],uPinch,uRush,uInk;uniform sampler2D tE,tDof;uniform vec2 uDof;uniform float uAd,uOut,uMB;uniform mat4 uMV;
    // AgX 色調曲線（Troy Sobotka 的作法、Benjamin Wrensch 的多項式近似）：越亮的顏色越往暖白走，不會卡在螢光色。
    // 輸出已經含螢幕的 gamma，後面不能再做一次 pow(1/2.2)。AGX＝曝光、對比次方、飽和，對著舊曲線的中間調與黑位配出來的；第四個把亮的紅推向金色，否則熔岩、太陽、火焰會變成粉紅
    
@@ -20,6 +20,7 @@ precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloo
     // 動態模糊：鏡頭轉動加上往前衝的放射狀拉伸；艦體周圍留一圈清楚
     float bl=0.;if(uMB>0.){vec4 q=uMV*vec4(uv*2.-1.,1.,1.);vec2 v=uv-(q.xy/q.w*.5+.5)+(uv-.5)*uRush.w;vec2 e=(uv-uRush.xy)*A;v*=.55*uMB*smoothstep(uRush.z*.8,uRush.z*1.5,length(e));float l=length(v*A);v*=min(1.,.035/max(l,1e-5));l=min(l,.035);bl=smoothstep(.0012,.004,l);
      if(bl>0.){float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 s=c;for(int i=0;i<${GFX.blur||1};i++)s+=min(texture2D(t,uv-v*((float(i)+j)/${GFX.blur||1}.-.5)*2.).rgb,12.);c=mix(c,s/${GFX.blur+1}.,bl);}}
+    if(uDof.x>0.){vec4 q=texture2D(tDof,uv);float s=smoothstep(.25,.75,q.a);c=mix(c,uDof.y>.5?mix(q.rgb,c,s):q.rgb+c*(1.-q.a),uDof.x);bl=max(bl,uDof.x*(uDof.y>.5?1.-s:q.a));}
     // 銳化：與四鄰平均比較，壓縮高光避免白邊
     vec3 nb=texture2D(t,uv+vec2(uPx.x,0.)).rgb+texture2D(t,uv-vec2(uPx.x,0.)).rgb+texture2D(t,uv+vec2(0.,uPx.y)).rgb+texture2D(t,uv-vec2(0.,uPx.y)).rgb;nb*=.25;c=max(c+clamp((c-nb)/(1.+nb),-.25,.25)*uSharp*(1.-bl)*(1.+c),0.);c+=texture2D(b,uv).rgb*uBloom*core;
     c=c*uExpo*uDim*mix(1.,texture2D(tE,vec2(.5)).r,uAd);if(uHush.z>0.)c*=mix(vec3(1.),vec3(.24,.29,.38),uHush.z*smoothstep(.07,.45,length((vUv-uHush.xy)*A)));vec2 v=vUv-.5;{float q=dot(v*A,v*A);c*=1.+uFlash*1.15;c+=uFlash*(.10+.95*exp(-q*9.)+3.*max(max(uFlash.r,uFlash.g)-.55,0.));}c=agx(c)*(1.-dot(v,v)*.27);

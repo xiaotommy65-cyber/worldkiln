@@ -14,6 +14,7 @@ import { K, fx, parts, rocks, toLocal, toWorld } from './fx';
 import { store } from './store';
 import { FOV, rig, skyU, univ } from './universe';
 import { belt } from './belt';
+import { BONES } from './bones';
 import { moves } from './moves';
 import { facet, loft } from './facet';
 import { motion } from './motion';
@@ -251,7 +252,7 @@ export const ship = new (class {
       new THREE.ShaderMaterial({
         uniforms: this.u,
         side: THREE.DoubleSide,
-        vertexShader: `attribute float aM,aB,aO;attribute vec3 aN,aG;attribute vec4 aE;uniform mat4 uB[32];uniform float uEdge;uniform mat4 uShM;varying float vM,vB,vA;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;void main(){vM=aM;vB=aB;vA=aO;vO=position;vE=aE;mat3 r=mat3(modelMatrix)*mat3(uB[int(aB+.5)]);vN=r*aN;vG=r*aG;vec3 p=position;if(aM>7.5&&aM<8.5)p.y=-.019+(p.y+.019)*uEdge;vec4 l=uB[int(aB+.5)]*vec4(p,1.);vS=(uShM*l).xyz;vec4 w=modelMatrix*l;vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
+        vertexShader: `attribute float aM,aB,aO;attribute vec3 aN,aG;attribute vec4 aE;uniform mat4 uB[${BONES}];uniform float uEdge;uniform mat4 uShM;varying float vM,vB,vA;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;void main(){vM=aM;vB=aB;vA=aO;vO=position;vE=aE;mat3 r=mat3(modelMatrix)*mat3(uB[int(aB+.5)]);vN=r*aN;vG=r*aG;vec3 p=position;if(aM>7.5&&aM<8.5)p.y=-.019+(p.y+.019)*uEdge;vec4 l=uB[int(aB+.5)]*vec4(p,1.);vS=(uShM*l).xyz;vec4 w=modelMatrix*l;vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
         fragmentShader: SHIP_FRAG,
       }),
     );
@@ -303,7 +304,7 @@ export const ship = new (class {
         uniforms: this.u,
         ...GLOW,
         side: THREE.DoubleSide,
-        vertexShader: `attribute vec3 aD;attribute float aT,aB,aJ;uniform float uTh,uFt;uniform vec3 uVn;uniform mat4 uB[32];varying vec3 vO;varying float vT,vH;void main(){vO=position;vT=aT;float h=mix(uTh,uFt,min(aJ,1.));vH=uTh;if(aJ>1.5){h=max(0.,dot(normalize(mat3(uB[int(aB+.5)])*aD+1e-6),uVn)-.12);vH=min(h*1.6,1.4);}gl_Position=projectionMatrix*modelViewMatrix*uB[int(aB+.5)]*vec4(position+aD*aT*(.012+h*mix(.17,.12,min(aJ,1.))),1.);if(h<.02&&aJ>.5)gl_Position=vec4(2.,2.,2.,1.);}`,
+        vertexShader: `attribute vec3 aD;attribute float aT,aB,aJ;uniform float uTh,uFt;uniform vec3 uVn;uniform mat4 uB[${BONES}];varying vec3 vO;varying float vT,vH;void main(){vO=position;vT=aT;float h=mix(uTh,uFt,min(aJ,1.));vH=uTh;if(aJ>1.5){h=max(0.,dot(normalize(mat3(uB[int(aB+.5)])*aD+1e-6),uVn)-.12);vH=min(h*1.6,1.4);}gl_Position=projectionMatrix*modelViewMatrix*uB[int(aB+.5)]*vec4(position+aD*aT*(.012+h*mix(.17,.12,min(aJ,1.))),1.);if(h<.02&&aJ>.5)gl_Position=vec4(2.,2.,2.,1.);}`,
         fragmentShader: `precision highp float;varying vec3 vO;varying float vT,vH;uniform float uTime;${NOISE}void main(){float t=clamp(vT,0.,1.),n=vn(vec3(vO.xy*160.,t*7.-uTime*22.));gl_FragColor=vec4(mix(vec3(.9,1.5,1.7),vec3(.15,.42,.8),t)*(1.-t)*(1.-t)*(.35+n*.9)*(.05+vH*(.5+vH*.8)),1.);}`,
       }),
     );
@@ -366,7 +367,7 @@ export const ship = new (class {
           new THREE.ShaderMaterial({
             uniforms: this.u,
             side: THREE.DoubleSide,
-            vertexShader: `attribute float aM,aB;uniform mat4 uB[32],uShM;uniform float uEdge;void main(){vec3 p=position;if(aM>7.5&&aM<8.5)p=vec3(9.);gl_Position=uShM*uB[int(aB+.5)]*vec4(p,1.);}`,
+            vertexShader: `attribute float aM,aB;uniform mat4 uB[${BONES}],uShM;uniform float uEdge;void main(){vec3 p=position;if(aM>7.5&&aM<8.5)p=vec3(9.);gl_Position=uShM*uB[int(aB+.5)]*vec4(p,1.);}`,
             fragmentShader: `void main(){gl_FragColor=vec4(1.-gl_FragCoord.z);}`,
           }),
         );
