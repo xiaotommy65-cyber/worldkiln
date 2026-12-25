@@ -1,7 +1,7 @@
 /* ───────────── 軟鎖定 ─────────────
    按一下就咬住準心附近的敵機、旗艦零件或衛星：鏡頭自己對準它、地平線保持水平，左手推左右就變成繞著它滑步。
    它毀了自動換下一個，沒有了就放開；再按一次、或用力拖曳視角也會放開。
-   鎖定時 foes.find 一律回傳它，所以十三種武器與光刃都會打它。附近沒有敵人時，鎖定星球就是回到公轉。
+   鎖定時 foes.find 一律回傳它，所以十四種武器與光刃都會打它。附近沒有敵人時，鎖定星球就是回到公轉。
    轉向在 sim/glide.ts 的 track()，戰場跟著滑步轉在 sim/foes.ts 的 frame()。 */
 import { $, PI, V3, clamp } from './core';
 import { camera } from './render';
@@ -22,7 +22,8 @@ export const latch = {
   o: null as any,
   /** 用手拖了多少角度：超過就當成想放開 */
   tug: 0,
-  alive: (o: any) => foes.list.includes(o) && o.hp > 0 && o.st !== 'gone' && (o.D.moon || foes.prey(o)),
+  alive: (o: any) =>
+    foes.list.includes(o) && o.hp > 0 && o.st !== 'gone' && o.st !== 'tow' && (o.D.moon || foes.prey(o)),
   /** 最適合鎖定的：準心附近的優先，其次是畫面裡最近的，再來才是畫面外的 */
   best(): any {
     const [x, y] = mid(),

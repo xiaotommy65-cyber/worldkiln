@@ -3,6 +3,7 @@ import * as Sim from '../sim/index';
 import { PI, TAU, V3, clamp, lerp, rnd, rvec, sstep, tangent } from './core';
 import { game } from './state';
 import { NOISE, RAMP } from './glsl';
+import { link, prong } from './tether';
 import { GLOW, SUN, camera, post, scene } from './render';
 import { U } from './planet';
 import { K, fx, parts, rocks, toLocal, toWorld } from './fx';
@@ -12,6 +13,7 @@ import { ARMS, entities, range, run, spot } from './range';
 import { arc, beamIce, ship } from './ship';
 import { foes } from './foes';
 import { drones, flare, gatling, quake } from './arms';
+import { grapple } from './grapple';
 import { lance } from './lance';
 import { sfx } from './sound';
 import ACCRETION_FRAG from '../shaders/accretion.frag';
@@ -36,7 +38,7 @@ export const camAxes = () => {
   const e = camera.matrixWorld.elements;
   return [new V3(e[0], e[1], e[2]), new V3(e[4], e[5], e[6])];
 };
-/* 金屬彈體：飛彈、反物質彈的核與兩圈環、軌道棒 */
+/* 金屬彈體：飛彈、反物質彈的核與兩圈環、軌道棒、抓鉤的爪與鏈節 */
 const vec3s = (L: any) => L.map((c: any) => new V3(...(c as [number, number, number])));
 const metals = new Crowd(
   [
@@ -45,6 +47,8 @@ const metals = new Crowd(
     new THREE.TorusGeometry(0.036, 0.0028, 8, 36),
     new THREE.TorusGeometry(0.046, 0.0028, 8, 36),
     new THREE.CylinderGeometry(0.0035, 0.0075, 0.34, 10),
+    prong(),
+    link(),
   ],
   new THREE.ShaderMaterial({
     uniforms: {
@@ -57,6 +61,8 @@ const metals = new Crowd(
           [0.3, 0.32, 0.4],
           [0.3, 0.32, 0.4],
           [0.5, 0.5, 0.55],
+          [0.34, 0.36, 0.4],
+          [0.3, 0.32, 0.36],
         ]),
       },
       uG: {
@@ -66,14 +72,18 @@ const metals = new Crowd(
           [0.35, 0.3, 1.3],
           [0.35, 0.3, 1.3],
           [1.6, 1, 0.5],
+          [0.1, 0.24, 0.42],
+          [0.16, 0.42, 0.75],
         ]),
       },
     },
-    vertexShader: `${PICK}uniform vec3 uC[5],uG[5];varying vec3 vN,vW;flat varying vec3 c,g;void main(){${SKIP}int k=int(aP+.5);c=uC[k];g=uG[k];vec4 w=instanceMatrix*vec4(position,1.);vN=mat3(instanceMatrix)*normal;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    vertexShader: `${PICK}uniform vec3 uC[7],uG[7];varying vec3 vN,vW;flat varying vec3 c,g;void main(){${SKIP}int k=int(aP+.5);c=uC[k];g=uG[k];vec4 w=instanceMatrix*vec4(position,1.);vN=mat3(instanceMatrix)*normal;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader: `varying vec3 vN,vW;flat varying vec3 c,g;uniform vec3 uSunW;void main(){vec3 n=normalize(vN);float f=pow(1.-abs(dot(n,normalize(cameraPosition-vW))),2.);gl_FragColor=vec4(c*(.08+1.7*max(dot(n,uSunW),0.))+g*(.15+f),1.);}`,
   }),
   128,
 );
+
+export const metal = (kind: number) => metals.part(kind);
 
 /* 2 飛彈齊射 */
 export const missiles = {
@@ -146,13 +156,13 @@ export const asteroids = new Pool(() => {
     v.multiplyScalar(s);
     p.setXYZ(i, v.x, v.y * 0.82, v.z);
   }
-  const u = { uTime: U.uTime, uSunW: { value: SUN }, uD: { value: new V3() }, uI: { value: 1 } };
+  const u = { uTime: U.uTime, uSunW: { value: SUN }, uD: { value: new V3() }, uI: { value: 1 }, uK: { value: 1 } };
   (g as any).rock = new THREE.Mesh(
     geo,
     new THREE.ShaderMaterial({
       uniforms: u,
       vertexShader: `varying vec3 vW,vO;void main(){vO=position;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `precision highp float;varying vec3 vW,vO;uniform vec3 uSunW,uD;${NOISE}${RAMP}void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));float k=fbm(vO*3.,4),f=max(dot(n,uD),0.);gl_FragColor=vec4(vec3(.17,.13,.11)*(.3+k)*(.06+1.8*max(dot(n,uSunW),0.))+hot(f*1.05+(1.-smoothstep(.0,.12,abs(k-.5)))*.38),1.);}`,
+      fragmentShader: `precision highp float;varying vec3 vW,vO;uniform vec3 uSunW,uD;uniform float uK;${NOISE}${RAMP}void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));float k=fbm(vO*3.,4),f=max(dot(n,uD),0.);gl_FragColor=vec4(vec3(.17,.13,.11)*(.3+k)*(.06+1.8*max(dot(n,uSunW),0.))+hot(f*1.05+(1.-smoothstep(.0,.12,abs(k-.5)))*.38*uK),1.);}`,
     }),
   );
   (g as any).tail = new THREE.Mesh(
@@ -996,4 +1006,18 @@ export const WEAPONS = [
     fire: () => lance.begin(),
     icon: '<path d="M28 4 20 7.500 24.500 12z" fill="currentColor"/><path d="M22 10 5 27M19 7.500l-1 5M24.500 13l-5 1"/><path d="M9.500 17.500a7 7 0 0 0 5 5"/><path d="M4 21c-1 3-1 5-.5 7.500C6 29 8 29 11 28"/>',
   },
+  {
+    id: 'grapple',
+    kind: '特裝',
+    short: '抓鉤',
+    gist: '抓住甩開再砸出去',
+    desc: '按住抓住敵艦，繞著身邊越甩越快，放開往準心砸出去；越重、甩越滿，砸得越深。甩滿兩段能把衛星扯下來，旗艦核心快沒血時能整艘拖走；附近沒有敵人就撕起一塊地殼來砸。輕點是抓了立刻砸。',
+    name: '重力抓鉤',
+    hold: 0,
+    ret: 0.14,
+    fire: () => grapple.begin(),
+    icon: '<path d="M4 28 14.500 17.500"/><path d="M5.500 23.500l3 3M9 20l3 3"/><path d="M13 14.500l4.500 4.500"/><path d="M15 12c-1.500-5 2-9 8-9l-1.500 3.500c-2.500.3-3.800 2-3.500 4.500zM20 17c5 1.500 9-2 9-8l-3.500 1.500c-.3 2.500-2 3.800-4.500 3.500z" fill="currentColor"/><circle cx="25" cy="7" r="2"/>',
+  },
 ];
+/** 現在拿的武器如果是「按住蓄力、放開出手」的，是哪一個。開火鍵的外圈、滑到 ✕ 取消、早按都問它 */
+export const charger = () => (WEAPONS[game.weapon].id === 'grapple' || grapple.on ? grapple : lance);

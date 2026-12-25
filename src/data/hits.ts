@@ -149,6 +149,24 @@ export const HITS: Record<string, HitSpec> = {
     light: { h: 0.12, c: [1.8, 4, 6], d: 0.25, f: 14 },
     punch: [0.3, 0.03, 0],
   },
+  // 重力抓鉤砸在地面：這是一塊地殼、完全沒甩的份量，重量與段數由 grapple.ts 的 flingHit() 放大
+  fling: {
+    st: { r: 0.1, depth: 1, jag: 0.58, dark: 2, rays: 15, rayLen: 1.35, k: 1.35 },
+    base: 1.5,
+    fx: { sparks: 150, fire: 26, smoke: 40, debris: 84, land: 26, v: 1.6, s: 1.7, glow: 0.45 },
+    waves: [{ d: 1.5, max: 0.9, w: 0.03, c: [1.1, 1.2, 1.4] }],
+    light: { h: 0.22, c: [9, 7, 5.5], d: 0.7, f: 7 },
+    punch: [0.85, 0.08, 0.1],
+  },
+  // 抓鉤從地面撕起一塊地殼
+  rip: {
+    st: { r: 0.042, depth: 0.7, jag: 0.8, dark: 1.2, heat: 0.4 },
+    base: 0.15,
+    fx: { sparks: 8, fire: 0, smoke: 10, debris: 22, land: 5, v: 0.9, s: 0.8, glow: 0.05 },
+    waves: [{ d: 0.8, max: 0.2, w: 0.012, c: [0.5, 0.5, 0.5] }],
+    light: { h: 0.1, c: [1.2, 1.3, 1.6], d: 0.3, f: 16 },
+    punch: [0.16, 0.02, 0],
+  },
   moon: {
     st: { r: 0.33, depth: 1, exo: 0.25, jag: 0.6, dark: 2, rays: 23, rayLen: 1.5, k: 1.25 },
     base: 15,
