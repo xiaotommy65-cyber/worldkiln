@@ -65,6 +65,18 @@ export const HITS: Record<string, HitSpec> = {
     light: { h: 0.35, c: [16, 8, 3], d: 1, f: 4 },
     punch: [1.15, 0.11, 0.09],
   },
+  // 長槍從背面穿出：同樣的威力，但噴的是冷藍的高能粒子，火光收斂
+  lanceExit: {
+    st: { r: 0.115, depth: 1, jag: 0.6, dark: 2, rays: 17, rayLen: 1.4, heat: 0.2 },
+    base: 5.5,
+    fx: { sparks: 160, fire: 10, smoke: 30, debris: 60, land: 20, v: 2.1, s: 1.5, glow: 0.4, col: [0.5, 1.2, 2.5] },
+    waves: [
+      { d: 3, max: 3.14, w: 0.03, c: [0.3, 1, 1.9] },
+      { d: 3.8, max: 3.14, w: 0.05, c: [0.08, 0.32, 0.9], delay: 0.25 },
+    ],
+    light: { h: 0.35, c: [3, 6, 12], d: 0.8, f: 4 },
+    punch: [1.15, 0.11, 0.09],
+  },
   cut: {
     st: { r: 0.06, depth: 1, jag: 0.5, dark: 2, rays: 9, rayLen: 1 },
     base: 6,

@@ -40,7 +40,7 @@ export const lanceHit = (k: number, e = 1): HitSpec => {
 };
 /** 蓄滿三段：貫穿星球，裂痕從插入點沿地表往外爬。each：每爬一步 */
 export function rend(R: Range, n: Vec3, each: (p: Vec3) => void) {
-  R.pierce(n, ARMS.lance.through);
+  R.pierce(n, ARMS.lance.through, HITS.lanceExit, [0.5, 1.2, 2.5]);
   if (!R.ok) return;
   const a0 = rnd(0, TAU);
   for (let j = 0; j < 5; j++) {
