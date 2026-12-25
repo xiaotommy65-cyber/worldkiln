@@ -339,7 +339,15 @@ export const ui: UiShape = {
     $('#bLab').onclick = () => {
       store.save();
       sessionSet('bench');
-      location.reload();
+      if (sessionHas('bench')) return location.reload();
+      // 不准記東西的瀏覽器帶不過重新載入：就地測，之後都不存檔，按「結束」才重新載入
+      store.off = true;
+      this.close();
+      if (this.title) this.start();
+      openTuner().then(() => {
+        late.tuner.now!.tuner.open(false);
+        late.tuner.now!.bench.auto(Promise.resolve());
+      });
     };
     $('#bTune').setAttribute(
       'aria-pressed',
@@ -796,6 +804,13 @@ export const sessionSet = (k: string) => {
     try {
       sessionStorage.setItem('worldkiln.' + k, '1');
     } catch {}
+  },
+  sessionHas = (k: string) => {
+    try {
+      return !!sessionStorage.getItem('worldkiln.' + k);
+    } catch {
+      return false;
+    }
   },
   sessionTake = (k: string) => {
     try {
