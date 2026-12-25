@@ -62,7 +62,7 @@ export const known = {
     this.max = Math.max(512, this.m.size * 2);
   },
 };
-const oneStar = (s: any) => {
+export const oneStar = (s: any) => {
   const k = known.m.get(s.id)?.deref();
   if (k) return k;
   known.m.set(s.id, new WeakRef(s));
