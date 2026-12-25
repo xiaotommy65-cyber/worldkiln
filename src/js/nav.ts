@@ -15,6 +15,7 @@ import { hud } from './hud';
 import { LOW, guide, ui } from './ui';
 import { map } from './map';
 import { course } from './course';
+import { instant } from './keys';
 import { latch } from './latch';
 import { store } from './store';
 import { foes } from './foes';
@@ -75,16 +76,9 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         input.boost = false;
       },
     );
-    $('#pNo').addEventListener('pointerdown', (e: any) => {
-      e.preventDefault();
-      sfx.unlock();
-      flight.brake();
-    });
-    $('#pNo').onclick = (e: any) => {
-      if (!e.detail) flight.brake();
-    };
-    $('#pFar').onclick = () => flight.pilot();
-    $('#pLock').onclick = () => latch.toggle();
+    instant('#pNo', () => flight.brake());
+    instant('#pFar', () => flight.pilot());
+    instant('#pLock', () => latch.toggle());
   },
   // 一行提示，兩秒後消失；同一句不會連續出現
   tip(s: any, now?: boolean) {
@@ -123,11 +117,19 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
   },
   // 玩家自己點了一顆星球：已經在那裡就不必說
   visit(p: any) {
+    if (LOW.matches) this.fold(p === univ.focus && !$('#worlds').classList.contains('open'));
     if (!univ.jump(p) && p !== univ.focus) this.busy();
+  },
+  // 橫向手機的行星列：攤開五秒，沒選就自己收回去
+  fold(on: boolean) {
+    clearTimeout(this.wf);
+    $('#worlds').classList.toggle('open', on);
+    if (on) this.wf = setTimeout(() => this.fold(false), 5000);
   },
   system() {
     const set = $('#worlds .set');
     set.innerHTML = '';
+    this.fold(false);
     // 離開的恆星系把按鈕放掉：受過傷的星球會一直留在記憶體，不放的話每顆都拖著一張縮圖
     for (const p of listed) p.btn = null;
     listed = Sim.tourOf(univ.planets as any[]);
@@ -137,6 +139,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
       b.setAttribute('aria-label', `躍遷到${p.name}，${p.kind}`);
       b.innerHTML = `<canvas width="92" height="92"></canvas><span><b>${p.name}</b><small></small></span>`;
       b.onclick = () => this.visit(p);
+      b.dataset.n = String(listed.length);
       p.btn = b;
       set.append(b);
     }
@@ -174,8 +177,8 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
     );
     this.set('#bJt', warp ? '躍遷中' : own ? '躍遷' : '下一站');
     this.set('#bFt', m === 'flight' ? '入軌' : '離軌');
-    this.set('#pNo', flight.rest ? '巡航' : '煞車');
-    this.set('#pFar', flight.auto ? '取消' : '飛往');
+    this.set('#pNo span', flight.rest ? '巡航' : '煞車');
+    this.set('#pFar span', flight.auto ? '取消' : '飛往');
     $('#pFar').setAttribute('aria-pressed', flight.auto);
     $('#bJump').disabled = $('#bFly').disabled = warp || m === 'dock';
     if (!f) {

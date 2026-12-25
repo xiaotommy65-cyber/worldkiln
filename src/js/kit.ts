@@ -1634,65 +1634,6 @@ export const kit = (() => {
     return { size: S };
   }
   /* 圓形旋鈕：base＝搖桿座（凹盤）、fire／dark／white＝按鈕帽 */
-  function knob(cv: any, o: any) {
-    const S = o.w,
-      [c, dp] = open(cv, S, S, o.dp),
-      x = S / 2,
-      r = S * 0.43,
-      m = o.tone == 'fire' ? FIRE : o.tone == 'white' ? BONE : KEY;
-    flat(S, S, dp);
-    tiles(dp);
-    seed(S);
-    if (o.tone == 'base') {
-      disc(c, x + 1, x + 2, r * 1.12, 'rgba(0,0,0,.35)');
-      ring(c, x, x, r * 0.95, r * 1.12, KEY, 0.45);
-      ring(c, x, x, r * 0.86, r * 0.95, IRON, -0.7);
-      const g = c.createRadialGradient(x, x * 1.1, 0, x, x, r * 0.88);
-      g.addColorStop(0, 'rgba(38,46,49,.82)');
-      g.addColorStop(0.7, 'rgba(16,21,23,.85)');
-      g.addColorStop(1, 'rgba(4,6,7,.92)');
-      disc(c, x, x, r * 0.87, g);
-      c.save();
-      c.strokeStyle = 'rgba(214,224,221,.5)';
-      c.lineWidth = 1.6;
-      for (let i = 0; i < 4; i++) {
-        c.save();
-        c.translate(x, x);
-        c.rotate((i * Math.PI) / 2);
-        c.beginPath();
-        c.moveTo(-4, -r * 0.7);
-        c.lineTo(0, -r * 0.78);
-        c.lineTo(4, -r * 0.7);
-        c.stroke();
-        c.restore();
-      }
-      c.restore();
-      for (let i = 0; i < 8; i++) {
-        const a = ((i + 0.5) * Math.PI) / 4;
-        screw(c, x + Math.cos(a) * r * 1.035, x + Math.sin(a) * r * 1.035, 2.1);
-      }
-      return;
-    }
-    disc(c, x + 1.5, x + 3, r * 1.1, 'rgba(0,0,0,.45)');
-    ring(c, x, x, r * 0.93, r * 1.09, IRON, 0.5);
-    disc(c, x, x, r * 0.95, '#050708');
-    const p: any[] = [],
-      q = circ(x, x, r * 0.92);
-    for (let i = 0; i < 32; i++) {
-      const a = (i / 32) * PI2;
-      p.push([x + Math.cos(a) * r * 0.92, x + Math.sin(a) * r * 0.92]);
-    }
-    c.fillStyle = face(c, p, m);
-    c.fill(q);
-    wear(c, q, 1.1, 3);
-    ring(c, x, x, r * 0.8, r * 0.92, m, 0.62);
-    if (o.tone == 'dark' && o.grip) {
-      c.save();
-      c.clip(circ(x, x, r * 0.72));
-      for (let i = 0; i < 4; i++) ring(c, x, x, r * (0.18 + i * 0.15), r * (0.24 + i * 0.15), m, 0.6);
-      c.restore();
-    }
-  }
   /* 防爆葉片：尖端在左上角、夾角 45° 的厚鋼板。斜邊是咬合的前緣，漆一條火控橘 */
   function blade(cv: any, o: any) {
     const L = o.len,
@@ -1755,5 +1696,5 @@ export const kit = (() => {
     }
     c.restore();
   }
-  return { wall, button, slot, fader, rail, lamp, knob, blade };
+  return { wall, button, slot, fader, rail, lamp, blade };
 })();
