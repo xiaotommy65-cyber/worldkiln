@@ -443,7 +443,26 @@ const exoU = {
   uTime: sunT,
   uAx: { value: new V3(0.34, 0.9, 0.27).normalize() },
   uX: { value: new THREE.Vector4(1, 0, 0, 0) },
+  uPath: { value: null as any },
+  uTurn: { value: null as any },
 };
+/** 黑洞的光線路徑表：第一次到黑洞附近才算（幾毫秒），之後一直留著 */
+function bendMaps() {
+  if (exoU.uPath.value) return;
+  const { path, turn } = Sim.bendTable(),
+    P = new THREE.DataTexture(
+      Uint16Array.from(path, THREE.DataUtils.toHalfFloat),
+      Sim.COLS,
+      Sim.ROWS,
+      THREE.RGFormat,
+      THREE.HalfFloatType,
+    ),
+    T = new THREE.DataTexture(turn, Sim.ROWS, 1, THREE.RedFormat, THREE.FloatType);
+  P.minFilter = P.magFilter = THREE.LinearFilter;
+  P.needsUpdate = T.needsUpdate = true;
+  exoU.uPath.value = P;
+  exoU.uTurn.value = T;
+}
 const EXV = `uniform float uSz;varying vec3 vR;void main(){vec4 m=modelViewMatrix*vec4(0.,0.,0.,1.);m.xy+=position.xy*uSz;vR=transpose(mat3(viewMatrix))*m.xyz;gl_Position=projectionMatrix*m;}`;
 const exoMat = (f: string) =>
   new THREE.ShaderMaterial({
@@ -457,7 +476,7 @@ const exoMat = (f: string) =>
     fragmentShader: `precision highp float;varying vec3 vR;uniform vec3 uO,uAx;uniform float uTime,uMix;uniform sampler2D t0,t1;${NOISE}${f}`,
   });
 export const EXO: Record<string, { r: number; m: ShaderMat }> = {
-  // 黑洞：數值積分史瓦西時空的光子路徑（a=−1.5h²r/r⁵），吸積盤穿越平面時取樣，背景星空跟著彎曲
+  // 黑洞：查光線路徑表（sim/bend.ts），穿過盤面時畫吸積盤，背景星空跟著彎曲
   hole: { r: 15, m: exoMat(BLACKHOLE_FRAG) },
   // 脈衝星：兩道傾斜於自轉軸的輻射束，視線與光束中心線的最近距離決定亮度
   pulsar: { r: 64, m: exoMat(PULSAR_FRAG) },
@@ -1448,6 +1467,7 @@ export const univ: UnivShape = {
     exo.visible = !!X && ea > 0.004;
     if (K === 'hole' && ea > 0.02) sunGlow.visible = false;
     if (exo.visible) {
+      if (K === 'hole') bendMaps();
       exo.material = X.m;
       exo.position.copy(sunBall.position);
       exo.quaternion.identity();

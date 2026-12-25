@@ -41,4 +41,5 @@ export * from './nav';
 export * from './link';
 export * from './drone';
 export * from './gyro';
+export { EDGE, WIDE_B, ROWS, COLS, bendTable, enterT, rowB, sweep } from './bend';
 export { LENSES, RATES, SHOTS, WIDE } from '../data/shots';

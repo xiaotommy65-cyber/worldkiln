@@ -23,6 +23,11 @@ const S0 = starsNear(Sim), before = S0.map(s => Sim.planetsOf(s));
   Sim.settle(g, r, 1e4, 1); ok(g.integrity === 0 && g.alive === 0, '完整度歸零時沒有人生還'); ok(F.scarAt({ x: 0, y: 0, z: 1 })[1] > 0 && F.scarAt({ x: 0, y: 0, z: -1 })[1] === 0, '坑只在被打中的那一面');
   const z = Sim.packScar(F.snapshot()), u = Sim.unpackScar(z), a = F.snapshot(); ok(u.data.every((v, i) => v === a.data[i]), '傷痕圖壓縮再解開完全一樣', `${(z.length / 1024).toFixed(0)} KB`); }
 
+{ // 黑洞的光線路徑表：查表內插要和直接積分一樣，臨界要在理論值 1.5√3
+  const { turn, path } = Sim.bendTable(), N = Sim.ROWS - 1, row = B => { const d = B - Sim.EDGE; return .5 + .5 * Math.sign(d) * Math.cbrt(Math.abs(d) / (d < 0 ? Sim.EDGE : Sim.WIDE_B - Sim.EDGE)); }; let worst = 0;
+  for (let B = 2.95; B < 14.6; B += .037) { const k = row(B) * N, i = Math.floor(k), a = turn[i] + (turn[i + 1] - turn[i]) * (k - i); worst = Math.max(worst, Math.abs(a + 2 * Sim.enterT(B) - Sim.sweep(B)) * 180 / Math.PI); }
+  ok(worst < .15, '黑洞彎光：查表和直接積分的方向幾乎一樣', `最多差 ${worst.toFixed(3)}°`); const last = j => path[(j * Sim.COLS + Sim.COLS - 1) * 2]; ok(last(120) > .99 && last(136) < .08 && path.every(Number.isFinite), '瞄得比臨界近的光掉進黑洞，遠的逃得掉'); }
+
 { // 加 100 種星球、100 個事件：只動資料，引擎一行都不改
   const { Sim: X } = load(), base = ['terra', 'lava', 'ice', 'rock', 'gas'], when = ['damage', 'arrive', 'stay'], acts = ['crater', 'wave', 'light', 'shake', 'spark', 'smoke', 'rocks', 'sound'];
   const P = Array.from({ length: 100 }, (_, i) => ({ ...X.PLANETS[i % 8], id: 'new' + i, name: '新星球' + i, surface: i % 8, from: { [base[i % 5]]: .05 }, tough: 1 + i % 3 })), E = Array.from({ length: 100 }, (_, i) => ({ id: 'ev' + i, when: when[i % 3], planets: ['new' + i], need: when[i % 3] === 'stay' ? 2 : 8, steps: [{ do: acts[i % 8], n: 3, gap: .1, with: { count: { from: 1, to: 9 } } }] }));
