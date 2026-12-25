@@ -8,10 +8,16 @@ export const gauge = {
   dp: undefined as any,
   I: -1,
   S: 0,
+  W: -1,
   cr: null as any,
   size() {
-    const c = $('#gauge'),
-      s = c.clientWidth || 0;
+    const c = $('#gauge');
+    // 每幀去量寬度會逼瀏覽器當場重排整個介面，所以只在它通知尺寸變了才量
+    if (this.W < 0) {
+      this.W = c.clientWidth;
+      new ResizeObserver(() => (this.W = c.clientWidth)).observe(c);
+    }
+    const s = this.W;
     if (!s || s === this.S) return;
     this.S = s;
     this.I = -1;

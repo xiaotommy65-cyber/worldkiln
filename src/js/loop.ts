@@ -4,7 +4,7 @@ import * as Sim from '../sim/index';
 import { Q, CALM, GFX, PI, QUALITY, TUNE, V3, clamp, gfxPref, lerp, sstep, typeOf } from './core';
 import { game } from './state';
 import { NOLOOK, SUN, camera, post, renderer, scene, shakeCam } from './render';
-import { U, air, ring, ringU, scars, surf, world } from './planet';
+import { U, air, deck, ring, ringU, scars, surf, world } from './planet';
 import { _q, fx, parts, rocks } from './fx';
 import { store } from './store';
 import { FOV, rig, univ } from './universe';
@@ -388,5 +388,6 @@ function frame(now: number) {
   post.render(scene, shakeCam, rd);
   if (D?.on) D.done(shakeCam);
   pace.rest ? perf.relax() : perf.tick(raw, performance.now() - c0);
+  deck.tick(rd, scale / GFX.scale);
   late.tuner.now?.bench.tick(raw * 1000, performance.now() - c0);
 }

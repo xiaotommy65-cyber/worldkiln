@@ -1,7 +1,7 @@
 /* ───────────── 星球材質 ───────────── */
 import { NL, NW, UNI } from './glsl';
 import * as THREE from './three';
-import { GFX, PI, V3 } from './core';
+import { GFX, PI, QUALITY, V3, clamp, sstep } from './core';
 import { SUN, blit, camera, mapOpt, mapRT, pass, renderer, scene } from './render';
 import { ScarField } from './scars';
 import { BORES, FROST } from '../sim/index';
@@ -12,8 +12,11 @@ import CLOUDS_REAL_FRAG from '../shaders/clouds-real.frag';
 import DETAIL_FRAG from '../shaders/detail.frag';
 import PLANET_FRAG from '../shaders/planet.frag';
 import PLANET_VERT from '../shaders/planet.vert';
+import PUFF_FRAG from '../shaders/puff.frag';
 import RING_FRAG from '../shaders/ring.frag';
 
+// 低空立體雲只給精緻以上的畫質：VOL 是沿視線分幾段
+const VOL = GFX === QUALITY.high ? 6 : GFX.real ? 8 : 0;
 export const vec4s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)); // w 預設是 1，會被當成啟用中
 const MW = GFX.map;
 export const texA = new THREE.WebGLRenderTarget(MW, MW / 2, {
@@ -23,24 +26,26 @@ export const texA = new THREE.WebGLRenderTarget(MW, MW / 2, {
   texB = mapRT(MW, MW / 2),
   texC = mapRT(MW, MW / 2);
 // 近看地表用的細節貼圖：開機時烤四張（丘陵、稜線、街區、晶面），依星球型態擇一；分三種尺度重複貼，越飛越低都還有東西看
+const tile = () =>
+  new THREE.WebGLRenderTarget(512, 512, {
+    depthBuffer: false,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    magFilter: THREE.LinearFilter,
+    wrapS: THREE.RepeatWrapping,
+    wrapT: THREE.RepeatWrapping,
+  });
+let puffMat: any;
+const puff = VOL ? tile() : null; // 立體雲的雲團
 export const detail = {
-  rt: [0, 1, 2, 3].map(
-    () =>
-      new THREE.WebGLRenderTarget(512, 512, {
-        depthBuffer: false,
-        generateMipmaps: true,
-        minFilter: THREE.LinearMipmapLinearFilter,
-        magFilter: THREE.LinearFilter,
-        wrapS: THREE.RepeatWrapping,
-        wrapT: THREE.RepeatWrapping,
-      }),
-  ),
+  rt: [0, 1, 2, 3].map(tile),
   m: pass(DETAIL_FRAG, { uKind: { value: 0 } }),
   bake() {
     this.rt.forEach((r, i) => {
       this.m.uniforms.uKind.value = i;
       blit(this.m, r);
     });
+    if (puff) blit((puffMat ||= pass(PUFF_FRAG, {})), puff);
     renderer.setRenderTarget(null);
   },
   pick(tex: number) {
@@ -83,6 +88,8 @@ export const U = {
   uRing: { value: 0 },
   uLook: { value: new THREE.Vector4(1, 1, 1, 0) },
   uAny: { value: new THREE.Vector4() },
+  uVol: { value: 0 },
+  tPuff: { value: puff?.texture },
 };
 // 大氣查表：星球的空氣顏色或破損程度改變時才重烤，平常不花時間
 export const air = {
@@ -166,10 +173,18 @@ const planetMat = new THREE.ShaderMaterial({
 });
 const cloudMat = new THREE.ShaderMaterial({
   uniforms: U,
+  defines: VOL ? { VOL } : {},
   transparent: true,
   depthWrite: false,
   vertexShader: `${UNI}varying vec2 vUv;varying vec3 vP;
-void main(){vUv=uv;vec3 q=position;for(int i=0;i<3;i++){if(uBH[i].w<=0.)continue;vec3 d=uBH[i].xyz-q;float l=length(d);q+=d/l*uBH[i].w*.09*exp(-l*l*9.);}vP=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
+#ifdef VOL
+uniform float uVol;
+#endif
+void main(){vUv=uv;vec3 q=position;for(int i=0;i<3;i++){if(uBH[i].w<=0.)continue;vec3 d=uBH[i].xyz-q;float l=length(d);q+=d/l*uBH[i].w*.09*exp(-l*l*9.);}
+#ifdef VOL
+q*=1.+.0148*uVol;
+#endif
+vP=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
   fragmentShader: GFX.real ? CLOUDS_REAL_FRAG : CLOUDS_FRAG,
 });
 const atmoMat = new THREE.ShaderMaterial({
@@ -209,6 +224,23 @@ globe.onBeforeRender = () => {
 
 export const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.0175, 128, 64), cloudMat);
 clouds.renderOrder = 2;
+clouds.geometry.boundingSphere = new THREE.Sphere(new V3(), 1.04);
+// 離地一個半徑以內漸漸長出厚度；拍照的無人機會貼到雲裡，那時收回成一層，鏡頭才不會卡在殼裡。
+// 顯示卡跑不動時先犧牲它：清晰度被降到七成以下就慢慢收成一層，等清晰度完全回來才再長出來
+export const deck = {
+  on: true,
+  k: 1,
+  tick(rd: number, sharp: number) {
+    if (sharp < 0.7) this.on = false;
+    else if (sharp >= 1) this.on = true;
+    this.k = clamp(this.k + (this.on ? rd : -rd) * 0.5, 0, 1);
+  },
+};
+if (VOL)
+  clouds.onBeforeRender = () => {
+    const d = U.uCam.value.length();
+    U.uVol.value = U.uCloud.value > 0.01 ? deck.k * sstep(1.7, 1.3, d) * sstep(1.035, 1.08, d) : 0;
+  };
 export const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.104, 128, 64), atmoMat);
 atmo.renderOrder = 3;
 body.add(globe, clouds, atmo);
@@ -248,6 +280,8 @@ interface RingUShape {
   uRing: any;
   uLook: any;
   uAny: any;
+  uVol: any;
+  tPuff: any;
   uSunW?: any;
 }
 export const ringU: RingUShape = { ...U, uFade: { value: 1 } };

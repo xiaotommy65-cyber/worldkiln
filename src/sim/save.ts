@@ -79,6 +79,8 @@ export interface Meta {
   at: { star: Star | null; i: number };
   /** 手上的武器 id；舊存檔沒有 */
   gun?: string;
+  /** 寫下的時刻，用來比兩份哪一份新；舊存檔沒有 */
+  w?: number;
 }
 export interface PlanetSave {
   v: number;
@@ -181,7 +183,15 @@ export function readMeta(raw: unknown, steps = STEPS.meta, to = SAVE_V): Read<Me
   if (star !== undefined && isObj(o.at) && num(o.at.i, 0, 31) && Number.isInteger(o.at.i)) at = { star, i: o.at.i };
   else bad.push('at');
   const gun = typeof o.gun === 'string' && /^\w{1,20}$/.test(o.gun) ? { gun: o.gun } : {};
-  return { value: { v: to, s, t, at, ...gun }, bad };
+  const w = num(o.w) ? { w: o.w } : {};
+  return { value: { v: to, s, t, at, ...gun, ...w }, bad };
+}
+/** 主要那份和備用那份選一個。主要那份讀不懂、或備用的確定比較新，才用備用的 */
+export function pickMeta(main: unknown, spare: unknown): unknown {
+  if (!versionOf(spare)) return main;
+  if (!versionOf(main)) return spare;
+  const at = (o: unknown) => (isObj(o) && num(o.w) ? o.w : 0);
+  return at(main) && at(spare) > at(main) ? spare : main;
 }
 
 const dir = (n: unknown): n is [number, number, number] =>
