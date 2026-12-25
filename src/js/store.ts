@@ -215,7 +215,7 @@ export const store = new (class {
   }
   // 記下寫成功了沒。從好變壞時說一次
   note(what: 'planets' | 'meta', ok: boolean) {
-    if (this.off) return;
+    if (this.off || !this.got) return; // 一開始就不能存的，設定頁另有說明
     const was = this.lost;
     this.bad[what] = !ok;
     if (this.lost && !was) {
