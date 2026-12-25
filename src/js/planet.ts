@@ -2,11 +2,13 @@
 import { NL, NW, UNI } from './glsl';
 import * as THREE from './three';
 import { GFX, PI, QUALITY, V3, clamp, sstep } from './core';
-import { SUN, blit, camera, mapOpt, pass, renderer, scene } from './render';
+import { SUN, blit, mapOpt, pass, renderer, scene } from './render';
 import { ScarField } from './scars';
 import { BORES, FROST } from '../sim/index';
 import AIR_BAKE_FRAG from '../shaders/air-bake.frag';
-import ATMOSPHERE_VERT from '../shaders/atmosphere.vert';
+import ATMOSPHERE_FRAG from '../shaders/atmosphere.frag';
+import LIMB_FRAG from '../shaders/limb.frag';
+import LIMB_VERT from '../shaders/limb.vert';
 import CLOUDS_FRAG from '../shaders/clouds.frag';
 import CLOUDS_REAL_FRAG from '../shaders/clouds-real.frag';
 import DETAIL_FRAG from '../shaders/detail.frag';
@@ -78,6 +80,7 @@ export const U = {
   tC: { value: land.on[2].texture },
   tG: { value: detail.rt[0].texture },
   tAir: { value: null as any },
+  tSky: { value: null as any },
   tD: { value: scars.scar.t },
   tH: { value: scars.heat.t },
   uSun: { value: SUN.clone() },
@@ -115,6 +118,9 @@ export const U = {
 export const air = {
   rt: new THREE.WebGLRenderTarget(64, 32, { type: THREE.HalfFloatType, depthBuffer: false }),
   m: pass(AIR_BAKE_FRAG, U),
+  // 從鏡頭看出去的大氣：每幀重烤（一萬六千點），地表、雲與天邊各查一次
+  view: new THREE.WebGLRenderTarget(256, 64, { type: THREE.HalfFloatType, depthBuffer: false }),
+  v: pass(ATMOSPHERE_FRAG, U),
   k: '',
   update() {
     const k =
@@ -127,8 +133,10 @@ export const air = {
       renderer.setRenderTarget(null);
     }
     U.tAir.value = this.rt.texture;
-    // 鏡頭貼近外殼時，外殼會落在近裁面裡而消失：頂點改放在鏡頭周圍（atmosphere.vert）、不比深度，地面才蓋得到霧
-    atmoMat.depthTest = camera.position.length() >= 1.35;
+    U.tSky.value = null;
+    blit(this.v, this.view);
+    renderer.setRenderTarget(null);
+    U.tSky.value = this.view.texture;
   },
 }; // fy：破壞場貼圖的第 0 列是北極，取樣時上下對調
 // 每顆星球的貫穿孔與冰霜（存在 planet.st，離開再回來仍在）
@@ -214,8 +222,8 @@ const atmoMat = new THREE.ShaderMaterial({
   blendDst: THREE.OneMinusSrcAlphaFactor,
   side: THREE.DoubleSide,
   forceSinglePass: true,
-  vertexShader: ATMOSPHERE_VERT,
-  fragmentShader: `precision highp float;varying vec4 vC;void main(){gl_FragColor=vC;}`,
+  vertexShader: LIMB_VERT,
+  fragmentShader: LIMB_FRAG,
 });
 
 export const world = new THREE.Group(),
@@ -261,28 +269,10 @@ if (VOL)
     const d = U.uCam.value.length();
     U.uVol.value = U.uCloud.value > 0.01 ? deck.k * sstep(1.7, 1.3, d) * sstep(1.035, 1.08, d) : 0;
   };
-// 大氣的網格：裡外兩組同心環，位置與顏色都在 atmosphere.vert 算
-function rings(seg: number, inner: number, outer: number) {
-  const pos: number[] = [],
-    ix: number[] = [];
-  for (const [n, side] of [
-    [inner, 1],
-    [outer, 0],
-  ])
-    for (let j = 0; j <= n; j++)
-      for (let i = 0; i <= seg; i++) {
-        const a = pos.length / 3;
-        pos.push(j / n, (i / seg) * PI * 2, side);
-        if (i < seg && j < n) ix.push(a, a + 1, a + seg + 1, a + 1, a + seg + 2, a + seg + 1);
-      }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(ix);
-  return g;
-}
-export const atmo = new THREE.Mesh(rings(192, 32, 24), atmoMat);
+// 位置在 limb.vert 裡算；網格切得密，環的內外緣才夠圓。排在雲之前：雲自己已經套過大氣
+export const atmo = new THREE.Mesh(new THREE.PlaneGeometry(1, PI * 2, 6, 192).translate(0.5, PI, 0), atmoMat);
 atmo.frustumCulled = false;
-atmo.renderOrder = 3;
+atmo.renderOrder = 1.5;
 body.add(globe, clouds, atmo);
 interface RingUShape {
   uFade: any;
@@ -291,6 +281,7 @@ interface RingUShape {
   tC: any;
   tG: any;
   tAir: any;
+  tSky: any;
   tD: any;
   tH: any;
   uSun: any;

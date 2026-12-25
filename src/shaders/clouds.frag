@@ -1,4 +1,4 @@
-precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;${NOISE}${RAMP}${TRI}
+precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;${NOISE}${RAMP}${TRI}${AIR}${SKY}
 // 低空立體雲（只有精緻畫質會編進來，uVol 是 0 時走原本那一層）。雲是殼裡的一塊塊凸起：底平、頂鼓，厚度跟著雲量走。
 // 沿視線分 VOL 段，每段用兩端的深淺直接積分，所以段數少也沒有分層條紋，不必撒雜點
 ${VOLUME}
@@ -44,4 +44,4 @@ void main(){vec3 p=normalize(vP);vec2 vu=vUv;
  ed=mix(ed,1.,uVol);
 #endif
  al*=ed;
- gl_FragColor=vec4(c+push*vec3(.35,.3,.26),al);}
+ vec4 at=sky(vP);gl_FragColor=vec4((c+push*vec3(.35,.3,.26))*(1.-at.a)+at.rgb,al);}

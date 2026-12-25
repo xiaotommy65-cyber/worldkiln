@@ -1,4 +1,4 @@
-precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;uniform float uDet,uPit,uWear;${NOISE}${RAMP}${AIR}
+precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;uniform float uDet,uPit,uWear;${NOISE}${RAMP}${AIR}${SKY}
 ${TRI}
 const mat3 R2=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6),R3=mat3(.6,0.,.8,.64,.6,-.48,-.48,.8,.36);
 // 坑洞比網格挖得更深：坑口焦土隆起一圈。uPit 是 0 時和原本的深度一樣
@@ -13,7 +13,7 @@ float lamp(vec3 x){vec3 i=floor(x),h=h33(i+.5);float d=length(fract(x)-.5-(h-.5)
 #define NEAR 2.7
 #define AMB (1.+nr*2.2)
 #endif
-void main(){
+void ground(){
  vec3 p=normalize(vP);float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);
  // 坑洞視差：只有挖下去的像素才沿視線往坑裡走，找到真正看見的那一點，之後的顏色、裂紋、熱度都用那一點算；再朝太陽走幾步，看坑壁有沒有擋住光
  vec2 pv=vec2(0.);float pit=1.;
@@ -111,3 +111,4 @@ if(uWear>0.)g+=(texture2D(tC,uv).ba-.5)*uWear; // 沖刷過的星球：坡度烤
  c+=e;
  c+=vec3(.45,1.,.8)*exp(-pow((p.y-uHeal)/.022,2.))*2.6;
  gl_FragColor=vec4(c,1.);}
+void main(){ground();vec4 a=sky(vP);gl_FragColor.rgb=gl_FragColor.rgb*(1.-a.a)+a.rgb;} // 隔著大氣看到的地面

@@ -4,6 +4,7 @@ import LIB_METAL_GLSL from '../shaders/lib-metal.glsl';
 import LIB_NEBULA_GLSL from '../shaders/lib-nebula.glsl';
 import LIB_NOISE_GLSL from '../shaders/lib-noise.glsl';
 import LIB_RAMP_GLSL from '../shaders/lib-ramp.glsl';
+import LIB_SKY_GLSL from '../shaders/lib-sky.glsl';
 import LIB_VOLUME_GLSL from '../shaders/lib-volume.glsl';
 export const NOISE = LIB_NOISE_GLSL;
 export const METAL = LIB_METAL_GLSL;
@@ -12,6 +13,7 @@ export const RAMP = LIB_RAMP_GLSL;
 export const VOLUME = LIB_VOLUME_GLSL;
 export const FSQ_V = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
 export const AIR = LIB_AIR_GLSL;
+export const SKY = LIB_SKY_GLSL;
 // 星球材質的震波與光源各留幾格
 export const NW = 8,
   NL = 6;
