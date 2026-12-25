@@ -24,3 +24,51 @@ export function nextOrb(l: Orb[], i: number): number {
 /** 清單由近到遠，回傳第一個還沒清空的 */
 export const nextStar = <T>(near: T[], trail: (s: T) => Trail): T | null =>
   near.find(s => trail(s) !== 'clear') ?? null;
+
+/* ── 銀河足跡 ── 去過、動過手的恆星系，與清空後連成的版圖。只是紀錄，不影響任何規則 */
+export interface Spot {
+  x: number;
+  y: number;
+  z: number;
+}
+/** 版圖從一顆清空的恆星往外多遠；兩顆相距多近就連成一片（光年） */
+export const REACH = 3.4,
+  JOIN = 15;
+/** 有紀錄的恆星系代號：到過的，加上星球紀錄裡有的（代號是「恆星／第幾顆」） */
+export function footprints(been: Record<string, number>, planets: Iterable<string>): Set<string> {
+  const L = new Set(Object.keys(been));
+  for (const k of planets) L.add(k.slice(0, k.lastIndexOf('/')));
+  return L;
+}
+const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+/** 哪幾對連在一起，以及最遠的兩顆相距多少光年 */
+export function realm(l: Spot[]): { links: [number, number][]; wide: number } {
+  const links: [number, number][] = [];
+  let wide = 0;
+  // 每顆只連排在它前面、最近的兩顆：看起來一樣是一片，要畫的線少很多
+  for (let i = 0; i < l.length; i++) {
+    const near: [number, number][] = [];
+    for (let j = 0; j < i; j++) {
+      const d = apart(l[i], l[j]);
+      if (d < JOIN) near.push([d, j]);
+      if (d > wide) wide = d;
+    }
+    near.sort((a, b) => a[0] - b[0]);
+    for (const [, j] of near.slice(0, 2)) links.push([j, i]);
+  }
+  return { links, wide };
+}
+/** 拉遠時擠在一起的併成一堆：俯瞰相距 r 光年以內算同一堆，回傳每堆的重心與顆數 */
+export function heaps(l: Spot[], r: number): { x: number; z: number; n: number }[] {
+  const H: { x: number; z: number; n: number }[] = [];
+  for (const s of l) {
+    const h = H.find(h => Math.hypot(h.x - s.x, h.z - s.z) < r);
+    if (!h) H.push({ x: s.x, z: s.z, n: 1 });
+    else {
+      h.n++;
+      h.x += (s.x - h.x) / h.n;
+      h.z += (s.z - h.z) / h.n;
+    }
+  }
+  return H;
+}

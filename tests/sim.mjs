@@ -21,6 +21,12 @@ const S0 = starsNear(Sim), before = S0.map(s => Sim.planetsOf(s));
   const g = { integrity: 100, alive: total, total }, r = F.stamp({ x: 0, y: 0, z: 1 }, { r: .3 }), o = Sim.settle(g, r, 0, 1);
   ok(r.kill > 0 && r.area > 0 && r.deep > 0, '沒有畫面也能算出坑洞面積、深度與死亡人數', `${(r.kill / 1e6).toFixed(0)} 百萬人`); ok(g.integrity < 100 && g.alive === total - r.kill && Math.abs(o.killed - r.kill) < 1, '傷害結算扣掉完整度與人口', g.integrity.toFixed(1) + '%');
   Sim.settle(g, r, 1e4, 1); ok(g.integrity === 0 && g.alive === 0, '完整度歸零時沒有人生還'); ok(F.scarAt({ x: 0, y: 0, z: 1 })[1] > 0 && F.scarAt({ x: 0, y: 0, z: -1 })[1] === 0, '坑只在被打中的那一面');
+  { // 背景執行緒收到的是文字：單獨執行、分條算，再疊上去，要和當場一次算完相同
+    const mk = () => { const f = new Sim.CraterField(); f.field(b, 0, 1); f.popK = 1; return f; }, A = mk(), B = mk(), K = vm.runInNewContext(`(${Sim.carver})(${[Sim.DW, Sim.DH, Sim.HW, Sim.HH]})`), o = { r: .3, exo: 1, axis: { x: 1, y: 0, z: 0 }, k: 1.6 }, n = { x: 0, y: .6, z: .8 }, R = [];
+    B.shape = (c, N) => ({ heat: K.warm(c, B.nA), parts: Array.from({ length: N }, (_, i) => K.dig(c, B.nA, B.nB, i, N)), late: () => true });
+    for (let i = 0; i < 2; i++) { R.push(A.stamp(n, o)); B.blast(n, o, h => R.push(h)); for (let k = 0; k < 9; k++) B.cool(0); }
+    const eq = (x, y) => x.every((v, i) => v === y[i]); ok(R.length === 4 && eq(A.scar.d, B.scar.d) && eq(A.H, B.H) && eq(A.X, B.X) && Math.abs(R[0].kill / R[1].kill - 1) < 1e-9, '坑洞在背景分條算，和當場一次算完逐像素相同');
+    B.shape = () => ({ parts: [], late: () => true }); let done = 0; B.blast(n, o, () => done++); for (let k = 0; k < 9; k++) B.cool(0); ok(!done, '背景還沒算完就等'); B.drain(); ok(done === 1, '要存檔時不等背景，當場補完'); }
   const z = Sim.packScar(F.snapshot()), u = Sim.unpackScar(z), a = F.snapshot(); ok(u.data.every((v, i) => v === a.data[i]), '傷痕圖壓縮再解開完全一樣', `${(z.length / 1024).toFixed(0)} KB`); }
 
 { // 黑洞的光線路徑表：查表內插要和直接積分一樣，臨界要在理論值 1.5√3
@@ -144,4 +150,12 @@ const battle = (p, integrity, on, tick, sec) => { const pilot = new Sim.Pilot(),
   const L = t => [...t].map(c => ({ gone: c === 'x', hurt: c !== 'o' })), n = (t, i) => Sim.nextOrb(L(t), i), T = { a: 'clear', b: 'part', c: 'new' };
   ok(n('xoxoo', 3) === 4 && n('xoxoo', 4) === 1 && n('xxoxx', 2) === -1 && n('xxx', 0) === -1 && n('oo', -1) === 0 && n('', -1) === -1, '下一站跳過毀滅的，數到底再從頭'); ok(Sim.nextStar(['a', 'b', 'c'], s => T[s]) === 'b' && Sim.nextStar(['a'], s => T[s]) === null && [['xx', 1], ['xo', 1], ['ho', 1], ['oo', 1], ['oo', 0]].map(([t, b]) => Sim.trailOf(L(t), !!b)).join() === 'clear,part,part,been,new', '清空的恆星系不會再被推薦');
 }
+{ // 銀河足跡：紀錄反推恆星、靠得近的連成一片、拉遠併成一堆
+  const f = Sim.footprints({ home: 1, '0:1:0:2:3': 1 }, ['home/0', 'home/6', '2:-4:0:9:1/2']), at = (x, z = 0) => ({ x, y: 0, z }), r = Sim.realm([at(0), at(10), at(100)]), h = Sim.heaps([at(0), at(10), at(100)], 30);
+  ok([...f].join() === 'home,0:1:0:2:3,2:-4:0:9:1' && r.links.join() === '0,1' && r.wide === 100 && h.length === 2 && h[0].n === 2 && h[0].x === 5 && h[1].n === 1 && !Sim.realm([]).wide, '銀河足跡：代號、連線、最遠距離與分堆都對', `${h.length} 堆`);
+}
+{ // 統計存兩份：挑哪一份
+  const f = Sim.pickMeta, A = { v: 2, w: 5 }, B = { v: 2, w: 9 }, old = { v: 2 };
+  ok(f(A, B) === B && f(B, A) === B && f(A, undefined) === A && f(null, A) === A && f({ v: 2, w: 5 }, A) !== A && f(old, B) === old && f(null, null) === null, '兩份統計挑新的；讀不懂就用另一份；沒有時間的舊存檔以主要那份為準'); }
+
 console.log(`結果：${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
