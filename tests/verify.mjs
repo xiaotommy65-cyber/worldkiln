@@ -22,6 +22,8 @@ async function open(opt = {}) {
     close: async n => { ok(t.log.errors.length === 0, `${n}：console error 數`, t.log.errors.length + (t.log.errors[0] ? ' ' + t.log.errors[0].slice(0, 300) : '')); await t.stop(); } };
 }
 const ORBIT = "W.rig.mode==='orbit'";
+// 等顯示卡做完手上的事。真的遊戲一格一格等著畫，測試卻能一口氣推進好幾格：機器慢時顯示卡跟不上，背景準備的東西會被誤判成來不及
+const keepUp = p => p.evaluate(async () => { const g = WORLDKILN.renderer.getContext(), f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0), z = ms => new Promise(r => setTimeout(r, ms)); g.flush(); while (g.clientWaitSync(f, 0, 0) === g.TIMEOUT_EXPIRED) await z(2); g.deleteSync(f); await z(8); });
 // 重建：打到一半的要按兩次才算，多按一次沒有影響
 const redo = async p => { await p.keyboard.press('r'); await p.keyboard.press('r'); };
 
@@ -846,7 +848,7 @@ const PARTS = {
     const slow = [await now(), await note()]; await ev(async () => { const W = WORLDKILN; W.game.integrity = 90; W.store.save(); await new Promise(r => setTimeout(r, 300)); }); await again(); ok(slow[0] === '100,7' && slow[1].includes('重新整理') && await now() === '33,7', '資料庫沒回應時照常可玩並說明，重新整理後舊的損傷還在', JSON.stringify([slow[0], await now()]));
     g.t.log.errors = g.t.log.errors.filter(e => !/context lost|關掉繪圖時讀了畫面/i.test(e));
     // 後來才下載的檔案抓不到：要說一聲，恢復連線後再按就好
-    const main = new Set(await ev(() => [...document.querySelectorAll('script[src],link[rel=modulepreload]')].map(e => e.src || e.href))); let cut = true; await p.route(u => u.pathname.endsWith('.js'), r => cut && !main.has(r.request().url()) ? r.abort() : r.fallback()); await p.reload(); await boot(); await ev(() => { window.miss = 0; WORLDKILN.bus.on('part.miss', () => miss++); }); await p.keyboard.press('k'); const told = await p.waitForFunction(() => miss).then(() => true, () => false); cut = false; await p.keyboard.press('k'); const shown = await p.waitForFunction(() => WORLDKILN.late.drone.now?.drone.on).then(() => true, () => false); ok(told && shown, '功能的檔案沒下載到時會說明，連線恢復後再按就能用', [told, shown].join());
+    const main = new Set(await ev(() => [...document.querySelectorAll('script[src],link[rel=modulepreload]')].map(e => e.src || e.href))); let cut = true; await p.route(u => u.pathname.endsWith('.js'), r => cut && !main.has(r.request().url()) ? r.abort() : r.fallback()); await p.reload(); await boot(); await ev(() => { window.miss = 0; WORLDKILN.bus.on('part.miss', () => miss++); }); await p.keyboard.press('k'); const told = await p.waitForFunction(() => miss).then(() => true, () => false); cut = false; await p.keyboard.press('k'); const shown = await p.waitForFunction(() => WORLDKILN.late.drone.now?.drone.on, null, { timeout: 30000 }).then(() => true, () => false); ok(told && shown, '功能的檔案沒下載到時會說明，連線恢復後再按就能用', [told, shown, ...await ev(() => [miss, !!WORLDKILN.late.drone.now, WORLDKILN.rig.mode, WORLDKILN.ui.on, WORLDKILN.gpu.boot, document.activeElement?.tagName])].join());
     g.t.log.errors = g.t.log.errors.filter(e => !/ERR_FAILED/.test(e)); await g.close('異常段');
   },
 
@@ -997,7 +999,7 @@ const PARTS = {
       for (const q of w) { if (q.host.type !== 4 || q.R > q.host.R * .2 || q.a * (1 - q.e) - q.R < q.host.R * 2.3) bad.push(q.name + ' 太近或太大'); for (const o of w) if (o !== q && o.host === q.host && Math.abs(o.a - q.a) < 3 * (o.R + q.R)) bad.push(q.name + ' 會互撞'); } } return { bad, gas, n }; });
     ok(!all.bad.length && all.gas > 40 && all.n > 40, '每個有巨行星的恆星系都有伴星，軌道在星環外、不會互撞，駐軍不變', all.bad.slice(0, 3).join('、') || `${all.gas} 顆巨行星、${all.n} 顆伴星`);
     // 躍遷到伴星：抬頭就是巨行星
-    await ev(() => { const u = WORLDKILN.univ, f = u.finish; window.stall = 0; u.finish = function (...a) { window.stall++; return f.apply(this, a); }; }); const hop = async i => { await ev(i => WORLDKILN.univ.jump(WORLDKILN.univ.planets[i]), i); let t = 0; while (t < 30 && !await ev(() => WORLDKILN.rig.mode === 'orbit')) { await adv(.05); t += .05; } await adv(.3); return ev(t => { const W = WORLDKILN, f = W.univ.focus; return { t, i: W.univ.planets.indexOf(f), off: f.pos.distanceTo(W.rig.pos) / f.R }; }, t); };
+    await ev(() => { const u = WORLDKILN.univ, f = u.finish; window.stall = 0; u.finish = function (...a) { window.stall++; return f.apply(this, a); }; }); const hop = async i => { await ev(i => WORLDKILN.univ.jump(WORLDKILN.univ.planets[i]), i); let t = 0; while (t < 30 && !await ev(() => WORLDKILN.rig.mode === 'orbit')) { await adv(.05); await keepUp(p); t += .05; } await adv(.3); return ev(t => { const W = WORLDKILN, f = W.univ.focus; return { t, i: W.univ.planets.indexOf(f), off: f.pos.distanceTo(W.rig.pos) / f.R }; }, t); };
     const a = await hop(5), v = await ev(() => { const W = WORLDKILN, f = W.univ.focus, c = W.camera, V = c.position.constructor, d = f.host.pos.clone().sub(W.rig.pos), l = d.length(); return { wide: 2 * Math.asin(f.host.R / l) * 57.3, off: d.divideScalar(l).angleTo(new V(0, 0, -1).applyQuaternion(c.quaternion)) * 57.3, big: W.far.big.p === f.host && W.far.u.uHo.value.x === f.host.seat, km: f.kind }; });
     ok(a.i === 5 && a.off < 8, '躍遷到伴星，停在它的軌道上', JSON.stringify(a)); ok(v.wide > 30 && v.off < 45 && v.big && v.km === '大甕的衛星', '背後的巨行星佔滿畫面，用的是清楚的大貼圖', `寬 ${v.wide.toFixed(0)}°，偏離中央 ${v.off.toFixed(0)}°`); await shot('v15_ward');
     const b = await hop(3), c = await hop(6), d = await hop(5); ok(b.i === 3 && c.i === 6 && d.i === 5 && await ev(() => window.stall) === 0, '伴星與巨行星之間來回躍遷，貼圖都在途中準備好，抵達不卡頓', [b, c, d].map(x => x.t.toFixed(1) + ' 秒').join('／'));
@@ -1027,7 +1029,7 @@ const want = process.argv.slice(2), rep = want.indexOf('--repeat'), times = rep 
 // 列出全部分段，給每晚的自動測試分工用（.github/workflows/nightly.yml）
 if (want[0] === '--list') { console.log(JSON.stringify(Object.keys(PARTS))); process.exit(0); }
 // 這幾段要不要 ffmpeg：直接看它的程式有沒有用到，不必另外維護名單
-if (want[0] === '--ffmpeg') { console.log(want.slice(1).some(n => /execFileSync\('ffmpeg'/.test(PARTS[n])) ? 'yes' : 'no'); process.exit(0); }
+if (want[0] === '--ffmpeg') { console.log(want.slice(1).some(n => /execFileSync\('ffmpeg'/.test(PARTS[n] || '')) ? 'yes' : 'no'); process.exit(0); }
 // 分成幾組給 GitHub 同時跑：--shards 組數
 if (want[0] === '--shards') { console.log(JSON.stringify(shards(Object.keys(PARTS), +want[1]))); process.exit(0); }
 const odd = want.filter(n => !PARTS[n]); if (odd.length) { console.error(`沒有這個分段：${odd.join('、')}\n有：${Object.keys(PARTS).join(' ')}`); process.exit(1); }
