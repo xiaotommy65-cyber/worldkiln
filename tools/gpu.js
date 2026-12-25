@@ -30,7 +30,7 @@
     W.shakeCam.copy(W.camera); W.ship.light(); W.air.update(); W.ship.shade();
     const L = []; scene.traverseVisible(o => o.isMesh && L.push(o)); const find = s => L.find(o => (o.material.fragmentShader || '').includes(s)), globe = window.globe = find('void ground()'), clouds = window.clouds = find('push+='), hull = W.ship.hull, un = window.un = globe.material.uniforms;
     if (sha) {
-      un.uHurt ||= { value: 0 }; un.tN ||= { value: grain(32) }; const mapW = un.tA.value.image.width, F = window.src = await source(sha, { air: 12, map: mapW, real: 0, blur: 8, pit: 1 }), O = { g: globe.material, c: clouds.material, r: hull.renderOrder, t: hull.material.transparent };
+      un.uHurt ||= { value: 0 }; un.tN ||= { value: grain(32) }; const V3 = un.uCam.value.constructor; un.uSkyN ||= { value: new V3() }; un.uSkyS ||= { value: new V3() }; const Nn = un.uSkyN.value.copy(un.uCam.value).negate().normalize(), Ss = un.uSkyS.value.copy(un.uSun.value); Ss.addScaledVector(Nn, -Ss.dot(Nn)).normalize(); const mapW = un.tA.value.image.width, F = window.src = await source(sha, { air: 12, map: mapW, real: 0, blur: 8, pit: 1 }), O = { g: globe.material, c: clouds.material, r: hull.renderOrder, t: hull.material.transparent };
       window.O = O; window.N = { g: dup(O.g, await F('planet.frag'), await F('planet.vert')), c: dup(O.c, await F('clouds.frag')) }; window.neu = n => { globe.material = n ? N.g : O.g; clouds.material = n ? N.c : O.c; hull.renderOrder = n ? -0.5 : O.r; hull.material.transparent = n ? false : O.t; }; neu(1);
     }
     return [view, W.post.rt.width, W.post.rt.samples, +W.camera.position.length().toFixed(2)].join(' ');

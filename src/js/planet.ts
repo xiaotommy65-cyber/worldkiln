@@ -94,6 +94,8 @@ export const U = {
   tAir: { value: null as any },
   tSky: { value: null as any },
   tN: { value: grain },
+  uSkyN: { value: new V3() },
+  uSkyS: { value: new V3() },
   tD: { value: scars.scar.t },
   tH: { value: scars.heat.t },
   uSun: { value: SUN.clone() },
@@ -147,6 +149,11 @@ export const air = {
       renderer.setRenderTarget(null);
     }
     U.tAir.value = this.rt.texture;
+    const n = U.uSkyN.value.copy(U.uCam.value).negate().normalize(),
+      s = U.uSkyS.value.copy(U.uSun.value);
+    s.addScaledVector(n, -s.dot(n));
+    if (s.lengthSq() < 1e-6) s.set(0.31, 0.2, 0.93).cross(n); // 太陽正好在星球正後方或背後：往哪邊都一樣
+    s.normalize();
     U.tSky.value = null;
     blit(this.v, this.view);
     renderer.setRenderTarget(null);
@@ -304,6 +311,8 @@ interface RingUShape {
   tAir: any;
   tSky: any;
   tN: any;
+  uSkyN: any;
+  uSkyS: any;
   tD: any;
   tH: any;
   uSun: any;
