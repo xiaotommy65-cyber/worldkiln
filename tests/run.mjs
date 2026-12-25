@@ -32,6 +32,25 @@ export function keys(text, parts) {
 /** 內容相同、之前已經通過的分段 */
 export const passed = keys => { const p = json('passed.json'); return Object.keys(keys).filter(n => p[n] === keys[n]); };
 
+/* 在 GitHub 上：每一組跑完，把通過的分段與內容雜湊寫進成品的名字（ok--分段.雜湊--…）。之後不管哪條分支，內容一樣就不必再跑，
+   所以分支上全部通過後推 main，幾分鐘就能上線。只認這個儲存庫自己的執行；別人的複本也能上傳同名的東西 */
+const OK = (n, k) => `${n}.${k.slice(0, 16)}`;
+export const stamp = (names, keys) => ['ok', ...passed(keys).filter(n => names.includes(n)).map(n => OK(n, keys[n]))].join('--');
+export async function known(names, keys) {
+  const { GITHUB_REPOSITORY: repo, GH_TOKEN: key } = process.env, seen = new Set();
+  if (!repo || !key) return [];
+  try {
+    for (let i = 1; i < 6; i++) {
+      const r = await fetch(`https://api.github.com/repos/${repo}/actions/artifacts?per_page=100&page=${i}`, { headers: { authorization: `Bearer ${key}`, accept: 'application/vnd.github+json' } });
+      if (!r.ok) throw Error('HTTP ' + r.status);
+      const { artifacts: L } = await r.json();
+      for (const a of L) if (!a.expired && a.name.startsWith('ok--') && a.workflow_run?.repository_id === a.workflow_run?.head_repository_id) for (const x of a.name.split('--').slice(1)) seen.add(x);
+      if (L.length < 100) break;
+    }
+  } catch (e) { console.error('查不到之前的結果，全部重跑：' + e.message); return []; }
+  return names.filter(n => seen.has(OK(n, keys[n])));
+}
+
 /** 平均分成 n 組，讓每組時間差不多：先放最慢的，每次放進目前最輕的那組 */
 export function shards(names, n) {
   const G = Array.from({ length: Math.min(n, names.length) }, () => ({ s: 0, L: [] })), slow = [...names].sort((a, b) => secs(b, {}) - secs(a, {}));
@@ -65,7 +84,7 @@ export async function run(file, names, keys = {}, times = 1) {
         console.log(`    完整輸出 ${path.relative(ROOT, log)}${m ? `；用同樣的亂數重來：WK_SEED=${m[3]} npm test -- ${n}` : ''}`);
       } else {
         patch('times.json', { [n]: Math.round(s) });
-        if (keys[n] && times === 1) patch('passed.json', { [n]: keys[n] });
+        if (keys[n] && times === 1 && !process.env.WK_SLOW) patch('passed.json', { [n]: keys[n] });
       }
       if (CI) console.log(`::group::${n} 完整輸出\n${o}::endgroup::`);
       done();

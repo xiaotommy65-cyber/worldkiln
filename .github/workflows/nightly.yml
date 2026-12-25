@@ -24,5 +24,8 @@ jobs:
   test:
     needs: plan
     if: needs.plan.outputs.go == 'yes'
+    permissions: { contents: read, actions: read }
     uses: ./.github/workflows/test.yml
-    with: { parts: '${{ inputs.parts }}' }
+    with:
+      parts: '${{ inputs.parts }}'
+      reuse: ${{ github.event_name != 'schedule' }}
