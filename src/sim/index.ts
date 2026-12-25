@@ -37,6 +37,8 @@ export { ARMS } from '../data/arms';
 export * from './melee';
 export * from './voyage';
 export * from './ruin';
+export { Cracker, plan } from './crack';
+export type { Shards, Wounds } from './crack';
 export * from './radio';
 export * from './nav';
 export * from './link';

@@ -22,7 +22,7 @@ import { lance } from './lance';
 import { moon } from './moon';
 import { assets } from './assets';
 import { models } from './models';
-import { ember, novaRing, ruin, ruinT, whole } from './ruin';
+import { ember, novaRing, crack, ruin, ruinT, whole } from './ruin';
 import { input } from './input';
 import { hud } from './hud';
 import { TALL } from './ui';
@@ -977,6 +977,7 @@ export const univ: UnivShape = {
     g.slow = 1;
     U.uFrac.value = Sim.cracked(g.integrity);
     if (s.dead) {
+      crack();
       whole(false);
       ruin.settle();
       ruinT.value = ruin.gone;
