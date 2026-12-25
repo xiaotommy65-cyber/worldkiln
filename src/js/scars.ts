@@ -16,6 +16,7 @@ export class ScarField extends Sim.CraterField {
   box = new THREE.Box2();
   sent = 0;
   rush = false; // 馬上要用：不等顯示卡慢慢送回來
+  torn = false; // 讀人口分布時顯示卡已經中斷，結果不能用
   constructor() {
     super();
     this.last = new V3(0, 0, 1);
@@ -54,6 +55,7 @@ export class ScarField extends Sim.CraterField {
     // 還沒好就當場讀。先前那次之後可能還會寫進舊的緩衝，所以換一塊新的
     if (!r.ok)
       renderer.readRenderTargetPixels(this.rb, 0, r.s * h, DW, h, (r.b = this.buf = new Uint8Array(DW * h * 4)));
+    if (renderer.getContext().isContextLost()) this.torn = true;
     return this.field(r.b, r.s, r.n);
   }
   changed(L: any) {

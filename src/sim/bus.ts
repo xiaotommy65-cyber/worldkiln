@@ -86,6 +86,11 @@ export interface GameEvents {
   'auto.go': { name: string };
   'auto.end': { name: string; belt: boolean };
   'auto.off': Nothing;
+  /** 進度寫不進去、開場時沒讀到星球的損傷 */
+  'save.fail': Nothing;
+  'save.slow': Nothing;
+  /** 要用的程式還沒下載到 */
+  'part.miss': Nothing;
   /** 達成成就 */
   'feat.done': { id: string; name: string };
 }

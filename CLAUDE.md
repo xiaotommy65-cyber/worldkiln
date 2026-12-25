@@ -78,6 +78,7 @@
 | 攝影無人機、照片、星標網址 | `photo` |
 | 存檔、任何改到 `planet.st` 的事 | `save` |
 | 匯出與匯入備份、存檔格式與升級 | `backup` |
+| 存檔寫入、切到背景、異常後復原 | `mend` |
 | 單檔版、音檔載入、混音、立體音效 | `files` |
 | 素材管理、外部模型、串流配樂 | `models` |
 | 主迴圈、自動解析度、切到背景、顯示卡中斷復原 | `core` |
@@ -114,7 +115,7 @@
 - `foes.list` 裡也有衛星與旗艦零件：要數敵人用 `foes.crew()`、`foes.rivals` 或 `foes.busy`。清掉敵人一律走 `foes.clear()`，它會順便收掉旗艦。
 - 武器用 `spot(n)` 取目標，敵人用 `foes.boom()`、`foes.cross()` 造成傷害；一般 `impact()` 會自動波及附近敵人。
 - 新武器不必另外接星球反應。反應自己的坑用 `react.dig()`，延後的動作用 `react.at()`，離開或重建會自動取消。
-- 在 `planet.st` 加欄位，要同時改 `store.apply`、`store.put`、`rebuild`、`touched()` 與 `sim/save.ts` 的 `readPlanet()`。讀某顆星球的紀錄走 `store.rec(key)`。統計欄位要列在 `STAT0`。
+- 在 `planet.st` 加欄位，要同時改 `store.apply`、`store.put`、`rebuild`、`touched()` 與 `sim/save.ts` 的 `readPlanet()`。讀某顆星球的紀錄走 `store.rec(key)`。統計欄位要列在 `STAT0`。星球寫進資料庫一律用 `store.jot()`，不要直接 `tx()`：連線斷掉或空間滿時才會補寫。
 - 素材一律走 `assets.load()`，新種類用 `assets.kind()` 登記，不要自己寫 `fetch`。
 - 聲音有位置就給 `at`（渲染座標），會動的每幀 `move()`；沒有位置的才用 `pan`。
 - 陀螺儀的角度只能由 `gyro.look()` 拿，不要塞進 `hand.ax`：會被當成拇指拖曳，軟鎖定會因此鬆開。iPhone 的 `requestPermission()` 前面不能有 `await`。
