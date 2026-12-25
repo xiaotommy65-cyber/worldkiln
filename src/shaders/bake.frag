@@ -51,6 +51,15 @@ void main(){
    float den=exp(-r*r*2.1)*mix(1.,smoothstep(.15,.95,arm),smoothstep(.10,.55,r))*(.55+.8*fine);v=max(v*smoothstep(.5,1.4,r),smoothstep(.10,.62,den));ey=min(ey,smoothstep(.035,.075,r));}
   gl_FragColor=vec4(v*ey,clamp(fbm(u*6.+k,5)*.7+v*.35,0.,1.),tilt(p));return;}
  if(uPass==2&&uType==3){gl_FragColor=vec4(0.,.5,tilt(p));return;} // 荒岩星沒有雲
+#if uPass==2&&uType==9
+ {float y=p.y+(fbm(p*2.2+uSeed,5)-.5)*.16,b=fbm(vec3(p.x*2.,y*9.,p.z*2.)+uSeed+w*2.,6),f=fbm(p*vec3(9.,30.,9.)+w*8.,5);gl_FragColor=vec4(clamp(.66+.42*(b-.5)+.20*(f-.5)+.10*lat,0.,1.),clamp(.5+(f-.5)*.7,0.,1.),tilt(p));return;} // 甲烷星的霧：整片蓋住，只有淡淡的橫紋
+#endif
+#if uPass==2&&uType==11
+ { // 晨昏星的雲：正午上空一個慢慢轉的大氣旋（中間是空的，看得到底下的黑玻璃），晨昏圈上一條碎雲
+  float A=acos(clamp(p.x,-1.,1.)),th=atan(p.z,p.y),sp=th*2.+log(A+.06)*3.4+(fbm(p*7.+uSeed,5)-.5)*3.6,n=fbr(p*5.+w*3.+uSeed,7),arm=smoothstep(.1,1.,.5+.5*cos(sp));
+  float cy=smoothstep(.10,.24,A)*smoothstep(.80,.30,A)*arm*smoothstep(.40,.66,n)*.85,ri=smoothstep(.95,1.25,A)*smoothstep(1.95,1.5,A)*smoothstep(.52,.74,fbr(p*vec3(5.,8.,8.)+w*4.+uSeed*2.,7))*.95;
+  gl_FragColor=vec4(max(cy,ri),clamp(fbm(p*17.+w*5.,5),0.,1.),tilt(p));return;}
+#endif
  if(uPass==2){ // 雲：把取樣點繞幾個氣旋中心旋轉
   vec3 c=p;for(int i=0;i<6;i++){vec3 a=normalize(h33(uSeed+float(i)*3.7)-.5);float d=1.-dot(c,a);
    float t=(i%2==0?1.:-1.)*2.6*exp(-d*70.);c=c*cos(t)+cross(a,c)*sin(t)+a*dot(a,c)*(1.-cos(t));}
@@ -121,6 +130,34 @@ void main(){
   al=mix(al,vec3(.30,.34,.37),step(.965,b.x)*.6);al=mix(al,vec3(.14,.17,.20),step(.90,d.x)*.45);al=mix(al,vec3(.018,.055,.030),step(.982,b.z)*step(.35,1.-ind)*.85);al=mix(al,vec3(.23,.255,.27),mg*.6);al*=(.74+.45*d.y)*(.50+.95*old);al*=1.-.80*g1;al*=1.-.30*g2*(1.-g1);al*=1.-.16*g3;al=mix(al,al*.25,rg*.85);
   float res=step(.955,a.z)*(1.-g1)*(1.-mg);al=mix(al,vec3(.01,.03,.045),res);wat=res; // 蓄水區：僅存的水面
   h=clamp(.36+a.x*.05+b.x*.05+d.x*.05+mg*.14*d.z-g1*.12-g2*.02-rg*.05-res*.06,0.,1.);pop=(1.-res)*(.45+.35*clus+.5*mg);city=(1.-res)*(g1*.85+rg*.95+g2*.42*(.4+b.y)+(.10+.34*step(.45,d.z)*d.x+mg*.45)*(.55+pts*.7)*(1.-ind*.55));
+ }else if(uType==8){ // 裸核星：被撞光外殼的鐵鎳核。大片撞擊盆地、磨亮的金屬平原、橄欖石脈，懸崖切得很直
+  float f=fbm(q*1.6+w*2.2,7),k=crat(p,1.7,.75)*1.5+crat(p,4.1,.6)*.8+crat(p,10.,.6)*.36+crat(p,25.,.65)*.16,m=smoothstep(.44,.60,fbm(q*1.1+w+13.,5)),sc=rdg(q*1.5+w*1.8+4.,6),gr=fbm(vec3(p.x*9.,p.y*46.,p.z*9.)+w*7.,5);
+  al=mix(vec3(.036,.038,.043),vec3(.185,.210,.245),m*(.35+.9*f));al*=.70+.55*gr;al=mix(al,vec3(.105,.052,.030)*(.6+.8*f),smoothstep(.52,.70,fbm(q*2.3-8.,6))*(1.-m)*.75);
+  float ol=smoothstep(.50,.66,fbm(p*19.+w*3.,5))*smoothstep(.52,.64,fbm(q*1.4+31.,4));al=mix(al,vec3(.085,.076,.044)*(.4+1.1*fbm(p*90.,3)),ol*.6);al*=1.+clamp(k*1.9,-.62,.75);al=mix(al,vec3(.34,.35,.37),smoothstep(.70,.92,sc)*.4*m);al*=.76+.40*fbm(p*70.,4);
+  h=clamp(.42+(f-.5)*.16+k*.62+smoothstep(.55,.62,sc)*.055,0.,1.);wat=0.;float liv=smoothstep(-.02,-.09,k)*(.4+.6*clus);pop=liv*.8+.015*clus;city=liv*clus*(pts+road*.35);
+ }else if(uType==9){ // 甲烷星：平常被霧蓋著。赤道是一條條黑沙丘，高地是髒冰，兩極有液態甲烷的湖，河道分岔流進去
+  float el=fbm(q*1.5+w*1.6,8),mt=rdg(q*2.2+w,6),n4=fbm(p*48.,4),be=smoothstep(.46,.28,lat+(fbm(p*3.,4)-.5)*.34)*smoothstep(.56,.47,el),du=.5+.5*sin((p.y+(fbm(p*5.+w,4)-.5)*.10)*230.+w.x*14.);
+  float lk=smoothstep(.50,.66,lat+(fbm(p*2.4+7.,4)-.5)*.5)*smoothstep(.470,.462,el),rv=smoothstep(.93,.985,rdg(q*2.1+w*2.6+17.,5))*smoothstep(.42,.60,lat)*(1.-lk);
+  al=mix(vec3(.145,.090,.050),vec3(.33,.255,.175),smoothstep(.44,.66,el+.10*(mt-.5)));al=mix(al,vec3(.052,.030,.016)*(.55+.95*du),be*.88);al*=.66+.62*n4;al=mix(al,vec3(.44,.38,.30),smoothstep(.70,.90,mt)*smoothstep(.52,.64,el)*.5);
+  al=mix(al,vec3(.095,.052,.024),smoothstep(.485,.468,el)*(1.-be)*.5);wat=max(lk,rv*.8);al=mix(al,vec3(.004,.006,.008),wat);h=mix(.30+max(el-.465,0.)*1.0+mt*.10*smoothstep(.5,.62,el)+be*du*.012,.295,lk)-rv*.02;
+  float liv=(1.-lk)*(1.-be*.8)*smoothstep(.62,.50,abs(el-.52)*4.);pop=liv*(.04+clus);city=liv*clus*(pts*1.2+road*.45);
+ }else if(uType==10){ // 空殼星：像海綿一樣，坑比地多。坑壁陡、坑底黑，燈火都在坑底
+  vec3 d1,d2,d3,j=w*.5;vec4 a=cell(p*4.2+j,d1),b=cell(p*9.5+j*1.6,d2),e=cell(p*22.+j*3.,d3);float n4=fbm(p*40.,4),f=fbm(q*1.7+w*2.,6);
+  float r1=length(d1)/(.30+.26*a.x),r2=length(d2)/(.24+.30*b.x),r3=length(d3)/(.20+.32*e.x),z=(n4-.5)*.34;float o1=step(.22,a.y)*smoothstep(.0,.16,a.w),o2=step(.18,b.y)*smoothstep(.0,.16,b.w),o3=step(.25,e.y)*smoothstep(.0,.2,e.w);
+  float p1=smoothstep(1.06,.62,r1+z)*o1,p2=smoothstep(1.06,.60,r2+z)*o2,p3=smoothstep(1.05,.55,r3+z)*o3,rm=max(max(exp(-pow((r1+z-1.10)*6.,2.))*o1,exp(-pow((r2+z-1.10)*5.,2.))*o2*.8),exp(-pow((r3+z-1.1)*4.,2.))*o3*.4);
+  float dp=clamp(p1*.62+p2*(.50-.12*p1)+p3*.24,0.,1.);al=mix(vec3(.150,.138,.126),vec3(.30,.275,.245),f)*(.62+.72*n4);al=mix(al,vec3(.42,.395,.36),clamp(rm,0.,1.)*.55*(1.-dp));
+  float fl=smoothstep(.28,.60,dp);al=mix(al,al*vec3(.36,.30,.27),smoothstep(.06,.4,dp));al=mix(al,vec3(.020,.014,.011)*(.6+n4),fl*.92);h=clamp(.52+(f-.5)*.12+rm*.035-dp*.42,0.,1.);wat=0.;
+  pop=fl*(.35+clus)+.01;city=fl*(.16+clus)*(pts*1.1+.10+road*.25);
+ }else if(uType==11){ // 晨昏星：+X 永遠正午。正中央曬成黑色玻璃，峽谷呈放射狀，明暗交界一圈有水有草，背面整片是冰
+  float wb=(fbm(p*2.6+uSeed,5)-.5)*.40+(fbm(p*11.+w,5)-.5)*.10,A=acos(clamp(p.x,-1.,1.))+wb,th=atan(p.z,p.y),n4=fbm(p*46.,4),el=fbm(q*1.7+w*1.4,7),mt=rdg(q*2.5+w,7);vec2 ra=vec2(cos(th),sin(th));
+  float ry=rdg(vec3(ra*(5.+2.*w.x),A*1.3+uSeed.x)+w*1.1,6),rf=rdg(vec3(ra*15.,A*2.6+uSeed.y)+w*2.6,5),cn=smoothstep(.66,.90,ry)*smoothstep(.34,.62,A)*smoothstep(1.32,1.05,A),cf=smoothstep(.68,.92,rf)*smoothstep(.45,.75,A)*smoothstep(1.32,1.1,A);
+  vec3 sd=mix(vec3(.205,.112,.068),vec3(.27,.205,.140),smoothstep(.62,1.12,A));sd=mix(sd,vec3(.105,.048,.032),smoothstep(.38,.62,fbm(q*2.3+9.,6))*smoothstep(1.2,.6,A));sd*=.62+.72*n4;sd=mix(sd,sd*vec3(.24,.20,.19),max(cn,cf*.75));
+  vec3 gl=mix(vec3(.016,.013,.013),vec3(.085,.048,.034),smoothstep(.45,.70,el))*(.6+.8*n4);gl=mix(gl,vec3(.085,.035,.020),smoothstep(.04,.0,ck)*.45);al=mix(gl,sd,smoothstep(.33,.56,A+(mt-.5)*.16));
+  float rg=smoothstep(1.06,1.20,A)*smoothstep(1.62,1.50,A),se=rg*smoothstep(.505,.492,el+(n4-.5)*.012);vec3 g=mix(vec3(.030,.070,.026),vec3(.125,.125,.045),fbm(p*21.,4))*(.65+.7*n4);g=mix(g,vec3(.17,.135,.105),smoothstep(.55,.85,mt)*smoothstep(.52,.62,el));
+  al=mix(al,g,rg*(1.-.25*smoothstep(1.24,1.08,A)));al=mix(al,mix(vec3(.010,.085,.105),vec3(.005,.030,.060),smoothstep(.49,.44,el)),se);float mr=max(cn,cf*.7)*smoothstep(.98,1.14,A);al=mix(al,vec3(.012,.075,.085),mr*.7);
+  float ic=smoothstep(1.50,1.60,A+(mt-.5)*.18),cr=(1.-smoothstep(.0,.075,ck))*ic;al=mix(al,mix(vec3(.50,.63,.70),vec3(.80,.87,.91),smoothstep(.4,.62,el))*(.74+.36*n4),ic);al=mix(al,vec3(.10,.27,.36),cr*.75);
+  h=.33+(el-.47)*.34*(1.-ic)+mt*.10*(1.-se)*(1.-ic)-max(cn*.10,cf*.04)+ic*(.13+.05*el)-cr*.05;h=mix(h,.315,se);h-=.05*smoothstep(.55,.15,A);wat=max(se,mr*.7)*(1.-ic);
+  float liv=rg*(1.-se)*(1.-ic)*smoothstep(.80,.55,mt);pop=liv*(.12+clus);city=liv*(clus*(pts*1.3+road*.6)+pts*.12);
  }else{ // 氣態巨行星：剪切帶狀雲與風暴
   float t=p.y+(fbm(vec3(p.x,p.y*3.,p.z)*2.2+uSeed,5)-.5)*.15,b1=fbm(vec3(t*7.,uSeed.x,1.),4),b2=fbm(vec3(t*24.,uSeed.y,2.),3),sw=fbm(vec3(p.x*3.,t*26.,p.z*3.)+w*3.+uSeed,6);
   vec3 pa=.5+.5*cos(6.2832*(uSeed.z*.17+vec3(0.,.1,.22)));al=mix(vec3(.27,.14,.07),vec3(.62,.49,.35),smoothstep(.32,.68,b1));al=mix(al,vec3(.74,.67,.56),smoothstep(.5,.72,b2)*.6);al*=mix(vec3(1.),pa*1.2+.3,.55);al*=.62+.75*sw;

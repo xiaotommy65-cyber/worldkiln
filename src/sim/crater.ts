@@ -224,7 +224,7 @@ export class CraterField {
   }
   stamp(n: P3, o: Crater): Hit {
     const c = this._plan(n, o),
-      hit = { area: 0, deep: 0, kill: 0 };
+      hit: Hit = { area: 0, deep: 0, kill: 0 };
     this._heat(c);
     this._merge(c, 0, 1, hit);
     return hit;
@@ -233,12 +233,13 @@ export class CraterField {
   // 形狀在背景算，這裡每幀只疊一條；背景不能用時，熱度當場寫好，其餘照樣分幀算
   blast(n: P3, o: Crater, done: (r: Hit) => void) {
     const R = o.r * Math.max(o.dark ?? 1.8, 1.4 * (1 + (o.rayLen || 0))) * (o.k || 1),
-      N = R > 0.26 ? 4 : R > 0.15 ? 2 : 1;
-    if (N < 2) return done(this.stamp(n, o));
+      N = R > 0.26 ? 4 : R > 0.15 ? 2 : 1,
+      warm = this.heatAt(n);
+    if (N < 2) return done(Object.assign(this.stamp(n, o), { warm }));
     const c = this._plan(n, o),
       shape = this.shape(c, N);
     if (!shape) this._heat(c);
-    this.jobs.push({ c, parts: N, i: 0, hit: { area: 0, deep: 0, kill: 0 }, shape, done, wait: true });
+    this.jobs.push({ c, parts: N, i: 0, hit: { area: 0, deep: 0, kill: 0, warm }, shape, done, wait: true });
   }
   private _step(j: Job, now?: boolean) {
     const s = j.shape;
@@ -441,6 +442,12 @@ export class CraterField {
       j = Math.min(DH - 1, ((Math.acos(clamp(n.y, -1, 1)) / PI) * DH) | 0),
       q = (j * DW + ((u * DW) | 0)) * 4;
     return [...this.scar.d.slice(q, q + 3)];
+  }
+  /** 那裡的人口密度；0 是海、冰原或還沒讀到 */
+  folk(n: P3) {
+    const u = (Math.atan2(n.z, -n.x) / TAU + 1) % 1,
+      j = Math.min(DH - 1, ((Math.acos(clamp(n.y, -1, 1)) / PI) * DH) | 0);
+    return this.pop[j * DW + ((u * DW) | 0)];
   }
   /** 給 crack.ts 看的傷勢：坑的深度加上焦黑，取附近五點平均 */
   wounds(): Wounds {

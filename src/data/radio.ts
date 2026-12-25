@@ -31,6 +31,12 @@ export const CALLS: Record<string, Call> = {
   },
   flee: { who: '撤離船', rank: 2, say: ['四十一號船離地，後面還有人。', '先走的不要回頭，保持間距。'] },
   quake: { who: '監測站', rank: 2, say: ['讀數超出刻度了。', '警報不要再關，讓它響。', '所有人離開低處，現在。'] },
+  /* 大場面有自己的台詞，名字就是事件的 id */
+  'haze.ignite': { who: '監測站', rank: 4, say: ['天空著火了。不是比喻。', '火線正往這邊來，沒地方躲。'] },
+  'hollow.implode': { who: '監測站', rank: 5, say: ['支柱全斷了。上面整片要下來。'] },
+  'eye.flood': { who: CIVIL, rank: 4, say: ['水從黑的那邊過來了。', '往沙漠走，不要停。'] },
+  'terra.volcano': { who: '監測站', rank: 4, say: ['灰會先到，然後是冬天。', '火山口的感測器全沒了。'] },
+  'metro.reactor': { who: '電力調度', rank: 4, say: ['爐心失去控制，切斷所有線路。', '三區沒電。四區也沒了。'] },
   end: { who: '監測站', rank: 5, say: ['地核讀數歸零。', '……地面在往上抬。'] },
   gone: { who: '無人頻道', rank: 5, say: ['（只剩雜訊）', '（載波中斷）'] },
   back: { who: CIVIL, rank: 2, say: ['……這裡是地面站。今天天氣很好。', '奇怪，時鐘全都停在同一分鐘。'] },

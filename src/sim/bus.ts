@@ -72,6 +72,8 @@ export interface GameEvents {
   /** at：在哪裡（渲染座標） */
   'moon.break': { at: P3 };
   'moon.crash': { at: P3 };
+  /** 到了這顆星球：note 是第一次遇到這一型時的說明，hint 是還沒引爆的要害 */
+  'planet.sense': { note?: string; hint?: string };
   /** 躍遷：出發（ly 是距離，光年）、抵達 */
   'warp.start': { to: Planet; ly: number };
   'warp.end': { at: Planet };

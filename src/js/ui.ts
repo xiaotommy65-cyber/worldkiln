@@ -706,6 +706,9 @@ export const ui: UiShape = {
      })
      .join('')}</div>
    <h3 data-j="星球">星球</h3><div class="orbs">${PLANETS.map(k => `<div class="${s.seen[k.id] ? '' : 'no'}">${s.seen[k.id] && s.th[k.id] ? `<img class="orb" alt="" src="${s.th[k.id]}">` : '<i class="orb"></i>'}<b>${s.seen[k.id] ? k.name : '未發現'}</b><small>${s.seen[k.id] ? `毀滅 ${s.broke[k.id] || 0} 顆` : '躍遷去找'}</small></div>`).join('')}</div>
+   <dl class="kinds">${PLANETS.filter(k => s.seen[k.id])
+     .map(k => `<div><dt>${k.name}</dt><dd>${k.note}</dd></div>`)
+     .join('')}</dl>
    <h3 data-j="恆星">恆星</h3><div class="orbs">${cls
      .map((k, i) => {
        const T = [3100, 4300, 5700, 8400, 15000, 4000, 22000, 3400, 28000, 0, 5600, 3000, 17000, 7600][i],

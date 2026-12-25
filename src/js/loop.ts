@@ -23,6 +23,7 @@ import { foes } from './foes';
 import { exodus } from './exodus';
 import { lance } from './lance';
 import { react } from './react';
+import { omens } from './omens';
 import { radio } from './radio';
 import { models } from './models';
 import { music } from './music';
@@ -282,6 +283,7 @@ export function advance(rd: number) {
   music.update(rd);
   exodus.update(dt);
   react.update(dt, univ.focus, () => game.mode === 'play');
+  omens.update(dt);
   soon.tick(rd);
   if (input.down && game.weapon && game.time) {
     input.cd -= dt;
