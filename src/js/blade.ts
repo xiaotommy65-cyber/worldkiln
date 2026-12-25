@@ -16,7 +16,7 @@ import { HIT, entities, nearK, range } from './range';
 import { ship } from './ship';
 import { cockpit } from './cockpit';
 import { flight } from './flight';
-import { camAxes, jet, jetPuff, whoosh } from './weapons';
+import { camAxes, jet, jetPuff, launch } from './weapons';
 import { foes } from './foes';
 import { sfx } from './sound';
 import { aimAt, hitAt, input, ray } from './input';
@@ -160,7 +160,7 @@ export const blade = new (class extends Sim.Sabre {
           emit('weapon.fire', { id: 'blade' });
           moves.play('cut', { c, i, w });
         }
-        if (!c) whoosh();
+        if (!c) launch('blade');
       },
       slash(A) {
         crescent.visible = true;

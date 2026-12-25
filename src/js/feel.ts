@@ -32,9 +32,11 @@ bus.table({
       tiny = foe.kind === 'swarm';
     if (big) back(0.35);
     fx.punch(big ? 0.7 : tiny ? 0.18 : 0.4, big ? 0.11 : tiny ? 0 : 0.06, big ? 0.07 : tiny ? 0 : 0.03, HOT);
-    sfx.play(big ? 'burst' : 'missile', {
+    sfx.play('burst', {
       gain: big ? 1 : tiny ? 0.5 : 0.8,
-      rate: big ? 1.1 : 1.25,
+      rate: big ? 1.1 : tiny ? 1.6 : 1.4, // 小型機只取第一下爆裂，和飛彈命中分得開
+      dur: big ? 0 : 0.6,
+      tag: big ? 'burst' : 'kill',
       at: foe.w,
       prio: true,
     });
@@ -48,7 +50,8 @@ bus.table({
     sfx.play('shield', { gain: 1, rate: 0.5, prio: true });
     sfx.play('missile', { gain: 0.5, rate: 0.8 });
   },
-  'shield.up': () => sfx.play('morph', { gain: 0.4, rate: 1.7, offset: 0.6 }),
+  'shield.up': () =>
+    sfx.own('shield_deploy', { gain: 0.45 }, () => sfx.play('morph', { gain: 0.4, rate: 1.7, offset: 0.6 })),
   'fort.war': () => sfx.play('siren', { gain: 0.6, prio: true }),
   'fort.wave': e => e.stage === 3 && sfx.play('siren', { gain: 0.7, prio: true }),
   'flag.part'() {

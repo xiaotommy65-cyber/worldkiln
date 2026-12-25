@@ -22,7 +22,7 @@ import { ship } from './ship';
 import { flight } from './flight';
 import { pike } from './pike';
 import { rack } from './rack';
-import { WEAPONS, _s, camAxes, jet, jetPuff, toScreen, whoosh } from './weapons';
+import { WEAPONS, _s, camAxes, jet, jetPuff, toScreen, launch } from './weapons';
 import { blade } from './blade';
 import { foes, whereIs } from './foes';
 import { sfx } from './sound';
@@ -453,7 +453,7 @@ export const lance = new (class extends Sim.Charge {
     emit('weapon.fire', { id: 'lance' });
     if (ship.m >= 1) moves.play('fire', LANCE.jab);
     ship.ch = Math.max(ship.ch, 0.5);
-    sfx.play('bolt', { gain: 0.5, rate: 0.7 });
+    sfx.play('bolt', { gain: 0.3, rate: 0.7 });
     if (!n) return;
     const o = range.by('lance', () => new Sim.Jab(range, n));
     run(o, null, () => {
@@ -489,7 +489,7 @@ export const lance = new (class extends Sim.Charge {
     if (ship.m >= 1) moves.play('fire', LANCE.hurl);
     ship.kick(1);
     sfx.own('lance_throw', { gain: 0.7 + 0.12 * lv }, () => {
-      whoosh();
+      launch('antimatter');
       if (lv > 1) sfx.play('missile', { gain: 0.3 + 0.12 * lv, rate: 1.5 - 0.25 * lv });
     });
     fx.punch(0.24 + 0.2 * k + 0.16 * Math.max(0, lv - 1), 0, 0.04);

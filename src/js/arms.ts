@@ -14,7 +14,7 @@ import { rig } from './universe';
 import { mecha } from './mecha';
 import { ARMS, deny, entities, hold, nearK, range, run } from './range';
 import { ship } from './ship';
-import { _s, jet, whoosh } from './weapons';
+import { _s, dirt, jet, launch } from './weapons';
 import { foes, whereIs } from './foes';
 import { sfx } from './sound';
 import { aimAt, hitAt, input } from './input';
@@ -168,7 +168,7 @@ const gun = {
     }
     if (clock - gun.tk <= 0.09) return;
     gun.tk = clock;
-    sfx.play('missile', { gain: big ? 0.22 : 0.12, rate: rnd(2.1, 2.7), at: w });
+    dirt(w, big);
   },
 };
 export function gatling(n: any) {
@@ -308,7 +308,7 @@ export function quake(n: any) {
     },
   });
   ship.kick(1);
-  whoosh();
+  launch('quake');
   const draw = (dt: number) => {
     const { t, T, P, beatT: B, long } = o,
       w = new V3().copy(o.w as any),
@@ -372,7 +372,7 @@ function shock(n: any) {
   };
   const o = new Sim.Shock(range, n, wave);
   ship.kick(1);
-  whoosh();
+  launch('quake');
   entities.push((dt: number) => {
     step = dt;
     if (!o.advance(dt)) {
@@ -661,7 +661,7 @@ const hive = {
       hold(tracers.run);
       if (clock - hive.snd <= 0.1) return;
       hive.snd = clock;
-      sfx.play('bolt', { gain: 0.13, rate: rnd(1.7, 2.1), pan: clamp(o.p.x * 0.5, -1, 1) });
+      sfx.play('bolt', { gain: 0.08, rate: rnd(1.7, 2.1), pan: clamp(o.p.x * 0.5, -1, 1) });
     },
     crash: (_, w) => sfx.play('missile', { gain: 0.5, rate: rnd(1.1, 1.4), at: w }),
     hit: w => spit(w, ARMS.drones.round.r),
@@ -720,6 +720,5 @@ scene.add(hive.mesh);
 export function drones(n: any) {
   hive.logic.launch(n);
   ship.kick(0.8);
-  whoosh();
   hold(hive.run);
 }

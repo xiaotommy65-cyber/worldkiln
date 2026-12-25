@@ -571,7 +571,13 @@ export const pwa = {
     if (this.alone) navigator.storage?.persist?.().catch(() => {});
     navigator.serviceWorker
       .register('sw.js?a=' + (oggFirst ? 'ogg' : 'm4a'))
-      .then(() => navigator.serviceWorker.ready)
+      .then(r => {
+        // 瀏覽器自己的更新檢查要等到有空檔；畫面一直在畫時可能一直輪不到，所以自己問
+        const ask = () => document.hidden || r?.update().catch(() => {}); // 有些環境擋掉註冊，拿到的是空的
+        if (had) ask();
+        document.addEventListener('visibilitychange', ask);
+        return navigator.serviceWorker.ready;
+      })
       .then(() => {
         this.state ||= 'ready';
       })
