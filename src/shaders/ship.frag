@@ -39,8 +39,9 @@ void main(){vec3 V=-normalize(vW),n;float id=floor(vM+.5),tn=(vM-id)*2.86,px=len
  if(id==7.)c=vec3(2.9,.95,.16)*(1.+uCh);if(id==8.)c=mix(vec3(.55,2.6,2.2),vec3(3.2,4.2,4.),pow(max(dot(n,V),0.),1.5));
 
 #ifdef PIKE
- {float x=clamp(-vO.z/.25+.12,0.,1.),b=vn(vec3(vO.xy*70.,vO.z*34.+uTime*7.)),f=1.-nv,g=uPl.x,ht=clamp(g-1.,0.,2.); // 槍身燒成電漿：從槍尖往槍尾蔓延，邊緣青紫、中間白熾
-  float cov=smoothstep(1.15-.62*g,1.45-.62*g,x+(b-.5)*.35)*min(g,1.);if(id==2.)c=plasma(ht+.4*b)*(.5+.8*b)*uPl.y*(1.+.5*min(g,1.));
-  vec3 w=plasma(ht*.55+.25*b)*(.18+1.5*f*f)+plasma(min(ht+.6,2.))*smoothstep(.52,.86,b+.16*nv)*(.35+.5*nv);c=mix(c,c*.35+w*uPl.y,cov*.88);}
+ {float x=clamp(-vO.z/.25+.12,0.,1.),b=vn(vec3(vO.xy*70.,vO.z*34.+uTime*7.)),d=vn(vec3(vO.xy*230.+b*3.,vO.z*120.+uTime*11.)),f=1.-nv,g=uPl.x,ht=clamp(g-1.,0.,2.); // 槍身燒成電漿：從槍尖往槍尾蔓延。面是暗的青紫，亮的只有稜線、輪廓和流動的細脈，槍的形狀才看得清楚
+  float cov=smoothstep(1.15-.62*g,1.45-.62*g,x+(b-.5)*.35)*min(g,1.),ed=clamp((.0017-e)/max(px,1e-5)+.5,0.,1.)*min(1.,.35+.0012/px),vein=smoothstep(.085,.02,abs(d-.5))*smoothstep(.35,.6,b)*(1.-smoothstep(.0012,.0035,px)*.7);
+  if(id==2.)c=plasma(min(ht+.4*b,1.6))*(.35+.75*d)*uPl.y*(1.+.35*min(g,1.));
+  vec3 w=plasma(ht*.5+.2*b)*(.10+.12*d+.95*f*f*f)+plasma(min(ht*.5+1.,2.))*(ed*.55+vein*.42);c=mix(c,min(c,vec3(.55))*.45+w*uPl.y,cov*.94);}
 #endif
  gl_FragColor=vec4(c,1.);}

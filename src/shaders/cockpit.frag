@@ -21,6 +21,6 @@ void main(){vec3 n=normalize(cross(dFdx(vV),dFdy(vV))),V=-normalize(vV);if(dot(n
  if(m>1.5&&m<2.5)c=vec3(.85,1.05,1.)*.75;if(m>2.5)c=vec3(2.6,.62,.10);
 
 #ifdef PIKE
- {float b=vn(vec3(vO.xy*70.,vO.z*34.+uTime*7.)),f=1.-max(dot(n,V),0.),ht=clamp(uPl.x-1.,0.,2.);if(id==2.)c=plasma(ht+.4*b)*(.4+.6*b)*uPl.y;c+=plasma(ht*.7)*(f*f*.7+.35*smoothstep(.6,.9,b))*uPl.y*min(uPl.x,1.);}
+ {float b=vn(vec3(vO.xy*70.,vO.z*34.+uTime*7.)),f=1.-max(dot(n,V),0.),ht=clamp(uPl.x-1.,0.,2.);if(id==2.)c=plasma(ht+.4*b)*(.4+.6*b)*uPl.y;c+=plasma(ht*.7)*(f*f*.7+.45*smoothstep(.05,.02,abs(b-.62)))*uPl.y*min(uPl.x,1.);}
 #endif
  gl_FragColor=vec4(c,1.);}

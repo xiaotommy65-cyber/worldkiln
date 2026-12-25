@@ -448,8 +448,8 @@ export const lance = new (class extends Sim.Charge {
       0,
       0,
       0.05,
-      (0.022 + 0.022 * Math.min(1, e) - 0.006 * Math.max(0, e - 1)) * z,
-      ...plasmaC(heat(e) + 0.3 * Math.min(1, e), 0.85),
+      (0.018 + 0.014 * Math.min(1, e) - 0.006 * Math.max(0, e - 1)) * z,
+      ...plasmaC(heat(e) + 0.3 * Math.min(1, e), 0.6),
     );
     fx.shake = Math.max(fx.shake, 0.05 * this.k);
     // 升段：鏘
