@@ -56,9 +56,45 @@ try {
 /* 畫質分級：scale 解析度、msaa 抗鋸齒、sky 天空貼圖寬、steps 黑洞光線步數、air 大氣取樣數、detail 近看地表細節。
    auto＝桌機用 high、手機用 mid，並依流暢度自動調整解析度；網址 ?q=low|mid|high 優先。 */
 export const QUALITY = {
-  low: { name: '省電', scale: 0.5, msaa: 2, blur: 0, shadow: 0, sky: 512, steps: 64, air: 6, detail: 0, aniso: 2 },
-  mid: { name: '標準', scale: 0.8, msaa: 2, blur: 5, shadow: 512, sky: 1024, steps: 80, air: 8, detail: 0.7, aniso: 4 },
-  high: { name: '精緻', scale: 1, msaa: 4, blur: 8, shadow: 1024, sky: 1024, steps: 110, air: 12, detail: 1, aniso: 8 },
+  low: {
+    name: '省電',
+    scale: 0.5,
+    msaa: 2,
+    blur: 0,
+    shadow: 0,
+    sky: 512,
+    steps: 64,
+    air: 6,
+    detail: 0,
+    pit: 0,
+    aniso: 2,
+  },
+  mid: {
+    name: '標準',
+    scale: 0.8,
+    msaa: 2,
+    blur: 5,
+    shadow: 512,
+    sky: 1024,
+    steps: 80,
+    air: 8,
+    detail: 0.7,
+    pit: 1,
+    aniso: 4,
+  },
+  high: {
+    name: '精緻',
+    scale: 1,
+    msaa: 4,
+    blur: 8,
+    shadow: 1024,
+    sky: 1024,
+    steps: 110,
+    air: 12,
+    detail: 1,
+    pit: 1,
+    aniso: 8,
+  },
 };
 export const Q = new URLSearchParams(location.search),
   CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;
