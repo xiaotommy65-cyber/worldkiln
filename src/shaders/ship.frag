@@ -3,8 +3,8 @@ precision highp float;varying float vM,vB,vA;varying vec3 vO,vW,vS,vN,vG;varying
 varying vec4 vC;varying vec2 vUv;uniform sampler2D tMap;
 #endif
 #if ${GFX.real}
-#define KEY 2.7
-#define AMB .42
+#define KEY 2.8
+#define AMB .9
 #define GLINT 1.7
 #else
 #define KEY 2.15

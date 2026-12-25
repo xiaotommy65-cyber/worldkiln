@@ -117,6 +117,7 @@ export const QUALITY = {
     aniso: 16,
     map: 4096,
     real: 1,
+    swarm: 65536, // 爆炸碎屑（顯示卡粒子那條分支合併後才會用到）
   },
 };
 export const Q = new URLSearchParams(location.search),

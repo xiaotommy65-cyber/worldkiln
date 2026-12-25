@@ -7,7 +7,7 @@ const float RT=1.1,H=.017;
 #endif
 vec2 airUV(float R,float c){return vec2(.5+.5*sign(c)*sqrt(abs(c)),sqrt(clamp((R-1.)/(RT-1.),0.,1.)))*vec2(63./64.,31./32.)+vec2(.5/64.,.5/32.);}
 #if REAL
-vec3 airB(){vec3 t=mix(uAtm,vec3(.55,.38,.26),uFrac*.55);return pow(t,vec3(1.4))*uAir*(.105+.12*uFrac)/H;}
+vec3 airB(){vec3 t=mix(uAtm,vec3(.55,.38,.26),uFrac*.55);return pow(t,vec3(1.4))*uAir*(abs(uLook.w-4.)<.5?.3:1.)*(.105+.12*uFrac)/H;}
 vec3 sunT(float R,float c){return exp(-airB()*texture2D(tAir,airUV(R,c)).a*SX);} // 陽光走到這裡剩下什麼顏色
 #else
 vec3 airB(){vec3 t=mix(uAtm,vec3(.55,.38,.26),uFrac*.55);return t*t*uAir*(.085+.12*uFrac)/H;}

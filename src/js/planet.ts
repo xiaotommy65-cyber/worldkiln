@@ -2,7 +2,7 @@
 import { NL, NW, UNI } from './glsl';
 import * as THREE from './three';
 import { GFX, PI, V3 } from './core';
-import { SUN, blit, camera, mapRT, pass, renderer, scene } from './render';
+import { SUN, blit, camera, mapOpt, mapRT, pass, renderer, scene } from './render';
 import { ScarField } from './scars';
 import { BORES, FROST } from '../sim/index';
 import AIR_BAKE_FRAG from '../shaders/air-bake.frag';
@@ -16,7 +16,10 @@ import RING_FRAG from '../shaders/ring.frag';
 
 export const vec4s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)); // w 預設是 1，會被當成啟用中
 const MW = GFX.map;
-export const texA = mapRT(MW, MW / 2),
+export const texA = new THREE.WebGLRenderTarget(MW, MW / 2, {
+    ...mapOpt(),
+    type: GFX.real ? THREE.HalfFloatType : THREE.UnsignedByteType, // 極致：高度要夠細，山影才不會出現一格一格的紋路
+  } as any),
   texB = mapRT(MW, MW / 2),
   texC = mapRT(MW, MW / 2);
 // 近看地表用的細節貼圖：開機時烤四張（丘陵、稜線、街區、晶面），依星球型態擇一；分三種尺度重複貼，越飛越低都還有東西看

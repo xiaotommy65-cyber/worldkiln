@@ -42,6 +42,10 @@ void main(){
  g*=1.-gas*smoothstep(2.7,1.5,length(uCam)); // 氣態星沒有地形，貼近時只看得到雲
  vec3 bump=vec3(0.);if(nr>.01){float w=b.g*(1.-uLava)*(1.-smoothstep(.1,.5,d.r));if(w>.01){float mm;vec3 wv=tri(p,p+vec3(uTime*.0004,0.,uTime*.0003),90.,mm).xyz+tri(p,p-vec3(0.,uTime*.0002,uTime*.0003),310.,mm).xyz*.7;dg=mix(dg,wv*.12,w);}
   bump=(dg-p*dot(dg,p))*nr*uDet*mix(.42,1.,smoothstep(1.62,1.18,length(uCam)));}
+#if REAL
+ // 重複貼的細節只在貼近時當主角；遠看讓真正的地形（坑、山脈）說話
+ bump*=mix(.30,1.,smoothstep(2.0,1.25,length(uCam)));if(abs(uLook.w-3.)<.5)g*=2.1;
+#endif
  vec3 N=normalize(p-E*g.x*1.25-No*g.y*1.25-bump),V=normalize(uCam-vP);
  float ck=b.a,water=b.g*(1.-uLava)*(1.-smoothstep(.1,.5,d.r));
  vec3 al=a.rgb*a.rgb*(.86+.28*n3);al=pow(al,vec3(mix(uLook.y,1.12,cl)))*uLook.x*(1.-cl*.25);if(nr>.01){float v=(dv-.42)*1.5+(m1-.5)*.7+(m3-.5)*.7;al*=max(1.+nr*v*(1.-water*.9)*(1.-gas*.7),.15);al=mix(al,al*vec3(1.22,1.,.78),nr*(1.-water)*clamp((m2-.5)*2.2+(m1-.5)*1.6,-.6,.8)*(1.-gas));
@@ -50,7 +54,7 @@ void main(){
  vec3 ash=mix(vec3(.013,.011,.012),vec3(.052,.044,.041),n1*n3*1.5+smoothstep(.75,.35,d.r)*.35);
  if(uPit>0.&&d0.g>.03){float w=uPit*mix(.3,1.,smoothstep(0.,.75,length(g)))*smoothstep(.03,.2,d0.g),k=d0.g*3.7+sin(d0.g*13.)*.22+(n2-.5)*.2;ash+=w*(vec3(.046,.034,.026)+textureLod(tA,uv,5.).rgb*.055)*mix(.55,1.25,smoothstep(.15,.85,abs(fract(k)*2.-1.)))*(.75+.5*n3);} // 坑壁露出一層一層的岩層
 #if REAL
- if(uLava<.5&&gas<.5){float y=dot(al,vec3(.25,.6,.15));al=mix(mix(vec3(y),al,.74),mix(vec3(y),al,.8)*vec3(.62,.60,.66),water);} // 照片裡的地球：海是近黑的深藍，陸地沒有那麼鮮豔
+ if(uLava<.5&&gas<.5){float y=dot(al,vec3(.25,.6,.15));al=mix(mix(vec3(y),al,.74),mix(vec3(y),al,.8)*vec3(.62,.60,.66),water);al*=mix(1.,.62+.76*dv,(1.-water)*nr*smoothstep(3.2,1.4,length(uCam)));al*=.92;} // 照片裡的地球：海是近黑的深藍，陸地沒有那麼鮮豔
 #endif
  al=mix(al,ash,smoothstep(.04,.62,d.r));al*=1.-uFrac*.35;
  fz*=(1.-smoothstep(.04,.3,ht.r))*(1.-.75*smoothstep(.2,.8,d.r));water*=1.-fz;if(fz>0.){float vein=1.-smoothstep(0.,.045,abs(vn(p*17.)-.5));al=mix(al,mix(vec3(.50,.70,.86),vec3(.86,.94,1.),n1*.6+n3*.5)*(1.-.45*vein),fz*.94);}
@@ -59,7 +63,7 @@ void main(){
 #if REAL
  sh=pit*(1.-.86*smoothstep(.05,.75,texture2D(tC,vUv+so*.8+vec2(uCloudRot,0.)).r)*uCloud);
  // 山影：從這一點朝太陽走，看遠處的山有沒有高過光線
- if(gas<.5&&sd>-.03&&sd<.75){vec2 o=vec2(dot(uSun,E),dot(uSun,No));float l=max(length(o),.02),sl=max(sd,0.)/l,m=0.,z=a.a*.026;o*=vec2(.15915494/s,.31830989)/l;for(int i=1;i<7;i++){float x=.0011*float(i*i);m=max(m,(texture2D(tA,uv+o*x).a*.026-z-sl*x)/(.0012+x*.10));}sh*=1.-.85*clamp(m,0.,1.);}
+ if(gas<.5&&sd>-.03&&sd<.75){vec2 o=vec2(dot(uSun,E),dot(uSun,No));float l=max(length(o),.02),sl=max(sd,0.)/l,m=0.,z=a.a*.026;o*=vec2(.15915494/s,.31830989)/l;for(int i=1;i<7;i++){float x=.0034+.0011*float(i*i);m=max(m,(texture2D(tA,uv+o*x).a*.026-z-sl*x-.0003)/(.0022+x*.10));}sh*=1.-.85*clamp(m,0.,1.);}
 #endif
  if(uRing>0.&&uSun.y*p.y<0.){float rr=length((p-uSun*(p.y/uSun.y)).xz),x=(rr-1.34)/.91;sh*=1.-uRing*.78*smoothstep(0.,.06,x)*smoothstep(1.,.86,x)*smoothstep(.0,.03,abs(x-.56)-.022)*(.55+.45*vn(vec3(rr*26.,1.,2.)));}
  vec3 sunc=mix(vec3(1.5,.55,.2),vec3(1.55,1.45,1.32),smoothstep(-.02,.35,sd))*uSunC;

@@ -6,7 +6,8 @@ void main(){vec3 p=normalize(vP),V=normalize(uCam-vP);float keep=1.-smoothstep(u
  float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);vec2 k=vec2(.15915494/s,.31830989),cu=vUv+vec2(uCloudRot,0.);float nv=max(dot(p,V),0.);
  cu-=vec2(dot(V,E),dot(V,No))*k/(nv+.35)*texture2D(tC,cu,1.).r*.0055;vec4 t=texture2D(tC,cu);
  float far=length(uCam),nr=uLook.z*smoothstep(5.2,1.6,far),tx=.5;if(nr>.01){float m;vec3 q=p+vec3(uTime*.00022,0.,uTime*.00012);tx=tri(p,q,16.,m).w*.5+tri(p.zxy,q.zxy,58.,m).w*.3;tx+=.2*tri(p.yzx,q.yzx,170.,m).w;}
- float cov=t.r;cov=max(cov-(1.-cov)*nr*clamp(1.05-tx*1.9,0.,1.)*.55,0.);
+ float cov=t.r*(abs(uLook.w-4.)<.5?.22:1.); // 氣態星整顆都是雲，只留一層薄紗
+ cov=max(cov-(1.-cov)*nr*clamp(1.05-tx*1.9,0.,1.)*.55,0.);
  for(int i=0;i<8;i++){if(i>=uAny.x)break;vec4 o=uBore[i];if(o.w<=0.)continue;float c=dot(p,o.xyz);if(uBoreD[i].x>=1.)c=abs(c);cov*=smoothstep(o.w*1.4,o.w*4.,acos(clamp(c,-1.,1.))+(t.g-.5)*.03);}cov*=1.-.8*smoothstep(.15,.8,d.b);
  float ash=smoothstep(.45,.75,t.g+.15*vn(p*9.+uTime*.05))*smoothstep(.2,.9,d.b)*.55*(1.-smoothstep(.05,.35,h));
  float push=0.;for(int i=0;i<${NW};i++){if(i>=uAny.z)break;if(uWB[i].w<=0.)continue;float x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/uWB[i].w,I=min(length(uWB[i].rgb),1.);cov*=1.-I*smoothstep(1.,-1.,x);push+=I*exp(-x*x);}
@@ -14,14 +15,14 @@ void main(){vec3 p=normalize(vP),V=normalize(uCam-vP);float keep=1.-smoothstep(u
  float sd=dot(p,uSun),al=(1.-exp(-cov*(3.4+1.4*t.g)))*uCloud;
  if(al+ash+push<.004)discard;
  // 朝太陽走：太陽越低，前面的雲擋得越多。雲頂高的地方先照到
- vec2 so=vec2(dot(uSun,E),dot(uSun,No))*k;float top=cov*(.55+.75*t.g)+nr*(tx-.5)*.35,occ=0.,sl=max(sd,.05)*42.;
- if(sd>-.2)for(int i=1;i<7;i++){float x=.0016*float(i)*(1.+.42*float(i));vec4 c=texture2D(tC,cu+so*x);occ+=max(c.r*(.55+.75*c.g)-top-x*sl,0.)*(1.-float(i)*.09);}
- float lit=exp(-occ*2.1)*mix(.62,1.,smoothstep(.0,.55,top)),wrap=smoothstep(-.10,.42,sd);
+ vec2 so=vec2(dot(uSun,E),dot(uSun,No))*k;float top=cov*(.55+.75*t.g)+nr*(tx-.5)*.35,occ=0.,gr=0.,sl=max(sd,.05)*42.;
+ if(sd>-.2)for(int i=1;i<7;i++){float x=.0016*float(i)*(1.+.42*float(i));vec4 c=texture2D(tC,cu+so*x);float ct=c.r*(.55+.75*c.g);if(i<4)gr+=(top-ct)*(i==1?1.5:.7);occ+=max(ct-top-x*sl,0.)*(1.-float(i)*.09);}
+ float lit=exp(-occ*2.1)*clamp(.74+gr*1.5+(tx-.5)*nr*.9,.30,1.12),wrap=smoothstep(-.10,.42,sd);
  vec3 T=uAir>.1?sunT(1.012,sd):vec3(1.),sc=vec3(1.62,1.52,1.42)*uSunC*T;
  vec3 skyl=texture2D(tAir,airUV(1.012,sd)).rgb*airB()*H*3.2*uSunC;
  float mu=dot(-V,uSun),rimL=(1.-smoothstep(.1,.7,cov))*pow(max(mu,0.),6.)*1.6; // 逆光時薄邊透亮
  vec3 base=mix(mix(vec3(.80,.81,.83),vec3(.30,.22,.2),uLava),vec3(.09,.08,.08),ash/(ash+cov*uCloud+.001));
- vec3 c=base*(sc*wrap*(lit*1.02+.10+rimL)+skyl*.75+vec3(.003,.0045,.008));
+ vec3 c=base*(sc*wrap*(lit*.86+.05+rimL)+skyl*.75+vec3(.003,.0045,.008));
  for(int i=0;i<${NL};i++){if(i>=uAny.w)break;vec3 L=uLA[i].xyz-vP;c+=base*uLB[i]*.2/(1.+dot(L,L)*uLA[i].w*2.2);}
  al=clamp(al+ash,0.,.97)*(1.-uCrit)*smoothstep(0.,.10,nv);
  gl_FragColor=vec4(c+push*vec3(.35,.3,.26),al);}
