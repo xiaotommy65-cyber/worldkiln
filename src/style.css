@@ -28,7 +28,7 @@ kbd{font:17px/1 var(--num);opacity:.62}
 #pname{font:27px/1.15 var(--head);margin-bottom:9px}#pname u{text-decoration:none}#pname small{display:block;font:14px var(--txt);color:var(--dim);margin-top:1px}
 .row{display:flex;align-items:baseline;gap:12px;height:26px}.row span{color:var(--dim);font-size:14px}
 .row b{font:23px/1 var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}.row.dead b{color:#ff8a5c}
-.row.hit b{animation:hit .25s}@keyframes hit{0%{transform:scale(1.12);color:#fff}}
+
 #vinfo{display:none;color:var(--dim);margin-top:4px}body.void #vinfo{display:block}body.void #dialg,body.void .row,body.void #again{display:none}
 
 /* 左下：本星系，行星沿一條軌道線由內往外排 */

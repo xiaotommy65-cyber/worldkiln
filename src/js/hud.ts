@@ -1,5 +1,5 @@
 /* ───────────── HUD ───────────── */
-import { $, PI, TAU, clamp } from './core';
+import { $, CALM, PI, TAU, clamp } from './core';
 import { game } from './state';
 import { renderer } from './render';
 import { store } from './store';
@@ -365,10 +365,8 @@ export const hud: HudShape = {
     this.nav(true);
   },
   hit() {
-    const r = $('#rDead');
-    r.classList.remove('hit');
-    void r.offsetWidth;
-    r.classList.add('hit');
+    // 不用重掛 class 的方式：那要逼瀏覽器當場重排，正好卡在爆炸那一幀
+    if (!CALM) $('#dead').animate([{ transform: 'scale(1.12)', color: '#fff' }, {}], 250);
   },
   quiet() {
     const h = $('#hint');

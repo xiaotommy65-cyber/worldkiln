@@ -124,8 +124,9 @@ export const kit = (() => {
     }
     return out;
   };
+  // 內容只看「一倍以下」還是「一倍以上」，所以只有兩套。快門葉片、武器庫、牆面共用同一套，戰鬥中才不會又花 0.1 秒重算
   const tiles = (dp: number) =>
-    (T[dp] ||= (() => {
+    (T[Math.ceil(dp)] ||= (() => {
       seed(7);
       const n = 256 * Math.ceil(dp),
         f = (...o: any) => {
