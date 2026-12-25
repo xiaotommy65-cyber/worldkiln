@@ -15,6 +15,7 @@ import { U, world } from './planet';
 import { viewU } from './space';
 import { fx } from './fx';
 import { store } from './store';
+import { tracks } from './tracks';
 import { AU, G2W, LY, W2G, cosmos, far, info, rig, skyJob, stars, univ } from './universe';
 import { belt } from './belt';
 import { ship } from './ship';
@@ -27,6 +28,7 @@ import { chime, ui } from './ui';
 import { map } from './map';
 import { advance } from './loop';
 import { hand, stick } from './touch';
+import { gyro } from './gyro';
 
 const SITE = 'https://xiaotommy65-cyber.github.io/worldkiln/';
 const { LENSES, RATES, SHOTS, WIDE } = Sim;
@@ -356,6 +358,7 @@ export const drone = {
   home() {
     this.shot = null;
     this.out = false;
+    gyro.core.base();
     this.un = univ.focus?.R || 1;
     this.b.copy(camera.quaternion);
     this.yaw = this.ty = innerWidth < innerHeight ? -0.1 : -0.26;
@@ -504,6 +507,15 @@ export const drone = {
         }
         this.steer(rd);
       }
+      if (!S) {
+        // 陀螺儀當望遠鏡：直接跟手，不經過拖曳的緩動；焦段越長轉越少，直拿橫拿一樣
+        const [x, y] = gyro.look(rd, Sim.lensFov(this.mm, 1) / camera.fov, true),
+          p = clamp(this.tp - y, -1.52, 1.52);
+        this.ty -= x;
+        this.yaw -= x;
+        this.pit += p - this.tp;
+        this.tp = p;
+      }
       if (!S) this.mm *= Math.pow(this.tm / this.mm, e(9));
       this.yaw += (this.ty - this.yaw) * e(11);
       this.pit += (this.tp - this.pit) * e(11);
@@ -624,6 +636,7 @@ export const drone = {
       camera.position.set(0, 0, 0);
       const keep = new Set<Obj3>(cosmos);
       if (plate.mesh) keep.add(plate.mesh);
+      keep.add(tracks.mesh);
       if (this.at.length() < 900 * AU) keep.add(belt.far);
       this.hid = scene.children.filter(o => o.visible && !keep.has(o));
       for (const o of this.hid) o.visible = false;
@@ -855,6 +868,7 @@ export const drone = {
     if (o.move) return;
     // 景物黏著手指走，所以長焦時自動變慢
     const k = ((Sim.lensFov(this.mm, innerWidth / innerHeight) * Math.PI) / 180 / innerHeight) * (store.s.inv ? -1 : 1);
+    gyro.core.mark();
     this.ty += x * k;
     this.tp = clamp(this.tp + y * k, -1.52, 1.52);
   },

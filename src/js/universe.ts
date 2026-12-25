@@ -7,7 +7,7 @@ import * as Sim from '../sim/index';
 import { CALM, GFX, PI, QUALITY, TAU, TUNE, V3, clamp, lerp, prng, sstep, typeOf } from './core';
 import { game } from './state';
 import { AB, NOISE, STREAK } from './glsl';
-import { GLOW, SUN, bake, blit, camera, mapOpt, orbit, pass, post, renderer, scene, setStage } from './render';
+import { GLOW, SUN, bake, blit, camera, mapOpt, mapRT, orbit, pass, post, renderer, scene, setStage } from './render';
 import { U, air, body, detail, ring, ringMat, ringU, scars, surf, texA, texB, texC, vec4s, world } from './planet';
 import { CZ, quadGeo, starU, sunF, sunLight, sunT, viewU } from './space';
 import { fx, parts, phys, rocks } from './fx';
@@ -25,6 +25,8 @@ import { models } from './models';
 import { ember, novaRing, ruin, ruinT, whole } from './ruin';
 import { input } from './input';
 import { hud } from './hud';
+import { TALL } from './ui';
+import { tracks } from './tracks';
 import { fitD } from './loop';
 import { stick } from './touch';
 import { course } from './course';
@@ -103,9 +105,9 @@ export function systemOf(s: any) {
   s = oneStar(s);
   let y = systems.get(s);
   if (y) return y;
-  y = Sim.planetsOf(s, i => {
-    return store.rec(s.id + '/' + i)?.k;
-  });
+  const was = (i: number) => store.rec(s.id + '/' + i)?.k;
+  y = Sim.planetsOf(s, was);
+  y.push(...Sim.wardsOf(s, y, was));
   y.forEach((p: any, i: string) => {
     p.pos = new V3();
     p.prev = new V3();
@@ -114,7 +116,10 @@ export function systemOf(s: any) {
   systems.set(s, y);
   return y;
 }
-export const kepler = (p: any, t: number) => p.pos.copy(orbitAt(p, t));
+export const kepler = (p: any, t: number): V3 => {
+  if (p.host) kepler(p.host, t); // 伴星要用到巨行星的位置（還沒進到那個恆星系時也是）
+  return p.pos.copy(Sim.placeAt(p, t));
+};
 
 /* 恆星場：每層一段實例緩衝；速度越快，小尺度層淡出（速度 LOD）；光行差與都卜勒在頂點著色器計算 */
 export const stars = new (class {
@@ -530,9 +535,9 @@ const coils = new THREE.Mesh(
 for (const m of [flow, coils]) {
   setStage(m, -1, true);
 }
-/* 遠方行星：固定八個位子重複使用，換恆星系只換內容，所以不必重編著色器，貼圖數量也不會變。
+/* 遠方行星：固定十二個位子重複使用，換恆星系只換內容，所以不必重編著色器，貼圖數量也不會變。
    地表放在多層貼圖裡，一層一顆；全部的行星一次畫完，全部的星環也一次畫完 */
-const SEATS = 8;
+const SEATS = 12; // 最多 8 顆行星加 3 顆伴星；far-planet.frag 的陣列要一樣大
 export const far = new (class {
   a = new THREE.WebGLArrayRenderTarget(512, 256, SEATS, mapOpt() as any);
   b = new THREE.WebGLArrayRenderTarget(512, 256, SEATS, mapOpt() as any);
@@ -544,14 +549,19 @@ export const far = new (class {
     uCiF: { value: vec4s(SEATS) }, // 城市燈火、裂紋
     uDd: { value: new Array(SEATS).fill(0) }, // 已經毀滅
     uSc: sunLight,
+    tH: { value: null as any }, // 眼前伴星的巨行星：清楚的大張貼圖
+    uHo: { value: new THREE.Vector4(-1, 1, 1, 0) }, // 坐在第幾個位子（-1 是沒有）、明暗、有沒有環
+    uTime: U.uTime,
   };
+  /** 大張貼圖現在畫的是誰 */
+  big: { rt: RT; p: any } = { rt: mapRT(2048, 1024), p: null };
   seat = new THREE.InstancedBufferAttribute(new Float32Array(SEATS), 1);
   sun = new THREE.InstancedBufferAttribute(new Float32Array(SEATS * 3), 3);
   mesh = new THREE.InstancedMesh(
     new THREE.SphereGeometry(1, 64, 32).setAttribute('aSeat', this.seat),
     new THREE.ShaderMaterial({
       uniforms: this.u,
-      vertexShader: `attribute float aSeat;varying vec2 vUv;varying vec3 vN,vV,vO;flat varying int vK;void main(){vK=int(aSeat+.5);vUv=uv;vO=position;vN=normalize(mat3(instanceMatrix)*position);vec4 w=instanceMatrix*vec4(position,1.);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
+      vertexShader: `attribute float aSeat;uniform vec4 uSun[12];varying vec2 vUv;varying vec3 vN,vV,vO;flat varying vec3 vS;flat varying int vK;void main(){vK=int(aSeat+.5);vUv=uv;vO=position;vN=normalize(mat3(instanceMatrix)*position);vS=normalize(uSun[vK].xyz*mat3(instanceMatrix));vec4 w=instanceMatrix*vec4(position,1.);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: FAR_PLANET_FRAG,
     }),
     SEATS,
@@ -584,6 +594,16 @@ export const far = new (class {
     bake(this.b, p, 1, 0, 1, p.seat);
     p.on = 1;
   }
+  /** 從伴星上看，巨行星佔滿半邊天，小貼圖會糊：另外畫一張大的，分幾幀做完 */
+  *close(p: any) {
+    if (this.big.p === p) return;
+    this.big.p = null;
+    for (let s = 0; s < 4; s++) {
+      bake(this.big.rt, p, 0, s, 4);
+      yield;
+    }
+    this.big.p = p;
+  }
   /** 離開一顆星球時，把它現在的樣子記在位子上 */
   mark(p: any) {
     const s = p.st;
@@ -593,6 +613,13 @@ export const far = new (class {
   /** 每幀：L 是看得到的行星，由遠到近（星環半透明，遠的要先畫） */
   put(L: any) {
     let n = 0;
+    const H = this.big.p,
+      h = this.u.uHo.value.setX(-1);
+    if (H && H.star === univ.star && !H.st.dead) {
+      const l = typeOf(H).look;
+      h.set(H.seat, l.gain, l.gam, H.ring ? 1 : 0);
+      this.u.tH.value = this.big.rt.texture;
+    }
     L.forEach((p: any, i: number) => {
       const o = p.mesh,
         d = this.u.uSun.value[p.seat];
@@ -736,6 +763,10 @@ interface UnivShape {
   warp(fd: any): void;
   dock(nice?: any): void;
   toggle(): void;
+  /** 站在伴星旁，往 dir 看 t 時，被巨行星擋住了沒 */
+  veiled(t: any, dir: V3): boolean;
+  /** 腳下這顆（14 個半徑以內），附近有別的天體更近也算它 */
+  held(): { p: any; d: number } | null;
   update(dt: any, rd: any): void;
   place(): void;
   fly?: any;
@@ -808,6 +839,7 @@ export const univ: UnivShape = {
       yield;
     }
     scars.popK = p.pop / sum;
+    if (p.host) yield* far.close(p.host);
     yield* scars.wipe(8);
     if (p.st.snap) {
       const im = p.st.snap.z ? unpackScar(p.st.snap.z) : p.st.snap;
@@ -860,6 +892,9 @@ export const univ: UnivShape = {
     detail.bake();
     air.k = '';
     this.low = [...this.planets];
+    far.big.p = null;
+    const B: any = baked;
+    if (B?.host) for (const _ of far.close(B.host));
     if (baked)
       for (const [rt, k] of [
         [texA, 0],
@@ -1017,6 +1052,9 @@ export const univ: UnivShape = {
     });
     const O = new V3();
     if (this.focus) w.avoid(this.focus.pos, this.focus.R * 2.1, rig.pos, true);
+    // 巨行星與伴星之間：別從巨行星身上穿過去
+    if (this.focus?.host) w.avoid(this.focus.host.pos, this.focus.host.R * 1.25, rig.pos, true);
+    if (p.host) w.avoid(p.host.pos, p.host.R * 1.25, p.pos.clone().add(w.o1), false);
     w.avoid(O, info(this.star).R * 3, rig.pos, true);
     w.avoid(O, info(p.star).R * 3, p.pos.clone().add(w.o1), false);
     rig.w = Object.assign(w, {
@@ -1056,6 +1094,8 @@ export const univ: UnivShape = {
       fx.punch(0.4, 0, 0.18, [0.6, 1, 0.95]);
       ship.kick(1);
     }
+    // 巨行星與伴星離得太近，不會自己放掉；早點放，貼圖才來得及在途中準備好
+    if (w.t > w.T * 0.25 && this.focus && this.focus !== w.p && Sim.kin(this.focus, w.p)) this.dropFocus();
     W.speed = w.speed;
     if (st === 'go') {
       W.pos.copy(w.at(from()));
@@ -1098,11 +1138,23 @@ export const univ: UnivShape = {
     rig.q0.copy(camera.quaternion);
     orbit.enabled = false;
   },
+  veiled(t, dir) {
+    const h = this.focus?.host;
+    if (!h || t === h || h.st.dead) return false;
+    const l = h.pos.clone().sub(rig.pos),
+      k = l.dot(dir);
+    return k > 0 && l.lengthSq() - k * k < h.R * h.R && k < this.distTo(t);
+  },
+  held() {
+    const p = this.focus,
+      d = p ? p.pos.distanceTo(rig.pos) - p.R : 0;
+    return p && d < 14 * p.R ? { p, d } : null;
+  },
   toggle() {
     if (!game.time) hud.time(hud.lastT);
     if (rig.mode === 'orbit') this.undock();
     else if (rig.mode === 'flight') {
-      const n = this.near;
+      const n = this.held() || this.near;
       if (!n) return;
       if (this.focus === n.p && n.d < 14 * n.p.R) this.dock();
       else this.jump(n.p);
@@ -1174,9 +1226,18 @@ export const univ: UnivShape = {
     this.near = n;
     const F = this.focus;
     if (F && F.pos.distanceTo(R.pos) > 70 * F.R && ['play', 'dead'].includes(game.mode)) this.dropFocus();
-    if (!this.focus && n && n.d < 900 * n.p.R && R.mode === 'flight') this.want = n.p;
-    if (!this.focus && n && n.d < 58 * n.p.R && baked === n.p && !(R.mode === 'warp' && R.w.p !== n.p))
-      this.setFocus(n.p);
+    // 在巨行星與伴星之間飛：離哪一顆比較近（大小也算進去）就換成那一顆
+    if (R.mode === 'flight' && ['play', 'dead'].includes(game.mode) && F && n && Sim.kin(F, n.p)) {
+      const d = F.pos.distanceTo(R.pos) - F.R;
+      // 直飛的目標就是它：馬上換，才來得及在路上準備
+      if (flight.goal ? flight.goal === n.p : n.d / Math.sqrt(n.p.R) < (0.8 * d) / Math.sqrt(F.R)) this.dropFocus();
+    }
+    // 直飛巨行星（或伴星）的路上會先靠近它的家人：只準備真正要去的那顆
+    const T = R.mode === 'warp' ? R.w.p : flight.goal,
+      c = R.mode === 'warp' || (T?.pos && n && T.star === this.star && !T.belt && Sim.kin(T, n.p)) ? T : n?.p,
+      cd = c?.star === this.star ? c.pos.distanceTo(R.pos) / c.R - 1 : 1e9;
+    if (!this.focus && cd < 900 && R.mode === 'flight') this.want = c;
+    if (!this.focus && cd < 58 && baked === c) this.setFocus(c);
     this.hang += rd;
     this.step();
     const f = this.focus;
@@ -1219,6 +1280,7 @@ export const univ: UnivShape = {
         .multiplyScalar(1 / LY),
     );
     dust.update(vd, fd);
+    tracks.tick(rd);
     skyJob.update(g, rd);
     camera.updateMatrixWorld(true);
     if (R.wf > 0.02) fx.shake = Math.max(fx.shake, R.wf * 0.16);
@@ -1401,11 +1463,16 @@ export const univ: UnivShape = {
       if (p.far <= 2000 * AU) seen.push(p);
     }
     far.put(seen.sort((a, b) => b.far - a.far));
+    tracks.place();
   },
 };
 // 進場視角：太陽在右前方，明暗交界線落在畫面偏左
 export function niceDir(p: any) {
   const s = p.pos.clone().normalize().negate();
+  if (p.host) {
+    const v = Sim.vista(p.host.pos.clone().sub(p.pos).normalize(), s, TALL.matches);
+    if (v) return new V3().copy(v);
+  }
   s.y = 0;
   return s
     .normalize()

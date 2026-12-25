@@ -45,7 +45,7 @@ export const latch = {
     if (this.o && (!at || at === this.o)) return this.free();
     const o = at || this.best();
     if (o) return this.on(o);
-    const n = univ.near;
+    const n = univ.held() || univ.near;
     if (rig.mode === 'orbit') return hud.tip('附近沒有敵人，鏡頭已經對著星球', true);
     if (n && univ.focus === n.p && n.d < 14 * n.p.R) return univ.toggle();
     hud.tip('附近沒有可以鎖定的目標', true);

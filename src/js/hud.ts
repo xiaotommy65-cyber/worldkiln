@@ -362,6 +362,10 @@ export const hud: HudShape = {
       }
       q.btn?.classList.toggle('dead', course.gone(q));
     }
+    // 手機上星球排不下時，把眼前這顆捲到看得到的地方
+    const b = p?.btn,
+      set = b?.parentElement;
+    if (set && set.scrollWidth > set.clientWidth) set.scrollLeft = b.offsetLeft - (set.clientWidth - b.offsetWidth) / 2;
     this.nav(true);
   },
   hit() {

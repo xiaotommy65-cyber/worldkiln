@@ -1,7 +1,7 @@
 /* ───────────── 星球材質 ───────────── */
 import { NL, NW, UNI } from './glsl';
 import * as THREE from './three';
-import { PI, V3 } from './core';
+import { GFX, PI, V3 } from './core';
 import { SUN, blit, camera, mapRT, pass, renderer, scene } from './render';
 import { ScarField } from './scars';
 import { BORES, FROST } from '../sim/index';
@@ -74,6 +74,7 @@ export const U = {
   uSunC: { value: new V3(1, 1, 1) },
   uAir: { value: 1 },
   uDet: { value: 0.5 },
+  uPit: { value: 0 },
   uRing: { value: 0 },
   uLook: { value: new THREE.Vector4(1, 1, 1, 0) },
   uAny: { value: new THREE.Vector4() },
@@ -192,6 +193,7 @@ globe.onBeforeRender = () => {
       return i;
     },
     w = (v: any) => v.w > 0;
+  U.uPit.value = scars.used && U.uLook.value.w !== 4 ? GFX.pit : 0; // 沒被炸過的星球與沒有地面的氣態星整段跳過
   U.uAny.value.set(
     top(U.uBore.value, w),
     top(U.uFz.value, w),
@@ -237,6 +239,7 @@ interface RingUShape {
   uSunC: any;
   uAir: any;
   uDet: any;
+  uPit: any;
   uRing: any;
   uLook: any;
   uAny: any;
@@ -251,14 +254,14 @@ export const ringMat = (uniforms: any, defines = {}) =>
     transparent: true,
     vertexShader: `varying vec3 vP;
 #ifdef FAR
-attribute vec3 aSun;flat varying vec3 uSunW;
+attribute vec3 aSun;flat varying vec3 uSunW,vCm;
 #define M instanceMatrix
 #else
 #define M modelMatrix
 #endif
 void main(){mat3 m=mat3(M);vP=m*position/length(m[0]);
 #ifdef FAR
-uSunW=aSun;
+uSunW=aSun;vCm=(cameraPosition-M[3].xyz)/length(m[0]);
 #endif
 gl_Position=projectionMatrix*viewMatrix*M*vec4(position,1.);}`,
     fragmentShader: RING_FRAG,

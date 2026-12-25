@@ -43,7 +43,7 @@ const S0 = starsNear(Sim), before = S0.map(s => Sim.planetsOf(s));
   ok(S0.every((s, i) => { const y = X.planetsOf(S[i]); return y.length === before[i].length && y.every((p, k) => id(X, p) === id(Sim, before[i][k])); }), '星球清單倒過來排，整個宇宙一模一樣', `${S.length} 個恆星系`); ok(!X.checkData(X.PLANETS, X.EVENTS).length, '倒過來排也通過資料檢查'); }
 { // 星標網址：每顆星來回都認得，被改壞的一律不理
   const back = s => { const q = new URLSearchParams(Sim.starQuery(s, 3)); return Sim.readStar(q.get('star'), q.get('p')); };
-  ok([Sim.HOME, ...S0.filter((_, i) => i % 40 === 0)].every(s => { const r = back(s); return r?.star.id === s.id && r.star.seed === s.seed && r.i === 3; }), '星標網址轉一圈回來是同一顆星、同一顆行星');
+  ok([Sim.HOME, ...S0.filter((_, i) => i % 40 === 0)].every(s => { const r = back(s); return r?.star.id === s.id && r.star.seed === s.seed && r.i === 3; }) && Sim.readStar('home', '10').i === 10, '星標網址轉一圈回來是同一顆星、同一顆行星');
   ok([null, '', 'x', '9:0:0:0:0', '2:0:0:0', '2:a:0:0:1', '2:999999:999999:999999:5', '__proto__', '2:1e9:0:0:1'].every(s => Sim.readStar(s, '1') === null) && Sim.readStar('home', '-4').i === 0, '不存在或被改壞的星標當作沒有'); }
 { // 攝影無人機的運鏡
   const V = f => Math.tan(Sim.lensFov(f, 1.6) * Math.PI / 360), D = new Sim.DollyZoom(35, 2); let worst = 0, r; for (let i = 0; i < 1000; i++) { r = D.step(1 / 60); worst = Math.max(worst, Math.abs(r.d * V(r.f) / (2 * V(35)) - 1)); if (r.done) break; }
@@ -132,6 +132,15 @@ const battle = (p, integrity, on, tick, sec) => { const pilot = new Sim.Pilot(),
   const C = { a: { who: '甲', rank: 2, say: ['一', '二'] }, b: { who: '乙', rank: 2, say: ['三'] }, c: { who: '丙', rank: 5, say: ['四'] } }, r = new Sim.Radio(C, () => 0), at = (dt, id) => { r.step(dt); return r.hear(id)?.text ?? '-'; };
   const got = [at(0, 'a'), at(2, 'b'), at(0, 'c'), at(6, 'b'), at(2, 'b'), at(9, 'a'), at(8, 'a'), at(30, '沒這個')]; ok(got.join('') === '一-四-三-二-', '無線電一次一句，要緊的插話，同一種時機隔一陣子才換下一句', got.join(' '));
   const { CALLS } = Function(`${esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/data/radio.ts')], bundle: true, write: false, format: 'iife', globalName: 'M' }).outputFiles[0].text};return M`)(), bad = Object.entries(CALLS).filter(([, c]) => !(c.who && c.rank >= 1 && c.rank <= 5 && c.say.length && c.say.every(x => x.length > 2 && x.length <= 18) && new Set(c.say).size === c.say.length)).map(([k]) => k); ok(!bad.length, '每種時機都有台詞、不重複，長度放得進手機', bad.join('、')); }
+{ // 陀螺儀：躺著、仰角 90° 不翻車；手抖與感測器飄移不會動；橫拿方向正確；歸零回到原位
+  const D = 180 / Math.PI, H = 1 / 60, go = (g, s, f, k = 1) => { let x = 0, y = 0, m = 0; for (let t = 0; t < s; t += H) { f(g, t); const [a, b] = g.take(k, H); x += a * D; y += b * D; m = Math.max(m, Math.hypot(a, b) * D); } return { x, y, m }; }, rate = (x, y, a = 0) => g => g.rate(x, y, 0, H, a), near = (a, b, e = .6) => Math.abs(a - b) < e;
+  const still = go(new Sim.Gyro(), 20, (g, t) => g.rate(3 * Math.sin(t * 50) + .5, 3 * Math.cos(t * 43) - .4, 0, H)); ok(!still.x && !still.y, '手抖加上感測器飄移，20 秒視角不動');
+  const r = go(new Sim.Gyro(), 1, rate(0, -20)), u = go(new Sim.Gyro(), 1, rate(20, 0)), w = go(new Sim.Gyro(), 1, rate(-20, 0, 90)), v = go(new Sim.Gyro(), 1, rate(20, 0, 270)); ok(near(r.x, 18, 1.5) && near(r.y, 0) && near(u.y, -18, 1.5) && near(w.x, 18, 1.5) && near(v.x, 18, 1.5), '往右轉看右邊、抬頭看上面，兩種橫拿都對', [r.x, u.y, w.x, v.x].map(x => x.toFixed(1)).join('、'));
+  const slow = go(new Sim.Gyro(), 4, rate(0, -3)); ok(slow.x > 8 && slow.x < 12.1, '慢慢瞄準也跟得上', slow.x.toFixed(1) + '°／12°');
+  // 繞手機的橫軸抬過 90°：歐拉角在這裡會整個翻面（alpha、gamma 跳 180°），四元數不會
+  const e = b => b <= 90 ? [0, b, 0] : [180, 180 - b, 180], pose = new Sim.Gyro(), over = go(pose, 2, (g, t) => { const [a, b, c] = e(60 + 30 * t); g.pose(a, b, c, H); }); ok(near(over.y, -58.8, 1.6) && near(over.x, 0) && over.m < 1.2, '姿態抬過 90° 不翻車', `轉 ${over.y.toFixed(1)}°，單幀最多 ${over.m.toFixed(2)}°`);
+  const z = new Sim.Gyro(), a = go(z, 1, rate(10, -30)); z.zero(); const b = go(z, 1, rate(0, 0)); z.rate(0, -30, 0, H); go(z, .5, rate(0, -30)); z.mark(); z.zero(); const c = go(z, 1, rate(0, 0)); ok(near(a.x + b.x, 0, .1) && near(a.y + b.y, 0, .1) && near(c.x, 0, .01), '歸零退回陀螺儀轉掉的份量；拇指擺過之後以新方向為準', `${a.x.toFixed(1)}° → ${(a.x + b.x).toFixed(2)}°`);
+}
 { // 接下來去哪：先走完眼前的恆星系，再去最近還沒清空的
   const L = t => [...t].map(c => ({ gone: c === 'x', hurt: c !== 'o' })), n = (t, i) => Sim.nextOrb(L(t), i), T = { a: 'clear', b: 'part', c: 'new' };
   ok(n('xoxoo', 3) === 4 && n('xoxoo', 4) === 1 && n('xxoxx', 2) === -1 && n('xxx', 0) === -1 && n('oo', -1) === 0 && n('', -1) === -1, '下一站跳過毀滅的，數到底再從頭'); ok(Sim.nextStar(['a', 'b', 'c'], s => T[s]) === 'b' && Sim.nextStar(['a'], s => T[s]) === null && [['xx', 1], ['xo', 1], ['ho', 1], ['oo', 1], ['oo', 0]].map(([t, b]) => Sim.trailOf(L(t), !!b)).join() === 'clear,part,part,been,new', '清空的恆星系不會再被推薦');
