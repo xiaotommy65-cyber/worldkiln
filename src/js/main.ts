@@ -74,6 +74,7 @@ import { bgm } from './stream';
 import { back } from './back';
 import { course } from './course';
 import { latch } from './latch';
+import { tracks } from './tracks';
 
 ship.init();
 cockpit.init();
@@ -181,6 +182,7 @@ window.WORLDKILN = {
   toLocal,
   toWorld,
   univ,
+  tracks,
   far,
   rig,
   ship,

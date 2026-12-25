@@ -1,5 +1,6 @@
 /* ───────────── 導航介面：目的地、標記 ─────────────
    併進 hud 使用，所以裡面的 this 就是 hud */
+import * as Sim from '../sim/index';
 import { $, V3 } from './core';
 import { game } from './state';
 import { camera } from './render';
@@ -14,6 +15,8 @@ import { LOW, guide, ui } from './ui';
 import { map } from './map';
 import { course } from './course';
 import { latch } from './latch';
+import { store } from './store';
+import { foes } from './foes';
 import { clock } from './loop';
 
 const HINT = {
@@ -23,6 +26,7 @@ const HINT = {
     '<b>滑鼠</b> 轉向　<b>左鍵</b> 開火　<b>按住 Shift</b> 飛往準心旁的星球　<b>WASD</b> 移動　<b>空白鍵／Z</b> 升降　<b>L</b> 鎖定　<b>T</b> 甩尾　<b>C</b> 視角　<b>F</b> 入軌',
   warp: '<b>滑鼠</b> 在航道裡游移　<b>Q／E</b> 翻滾　<b>A／D 連按兩下</b> 側閃',
 };
+const _c = new V3();
 const NAV: Record<string, any> & ThisType<typeof hud> = {
   nt: 0,
   mk: new Map(),
@@ -122,9 +126,9 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
   system() {
     const set = $('#worlds .set');
     set.innerHTML = '';
-    for (const p of univ.planets) {
+    for (const p of Sim.tourOf(univ.planets as any[])) {
       const b = document.createElement('button');
-      b.className = 'world';
+      b.className = 'world' + (p.host ? ' ward' : '');
       b.setAttribute('aria-label', `躍遷到${p.name}，${p.kind}`);
       b.innerHTML = `<canvas width="92" height="92"></canvas><span><b>${p.name}</b><small></small></span>`;
       b.onclick = () => this.visit(p);
@@ -222,6 +226,9 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         if (belt.spot && belt.spot !== T && belt.k < 0.05) show.push(belt.spot);
         for (const n of univ.nearStars.slice(0, 5)) if (n.s !== T) show.push(n.s);
       }
+      // 環繞時：天上看得到的鄰星各標一個小名字，按不到，不會擋住拖曳
+      if (m === 'orbit' && store.s.orbits && game.mode === 'play' && !foes.busy)
+        for (const p of univ.planets) if (p !== f && !show.includes(p)) show.push(p);
       if (eye && eye !== f && !show.includes(eye)) show.push(eye);
     }
     for (const [t, e] of this.mk)
@@ -252,6 +259,14 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         d.copy(o).sub(camera.position).normalize();
         const b = camera.position.dot(d);
         hid = b < 0 && camera.position.lengthSq() - b * b < 1;
+        // 被巨行星擋住的也不標
+        const h = f.host;
+        if (h && t !== h && !hid) {
+          const c = h.mesh.position,
+            l = _c.copy(c).sub(camera.position),
+            k = l.dot(d);
+          hid = k > 0 && l.lengthSq() - k * k < h.mesh.scale.x ** 2 && k < o.distanceTo(camera.position);
+        }
       }
       o.project(camera);
       const back = o.z > 1;
@@ -283,6 +298,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         (t.pos ? '' : ' star') +
         (tg ? ' tg' : '') +
         (t === eye ? ' eye' : '') +
+        (m === 'orbit' && !tg && t !== eye ? ' sky' : '') +
         ((near && !tg && t !== eye) || (LOW.matches && x > W - 300 && y > H - 250) ? ' mini' : '');
       const flip = x > W - 250;
       e.classList.toggle('l', flip);

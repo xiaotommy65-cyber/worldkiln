@@ -238,7 +238,7 @@ export const flight: FlightShape = {
   settle(rd) {
     if (!this.nest) return;
     const k = input.keys,
-      n = univ.near;
+      n = univ.held() || univ.near;
     if (
       rig.mode !== 'flight' ||
       k.w ||
