@@ -46,7 +46,7 @@ import { entities, range, refit } from './range';
 import { ink } from './ink';
 import { mark } from './hits';
 import { sway } from './sway';
-import { plasma } from './plasma';
+import { plasma, plasmaC } from './plasma';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
 import { flight } from './flight';
@@ -205,6 +205,7 @@ window.WORLDKILN = {
   range,
   ink,
   plasma,
+  plasmaC,
   sway,
   mark,
   mid,

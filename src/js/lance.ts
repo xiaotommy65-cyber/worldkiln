@@ -7,7 +7,7 @@
    擲出去的槍不在手上，要等它飛回來才能再用。 */
 import { emit } from './bus';
 import * as Sim from '../sim/index';
-import { CALM, PI, TAU, TUNE, V3, clamp, lerp, rnd, rvec, sstep, tangent } from './core';
+import { CALM, PI, TAU, TUNE, V3, clamp, lerp, rnd, rvec, sstep } from './core';
 import { game } from './state';
 import { camera, post } from './render';
 import { K, fx, parts, toLocal, toWorld } from './fx';
@@ -134,22 +134,22 @@ const wob = (x: number, h: number) => Math.sin(x * 2.3 + h * 5.1) * 0.6 + Math.s
 export const lances = new Pool(() => pike.loose());
 
 // 從地裡噴出來的火花
-const SPIT = [0.9, 1.6, 2.8];
+const SPIT = [0.7, 1.35, 2.3];
 // 蓄力時手機的心跳：[隔幾秒, 怎麼震]，一段比一段急、一段比一段重
 const PULSE: [number, number | number[]][] = [
   [0.5, 8],
   [0.35, 12],
   [0.26, [10, 25, 16]],
 ];
-/** 命中的那一下：十字閃光，很快就收掉 */
+/** 命中的那一下：一道水平的鏡頭耀斑，很快就收掉 */
 const star = (w: any, r: number) => {
   const c = new V3().copy(w),
-    [x, y] = camAxes();
+    [x] = camAxes();
   let t = 0;
   entities.push((_: number, rd: number) => {
     if ((t += rd) > 0.16) return false;
     const k = 1 - t / 0.16;
-    plasma.star(c, x, y, r * (0.5 + 0.5 * k), 1.6 * k * k, 0.2);
+    plasma.flare(c, x, r * (1 + 0.8 * k), 1.3 * k * k);
   });
 };
 
@@ -289,33 +289,6 @@ export const lance = new (class extends Sim.Charge {
       .sub(ship.on(ship.m > 0.5 ? 29 : 0, 0, 0, 0))
       .normalize();
   }
-  // 以槍尖為中心往外的一圈火花；fwd 大於 0 時往前張開成錐形
-  ring(A: any, d: any, n: number, v: number, fwd: number, life: number, c: any) {
-    const u = tangent(d),
-      w = new V3().crossVectors(d, u),
-      z = ship.g.scale.x;
-    for (let i = 0; i < n; i++) {
-      const a = ((i + Math.random()) / n) * TAU,
-        q = _s
-          .copy(u)
-          .multiplyScalar(Math.cos(a))
-          .addScaledVector(w, Math.sin(a))
-          .addScaledVector(d, fwd)
-          .multiplyScalar(v * z);
-      parts.emit(
-        K.MOTE,
-        A.x + q.x * 0.03,
-        A.y + q.y * 0.03,
-        A.z + q.z * 0.03,
-        q.x,
-        q.y,
-        q.z,
-        life * rnd(0.8, 1.1),
-        rnd(0.006, 0.01) * z,
-        ...(c as [any, any, any]),
-      );
-    }
-  }
   /* 蓄力的光流。r 是收縮到幾成（放手後縮進槍尖）、v 是轉多快 */
   flows(A: any, ax: any, e: number, r: number, v: number) {
     const z = ship.g.scale.x,
@@ -336,43 +309,39 @@ export const lance = new (class extends Sim.Charge {
           .addScaledVector(u, Math.cos(a) * q)
           .addScaledVector(w, Math.sin(a) * q);
       };
-    // 第一段起：兩道寬的光流從腳邊繞上來
+    // 第一段起：兩片絲綢般的離子氣體從腳邊捲上來
     if (!eye)
       for (let j = 0; j < 2; j++)
         plasma.strip(
           P.FLOW,
-          on * (0.62 - 0.2 * y),
-          heat(e) * 0.7,
-          s => (0.006 + 0.021 * Math.sin(Math.min(1, s * 1.1) * PI)) * z,
-          coil(0.62, 0.24 + 0.05 * j, 1.15, j * 0.5 + 0.1, 2.6),
+          on * (0.6 - 0.15 * y),
+          heat(e) * 0.6,
+          s => (0.012 + 0.036 * Math.sin(Math.min(1, s * 1.1) * PI)) * z,
+          coil(0.62, 0.22 + 0.05 * j, 0.8, j * 0.5 + 0.1, 1.5),
           j,
         );
+    // 能量場包住槍身：越蓄越厚
+    this.flames(A, ax, z, few ? 3 : 4, on * (0.3 + 0.14 * x + 0.14 * y), heat(e), 0.4);
     if (e <= 1) return;
-    // 第二段：兩條細光流緊貼槍身，加上兩端的音爆環與外焰
-    for (let j = 0; j < 2; j++)
-      plasma.strip(P.FLOW, x, heat(e), (0.006 + 0.003 * x) * z, coil(0.42, 0.045, 1.8, j / 2, 7), 2 + j);
-    const c = new V3();
-    for (let j = 0; j < (few ? 2 : 4); j++) {
-      const q = (t * 0.9 + j / 4) % 1,
-        at = [0.1, 0.42, 0.17, 0.5][j];
-      c.copy(A).addScaledVector(ax, -(at + 0.03 * q) * z);
-      plasma.ring(c, ax, (0.035 + 0.075 * q) * z * r, x * Math.sin(q * PI) * 0.9, heat(e), 0.0035 * z, j);
-    }
-    this.flames(A, ax, z, few ? 2 : 4, x * (0.55 + 0.45 * y), heat(e), 0.34);
-    // 第三段：遠處的長光流彎進槍尖，越近越快、越熱
+    // 第二段：一片貼著槍身緩緩轉的光
+    plasma.strip(P.FLOW, x * 0.8, heat(e), (0.016 + 0.006 * x) * z, coil(0.44, 0.04, 0.9, 0.3, 3), 2);
+    const [rt, up] = camAxes();
+    // 槍尖的水平鏡頭耀斑：克制，只有滿蓄力時才拉長
+    if (!eye)
+      plasma.flare(A, rt, (0.12 + 0.05 * x + 0.17 * y) * z * r, (0.3 * x + 0.45 * y) * (0.94 + 0.06 * Math.sin(t * 5)));
+    // 第三段：三道長長的光從遠處彎進槍尖
     if (!y) return;
-    const [rt, up] = camAxes(),
-      J = few ? 4 : 7;
+    const J = 3;
     for (let j = 0; j < J; j++) {
-      const g = (j / J) * TAU + 0.4 + 0.5 * Math.sin(j * 7.3) + t * 0.18;
+      const g = (j / J) * TAU + 0.5 + 0.3 * Math.sin(j * 7.3) + t * 0.12;
       plasma.strip(
         P.FLOW,
-        sstep(0, 0.6, y) * 0.8,
-        0.25 + 0.75 * ((j * 0.618) % 1),
-        s => (0.004 + 0.0085 * Math.sin(Math.min(1, s * 1.15) * PI)) * z,
+        sstep(0, 0.6, y) * 0.55,
+        0.5 + 0.3 * j,
+        s => (0.008 + 0.024 * Math.sin(Math.min(1, s * 1.15) * PI)) * z,
         (s, o) => {
-          const R = Math.pow(1 - s, 1.35) * (0.95 + 0.3 * Math.sin(j * 4.1)) * z * r,
-            c = Math.sin(s * PI) * (0.16 + 0.07 * Math.sin(j * 5.7)) * z * r;
+          const R = Math.pow(1 - s, 1.35) * (0.95 + 0.2 * Math.sin(j * 4.1)) * z * r,
+            c = Math.sin(s * PI) * (0.16 + 0.05 * Math.sin(j * 5.7)) * z * r;
           return o
             .copy(A)
             .addScaledVector(rt, Math.cos(g) * R - Math.sin(g) * c)
@@ -382,22 +351,22 @@ export const lance = new (class extends Sim.Charge {
       );
     }
   }
-  /* 槍身外焰：幾道細電光貼著槍身亂竄。A 槍尖、ax 指向槍尖、z 大小、L 從槍尖往後多長 */
+  /* 包住槍身的能量場：幾片半透明的液態光疊在一起，慢慢繞著槍身滑動。A 槍尖、ax 指向槍尖、z 大小、L 從槍尖往後多長 */
   flames(A: any, ax: any, z: number, n: number, a: number, hot: number, L: number) {
     const [u, w] = plasma.side(ax).map(o => o.clone()),
-      t = plasma.uT.value * 9;
+      t = plasma.uT.value;
     for (let j = 0; j < n; j++)
       plasma.strip(
         P.ARC,
         a,
-        j % 2 ? hot : hot * 0.4,
-        0.0042 * z,
+        hot,
+        s => (0.012 + 0.022 * Math.sin(s * PI)) * z,
         (s, o) => {
-          const q = j * 2.4 + s * 5 + wob(s * 3 + t * 0.3, j) * 1.2,
-            R = (0.012 + 0.016 * Math.sin(s * PI) + 0.008 * wob(s * 7 - t, j + 3)) * z;
+          const q = (j / n) * TAU + s * 1.6 + t * 0.9,
+            R = (0.006 + 0.014 * Math.sin(s * PI) + 0.003 * wob(s * 2 - t, j + 3)) * z;
           return o
             .copy(A)
-            .addScaledVector(ax, -L * z * (1 - s))
+            .addScaledVector(ax, -L * z * (1 - s) + 0.03 * z * s)
             .addScaledVector(u, Math.cos(q) * R)
             .addScaledVector(w, Math.sin(q) * R);
         },
@@ -419,7 +388,7 @@ export const lance = new (class extends Sim.Charge {
         for (let i = N * r; i > 0; i--) if (Math.random() < i) f();
       };
     // 第一段：光點從機體四周被吸向槍尖
-    many(90 + 40 * Math.min(1, e) - 25 * Math.max(0, e - 1), () => {
+    many(50 + 15 * Math.min(1, e) - 12 * Math.max(0, e - 1), () => {
       const d = rvec(rnd(0.1, 0.26) * z),
         T = rnd(0.22, 0.34),
         v = -1.05 / T;
@@ -432,8 +401,8 @@ export const lance = new (class extends Sim.Charge {
         d.y * v,
         d.z * v,
         T,
-        rnd(0.0045, 0.009) * z,
-        ...plasmaC(Math.min(1, heat(e) + rnd(0, 0.35)), 1.1),
+        rnd(0.004, 0.008) * z,
+        ...plasmaC(Math.min(1.2, 0.3 + heat(e) * 0.4 + rnd(0, 0.4)), 0.9),
       );
     });
     const ax = this.axis(A);
@@ -450,14 +419,13 @@ export const lance = new (class extends Sim.Charge {
       0,
       0.05,
       (0.018 + 0.014 * Math.min(1, e) - 0.006 * Math.max(0, e - 1)) * z,
-      ...plasmaC(heat(e) + 0.3 * Math.min(1, e), 0.6),
+      ...plasmaC(heat(e) + 0.3 * Math.min(1, e), 0.4),
     );
     fx.shake = Math.max(fx.shake, 0.05 * this.k);
     // 升段：鏘
     if (!this.rise()) return;
     const lv = this.lv;
-    foes.sparks(A, 12, plasmaC(lv - 1, 0.8));
-    if (lv > 1) shock(A, ax, 0.03 * z, 0.26 * z, 0.26, lv - 1, 1.1);
+    if (lv > 1) shock(A, ax, 0.03 * z, 0.3 * z, 0.4, 1, 1);
     emit('lance.lock', { lv });
   }
   // 短刺：一道短促的穿刺，直接命中瞄準的地方
@@ -515,8 +483,9 @@ export const lance = new (class extends Sim.Charge {
     if (lv > 1) {
       // 爆發：槍尖張開錐形震波，鏡頭一推，機體被後座力往後帶
       const A = ship.bow(),
-        d = this.axis(A);
-      this.ring(A, d, 10 * lv, 1.6, 1.4, 0.2, plasmaC(0.2, 0.8));
+        d = this.axis(A),
+        z0 = ship.g.scale.x;
+      shock(A, d, 0.04 * z0, (0.24 + 0.08 * lv) * z0, 0.45, 1, 1.2);
       motion.surge.v -= 1.6 * lv;
       if (!CALM) flight.fov += 3.5 * lv;
     }
@@ -613,9 +582,9 @@ export const lance = new (class extends Sim.Charge {
         heat(e),
         0.5,
       );
-      if (lv > 1 && rings < lv && gone > 0.025 + 0.045 * rings) {
+      if (lv > 1 && rings < lv - 1 && gone > 0.03 + 0.08 * rings) {
         rings++;
-        shock(P, dir, 0.03 * z, (0.1 + 0.035 * rings) * z, 0.24, rings % 2 ? 0 : 1, 0.6);
+        shock(P, dir, 0.03 * z, (0.16 + 0.05 * rings) * z, 0.4, 1, 1);
       }
       for (let i = dt * 60 * (1 + lv); i > 0; i--)
         if (Math.random() < i) {
@@ -648,7 +617,7 @@ export const lance = new (class extends Sim.Charge {
         .copy(w)
         .multiplyScalar(1 + size * lerp(0.14, 0.04, x))
         .add(_s.set(rnd(-j, j), rnd(-j, j), rnd(-j, j)));
-      for (let i = dt * (18 + 130 * x * x); i > 0; i--) if (Math.random() < i) jetPuff(w, (0.2 + 0.4 * x) * size, SPIT);
+      for (let i = dt * (4 + 40 * x * x); i > 0; i--) if (Math.random() < i) jetPuff(w, (0.2 + 0.4 * x) * size, SPIT);
       crack!(x);
       lance.flames(w.clone().multiplyScalar(1 - 0.05 * size), dir, size, 2 + lv, 0.5 + 0.7 * x, 0.6 + 1.2 * x, 0.5);
       fx.shake = Math.max(fx.shake, 0.05 + 0.12 * x * x);

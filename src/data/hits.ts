@@ -131,12 +131,12 @@ export const HITS: Record<string, HitSpec> = {
     punch: [0.75, 0.07, 0.035, [0.6, 1, 0.95]],
   },
   lance: {
-    st: { r: 0.16, depth: 1, jag: 0.62, dark: 2.1, rays: 15, rayLen: 1.3, heat: 0.38 },
+    st: { r: 0.16, depth: 1, jag: 0.62, dark: 2.1, rays: 15, rayLen: 1.3, heat: 0.2 },
     base: 5.6,
-    fx: { sparks: 210, fire: 30, smoke: 30, debris: 34, land: 18, v: 1.9, s: 1.5, glow: 0.3, col: [0.7, 1.4, 2.7] },
+    fx: { sparks: 90, fire: 14, smoke: 30, debris: 34, land: 18, v: 1.9, s: 1.5, glow: 0.3, col: [0.7, 1.4, 2.5] },
     waves: [
       { d: 1.5, max: 1.25, w: 0.018, c: [0.35, 1.3, 2.2] },
-      { d: 2.2, max: 1.9, w: 0.03, c: [0.4, 0.2, 1], delay: 0.14 },
+      { d: 2.2, max: 1.9, w: 0.03, c: [0.12, 0.45, 1.3], delay: 0.14 },
     ],
     light: { h: 0.22, c: [2.4, 4.6, 9], d: 0.7, f: 6 },
     punch: [1.05, 0.1, 0.14, [0.55, 0.85, 1.1]],

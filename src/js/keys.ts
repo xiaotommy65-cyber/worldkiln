@@ -99,7 +99,7 @@ export function instant(id: string, fn: () => void) {
   };
 }
 
-const TINT = ['#46dcff', '#46dcff', '#b478ff', '#ffffff'];
+const TINT = ['#3f9dff', '#3f9dff', '#b9e2ff', '#ffffff'];
 export const trigger = {
   f: $('#bFire') as HTMLElement,
   x: $('#drop') as HTMLElement,

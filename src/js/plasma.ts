@@ -9,12 +9,12 @@ import type { P3 } from '../sim/math';
 import PLASMA_FRAG from '../shaders/plasma.frag';
 import PLASMA_VERT from '../shaders/plasma.vert';
 
-const A = [0.03, 1.15, 1.6],
-  B = [0.62, 0.24, 1.9],
-  C = [2.5, 2.7, 3.3];
-/** 電漿的顏色：t 是熱度，0 電青、1 電紫、2 白熾；k 是亮度。和 lib-plasma.glsl 同一條 */
+const A = [0, 0.33, 1.2],
+  B = [0.68, 1.48, 2.05],
+  C = [2.9, 3.1, 3.4];
+/** 電漿的顏色：t 是熱度，0 深湛藍、1 冰藍白、2 純白；k 是亮度。和 lib-plasma.glsl 同一條 */
 export const plasmaC = (t: number, k = 1) => {
-  const x = sstep(0.1, 1, t),
+  const x = sstep(0, 1, t),
     y = sstep(1, 2, t);
   return [0, 1, 2].map(i => lerp(lerp(A[i], B[i], x), C[i], y) * k) as [number, number, number];
 };
@@ -129,13 +129,9 @@ export const plasma = new (class {
       h,
     );
   }
-  /** 十字閃光：兩道長短不一的光，x、y 是畫面的右與上 */
-  star(c: P3, x: P3, y: P3, r: number, a: number, heat = 0) {
-    for (const [d, k] of [
-      [x, 1],
-      [y, 0.62],
-    ] as const)
-      this.strip(P.STAR, a, heat, r * 0.05, (s, o) => o.copy(c as any).addScaledVector(d as any, (s * 2 - 1) * r * k));
+  /** 鏡頭耀斑：一條沿著 x（畫面的右）拉開的水平細光 */
+  flare(c: P3, x: P3, r: number, a: number) {
+    this.strip(P.STAR, a, 2, r * 0.03, (s, o) => o.copy(c as any).addScaledVector(x as any, (s * 2 - 1) * r));
   }
   /** 和 d 垂直的兩個方向，寫進 _u、_v */
   side(d: P3) {
