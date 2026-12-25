@@ -117,7 +117,7 @@ const data = {
   shots: 'photo replay',
 };
 const shaders = {
-  'lib-air lib-noise lib-ramp': LOOK + ' photo wards',
+  'lib-air lib-noise lib-ramp lib-sky': LOOK + ' photo wards',
   'swarm': LOOK + ' collapse lean',
   'comet lib-nebula': LOOK + ' photo',
   'lib-metal ship prop': LOOK + ' ship mecha models lean',
@@ -129,7 +129,7 @@ const shaders = {
   exodus: LOOK + ' exodus',
   ruin: LOOK + ' collapse',
   cockpit: LOOK + ' flight',
-  'accretion air-bake atmosphere bake blackhole clouds detail dwarf gate magnetar meter particle planet post-final puff pulsar ring sky-bake sky stars sun-glow sun upscale': LOOK,
+  'accretion air-bake atmosphere bake blackhole clouds detail dwarf gate limb magnetar meter particle planet post-final puff pulsar ring sky-bake sky stars sun-glow sun upscale': LOOK,
 };
 const table = new Map();
 const add = (o, name) => { for (const [k, v] of Object.entries(o)) for (const f of k.split(' ')) for (const p of name(f)) table.set(p, v); };

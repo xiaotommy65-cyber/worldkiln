@@ -69,7 +69,7 @@ const CASES: [string, () => () => unknown][] = [
   ['像素減半', half],
   ['不畫地表', hide(globe)],
   ['不畫雲', hide(clouds)],
-  ['不畫大氣', hide(atmo)],
+  ['不畫天邊大氣', hide(atmo)],
   ['不畫機體', hide(ship.g)],
   ['不抗鋸齒', msaa(0)],
   ['用完就丟', toss],

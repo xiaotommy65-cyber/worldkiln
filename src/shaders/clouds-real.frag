@@ -1,4 +1,4 @@
-precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;${NOISE}${RAMP}${AIR}${TRI}
+precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;${NOISE}${RAMP}${AIR}${SKY}${TRI}
 ${VOLUME}
 // 極致畫質的雲。和 clouds.frag 同一份天氣、同樣會被震波與貫穿孔推開；差別在光：
 // 雲頂依厚度墊高（視差），再朝太陽走幾步算前面擋了多少雲，所以有亮面、暗面與長影；薄的地方透明，不是一片白漆
@@ -36,4 +36,4 @@ void main(){vec3 p=normalize(vP),V=normalize(uCam-vP);vec2 vu=vUv;float va=0.,vh
  vec3 c=base*(sc*day+skyl*.75+vec3(.003,.0045,.008));
  for(int i=0;i<${NL};i++){if(i>=uAny.w)break;vec3 L=uLA[i].xyz-vP;c+=base*uLB[i]*.2/(1.+dot(L,L)*uLA[i].w*2.2);}
  al=clamp(al+ash,0.,.97)*(1.-uCrit)*mix(smoothstep(0.,.10,nv),1.,vk);
- gl_FragColor=vec4(c+push*vec3(.35,.3,.26),al);}
+ vec4 at=sky(vP);gl_FragColor=vec4((c+push*vec3(.35,.3,.26))*(1.-at.a)+at.rgb,al);}

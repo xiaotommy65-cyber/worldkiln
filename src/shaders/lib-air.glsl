@@ -12,3 +12,11 @@ vec3 sunT(float R,float c){return exp(-airB()*texture2D(tAir,airUV(R,c)).a*SX);}
 #else
 vec3 airB(){vec3 t=mix(uAtm,vec3(.55,.38,.26),uFrac*.55);return t*t*uAir*(.085+.12*uFrac)/H;}
 #endif
+// 大氣表的大小，以及兩個方向：n 指向星球中心，s 是太陽偏向哪一邊
+#if REAL
+const float RG=1.002; // 算大氣時地面稍微墊高，山頂才不會漏出整條厚厚的大氣
+#else
+const float RG=1.;
+#endif
+const float SKW=256.,SKH=64.;
+void skyAxis(out vec3 n,out vec3 s){n=uCam/-max(length(uCam),1e-6);s=uSun-n*dot(uSun,n);s=dot(s,s)>1e-6?normalize(s):normalize(cross(n,vec3(.31,.2,.93)));}
