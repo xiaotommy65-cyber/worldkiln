@@ -1,0 +1,46 @@
+plugins { id 'com.android.application' version '8.13.2' }
+
+// 圖示與網站版共用同一份，不另外存
+def icons = layout.buildDirectory.dir('icons')
+def copyIcons = tasks.register('copyIcons', Copy) {
+    from('../../src/pwa') {
+        include 'icon-512.png', 'icon-mask.png'
+        rename 'icon-512.png', 'splash.png'
+        rename 'icon-mask.png', 'icon_mask.png'
+        into 'drawable-nodpi'
+    }
+    into icons
+}
+
+android {
+    namespace 'io.github.xiaotommy65_cyber.worldkiln'
+    compileSdk 36
+    defaultConfig {
+        // 這個名稱與簽章一起決定「是不是同一個 App」，也寫在網站的 assetlinks.json 裡，不能改
+        applicationId 'io.github.xiaotommy65_cyber.worldkiln'
+        minSdk 26
+        targetSdk 36
+        // 每次重做安裝檔都要加一，否則手機不肯更新
+        versionCode 1
+        versionName '1.0'
+    }
+    sourceSets.main.res.srcDir icons
+    def key = new Properties()
+    if (project.hasProperty('key')) file(project.property('key')).withInputStream { key.load(it) }
+    signingConfigs {
+        if (key.password) release {
+            storeFile new File(file(project.property('key')).parentFile, key.file)
+            storePassword key.password
+            keyAlias key.alias
+            keyPassword key.password
+        }
+    }
+    buildTypes.release {
+        minifyEnabled true
+        shrinkResources true
+        signingConfig signingConfigs.findByName('release')
+    }
+}
+preBuild.dependsOn copyIcons
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

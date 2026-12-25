@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">星窯</string>
+    <string name="url">https://xiaotommy65-cyber.github.io/worldkiln/</string>
+    <string name="site">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://xiaotommy65-cyber.github.io\"}}]</string>
+    <color name="space">#04070a</color>
+</resources>

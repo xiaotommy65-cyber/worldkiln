@@ -4,3 +4,8 @@ dist/
 worldkiln.html
 .cache/
 review/
+android/.gradle/
+android/**/build/
+*.jks
+key.properties
+local.properties

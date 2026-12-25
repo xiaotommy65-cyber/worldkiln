@@ -152,7 +152,7 @@ const RULES = [
   [/^tests\/glb\.mjs$|^tools\/model\.mjs$/, 'models'],
   [/^tests\/(affected|sim|run)\.mjs$/, NONE],
   [/^tools\/(build|slim-three)\.mjs$|^package(-lock)?\.json$|^tests\/(harness|bakes)\.mjs$/, ALL],
-  [/^tools\/|\.md$|^\.|^start\./, NONE],
+  [/^(tools|android)\/|\.md$|^\.|^start\./, NONE],
 ];
 
 /** 一個檔案對應的分段名稱；沒登記回傳 null */

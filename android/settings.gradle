@@ -1,0 +1,7 @@
+// 安卓安裝檔（TWA）：殼只負責用手機的 Chrome 全螢幕打開公開網站，遊戲更新不必重做安裝檔。
+// 組裝：gradle -p android assembleRelease -Pkey=金鑰資料夾/key.properties
+// 金鑰絕對不進版本庫；換了金鑰，手機上的舊版就不能直接更新，網址列也會跑回來。
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = 'worldkiln'
+include ':app'
