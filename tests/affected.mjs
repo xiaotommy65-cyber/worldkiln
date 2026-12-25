@@ -117,23 +117,21 @@ const data = {
 };
 const shaders = {
   'lib-air lib-noise lib-ramp': LOOK + ' photo wards',
-  swarm: LOOK + ' collapse lean',
+  'swarm': LOOK + ' collapse lean',
   'comet lib-nebula': LOOK + ' photo',
   'lib-metal ship prop': LOOK + ' ship mecha models lean',
+  'lib-plasma plasma': LOOK + ' lance lean',
   foe: LOOK + ' foes fort models',
   'clouds-real lib-volume': LOOK + ' photo',
-  moon: LOOK + ' moon',
+  'moon': LOOK + ' moon',
   'tracks far-planet': LOOK + ' wards',
   exodus: LOOK + ' exodus',
   ruin: LOOK + ' collapse',
   cockpit: LOOK + ' flight',
-  'accretion air-bake atmosphere bake blackhole clouds detail dwarf gate magnetar meter particle planet post-final puff pulsar ring sky-bake sky stars sun-glow sun upscale':
-    LOOK,
+  'accretion air-bake atmosphere bake blackhole clouds detail dwarf gate magnetar meter particle planet post-final puff pulsar ring sky-bake sky stars sun-glow sun upscale': LOOK,
 };
 const table = new Map();
-const add = (o, name) => {
-  for (const [k, v] of Object.entries(o)) for (const f of k.split(' ')) for (const p of name(f)) table.set(p, v);
-};
+const add = (o, name) => { for (const [k, v] of Object.entries(o)) for (const f of k.split(' ')) for (const p of name(f)) table.set(p, v); };
 add(js, f => [`src/js/${f}.ts`]);
 add(sim, f => [`src/sim/${f}.ts`]);
 add(data, f => [`src/data/${f}.ts`]);
@@ -163,8 +161,7 @@ export function partsOf(file) {
 }
 /** 一批檔案要跑的分段，照 all 的順序。verify.mjs 自己的改動由呼叫的人比對內容，這裡不管 */
 export function affected(files, all) {
-  const want = new Set(),
-    unknown = [];
+  const want = new Set(), unknown = [];
   for (const f of files) {
     if (f === 'tests/verify.mjs') continue;
     const p = partsOf(f);
@@ -175,22 +172,11 @@ export function affected(files, all) {
 }
 /** 對照表自己有沒有寫錯：每個原始檔都有登記、沒有多餘的檔案與打錯的分段。回傳問題清單 */
 export function audit(all) {
-  const bad = [],
-    real = fs
-      .readdirSync(path.join(ROOT, 'src'), { recursive: true, withFileTypes: true })
-      .filter(e => e.isFile())
-      .map(e => path.relative(ROOT, path.join(e.parentPath, e.name)).replaceAll('\\', '/')),
-    have = new Set(real);
+  const bad = [], real = fs.readdirSync(path.join(ROOT, 'src'), { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => path.relative(ROOT, path.join(e.parentPath, e.name)).replaceAll('\\', '/')), have = new Set(real);
   for (const f of real) if (!partsOf(f)) bad.push(f + ' 沒登記');
-  for (const f of table.keys())
-    if (
-      f.startsWith('src/shaders/') ? !['frag', 'vert', 'glsl'].some(e => have.has(f.replace(/\w+$/, e))) : !have.has(f)
-    )
-      bad.push(f + ' 已經不在了');
-  for (const v of [...table.values(), ...RULES.map(r => r[1])])
-    for (const n of v.split(' ')) if (n && n !== ALL && !all.includes(n)) bad.push('沒有這個分段：' + n);
+  for (const f of table.keys()) if (f.startsWith('src/shaders/') ? !['frag', 'vert', 'glsl'].some(e => have.has(f.replace(/\w+$/, e))) : !have.has(f)) bad.push(f + ' 已經不在了');
+  for (const v of [...table.values(), ...RULES.map(r => r[1])]) for (const n of v.split(' ')) if (n && n !== ALL && !all.includes(n)) bad.push('沒有這個分段：' + n);
   return [...new Set(bad)];
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url))
-  for (const f of process.argv.slice(2)) console.log(f, '→', partsOf(f)?.join(' ') ?? '沒登記，跑全部');
+if (process.argv[1] === fileURLToPath(import.meta.url)) for (const f of process.argv.slice(2)) console.log(f, '→', partsOf(f)?.join(' ') ?? '沒登記，跑全部');

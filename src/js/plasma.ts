@@ -31,8 +31,8 @@ export const plasma = new (class {
   n = 0;
   uT = { value: 0 };
   uR = { value: Array.from({ length: N }, () => new THREE.Vector4()) };
-  private p = new Float32Array(N * (SEG + 1) * 8);
-  private t = new Float32Array(N * (SEG + 1) * 6);
+  p = new Float32Array(N * (SEG + 1) * 8);
+  t = new Float32Array(N * (SEG + 1) * 6);
   mesh: Mesh3;
   constructor() {
     const g = new THREE.BufferGeometry(),
