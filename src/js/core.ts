@@ -105,7 +105,7 @@ export const QUALITY = {
   // 只給手動選：自動模式不會用到
   ultra: {
     name: '極致',
-    scale: 1.15,
+    scale: 1,
     msaa: 4,
     blur: 10,
     shadow: 2048,

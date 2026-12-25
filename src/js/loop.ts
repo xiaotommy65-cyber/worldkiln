@@ -1,7 +1,7 @@
 /* ───────────── 尺寸、畫質自適應、主迴圈 ───────────── */
 import * as THREE from './three';
 import * as Sim from '../sim/index';
-import { CALM, GFX, PI, QUALITY, TUNE, V3, clamp, gfxPref, lerp, sstep, typeOf } from './core';
+import { Q, CALM, GFX, PI, QUALITY, TUNE, V3, clamp, gfxPref, lerp, sstep, typeOf } from './core';
 import { game } from './state';
 import { NOLOOK, SUN, camera, post, renderer, scene, shakeCam } from './render';
 import { U, air, ring, ringU, scars, surf, world } from './planet';
@@ -36,7 +36,7 @@ import { benching, late } from './late';
 const canvasAt: any = {};
 export let scale = GFX.scale,
   fitD = 3.4;
-const forced = gfxPref !== 'auto';
+const forced = gfxPref !== 'auto' && !(GFX.real && !Q.has('q')); // 極致很吃顯示卡：在選單選了也照樣會自動降解析度；網址指定的（測試用）才固定
 export function resize(refit?: any) {
   ui.fit();
   hud.arc();

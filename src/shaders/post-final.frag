@@ -3,7 +3,7 @@ precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloo
    // 輸出已經含螢幕的 gamma，後面不能再做一次 pow(1/2.2)。AGX＝曝光、對比次方、飽和，對著舊曲線的中間調與黑位配出來的；第四個把亮的紅推向金色，否則熔岩、太陽、火焰會變成粉紅
    
 #if ${GFX.real}
-   const vec4 AGX=vec4(1.5,1.62,1.16,.1); // 極致畫質：像底片，黑得下去、顏色不過頭
+   const vec4 AGX=vec4(1.5,1.62,1.22,.1); // 極致畫質：像底片，黑得下去、顏色不過頭
 #else
    const vec4 AGX=vec4(1.6,1.5,1.35,.1);
 #endif

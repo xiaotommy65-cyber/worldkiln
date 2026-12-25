@@ -7,7 +7,7 @@ float hh(vec2 u){return texture2D(tA,u).a*.034-dig(texture2D(tD,fy(u)).rgb);}
 // 一格一盞燈：圓點，大小與亮度各自不同
 float lamp(vec3 x){vec3 i=floor(x),h=h33(i+.5);float d=length(fract(x)-.5-(h-.5)*.5),z=.12+.22*h.x*h.x;return smoothstep(z,z*.25,d)*(2.6+30.*h.y*h.y*h.y*h.y);}
 #if REAL
-#define NEAR 5.2
+#define NEAR 2.3
 #define AMB .35
 #else
 #define NEAR 2.7
@@ -38,13 +38,19 @@ void main(){
  float cl=gas*smoothstep(2.6,1.35,length(uCam));vec4 a=texture2D(tA,uv,cl*3.2),b=texture2D(tB,uv);if(nr>.01){float k=smoothstep(.34,.66,b.g+(m2-.5)*.35);b.g=mix(b.g,mix(k,min(b.g,k),uLava),nr*(1.-gas));}vec3 d=texture2D(tD,fy(du)).rgb;vec2 ht=texture2D(tH,fy(du)).rg;
  float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);d*=keep;ht*=keep;
  vec3 d0=texture2D(tD,fy(uv)).rgb;float dl=.0032,h0=a.a*.034-dig(d0);vec2 g=vec2(hh(uv+vec2(dl/(6.2831853*s),0.))-h0,hh(uv+vec2(0.,dl/3.14159265))-h0)/dl;
- g+=(vec2(n3,vn(p*150.+7.))-.5)*(.10+.5*d.r)*(1.-b.g*(1.-d.r)*(1.-uLava));
+#if REAL
+ if(abs(uLook.w-3.)<.5)g*=2.;
+ g+=(vec2(n3,vn(p*150.+7.))-.5)*(.02+.5*d.r)
+#else
+ g+=(vec2(n3,vn(p*150.+7.))-.5)*(.10+.5*d.r)
+#endif
+ *(1.-b.g*(1.-d.r)*(1.-uLava));
  g*=1.-gas*smoothstep(2.7,1.5,length(uCam)); // 氣態星沒有地形，貼近時只看得到雲
  vec3 bump=vec3(0.);if(nr>.01){float w=b.g*(1.-uLava)*(1.-smoothstep(.1,.5,d.r));if(w>.01){float mm;vec3 wv=tri(p,p+vec3(uTime*.0004,0.,uTime*.0003),90.,mm).xyz+tri(p,p-vec3(0.,uTime*.0002,uTime*.0003),310.,mm).xyz*.7;dg=mix(dg,wv*.12,w);}
   bump=(dg-p*dot(dg,p))*nr*uDet*mix(.42,1.,smoothstep(1.62,1.18,length(uCam)));}
 #if REAL
  // 重複貼的細節只在貼近時當主角；遠看讓真正的地形（坑、山脈）說話
- bump*=mix(.30,1.,smoothstep(2.0,1.25,length(uCam)));if(abs(uLook.w-3.)<.5)g*=2.1;
+ bump*=mix(.30,1.,smoothstep(2.0,1.25,length(uCam)));
 #endif
  vec3 N=normalize(p-E*g.x*1.25-No*g.y*1.25-bump),V=normalize(uCam-vP);
  float ck=b.a,water=b.g*(1.-uLava)*(1.-smoothstep(.1,.5,d.r));

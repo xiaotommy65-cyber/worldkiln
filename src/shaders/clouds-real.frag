@@ -5,8 +5,8 @@ void main(){vec3 p=normalize(vP),V=normalize(uCam-vP);float keep=1.-smoothstep(u
  vec3 d=texture2D(tD,fy(vUv)).rgb*keep;float h=texture2D(tH,fy(vUv)).r*keep;
  float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);vec2 k=vec2(.15915494/s,.31830989),cu=vUv+vec2(uCloudRot,0.);float nv=max(dot(p,V),0.);
  cu-=vec2(dot(V,E),dot(V,No))*k/(nv+.35)*texture2D(tC,cu,1.).r*.0055;vec4 t=texture2D(tC,cu);
- float far=length(uCam),nr=uLook.z*smoothstep(5.2,1.6,far),tx=.5;if(nr>.01){float m;vec3 q=p+vec3(uTime*.00022,0.,uTime*.00012);tx=tri(p,q,16.,m).w*.5+tri(p.zxy,q.zxy,58.,m).w*.3;tx+=.2*tri(p.yzx,q.yzx,170.,m).w;}
- float cov=t.r*(abs(uLook.w-4.)<.5?.22:1.); // 氣態星整顆都是雲，只留一層薄紗
+ float far=length(uCam),nr=uLook.z*smoothstep(2.6,1.5,far),tx=.5;if(nr>.01){float m;vec3 q=p+vec3(uTime*.00022,0.,uTime*.00012);tx=tri(p,q,16.,m).w*.5+tri(p.zxy,q.zxy,58.,m).w*.3;tx+=.2*tri(p.yzx,q.yzx,170.,m).w;}
+ float cov=t.r*(abs(uLook.w-4.)<.5?.22:1.-.55*uLava); // 氣態星整顆都是雲，只留一層薄紗
  cov=max(cov-(1.-cov)*nr*clamp(1.05-tx*1.9,0.,1.)*.55,0.);
  for(int i=0;i<8;i++){if(i>=uAny.x)break;vec4 o=uBore[i];if(o.w<=0.)continue;float c=dot(p,o.xyz);if(uBoreD[i].x>=1.)c=abs(c);cov*=smoothstep(o.w*1.4,o.w*4.,acos(clamp(c,-1.,1.))+(t.g-.5)*.03);}cov*=1.-.8*smoothstep(.15,.8,d.b);
  float ash=smoothstep(.45,.75,t.g+.15*vn(p*9.+uTime*.05))*smoothstep(.2,.9,d.b)*.55*(1.-smoothstep(.05,.35,h));
