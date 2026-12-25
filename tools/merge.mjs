@@ -15,10 +15,20 @@ git(['worktree', 'prune'], ROOT);
 must(['worktree', 'add', '--detach', DIR, 'origin/main'], ROOT);
 
 const bad = [], done = [];
+let fonts = false; // 字型是產生出來的：衝突不必人工解，全部合完再依最後的文字重產一次
 for (const n of names) {
   const r = git(['merge', '--no-edit', '-m', `合併 ${n}`, `origin/${n}`]);
   if (r.status) {
     const files = must(['diff', '--name-only', '--diff-filter=U']).split('\n').filter(Boolean);
+    if (files.length && files.every(f => f.startsWith('src/fonts/'))) {
+      must(['checkout', '--ours', '--', ...files]);
+      must(['add', '--', ...files]);
+      must(['commit', '--no-edit']);
+      console.log(`✓ ${n}：只有字型衝突，稍後重產`);
+      fonts = true;
+      done.push(n);
+      continue;
+    }
     console.log(`✗ ${n}：${files.length ? '衝突 ' + files.join('、') : (r.stderr || r.stdout).trim()}`);
     git(['merge', '--abort']);
     bad.push(n);
@@ -33,6 +43,11 @@ const lock = d => fs.readFileSync(path.join(d, 'package-lock.json'), 'utf8');
 if (lock(DIR) === lock(ROOT)) fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(DIR, 'node_modules'), 'junction');
 else execFileSync('npm', ['ci'], { cwd: DIR, stdio: 'inherit', shell: process.platform === 'win32' });
 let fail = bad.length > 0;
+if (fonts) {
+  const src = path.join(ROOT, '.cache', 'fonts'), r = spawnSync('python3', ['tools/bundle-fonts.py', ...(fs.existsSync(path.join(src, 'num.ttf')) ? [src] : [])], { cwd: DIR, encoding: 'utf8' });
+  if (r.status !== 0) { console.log(`✗ 字型沒有重產（需要 pip install fonttools brotli）\n${(r.stderr || '').trim().split('\n').pop()}`); fail = true; }
+  else if (git(['status', '--porcelain', '--', 'src/fonts']).stdout.trim()) { must(['add', 'src/fonts']); must(['commit', '-m', '字型依合併後的文字重產']); console.log('✓ 字型已重產'); }
+}
 for (const s of ['types', 'test:sim']) {
   const r = spawnSync('npm', ['run', '-s', s], { cwd: DIR, encoding: 'utf8', shell: process.platform === 'win32' });
   console.log(`${r.status ? '✗' : '✓'} ${s}${r.status ? '\n' + (r.stdout + r.stderr).trim() : ''}`);

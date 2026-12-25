@@ -13,6 +13,7 @@ const json = f => { try { return JSON.parse(fs.readFileSync(path.join(CACHE, f),
 const patch = (f, o) => { const t = path.join(CACHE, `${f}.${process.pid}`); fs.writeFileSync(t, JSON.stringify({ ...json(f), ...o })); fs.renameSync(t, path.join(CACHE, f)); };
 // 量每幀成本的那一段：旁邊有別的瀏覽器在搶處理器就不準，最後單獨跑
 const SOLO = ['perf'];
+const LONG = 600; // 一段最多幾秒
 // 沒跑過的電腦用這些秒數排順序；跑過之後用自己的紀錄
 const GUESS = { render: 85, exotic: 70, core: 70, course: 60, save: 60, tuner: 80, flight: 60, files: 60, photo: 50, wards: 50, react: 45, lean: 45, backup: 45, pwa: 40, models: 40, foes: 45, touch: 40, fingers: 40 };
 const secs = (n, t = json('times.json')) => t[n] || GUESS[n] || 25;
@@ -47,7 +48,10 @@ export async function run(file, names, keys = {}, times = 1) {
     let o = '', rest = '';
     const add = d => { const L = (rest + d).split('\n'); rest = L.pop(); for (const l of L) o += `${((Date.now() - t) / 1000).toFixed(1).padStart(6)}  ${l}\n`; };
     c.stdout.setEncoding('utf8').on('data', add); c.stderr.setEncoding('utf8').on('data', add);
+    // 有一段永遠不結束時（例如瀏覽器自己卡住），砍掉並算失敗，其他段才跑得完
+    const stuck = setTimeout(() => { add(`\nFAIL  ${n} 跑了 ${LONG / 60} 分鐘還沒結束，已中止\n`); c.kill(); }, LONG * 1000);
     c.on('close', () => {
+      clearTimeout(stuck);
       if (rest) add('\n');
       fs.writeFileSync(log, o);
       // 最後一行是「#通過,失敗 種子」。沒有這行代表中途整個掛掉，也算失敗
