@@ -15,6 +15,7 @@ import { game } from './state';
 import { camera, post, renderer, shakeCam } from './render';
 import { U, air, deck, detail, scars, surf, world } from './planet';
 import { fx, parts, rocks, toLocal, toWorld } from './fx';
+import { swarm } from './swarm';
 import { damage } from './damage';
 import { FEATS, packScar, store, unpackScar } from './store';
 import {
@@ -172,6 +173,7 @@ window.WORLDKILN = {
   scars,
   fx,
   parts,
+  swarm,
   rocks,
   entities,
   perf,

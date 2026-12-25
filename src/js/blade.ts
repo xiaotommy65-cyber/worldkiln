@@ -10,6 +10,7 @@ import { NOISE } from './glsl';
 import { GLOW, camera, scene, setStage } from './render';
 import { U } from './planet';
 import { K, burst, fx, parts, toLocal, toWorld } from './fx';
+import { swarm } from './swarm';
 import { rig, univ } from './universe';
 import { moves } from './moves';
 import { HIT, entities, nearK, range } from './range';
@@ -173,6 +174,7 @@ export const blade = new (class extends Sim.Sabre {
         h.waves.forEach((o: any) => fx.wave(n, o));
         fx.light(n, h.light);
         burst(toWorld(n), { ...h.fx, axis: toWorld(A.E1) });
+        swarm.hit(toWorld(n), 120, 1.6, 1.1, [1.2, 2.5, 2.2]);
         fx.punch([0.6, 0.7, 1.05][A.c], blade.STOP[A.c], ...(h.punch.slice(2) as [any, any]));
         sfx.play('asteroid', { gain: 0.55, rate: 1.35 });
       },
