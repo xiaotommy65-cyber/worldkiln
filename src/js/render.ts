@@ -8,7 +8,16 @@ import POST_FINAL_FRAG from '../shaders/post-final.frag';
 import UPSCALE_FRAG from '../shaders/upscale.frag';
 
 export const canvas = $('#view');
-export const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+// 畫布只用來貼上最後的成品，不需要自己的深度
+export const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: false,
+  depth: false,
+  stencil: false,
+  powerPreference: 'high-performance',
+});
+// 著色器第一次用到時，檢查編譯紀錄要停下來等顯示卡回話五次。玩家看不到那些紀錄，只在本機與自動測試時檢查
+renderer.debug.checkShaderErrors = navigator.webdriver || /^(localhost|127\.|\[::1\]|$)/.test(location.hostname);
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.autoClear = false;
@@ -86,11 +95,21 @@ export const post = new (class {
   declare fresh: boolean;
   declare big: boolean;
   // 上層接進來的：疊在世界前面的一層（座艙），以及記下畫到哪一步、花多少時間
-  over: { k: number; prep(cam: any): void; draw(): void } = { k: 0, prep() {}, draw() {} };
+  over: { k: number; ready: boolean; prep(cam: any): void; draw(): void } = {
+    k: 0,
+    ready: false,
+    prep() {},
+    draw() {},
+  };
   mark: (name?: string) => void = () => {};
   constructor() {
     const hf = { type: THREE.HalfFloatType, depthBuffer: false };
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: GFX.msaa });
+    // 深度只在畫的當下有用，不必每幀把整張抄出來（手機顯示卡搬記憶體最貴）
+    this.rt = new THREE.WebGLRenderTarget(4, 4, {
+      type: THREE.HalfFloatType,
+      samples: GFX.msaa,
+      resolveDepthBuffer: false,
+    });
     this.mips = [0, 1, 2, 3, 4, 5].map(() => new THREE.WebGLRenderTarget(4, 4, hf)) as any;
     this.down = pass(
       `precision highp float;varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float th;
@@ -175,9 +194,16 @@ export const post = new (class {
     this.mark('場景');
     renderer.setRenderTarget(this.rt);
     renderer.clear();
-    if (this.over.k > 0) this.over.prep(cam);
-    renderer.render(scene, cam);
-    if (this.over.k > 0) this.over.draw(); // 座艙疊在世界前面
+    if (this.over.k > 0) {
+      // 座艙疊在世界前面，要畫三趟。Three.js 每畫一趟就把抗鋸齒的大圖整張合併一次，samples 暫時設 0 讓它只在最後一趟做
+      const n = this.rt.samples;
+      this.rt.samples = 0;
+      this.over.prep(cam);
+      if (!this.over.ready) this.rt.samples = n;
+      renderer.render(scene, cam);
+      this.rt.samples = n;
+      this.over.draw();
+    } else renderer.render(scene, cam);
     this.mark('光暈');
     let src = this.rt;
     const D = this.down.uniforms,
