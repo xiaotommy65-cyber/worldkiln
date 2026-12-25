@@ -14,9 +14,25 @@ import PLANET_VERT from '../shaders/planet.vert';
 import RING_FRAG from '../shaders/ring.frag';
 
 export const vec4s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)); // w 預設是 1，會被當成啟用中
-export const texA = mapRT(2048, 1024),
-  texB = mapRT(2048, 1024),
-  texC = mapRT(2048, 1024);
+// 地表三層：顏色與高度、燈火與水面、雲與坡度
+const maps = () => [0, 1, 2].map(() => mapRT(GFX.map, GFX.map / 2)) as RT[];
+export const land = {
+  on: maps(),
+  back: null as RT[] | null,
+  /** 沖刷比較晚算好時，先畫在備用的一組，畫完一次換上，不會看到一條一條的 */
+  spare() {
+    return (this.back ||= maps());
+  },
+  flip() {
+    [this.on, this.back] = [this.back!, this.on];
+    [U.tA.value, U.tB.value, U.tC.value] = this.on.map(r => r.texture);
+  },
+  /** 用不到就還給顯示卡 */
+  trim() {
+    this.back?.forEach(r => r.dispose());
+    this.back = null;
+  },
+};
 // 近看地表用的細節貼圖：開機時烤四張（丘陵、稜線、街區、晶面），依星球型態擇一；分三種尺度重複貼，越飛越低都還有東西看
 export const detail = {
   rt: [0, 1, 2, 3].map(
@@ -44,9 +60,9 @@ export const detail = {
 };
 export const scars = new ScarField();
 export const U = {
-  tA: { value: texA.texture },
-  tB: { value: texB.texture },
-  tC: { value: texC.texture },
+  tA: { value: land.on[0].texture },
+  tB: { value: land.on[1].texture },
+  tC: { value: land.on[2].texture },
   tG: { value: detail.rt[0].texture },
   tAir: { value: null as any },
   tD: { value: scars.scar.t },
@@ -75,6 +91,7 @@ export const U = {
   uAir: { value: 1 },
   uDet: { value: 0.5 },
   uPit: { value: 0 },
+  uWear: { value: 0 },
   uRing: { value: 0 },
   uLook: { value: new THREE.Vector4(1, 1, 1, 0) },
   uAny: { value: new THREE.Vector4() },
@@ -240,6 +257,7 @@ interface RingUShape {
   uAir: any;
   uDet: any;
   uPit: any;
+  uWear: any;
   uRing: any;
   uLook: any;
   uAny: any;

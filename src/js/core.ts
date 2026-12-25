@@ -53,7 +53,8 @@ try {
   for (const k of KNOBS)
     if (Number.isFinite(s[k[1]])) TUNE[k[1]] = Math.min(k[5] as any, Math.max(k[4] as any, s[k[1]]));
 } catch {}
-/* 畫質分級：scale 解析度、msaa 抗鋸齒、sky 天空貼圖寬、steps 黑洞光線步數、air 大氣取樣數、detail 近看地表細節。
+/* 畫質分級：scale 解析度、msaa 抗鋸齒、sky 天空貼圖寬、steps 黑洞光線步數、air 大氣取樣數、detail 近看地表細節、
+   map 地表貼圖寬、wear 地形沖刷一面幾格（粗的那層決定大河走向，所以每一檔的河都在同樣的地方）。
    auto＝桌機用 high、手機用 mid，並依流暢度自動調整解析度；網址 ?q=low|mid|high 優先。 */
 export const QUALITY = {
   low: {
@@ -68,6 +69,8 @@ export const QUALITY = {
     detail: 0,
     pit: 0,
     aniso: 2,
+    map: 2048,
+    wear: 256,
   },
   mid: {
     name: '標準',
@@ -81,6 +84,8 @@ export const QUALITY = {
     detail: 0.7,
     pit: 1,
     aniso: 4,
+    map: 2048,
+    wear: 256,
   },
   high: {
     name: '精緻',
@@ -94,6 +99,8 @@ export const QUALITY = {
     detail: 1,
     pit: 1,
     aniso: 8,
+    map: 4096,
+    wear: 512,
   },
 };
 export const Q = new URLSearchParams(location.search),

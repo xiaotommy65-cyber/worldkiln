@@ -13,7 +13,7 @@ import * as Sim from '../sim/index';
 import { $, GFX, PLANETS, Q, QUALITY, TUNE } from './core';
 import { game } from './state';
 import { camera, post, renderer, shakeCam } from './render';
-import { U, air, detail, scars, surf, world } from './planet';
+import { U, air, detail, scars, surf, world, land } from './planet';
 import { fx, parts, rocks, toLocal, toWorld } from './fx';
 import { damage } from './damage';
 import { FEATS, packScar, store, unpackScar } from './store';
@@ -75,6 +75,7 @@ import { back } from './back';
 import { course } from './course';
 import { latch } from './latch';
 import { tracks } from './tracks';
+import { wear } from './wear';
 import { gyro } from './gyro';
 
 ship.init();
@@ -97,7 +98,10 @@ if (visit) {
 {
   const m = visit || store.meta?.at,
     L = systemOf(m?.star || HOME);
-  await gpu.first(L, L[m ? m.i : 1] || L[0]);
+  const p = L[m ? m.i : 1] || L[0];
+  wear.ask(p); // 和著色器同時準備
+  await gpu.first(L, p);
+  for (let i = 0; i < 60 && wear.due(p); i++) await new Promise(r => setTimeout(r, 40)); // 最多多等兩秒多，還沒好就先開場
   gpu.boot = false;
 }
 detail.bake();
@@ -133,6 +137,8 @@ document.addEventListener('visibilitychange', () => {
   sfx.hide(document.hidden);
 });
 window.WORLDKILN = {
+  wear,
+  land,
   bus,
   course,
   latch,
