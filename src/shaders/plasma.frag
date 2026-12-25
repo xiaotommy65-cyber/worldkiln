@@ -16,14 +16,14 @@ void main(){float k=vR.x,h=vR.w,s=q.x,y=q.y,t=vR.z,L=vK.x,e=max(1.-y*y,0.),a=1.,
   a=smoothstep(1.,.1,s)*smoothstep(0.,.01,s);c=tint(t)*smoothstep(.17,.07,z+(f.r-.5)*.09)*(1.+.5*f.r)+tint(t*.35+r*.7)*pow(r,2.4)*exp(-z*z*9.)*e*2.1+tint(t*.45)*exp(-z*z*30.)*.30+tint(t*.08)*e*e*e*(.05+.34*g.g*g.g);}
  else if(k<2.5){ // 音爆環：前緣是一條銳利的亮線，後面拖著被扯開的水氣
   float r=floor(max(L*.05,1.)+.5);vec3 g=F(vec2(s*r*2.,y*.10-uT*.08)+o),f=F(vec2(s*r*2.+(g.g-.5)*.03,y*.035)+o*1.7);float b=(y+1.)*.5;
-  c=(tint(t)*.5+.25)*(exp(-pow((y-.86-.05*(g.g-.5))/max(.03,px*1.2),2.))*pow(g.g,2.)*.42+pow(b,3.)*smoothstep(1.,.86,y)*(.12+f.r*.5)*g.g*g.g*.55);}
+  c=(tint(t)*.5+.2)*(exp(-pow((y-.78-.30*(g.g-.5))/max(.035,px*1.2),2.))*smoothstep(.42,.85,g.g)*.40+pow(b,3.)*smoothstep(.98,.6,y)*(.10+f.r*.5)*g.g*g.g*.6);}
  else if(k<3.5){ // 裂紋：地底透上來的冷白強光，縫很細，光暈貼著地面散開
-  vec3 g=F(vec2(s*L*.05,y*.18)+o);float z=y+(g.g-.5)*.22;a=smoothstep(1.,.45,s);c=plasma(2.)*exp(-z*z/max(.0035*(1.2-s),px*px*.4))*(.35+.7*t)*(.4+g.g)+plasma(1.2)*g.b*exp(-y*y*6.)*e*.8*t+plasma(.6)*exp(-y*y*14.)*e*.3*t*(.3+g.r)+plasma(.1)*e*e*e*.35;}
+  vec3 g=F(vec2(s*L*.06,y*.10)+o),f=F(vec2(s*L*.21,y*.3)+o);float z=y+(g.g-.5)*.55+(f.g-.5)*.32;a=smoothstep(1.,.45,s);c=plasma(2.)*exp(-z*z/max(.0016*(1.15-s),px*px*.35))*(.3+.7*t)*smoothstep(.25,.75,f.g+.25*(1.-s))*1.3+plasma(1.2)*g.b*exp(-y*y*6.)*e*.8*t+plasma(.6)*exp(-y*y*14.)*e*.3*t*(.3+g.r)+plasma(.1)*e*e*e*.35;}
  else if(k<4.5){ // 鏡頭耀斑：一條水平的細光，中間白、兩端拖出湛藍
   float x=abs(s*2.-1.),v=pow(1.-x,3.);c=plasma(2.)*exp(-y*y/max(.012,px*px))*v*1.1+plasma(1.)*exp(-y*y*22.)*e*v*.5+plasma(.15)*exp(-y*y*9.)*e*pow(1.-x,1.4)*.5;}
  else if(k<7.5){ // 吸積盤：內圈快、外圈慢，紋理被扯成一圈圈細絲；兩層輪流重來，轉再久也不會糊掉
-  float b=(y+1.)*.5,om=.5/pow(.25+b,1.5),v=0.,G=0.;for(int i=0;i<2;i++){float p=fract(vK.y*.35+float(i)*.5),w=1.-abs(p*2.-1.);vec3 f=F(vec2(s*2.+om*p*1.6+float(i)*.37,b*.62)+o);v+=f.r*w;G+=f.g*w;}
-  float d=smoothstep(.0,.10,b)*pow(1.-b,1.2)*smoothstep(.2,.85,G+.45*(1.-b)),sd=1.+.55*cos(6.2832*(s+.1));
+  float b=(y+1.)*.5,om=.5/pow(.25+b,1.5),sp=.42*log(b+.12),v=0.,G=0.;for(int i=0;i<2;i++){float p=fract(vK.y*.35+float(i)*.5),w=1.-abs(p*2.-1.);vec2 u=vec2(s*2.+sp+om*p*1.6+float(i)*.37,b*.34);vec3 g=F(u*vec2(1.,.8)+o),f=F(u+vec2(0.,(g.g-.5)*.16)+o);v+=mix(f.g,f.r,.38)*w;G+=g.g*w;}
+  float d=smoothstep(.0,.10,b)*pow(1.-b,1.5)*smoothstep(.3,.95,G+.5*(1.-b)),sd=1.+.55*cos(6.2832*(s+.1));
   c=tint(min(t*(1.35-b)+v*.5,2.))*d*(pow(v,2.6)*2.3+.05)*sd+tint(min(t+.5,2.))*exp(-pow((b-.09)/.04,2.))*.35*sd;}
  else if(k<8.5){ // 噴發的雲：模擬好的連續畫面，兩格之間淡入，再用細紋理咬出解析度以外的細節
   float f=clamp(vK.y,0.,.999)*31.,i=floor(f);vec2 u=clamp(vec2(y*.5+.5,1.-s),.006,.994);vec2 dx=dFdx(u)/8.,dy=dFdy(u)/8.;float T=vK.z>.5?4.:0.;

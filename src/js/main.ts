@@ -137,7 +137,7 @@ cockpit.on = !!store.s.fpv;
 }
 await ui.worn; // 介面的材質圖換好了才掀開
 ship.idle();
-if (Q.get('start') !== '0' && !testing) {
+if (Q.get('start') !== '0' && !testing && !Q.has('vfx')) {
   if (sessionTake('go')) {
     if (!store.s.guide) guide.begin();
   } else ui.enter();

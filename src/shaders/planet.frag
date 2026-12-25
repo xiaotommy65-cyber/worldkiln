@@ -105,8 +105,9 @@ if(uWear>0.)g+=(texture2D(tC,uv).ba-.5)*uWear; // 沖刷過的星球：坡度烤
  // 開片：完整度越低，全球裂紋越亮
  if(uFrac+uCrit>0.){float n0=vn(p*2.6+3.),m=smoothstep(n0*.95,n0*.95+.22,uFrac*1.18),ln=m*(1.-smoothstep(0.,.022+.062*uFrac+.24*uCrit,ck));
  e+=vec3(1.5,.5,.09)*ln*(.95+.4*sin(uTime*2.2+n0*22.))*(.5+uFrac)*(1.+uCrit*5.);e+=vec3(1.6,.7,.25)*uCrit*uCrit*.8;}
- for(int i=0;i<${NW};i++){if(i>=uAny.z)break;vec4 w=uWB[i];if(w.w<=0.)continue;float x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/w.w;
-  e+=w.rgb*(exp(-x*x*3.)+(x<0.?.28*exp(x*.55):0.))*(.55+.9*n1*n1);}
+ for(int i=0;i<${NW};i++){if(i>=uAny.z)break;vec4 w=uWB[i];if(w.w<=0.)continue;float m=vn(p*9.+float(i)*7.),x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/w.w+(m-.5)*2.2+(n1-.5)*.9;
+  // 前緣被亂流扯得參差、有濃有淡，並且照亮底下的地形，才不會像畫上去的一條線
+  e+=w.rgb*(exp(-x*x*3.)*(.12+2.2*m*m*m)+(x<0.?.26*exp(x*.42)*(.2+1.3*m*n1):0.))*(.3+1.6*al);}
  for(int i=0;i<${NL};i++){if(i>=uAny.w)break;if(uLB[i].r+uLB[i].b<=0.)continue;vec3 L=uLA[i].xyz-vP;float q=dot(L,L);c+=(al+.02)*uLB[i]*max(dot(N,L/sqrt(q)),0.)/(1.+q*uLA[i].w);}
  c+=e;
  c+=vec3(.45,1.,.8)*exp(-pow((p.y-uHeal)/.022,2.))*2.6;
