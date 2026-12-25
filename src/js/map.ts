@@ -326,9 +326,9 @@ export const map = new (class {
       },
       [x0, x1] = b('x'),
       [z0, z1] = b('z');
-    this.span = clamp(Math.max(x1 - x0, z1 - z0) * 1.3 + Sim.REACH * 5, 40, 1.6e5);
+    this.span = clamp(Math.max(x1 - x0, z1 - z0) * (this.g.r ? 1.3 : 1.6) + Sim.REACH * 5, 40, 1.6e5);
     this.cx = (x0 + x1) / 2;
-    this.cz = (z0 + z1) / 2;
+    this.cz = (z0 + z1) / 2 - (this.g.r ? 0 : (this.span / innerWidth) * 28); // 直向時上緣有字，往下讓一點
     chime.cue('ui_map_select', 0.5, 0);
     this.draw();
   }
@@ -378,7 +378,8 @@ export const map = new (class {
         for (const [i, j] of trace.links) {
           const [p, q] = [dots[i], dots[j]],
             r = Math.min(p[2], q[2]);
-          if (r < 0.5) continue;
+          if (r < 0.5 || Math.max(p[0], q[0]) < -r || Math.min(p[0], q[0]) > W + r) continue;
+          if (Math.max(p[1], q[1]) < -r || Math.min(p[1], q[1]) > H + r) continue;
           y.lineWidth = r * 1.7 + e * 2;
           y.beginPath();
           y.moveTo(p[0], p[1]);

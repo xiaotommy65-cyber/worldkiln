@@ -45,12 +45,17 @@ const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 export function realm(l: Spot[]): { links: [number, number][]; wide: number } {
   const links: [number, number][] = [];
   let wide = 0;
-  for (let i = 0; i < l.length; i++)
+  // 每顆只連排在它前面、最近的兩顆：看起來一樣是一片，要畫的線少很多
+  for (let i = 0; i < l.length; i++) {
+    const near: [number, number][] = [];
     for (let j = 0; j < i; j++) {
       const d = apart(l[i], l[j]);
-      if (d < JOIN) links.push([j, i]);
+      if (d < JOIN) near.push([d, j]);
       if (d > wide) wide = d;
     }
+    near.sort((a, b) => a[0] - b[0]);
+    for (const [, j] of near.slice(0, 2)) links.push([j, i]);
+  }
   return { links, wide };
 }
 /** 拉遠時擠在一起的併成一堆：俯瞰相距 r 光年以內算同一堆，回傳每堆的重心與顆數 */
