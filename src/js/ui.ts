@@ -252,7 +252,7 @@ export const ui: UiShape = {
       },
       hv = $('#hands .vols');
     $('#vols').innerHTML = ['vol', 'music', 'shake', 'flash', 'expo'].map(bar).join('');
-    hv.innerHTML = bar('look');
+    hv.innerHTML = bar('look') + bar('gyro');
     for (const v of [$('#vols'), hv])
       v.addEventListener('input', (e: any) => {
         TUNE[e.target.id.slice(2)] = +e.target.value;

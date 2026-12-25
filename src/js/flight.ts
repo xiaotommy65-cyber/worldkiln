@@ -32,6 +32,7 @@ import { FAN, ui } from './ui';
 import { map } from './map';
 import { hand, stick } from './touch';
 import { latch } from './latch';
+import { gyro } from './gyro';
 import { course } from './course';
 
 const glider = new Sim.Glider(),
@@ -717,10 +718,11 @@ export const flight: FlightShape = {
     G.q.copy(this.nose(camera.quaternion));
     const lock = latch.aim();
     let drag = hand.take(fd);
+    const tilt = gyro.look(fd);
     if (lock) {
       latch.tug += Math.abs(drag[0]) + Math.abs(drag[1]) + (Math.abs(input.sx) + Math.abs(input.sy)) * fd * 0.5;
       drag = [0, 0]; // 咬著目標時手指不轉視角，用力拖才放開
-    }
+    } else drag = [drag[0] + tilt[0], drag[1] + tilt[1]];
     const look = this.turnHead(drag, fd),
       ahead = this.gt > 0 || !!lock; // 正在轉頭：右鍵拖曳也不轉機頭
     for (const e of GLIDE) (G as any)[e] = (R as any)[e] || 0;
