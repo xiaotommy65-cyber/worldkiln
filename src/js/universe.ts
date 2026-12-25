@@ -63,7 +63,7 @@ export const known = {
     this.max = Math.max(512, this.m.size * 2);
   },
 };
-const oneStar = (s: any) => {
+export const oneStar = (s: any) => {
   const k = known.m.get(s.id)?.deref();
   if (k) return k;
   known.m.set(s.id, new WeakRef(s));
@@ -748,6 +748,7 @@ interface UnivShape {
   paint(p: any, L: RT[]): Generator<any, void, unknown>;
   wash(p: any): Generator<any, void, unknown>;
   relief(): void;
+  census(p: any): Generator<any, void, unknown>;
   small(p: any): Generator<any, void, unknown>;
   hang: number;
   rush: boolean;
@@ -834,14 +835,7 @@ export const univ: UnivShape = {
       yield;
     }
     yield* this.paint(p, land.on);
-    let sum = 0;
-    for (let s = 0; s < 16; s++) {
-      const r = scars.ask(p, s, 16);
-      for (let i = 0; i < 12 && !r.ok && !scars.rush; i++) yield; // 通常一兩幀就好；等太久就當場讀
-      sum += scars.take(r);
-      yield;
-    }
-    scars.popK = p.pop / sum;
+    yield* this.census(p);
     if (p.host) yield* far.close(p.host);
     yield* scars.wipe(8);
     if (p.st.snap) {
@@ -881,6 +875,18 @@ export const univ: UnivShape = {
   },
   relief() {
     U.uWear.value = washed ? RELIEF : 0;
+  },
+  // 人口分布：從顯示卡讀回來，再換算成每一格住多少人
+  *census(p) {
+    let sum = 0;
+    scars.torn = false;
+    for (let s = 0; s < 16; s++) {
+      const r = scars.ask(p, s, 16);
+      for (let i = 0; i < 12 && !r.ok && !scars.rush; i++) yield; // 通常一兩幀就好；等太久就當場讀
+      sum += scars.take(r);
+      yield;
+    }
+    scars.popK = p.pop / sum;
   },
   *small(p) {
     far.bake(p);
@@ -929,6 +935,11 @@ export const univ: UnivShape = {
     const B: any = baked;
     if (B?.host) for (const _ of far.close(B.host));
     if (baked) for (let k = 0; k < 3; k++) bake(land.on[k], baked, k, 0, 1, 0, washed ? wear.of(baked) : null);
+    // 讀人口分布時顯示卡剛好不在，讀到的是空的，要重讀
+    if (baked && scars.torn) {
+      scars.rush = true;
+      for (const _ of this.census(baked));
+    }
     skyJob.row = -1;
     skyJob.at.set(1e9, 0, 0);
     skyJob.update(this.gal, 0, true);

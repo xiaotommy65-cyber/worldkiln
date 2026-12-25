@@ -2,6 +2,7 @@
 // 用法：node tools/cost.mjs [場景…] [--vs 舊版資料夾] [--parts]
 //   --vs    資料夾裡要有舊的 index.html或 dist/（例：git worktree add /tmp/old HEAD，再到那裡組裝），會列出省了幾成、畫面差多少，並把兩張圖存到 .shots/cost/
 //   --mech  改用機甲形態量（預設是星艦形態）
+//   Q=high  環境變數，改用別的畫質量（預設標準；立體雲只有精緻才有）
 //   --parts 逐一藏起場景裡的東西，看各佔多少
 // 只有軟體渲染，絕對數字沒有意義，只看比例。預設一倍解析度，DPR=2 較慢但接近真機。一次只跑一個，其他工作會干擾結果。
 import { start, ROOT, DIST } from '../tests/harness.mjs';

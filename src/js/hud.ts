@@ -18,6 +18,7 @@ import { FAN, guide, ui } from './ui';
 import { bay } from './bay';
 import { hand, pwa, stick, taps, wheel } from './touch';
 import { course } from './course';
+import { trace } from './trace';
 import { openDrone } from './late';
 
 export const fmt = (n: number) =>
@@ -390,7 +391,9 @@ export const hud: HudShape = {
         n = course.left(univ.star);
       $('#end p').textContent =
         `${game.planet.name}已化為碎片，${fmt(game.total)}人無一倖存。` +
-        (n ? `${info(univ.star).name}還剩 ${n} 顆。` : `${info(univ.star).name}已經全部清空。`);
+        (n
+          ? `${info(univ.star).name}還剩 ${n} 顆。`
+          : `${info(univ.star).name}已經全部清空，你的版圖有 ${trace.scan().clear.length} 個星系。`);
       $('#bNext span:last-child').textContent = t ? '前往' + course.name(t) : '前往下一站';
     }
     if (on) ui.result();
