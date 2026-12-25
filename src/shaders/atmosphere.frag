@@ -4,7 +4,7 @@ precision highp float;${UNI}varying vec2 vUv;${AIR}
 // 地表、雲、天邊那一圈（limb.frag）畫的時候各查一次（lib-sky.glsl），不必再疊一整層半透明的大氣
 void main(){vec2 u=clamp((vUv*vec2(SKW,SKH)-.5)/vec2(SKW*.5-1.,SKH-1.),0.,2.);bool hit=vUv.x<.5;if(!hit)u.x=clamp((vUv.x*SKW-SKW*.5-.5)/(SKW*.5-1.),0.,1.);
  float d=max(length(uCam),1.0001),x=u.x*u.x,th=asin(min(RG/d,1.)),A=hit?asin(min(RG*(1.-x)/d,1.)):d>RT?asin(mix(RG,RT,x)/d):mix(th,3.14159265,x),rr=hit?RG*(1.-x):d*sin(A);
- vec3 na,sa;skyAxis(na,sa);vec3 r=na*cos(A)+(sa*cos(u.y*3.14159265)+cross(na,sa)*sin(u.y*3.14159265))*sin(A);
+ vec3 r=uSkyN*cos(A)+(uSkyS*cos(u.y*3.14159265)+cross(uSkyN,uSkyS)*sin(u.y*3.14159265))*sin(A);
  float b=-d*cos(A),c=d*d,g=hit?max(RG*RG-rr*rr,1e-6):-1e-6,q=sqrt(max(RT*RT-rr*rr,0.)),t0=max(-b-q,0.),t1=max(-b+q,t0+1e-6);
 #if REAL
 // 極致畫質：空氣分子與靠近地面的塵埃分開算，濃度往上遞減的速度不同，邊緣才會由白、藍一路退到黑；逆光時塵埃把日出染成金色

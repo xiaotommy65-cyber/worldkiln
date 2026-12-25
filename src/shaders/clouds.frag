@@ -7,7 +7,7 @@ void main(){vec3 p=normalize(vP);vec2 vu=vUv;
  float va=0.,vh=0.,lit=1.;vec3 vr=normalize(vP-uCam);if(uVol>0.)va=march(p,vu,vr,vh,lit);
 #endif
  vec2 cu=vu+vec2(uCloudRot,0.);vec4 t=tx2(tC,cu);float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);
- vec3 d=tx2(tD,fy(vu)).rgb*keep;float h=tx2(tH,fy(vu)).r*keep;
+ vec3 d=dent(vu)*keep;float h=glow(vu).r*keep;
  // 沒有雲也沒有落塵的地方（通常是半顆星球）完全透明，不必算。以 2×2 像素為單位一起跳，後面自動算模糊層級才不會出錯
  float on=t.r*uCloud>0.||d.b>.2?1.:0.;
 #ifdef VOL

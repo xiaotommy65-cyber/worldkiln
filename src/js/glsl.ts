@@ -1,5 +1,6 @@
 /* ───────────── GLSL 共用 ───────────── */
 import LIB_AIR_GLSL from '../shaders/lib-air.glsl';
+import LIB_GRAIN_GLSL from '../shaders/lib-grain.glsl';
 import LIB_METAL_GLSL from '../shaders/lib-metal.glsl';
 import LIB_NEBULA_GLSL from '../shaders/lib-nebula.glsl';
 import LIB_NOISE_GLSL from '../shaders/lib-noise.glsl';
@@ -8,6 +9,7 @@ import LIB_RAMP_GLSL from '../shaders/lib-ramp.glsl';
 import LIB_SKY_GLSL from '../shaders/lib-sky.glsl';
 import LIB_VOLUME_GLSL from '../shaders/lib-volume.glsl';
 export const NOISE = LIB_NOISE_GLSL;
+export const GRAIN = LIB_GRAIN_GLSL;
 export const METAL = LIB_METAL_GLSL;
 export const NEB = LIB_NEBULA_GLSL;
 export const RAMP = LIB_RAMP_GLSL;
@@ -19,15 +21,21 @@ export const SKY = LIB_SKY_GLSL;
 // 星球材質的震波與光源各留幾格
 export const NW = 8,
   NL = 6;
-// 星球各層共用的輸入。fy：破壞場貼圖的第 0 列是北極，取樣時上下對調
-export const UNI = `uniform sampler2D tA,tB,tC,tD,tH,tG,tAir;uniform vec3 uSun,uCam,uAtm,uCity,uSunC;uniform float uTime,uCloudRot,uFrac,uCrit,uHeal,uLava,uCloud,uIce,uAir,uRing;uniform vec4 uLook;uniform ivec4 uAny;
+// 星球各層共用的輸入。fy：破壞場貼圖的第 0 列是北極，取樣時上下對調。
+// dent、glow：傷痕與熱度，沒被炸過的星球（uHurt 是 0）不必讀貼圖。這兩張沒有縮小層，指定第 0 層和自動挑的一樣
+export const UNI = `uniform sampler2D tA,tB,tC,tD,tH,tG,tAir;uniform vec3 uSun,uCam,uAtm,uCity,uSunC;uniform float uTime,uCloudRot,uFrac,uCrit,uHeal,uLava,uCloud,uIce,uAir,uRing,uHurt;uniform vec4 uLook;uniform ivec4 uAny;
 uniform vec4 uWA[${NW}],uWB[${NW}],uLA[${NL}],uBH[3],uBore[8],uFz[6];uniform vec2 uBoreD[8];uniform vec3 uLB[${NL}];
-vec2 fy(vec2 u){return vec2(u.x,1.-u.y);}`;
+vec2 fy(vec2 u){return vec2(u.x,1.-u.y);}
+vec3 dent(vec2 u){return uHurt>0.?textureLod(tD,fy(u),0.).rgb:vec3(0.);}
+vec2 glow(vec2 u){return uHurt>0.?textureLod(tH,fy(u),0.).rg:vec2(0.);}`;
 // 三平面投影取細節貼圖：回傳高度與世界方向的坡度，沒有接縫也沒有極點。幾乎看不到的方向直接不取樣，平均只取一到兩次；
-// 模糊層級自己算（長短軸取中間值），不靠昂貴的非等向取樣
-export const TRI = `vec4 tri(vec3 p,vec3 q,float f,out float m){vec3 w=p*p;w*=w;w*=w;w/=w.x+w.y+w.z;w=max(w-.05,0.);w/=w.x+w.y+w.z;q*=f;vec3 dx=dFdx(q),dy=dFdy(q);float l=max(.25*log2(max(dot(dx,dx)*dot(dy,dy),1e-24))+9.2,0.);vec4 a=vec4(.5),b=a,c=a;
+// 模糊層級自己算（長短軸取中間值），不靠昂貴的非等向取樣。
+// 放在 if 裡的要用 trl：先在外面用 foot(p) 算好，轉過角度的座標算出來也一樣
+export const TRI = `float foot(vec3 p){vec3 dx=dFdx(p),dy=dFdy(p);return .25*log2(max(dot(dx,dx)*dot(dy,dy),1e-24))+9.2;}
+vec4 trl(vec3 p,vec3 q,float f,float ft,out float m){vec3 w=p*p;w*=w;w*=w;w/=w.x+w.y+w.z;w=max(w-.05,0.);w/=w.x+w.y+w.z;q*=f;float l=max(ft+log2(f),0.);vec4 a=vec4(.5),b=a,c=a;
  if(w.x>0.)a=textureLod(tG,q.yz,l);if(w.y>0.)b=textureLod(tG,q.zx+.37,l);if(w.z>0.)c=textureLod(tG,q.xy+.71,l);m=a.a*w.x+b.a*w.y+c.a*w.z;
- vec2 x=(a.gb-.5)*w.x,y=(b.gb-.5)*w.y,z=(c.gb-.5)*w.z;return vec4(vec3(y.y+z.x,x.x+z.y,x.y+y.x)*20.,a.r*w.x+b.r*w.y+c.r*w.z);}`;
+ vec2 x=(a.gb-.5)*w.x,y=(b.gb-.5)*w.y,z=(c.gb-.5)*w.z;return vec4(vec3(y.y+z.x,x.x+z.y,x.y+y.x)*20.,a.r*w.x+b.r*w.y+c.r*w.z);}
+vec4 tri(vec3 p,vec3 q,float f,out float m){return trl(p,q,f,foot(q),m);}`;
 // 光行差與速度拖尾（恆星場）
 export const AB = `uniform vec3 uV;uniform float uB;vec3 ab(vec3 n){float c=dot(n,uV),k=1.+uB*c;return normalize(uV*((c+uB)/k)+(n-uV*c)*(sqrt(1.-uB*uB)/k));}`;
 export const STREAK = `vec4 P0=projectionMatrix*vec4(mat3(viewMatrix)*d0,1.),P1=projectionMatrix*vec4(mat3(viewMatrix)*d1,1.);if(P0.w<.05||P1.w<.05){gl_Position=vec4(2.,2.,2.,1.);return;}
