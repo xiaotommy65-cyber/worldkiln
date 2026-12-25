@@ -7,6 +7,8 @@ import { NOLOOK, SUN, camera, post, renderer, scene, shakeCam } from './render';
 import { U, air, deck, ring, ringU, scars, surf, world } from './planet';
 import { _q, fx, parts, rocks } from './fx';
 import { swarm } from './swarm';
+import { plasma } from './plasma';
+import { ink } from './ink';
 import { store } from './store';
 import { FOV, rig, univ } from './universe';
 import { soon } from './moves';
@@ -259,6 +261,7 @@ export function advance(rd: number) {
     ts *= 0.03;
   }
   const dt = rd * ts;
+  plasma.clear(rd);
   game.t += dt;
   store.step(dt);
   U.uTime.value = game.t;
@@ -411,6 +414,7 @@ function frame(now: number) {
   ship.light();
   gpu.mark('影子');
   ship.shade();
+  ink.draw(shakeCam, rd);
   post.render(scene, shakeCam, rd);
   if (D?.on) D.done(shakeCam);
   pace.rest ? perf.relax() : perf.tick(raw, performance.now() - c0);

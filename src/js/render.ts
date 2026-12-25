@@ -152,6 +152,7 @@ export const post = new (class {
       uDim: { value: 1 },
       uHush: { value: new V3() }, // 蓄力時壓暗周圍：槍尖在畫面上的位置、強度
       uFlash: { value: new V3() },
+      uInk: { value: new THREE.Vector4() }, // 黑白閃（ink.ts）：命中點在畫面上的位置、第幾格、亂數
       uLens: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 0)) },
       uPinch: { value: new THREE.Vector4(0, 0, 1, 0) },
     });

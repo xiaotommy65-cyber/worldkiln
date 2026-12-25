@@ -1,18 +1,18 @@
 /* ───────────── 13 蓄力長槍 ─────────────
    按住：側身蓄力，分三段、共約三秒；放開：擲出，貫穿敵人後插進星球，約一秒後從內部引爆，再飛回手上。
-   第一段光點從四周被吸過來；第二段光流繞著槍身往前捲；第三段遠處的光也匯進槍尖，擲出去會貫穿整顆星球。
-   顏色一律照「窯火升溫」：暗紅 → 橘金 → 白金，由 hotC() 依溫度算，白色只留給槍尖。
+   第一段電青的光流繞著機體匯進槍尖；第二段整支槍燒成電紫，兩端浮出音爆環；第三段白熾，遠處的光也湧進來，擲出去會貫穿整顆星球。
+   插進星球後裂紋往外爬、越閃越快，最後往內一縮，從正面（三段時連背面）噴出光柱。
+   顏色一律照「電漿升溫」：電青 → 電紫 → 白熾，由 plasmaC() 算；光流、裂紋、光柱都是 plasma.ts 的光帶。
    輕點：短刺。蓄力中噴射（機甲）：連人帶槍突刺，動作在 blade.ts 的 thrust。
    擲出去的槍不在手上，要等它飛回來才能再用。 */
 import { emit } from './bus';
-import * as THREE from './three';
 import * as Sim from '../sim/index';
-import { CALM, PI, TAU, TUNE, V3, lerp, rnd, rvec, sstep, tangent } from './core';
+import { CALM, PI, TAU, TUNE, V3, clamp, lerp, rnd, rvec, sstep, tangent } from './core';
 import { game } from './state';
-import { RAMP } from './glsl';
-import { GLOW, camera, post, setStage } from './render';
+import { camera, post } from './render';
 import { K, fx, parts, toLocal, toWorld } from './fx';
 import { Pool } from './pool';
+import { P, plasma, plasmaC } from './plasma';
 import { rig } from './universe';
 import { moves } from './moves';
 import { motion } from './motion';
@@ -21,6 +21,8 @@ import { ARMS, entities, nearK, range, run } from './range';
 import { ship } from './ship';
 import { flight } from './flight';
 import { pike } from './pike';
+import { cockpit } from './cockpit';
+import { crackle, pillar, shock, side, wake } from './pillar';
 import { rack } from './rack';
 import { WEAPONS, _s, camAxes, jet, jetPuff, toScreen, launch } from './weapons';
 import { blade } from './blade';
@@ -122,91 +124,27 @@ LANCE.brace = {
     ],
   };
 }
-// 窯火的顏色：和著色器的 hot() 同一條曲線，t 是溫度（0.3 暗紅、0.6 橘紅、0.85 金黃、1.05 白金）
-const hotC = (t: number, k = 1) => {
-  const a = sstep(0.02, 0.4, t) * 1.3,
-    b = sstep(0.3, 0.75, t) * 2.1,
-    c = sstep(0.72, 1.08, t) * 3.4;
-  return [(a + 1.15 * b + c) * k, (0.075 * a + 0.42 * b + 0.85 * c) * k, (0.008 * a + 0.05 * b + 0.5 * c) * k];
-};
+/** 蓄到 e 段時多熱：第一段電青、第二段電紫、第三段白熾 */
+const heat = (e: number) => clamp(e - 1, 0, 2);
+/** 雜訊用的便宜抖動：-1–1 */
+const wob = (x: number, h: number) => Math.sin(x * 2.3 + h * 5.1) * 0.6 + Math.sin(x * 5.7 + h * 2.7) * 0.4;
 /* 飛在外面的那支槍：和手上的是同一支（pike.ts），槍尖朝 -Z */
 export const lances = new Pool(() => pike.loose());
 
-/* 蓄力的光流：幾條連續的光帶，每幀沿曲線重算位置、永遠面向鏡頭，著色器在上面推著一節一節的光往槍尖跑。
-   前兩條繞著槍身（第二段），其餘從遠處彎進來（第三段） */
-const strands = new (class {
-  declare P: Float32Array;
-  declare n: number;
-  declare seg: number;
-  declare u: any;
-  declare m: Mesh3;
-  declare a: V3;
-  declare b: V3;
-  declare c: V3;
-  declare d: V3;
-  constructor(n = 9, seg = 44) {
-    const g = new THREE.BufferGeometry(),
-      N = n * (seg + 1) * 2,
-      Q = new Float32Array(N * 3),
-      I: any[] = [];
-    this.P = new Float32Array(N * 3);
-    for (let j = 0, k = 0; j < n; j++)
-      for (let i = 0; i <= seg; i++)
-        for (const e of [-1, 1]) {
-          Q.set([i / seg, e, j], k * 3);
-          if (i < seg && e < 0) I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
-          k++;
-        }
-    g.setAttribute('position', new THREE.BufferAttribute(this.P, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aQ', new THREE.BufferAttribute(Q, 3));
-    g.setIndex(I);
-    this.n = n;
-    this.seg = seg;
-    this.u = { uT: { value: 0 }, uA: { value: new THREE.Vector2() } };
-    this.m = new THREE.Mesh(
-      g,
-      new THREE.ShaderMaterial({
-        ...GLOW,
-        side: THREE.DoubleSide,
-        uniforms: this.u,
-        vertexShader: `attribute vec3 aQ;varying vec3 q;void main(){q=aQ;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-        fragmentShader: `precision highp float;varying vec3 q;uniform float uT;uniform vec2 uA;${RAMP}void main(){float s=q.x,far=step(1.5,q.z),e=1.-q.y*q.y,h=fract(q.z*.618),
-  x=pow(s,mix(1.,2.2,far))*mix(1.6,1.3,far)-uT*mix(2.1,1.7,far)-h,f=fract(x),p=pow(f,3.)*smoothstep(1.,.9,f), // 每一節光：前緣亮、尾巴拖長
-  a=mix(uA.x*smoothstep(0.,.25,s),uA.y*smoothstep(0.,.3,s),far)*smoothstep(1.,.93,s);
-  gl_FragColor=vec4(hot(mix(mix(.48,.24,far),.88,s*mix(1.,s,far))+p*.12)*a*e*e*(.10+1.15*p)*mix(.62,.8,far),1.);}`,
-      }),
-    );
-    setStage(this.m, 6, true);
-    this.a = new V3();
-    this.b = new V3();
-    this.c = new V3();
-    this.d = new V3();
-  }
-  // at(j, s, out)：第 j 條在 s 處的位置；wd(j, s)：半寬
-  draw(from: number, to: number, at: any, wd: any) {
-    const { P, seg, a, b, c, d } = this;
-    for (let j = 0; j < this.n; j++)
-      for (let i = 0; i <= seg; i++) {
-        const k = (j * (seg + 1) + i) * 6;
-        if (j < from || j >= to) {
-          P.fill(0, k, k + 6);
-          continue;
-        }
-        const s = i / seg;
-        at(j, s, a);
-        at(j, Math.min(1, s + 0.02), b);
-        if (i === seg) (at(j, 0.98, c), b.copy(a).multiplyScalar(2).sub(c));
-        d.subVectors(b, a).cross(c.subVectors(camera.position, a)).normalize().multiplyScalar(wd(j, s));
-        P[k] = a.x - d.x;
-        P[k + 1] = a.y - d.y;
-        P[k + 2] = a.z - d.z;
-        P[k + 3] = a.x + d.x;
-        P[k + 4] = a.y + d.y;
-        P[k + 5] = a.z + d.z;
-      }
-    this.m.geometry.attributes.position.needsUpdate = true;
-  }
-})();
+// 從地裡噴出來的火花；上次停格是什麼時候
+const SPIT = [0.9, 1.6, 2.8];
+let halt = -9;
+/** 命中的那一下：十字閃光，很快就收掉 */
+const star = (w: any, r: number) => {
+  const c = new V3().copy(w),
+    [x, y] = camAxes();
+  let t = 0;
+  entities.push((_: number, rd: number) => {
+    if ((t += rd) > 0.16) return false;
+    const k = 1 - t / 0.16;
+    plasma.star(c, x, y, r * (0.5 + 0.5 * k), 1.6 * k * k, 0.2);
+  });
+};
 
 export const lance = new (class extends Sim.Charge {
   w = 0; // 側身的程度（平滑過的）
@@ -228,7 +166,7 @@ export const lance = new (class extends Sim.Charge {
   // 蓄力中被打中
   jolt() {
     if (!super.jolt()) return false;
-    foes.sparks(ship.bow(), 20, hotC(0.6));
+    foes.sparks(ship.bow(), 20, plasmaC(heat(this.e)));
     return true;
   }
   // 現在瞄準的東西，格式和其他武器的 n 一樣；沒對準任何東西時是 null
@@ -262,8 +200,8 @@ export const lance = new (class extends Sim.Charge {
     }
     const A = ship.bow(),
       z = ship.g.scale.x;
-    if (lit) U.uTipC.value.set(...hotC(0.45 + 0.2 * e, 0.35 + 0.22 * e));
-    if (q) U.uTipC.value.set(...hotC(1.05, 0.12));
+    if (lit) U.uTipC.value.set(...plasmaC(heat(e), 0.5 + 0.35 * e));
+    if (q) U.uTipC.value.set(...plasmaC(2, 0.12));
     U.uTip.value.set(A.x - camera.position.x, A.y - camera.position.y, A.z - camera.position.z, 0.012 * z * z);
     const p = toScreen(A, 1);
     post.comp.uniforms.uHush.value.set(p.x, p.y, this.hush);
@@ -276,7 +214,6 @@ export const lance = new (class extends Sim.Charge {
     this.cd = Math.max(0, this.cd - dt);
     if (this.out && !entities.includes(this.out)) this.home();
     const held = this.on || this.sq;
-    if (!this.on) strands.m.visible = false;
     this.w +=
       ((this.sq ? 1 : this.on ? sstep(0.06, 0.3, this.t) : 0) - this.w) * (1 - Math.exp(-rd * (held ? 16 : 26)));
     this.glow(rd);
@@ -294,8 +231,10 @@ export const lance = new (class extends Sim.Charge {
       // 收縮：光全部縮進槍尖，只剩一個白點
       const q = this.sq,
         A = ship.bow(),
-        z = ship.g.scale.x;
-      parts.emit(K.GLOW, A.x, A.y, A.z, 0, 0, 0, 0.05, 0.026 * z, ...(hotC(1.1, 0.8) as [any, any, any]));
+        z = ship.g.scale.x,
+        x = clamp(1 - q.t / ARMS.lance.squeeze[q.e > 2.999 ? 1 : 0], 0, 1);
+      parts.emit(K.GLOW, A.x, A.y, A.z, 0, 0, 0, 0.05, 0.026 * z, ...plasmaC(2, 0.9));
+      this.flows(A, this.axis(A), q.e, (1 - x) * (1 - x), 1 + 2 * x);
       if ((q.t -= dt) > 0) return;
       this.cancel(0.03);
       return this.hurl(q.n, 1, q.e);
@@ -368,6 +307,94 @@ export const lance = new (class extends Sim.Charge {
       );
     }
   }
+  /* 蓄力的光流。r 是收縮到幾成（放手後縮進槍尖）、v 是轉多快 */
+  flows(A: any, ax: any, e: number, r: number, v: number) {
+    const z = ship.g.scale.x,
+      t = this.t * v,
+      few = input.touch,
+      eye = cockpit.k > 0.4, // 座艙裡：離眼睛太近的不畫
+      x = clamp(e - 1, 0, 1),
+      y = clamp(e - 2, 0, 1),
+      [u, w] = plasma.side(ax).map(o => o.clone()),
+      on = sstep(0.12, 0.5, e) * (0.3 + 0.7 * r),
+      // 繞著槍身：s=1 是槍尖；back 從槍尖往後多遠、R 半徑、n 轉幾圈
+      coil = (back: number, R: number, n: number, h: number, spin: number) => (s: number, o: V3) => {
+        const a = s * n * TAU - t * spin + h * TAU,
+          q = (R * Math.pow(1 - s, 0.85) * sstep(0, 0.1, s + 0.02) + 0.003) * z * r;
+        return o
+          .copy(A)
+          .addScaledVector(ax, -back * z * (1 - s) * (0.25 + 0.75 * r))
+          .addScaledVector(u, Math.cos(a) * q)
+          .addScaledVector(w, Math.sin(a) * q);
+      };
+    // 第一段起：兩道寬的光流從腳邊繞上來
+    if (!eye)
+      for (let j = 0; j < 2; j++)
+        plasma.strip(
+          P.FLOW,
+          on * (0.62 - 0.2 * y),
+          heat(e) * 0.7,
+          s => (0.006 + 0.021 * Math.sin(Math.min(1, s * 1.1) * PI)) * z,
+          coil(0.62, 0.24 + 0.05 * j, 1.15, j * 0.5 + 0.1, 2.6),
+          j,
+        );
+    if (e <= 1) return;
+    // 第二段：兩條細光流緊貼槍身，加上兩端的音爆環與外焰
+    for (let j = 0; j < 2; j++)
+      plasma.strip(P.FLOW, x, heat(e), (0.006 + 0.003 * x) * z, coil(0.42, 0.045, 1.8, j / 2, 7), 2 + j);
+    const c = new V3();
+    for (let j = 0; j < (few ? 2 : 4); j++) {
+      const q = (t * 0.9 + j / 4) % 1,
+        at = [0.1, 0.42, 0.17, 0.5][j];
+      c.copy(A).addScaledVector(ax, -(at + 0.03 * q) * z);
+      plasma.ring(c, ax, (0.035 + 0.075 * q) * z * r, x * Math.sin(q * PI) * 0.9, heat(e), 0.0035 * z, j);
+    }
+    this.flames(A, ax, z, few ? 2 : 4, x * (0.55 + 0.45 * y), heat(e), 0.34);
+    // 第三段：遠處的長光流彎進槍尖，越近越快、越熱
+    if (!y) return;
+    const [rt, up] = camAxes(),
+      J = few ? 4 : 7;
+    for (let j = 0; j < J; j++) {
+      const g = (j / J) * TAU + 0.4 + 0.5 * Math.sin(j * 7.3) + t * 0.18;
+      plasma.strip(
+        P.FLOW,
+        sstep(0, 0.6, y) * 0.8,
+        0.25 + 0.75 * ((j * 0.618) % 1),
+        s => (0.004 + 0.0085 * Math.sin(Math.min(1, s * 1.15) * PI)) * z,
+        (s, o) => {
+          const R = Math.pow(1 - s, 1.35) * (0.95 + 0.3 * Math.sin(j * 4.1)) * z * r,
+            c = Math.sin(s * PI) * (0.16 + 0.07 * Math.sin(j * 5.7)) * z * r;
+          return o
+            .copy(A)
+            .addScaledVector(rt, Math.cos(g) * R - Math.sin(g) * c)
+            .addScaledVector(up, Math.sin(g) * R + Math.cos(g) * c);
+        },
+        j + 9,
+      );
+    }
+  }
+  /* 槍身外焰：幾道細電光貼著槍身亂竄。A 槍尖、ax 指向槍尖、z 大小、L 從槍尖往後多長 */
+  flames(A: any, ax: any, z: number, n: number, a: number, hot: number, L: number) {
+    const [u, w] = plasma.side(ax).map(o => o.clone()),
+      t = plasma.uT.value * 9;
+    for (let j = 0; j < n; j++)
+      plasma.strip(
+        P.ARC,
+        a,
+        j % 2 ? hot : hot * 0.4,
+        0.0042 * z,
+        (s, o) => {
+          const q = j * 2.4 + s * 5 + wob(s * 3 + t * 0.3, j) * 1.2,
+            R = (0.012 + 0.016 * Math.sin(s * PI) + 0.008 * wob(s * 7 - t, j + 3)) * z;
+          return o
+            .copy(A)
+            .addScaledVector(ax, -L * z * (1 - s))
+            .addScaledVector(u, Math.cos(q) * R)
+            .addScaledVector(w, Math.sin(q) * R);
+        },
+        j + 17,
+      );
+  }
   /* 蓄力的光：每一段多一層，越靠近槍尖越熱。數量照畫質倍率，手機再減半 */
   charge(dt: number) {
     const A = ship.bow(),
@@ -392,47 +419,12 @@ export const lance = new (class extends Sim.Charge {
         d.z * v,
         T,
         rnd(0.0045, 0.009) * z,
-        ...(hotC(rnd(0.3, 0.42) + 0.08 * e) as [any, any, any]),
+        ...plasmaC(Math.min(1, heat(e) + rnd(0, 0.35)), 1.1),
       );
     });
     const ax = this.axis(A);
-    // 第二段：兩道光流繞著槍身往前捲；第三段：遠處的長光流彎進槍尖，越近越快、越熱
-    if (e > 1) {
-      const u = tangent(ax),
-        w = new V3().crossVectors(ax, u),
-        x = Math.min(1, e - 1),
-        y = Math.max(0, e - 2),
-        [rt, up] = camAxes(),
-        J = input.touch ? 4 : 7;
-      strands.u.uT.value = this.t * (1 + 0.25 * x);
-      strands.u.uA.value.set(sstep(0, 0.35, x), sstep(0, 0.6, y));
-      strands.m.visible = true;
-      strands.draw(
-        0,
-        y > 0 ? 2 + J : 2,
-        (j: number, s: number, o: any) => {
-          if (j < 2) {
-            const q = s * 10 - this.t * 7 + j * PI,
-              r = (0.05 * (1 - s * 0.75) * sstep(0, 0.12, s) + 0.004) * z;
-            return o
-              .copy(A)
-              .addScaledVector(ax, -0.42 * z * (1 - s))
-              .addScaledVector(u, Math.cos(q) * r)
-              .addScaledVector(w, Math.sin(q) * r);
-          }
-          const g = ((j - 2) / J) * TAU + 0.4 + 0.5 * Math.sin(j * 7.3) + this.t * 0.18,
-            r = Math.pow(1 - s, 1.35) * (0.95 + 0.3 * Math.sin(j * 4.1)) * z,
-            c = Math.sin(s * PI) * (0.16 + 0.07 * Math.sin(j * 5.7)) * z;
-          return o
-            .copy(A)
-            .addScaledVector(rt, Math.cos(g) * r - Math.sin(g) * c)
-            .addScaledVector(up, Math.sin(g) * r + Math.cos(g) * c);
-        },
-        (j: number, s: number) =>
-          (j < 2 ? 0.0075 + 0.003 * x : 0.004 + 0.0075 * Math.sin(Math.min(1, s * 1.15) * PI)) * z,
-      );
-      if (!CALM) fx.shake = Math.max(fx.shake, 0.09 * y);
-    }
+    this.flows(A, ax, e, 1, 1);
+    if (e > 2 && !CALM) fx.shake = Math.max(fx.shake, 0.09 * (e - 2));
     // 槍尖：越熱越小、越銳利
     parts.emit(
       K.GLOW,
@@ -444,14 +436,14 @@ export const lance = new (class extends Sim.Charge {
       0,
       0.05,
       (0.022 + 0.022 * Math.min(1, e) - 0.006 * Math.max(0, e - 1)) * z,
-      ...(hotC(0.5 + 0.19 * e, 0.9) as [any, any, any]),
+      ...plasmaC(heat(e) + 0.3 * Math.min(1, e), 0.85),
     );
     fx.shake = Math.max(fx.shake, 0.05 * this.k);
     // 升段：鏘
     if (!this.rise()) return;
     const lv = this.lv;
-    if (lv < 2) foes.sparks(A, 12, hotC(0.6, 0.7));
-    if (lv > 1) this.ring(A, ax, 34, 1.5, 0, 0.26, hotC(0.5 + 0.05 * lv, 0.6));
+    foes.sparks(A, 12, plasmaC(lv - 1, 0.8));
+    if (lv > 1) shock(A, ax, 0.03 * z, 0.26 * z, 0.26, lv - 1, 1.1);
     emit('lance.lock', { lv });
   }
   // 短刺：一道短促的穿刺，直接命中瞄準的地方
@@ -479,13 +471,11 @@ export const lance = new (class extends Sim.Charge {
           0,
           rnd(0.06, 0.16),
           rnd(0.005, 0.009) * lerp(ship.rs, 1, (i / 26) * (n.foe ? foes.a : 1)),
-          2.6,
-          1.8,
-          1,
+          ...plasmaC((i / 26) * 1.2),
         );
       }
       if (!n.foe) return;
-      foes.sparks(w, 18);
+      foes.sparks(w, 18, plasmaC(0.2));
       fx.punch(0.22, 0.03, 0);
     });
   }
@@ -512,8 +502,7 @@ export const lance = new (class extends Sim.Charge {
       // 爆發：槍尖張開錐形震波，鏡頭一推，機體被後座力往後帶
       const A = ship.bow(),
         d = this.axis(A);
-      this.ring(A, d, 26 + 8 * lv, 2.3, 0.8, 0.2, hotC(0.66, 0.6));
-      this.ring(A, d, 10 * lv, 1.1, 2, 0.26, hotC(0.5, 0.7));
+      this.ring(A, d, 10 * lv, 1.6, 1.4, 0.2, plasmaC(0.2, 0.8));
       motion.surge.v -= 1.6 * lv;
       if (!CALM) flight.fov += 3.5 * lv;
     }
@@ -525,8 +514,9 @@ export const lance = new (class extends Sim.Charge {
       fw = new V3(0, 0, -1),
       fold = (o: number, hot: number) => g.userData.set(o, hot),
       face = (d: any) => g.quaternion.setFromUnitVectors(fw, dir.copy(d).normalize());
-    let spin = 0,
-      size = a0;
+    const trail = wake(lv, a0);
+    let size = a0,
+      crack: ReturnType<typeof crackle> | null = null;
     const o = range.by(
       'lance',
       () =>
@@ -543,17 +533,27 @@ export const lance = new (class extends Sim.Charge {
           {
             land(_, w) {
               size = nearK(w);
+              crack = crackle(o.hit!, lv);
+              fx.punch(0.16, 0.035, 0);
+              star(w, 0.34 * size);
               sfx.own('lance_drill', { gain: 1.1, prio: true, exact: true, at: w }, () =>
                 sfx.play('rod', { gain: 0.9, prio: true, at: w }),
               );
             },
-            pierce: (w, i) =>
-              sfx.own('lance_pierce', { gain: 1, prio: true, rate: Math.min(1.4, 0.96 + 0.06 * (i - 1)), at: w }, null),
+            pierce(w, i) {
+              sfx.own('lance_pierce', { gain: 1, prio: true, rate: Math.min(1.4, 0.96 + 0.06 * (i - 1)), at: w }, null);
+              star(w, 0.5 * foes.a);
+              // 連續貫穿時不要每個都停一下，會變成卡頓
+              if (game.t - halt < 0.25 && game.t >= halt) return;
+              halt = game.t;
+              fx.punch(0.2, 0.045, 0);
+            },
             burst(j) {
               boom(1);
-              jet(j.hit, 1.1 + 0.7 * k, 0.8 * size);
+              jet(j.hit, 1.1 + 0.7 * k, 0.8 * size, SPIT);
+              pillar(j.hit!, lv, k);
             },
-            crack: p => jetPuff(toWorld(p), 0.4),
+            crack: p => jetPuff(toWorld(p), 0.4, SPIT),
           },
         ),
     );
@@ -569,38 +569,52 @@ export const lance = new (class extends Sim.Charge {
       );
       sfx.give();
     };
-    // 飛出去：螺旋航跡，剛離手時白金，慢慢冷成橘再轉暗紅；段數越高越粗、留越久
-    const fly = () => {
+    // 飛出去：剛離手時整支槍拉長成一道光，後面拖著螺旋光帶；兩側留下音爆環
+    let gone = 0,
+      rings = 0;
+    const fly = (dt: number) => {
       const P = new V3().copy(o.P as any),
         L = new V3().copy(o.L as any),
-        end = F || !n ? Math.max(0.12, foes.a) : nearK(o.w);
-      g.scale.setScalar(lerp(a0, end, o.grow));
+        end = F || !n ? Math.max(0.12, foes.a) : nearK(o.w),
+        z = lerp(a0, end, o.grow);
+      gone += dt;
+      g.scale.set(z, z, z * (1 + 0.8 * (1 - sstep(0.02, 0.12, gone))));
       if (P.distanceToSquared(L) > 1e-10) face(_s.subVectors(P, L));
       fold(o0, 0.8);
       g.position.copy(P);
-      const z = g.scale.x,
-        c = Math.min(10 + 8 * lv, Math.ceil((P.distanceTo(L) / 0.03) * (1 + 0.6 * lv))),
-        u = tangent(dir),
-        w = new V3().crossVectors(dir, u);
-      for (let i = 0; i < c; i++) {
-        const a = (spin += 0.42) + (i % 2) * PI,
-          r = i % 3 ? (0.012 + 0.012 * lv) * z : 0;
-        _s.lerpVectors(L, P, i / c)
-          .addScaledVector(u, Math.cos(a) * r)
-          .addScaledVector(w, Math.sin(a) * r);
-        parts.emit(
-          K.TRAIL,
-          _s.x,
-          _s.y,
-          _s.z,
-          0,
-          0,
-          0,
-          rnd(0.2, 0.4) + 0.22 * lv,
-          rnd(0.006, 0.01) * z * (1 + 0.18 * lv),
-          ...(hotC(r ? 0.82 : 1, 0.8) as [any, any, any]),
-        );
+      trail(P, z);
+      lance.flames(
+        _s
+          .copy(P)
+          .addScaledVector(dir, 0.34 * z)
+          .clone(),
+        dir,
+        z,
+        2 + lv,
+        0.8 * lerp(0.25, 1, side(P, dir)),
+        heat(e),
+        0.5,
+      );
+      if (lv > 1 && rings < lv && gone > 0.025 + 0.045 * rings) {
+        rings++;
+        shock(P, dir, 0.03 * z, (0.1 + 0.035 * rings) * z, 0.24, rings % 2 ? 0 : 1, 0.6);
       }
+      for (let i = dt * 60 * (1 + lv); i > 0; i--)
+        if (Math.random() < i) {
+          const v = rvec(0.12 * z);
+          parts.emit(
+            K.MOTE,
+            P.x,
+            P.y,
+            P.z,
+            v.x,
+            v.y,
+            v.z,
+            rnd(0.15, 0.4),
+            rnd(0.004, 0.008) * z,
+            ...plasmaC(rnd(0, 1.2)),
+          );
+        }
       if (o.st === 'back') size = z;
     };
     // 插在地上：越鑽越深、裂縫往外噴火花，最後一瞬間往下一沉
@@ -616,7 +630,9 @@ export const lance = new (class extends Sim.Charge {
         .copy(w)
         .multiplyScalar(1 + size * lerp(0.14, 0.04, x))
         .add(_s.set(rnd(-j, j), rnd(-j, j), rnd(-j, j)));
-      for (let i = dt * (18 + 130 * x * x); i > 0; i--) if (Math.random() < i) jetPuff(w, (0.2 + 0.4 * x) * size);
+      for (let i = dt * (18 + 130 * x * x); i > 0; i--) if (Math.random() < i) jetPuff(w, (0.2 + 0.4 * x) * size, SPIT);
+      crack!(x);
+      lance.flames(w.clone().multiplyScalar(1 - 0.05 * size), dir, size, 2 + lv, 0.5 + 0.7 * x, 0.6 + 1.2 * x, 0.5);
       fx.shake = Math.max(fx.shake, 0.05 + 0.12 * x * x);
     };
     // 轉著飛回手上
@@ -636,7 +652,7 @@ export const lance = new (class extends Sim.Charge {
     const fn = (dt: number) => {
       const st = o.st;
       if (o.advance(dt, size)) {
-        if (st === 'go') fly();
+        if (st === 'go') fly(dt);
         else if (o.st === 'in') stick(dt);
         else back(dt);
         return;

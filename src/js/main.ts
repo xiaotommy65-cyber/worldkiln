@@ -45,6 +45,8 @@ import { moves, soon } from './moves';
 import { motion } from './motion';
 import { mecha } from './mecha';
 import { entities, range, refit } from './range';
+import { ink } from './ink';
+import { plasma } from './plasma';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
 import { flight, gust, lane } from './flight';
@@ -205,6 +207,8 @@ window.WORLDKILN = {
   missiles,
   ruin,
   range,
+  ink,
+  plasma,
   SoundManager,
   pick,
   toLocal,

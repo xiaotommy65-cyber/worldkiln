@@ -11,6 +11,8 @@ import { GLOW, camera, scene, setStage } from './render';
 import { U } from './planet';
 import { K, burst, fx, parts, toLocal, toWorld } from './fx';
 import { swarm } from './swarm';
+import { plasmaC } from './plasma';
+import { pillar } from './pillar';
 import { rig, univ } from './universe';
 import { moves } from './moves';
 import { HIT, entities, nearK, range } from './range';
@@ -134,6 +136,7 @@ export const blade = new (class extends Sim.Sabre {
   _m = new THREE.Matrix4();
   _q = new THREE.Quaternion();
   STOP = [0.045, 0.055, 0.11]; // 命中時停頓多久：第三刀最重
+  lv = 0; // 長槍突刺時蓄到第幾段
   turn = 0; // 第幾輪：被打斷後馬上又出刀時，舊的那一輪要自己停掉
   dt = 0;
   dz = 0.17;
@@ -194,11 +197,14 @@ export const blade = new (class extends Sim.Sabre {
       },
       thrust(A) {
         emit('blade.thrust', {});
-        if (!blade.far) return jet(blade.n, 0.9, 0.7 * nearK(toWorld(blade.n)));
+        if (!blade.far) {
+          pillar(blade.n, blade.lv);
+          return jet(blade.n, 0.9, 0.7 * nearK(toWorld(blade.n)), plasmaC(0.4));
+        }
         fx.punch(0.75, A.foe ? 0.1 : 0, 0.05);
-        foes.sparks(blade.T, A.foe ? 60 : 0, [3.4, 2, 0.9]);
+        foes.sparks(blade.T, A.foe ? 60 : 0, plasmaC(0.2, 1.4));
       },
-      crack: p => jetPuff(toWorld(p), 0.4),
+      crack: p => jetPuff(toWorld(p), 0.4, blade.act?.kind === 'thrust' ? plasmaC(0.4) : undefined),
       rest() {
         crescent.visible = false;
       },
@@ -249,6 +255,7 @@ export const blade = new (class extends Sim.Sabre {
   }
   // 長槍突刺；n 是空的就往前衝一段
   spear(n: any, k: number, e = 1) {
+    this.lv = Math.floor(e + 1e-6);
     const r = ray(input.x, input.y);
     this.lunge(
       n,

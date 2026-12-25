@@ -9,6 +9,7 @@ import { fx } from './fx';
 import { univ } from './universe';
 import { sfx } from './sound';
 import { ruin } from './ruin';
+import { ink } from './ink';
 import { kit } from './kit';
 import { ui } from './ui';
 
@@ -226,6 +227,7 @@ export const shutter = {
   },
   draw() {
     const el = (this.el ||= $('#shut'));
+    el.style.visibility = ink.on ? 'hidden' : ''; // 黑白閃的兩格要整個畫面，葉片先讓開
     if (!this.mode || (this.k <= 0 && this.drop < 0.01)) {
       if (this.vis) {
         this.vis = false;
