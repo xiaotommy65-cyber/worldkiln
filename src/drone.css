@@ -29,3 +29,6 @@ body.shoot :is(.hud,#toasts,#guide,#tune,#shut){visibility:hidden!important}body
  #cui{grid-template-columns:minmax(0,1fr);left:calc(12px + var(--sl));right:calc(12px + var(--sr));bottom:calc(14px + var(--sb));gap:12px}#clens{width:100%}#cset{gap:6px 4px}#cgo{grid-row:auto;grid-column:1;justify-content:space-between;gap:4px}
  #cam #cgo button{padding:0 9px 0 16px}#cx kbd,#cam #cgo small{display:none}#cam #cgo #csnap{height:58px;padding:0 32px 0 28px}#cmark{left:calc(16px + var(--sl))}#cmark b{font-size:19px;max-width:calc(100vw - 130px)}
 }
+/* 窄手機：拍照鈕一定要留在畫面裡，放不下的特效鈕換行，不要把它擠出去 */
+@media(max-width:800px) and (max-height:480px){#cui{grid-template-columns:minmax(0,1fr) auto}#cset{flex-wrap:wrap}#clens{width:min(300px,100%)}}
+@media(max-width:380px) and (orientation:portrait){#cam #cgo button{padding:0 7px 0 12px}#cam #cgo #csnap{padding:0 26px 0 22px}}
