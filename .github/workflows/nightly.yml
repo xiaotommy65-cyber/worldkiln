@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
     inputs: { parts: { description: '只跑這些分段，空白隔開；可加 --repeat 4。留空就跑全部', default: '' } }
 permissions: { contents: read }
-concurrency: { group: nightly, cancel-in-progress: true }
+# 每條分支各跑各的，不會取消別人的；同一條分支再送一次才取代舊的
+concurrency: { group: 'nightly-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   plan:
     name: 看今天要不要跑
