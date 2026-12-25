@@ -78,7 +78,7 @@ export const replay = {
   /* ── 開始、結束 ── */
   open() {
     if (this.on || drone.on || ui.on || ui.title || map.on) return;
-    if (!this.can()) return hud.tip('炸毀一顆星球之後，就能看重播');
+    if (!this.can()) return;
     this.build();
     $('#reel').hidden = true;
     const was = { time: game.time, fpv: cockpit.on };
