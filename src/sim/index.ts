@@ -37,3 +37,6 @@ export * from './voyage';
 export * from './ruin';
 export * from './radio';
 export * from './nav';
+export * from './link';
+export * from './drone';
+export { LENSES, RATES, SHOTS, WIDE } from '../data/shots';

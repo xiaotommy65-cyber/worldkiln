@@ -1,0 +1,31 @@
+/* 攝影無人機：遊戲的介面整組收起，只留這一層 */
+body.shoot :is(.hud,#toasts,#guide,#tune,#shut){visibility:hidden!important}body.shoot .hud *{visibility:hidden!important}
+#cam{position:fixed;inset:0;z-index:7;color:var(--bone);text-shadow:var(--sh);touch-action:none;user-select:none;-webkit-user-select:none}#cam[hidden]{display:none}
+#cpad{position:absolute;inset:0;touch-action:none;cursor:grab}#cpad:active{cursor:grabbing}#cpad.click{animation:csnap .32s}@keyframes csnap{0%{background:#000}100%{background:transparent}}
+#cam .bar{position:absolute;left:0;right:0;top:0;height:max(0px,(100% - 100vw/2.39)/2);background:#000;transform:translateY(-100%);transition:transform .45s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+#cam .bar.low{top:auto;bottom:0;transform:translateY(100%)}#cam.wide .bar{transform:none}
+#cui,#cx,#csay{zoom:var(--z,1);transition:opacity .25s}
+#cam.busy :is(#cui,#cx){opacity:0;pointer-events:none}#cam.busy :is(#cui,#cx) *{pointer-events:none}
+
+/* 浮水印：下緣有按鈕，所以預覽放上緣；存下來的照片在左下角 */
+#cmark{position:absolute;left:calc(26px + var(--sl));right:calc(26px + var(--sr));top:calc(20px + var(--st));display:flex;justify-content:space-between;pointer-events:none}#cam.wide #cmark{top:max(calc(20px + var(--st)),calc((100% - 100vw/2.39)/2 + 12px))}#cam.plain #cmark{display:none}
+#cmark p{margin:0}#cmark b{display:block;font:22px/1.2 var(--head)}#cmark span{font-size:13px;opacity:.78}#cmark em{display:none}
+#csay{position:absolute;left:0;right:0;top:calc(84px + var(--st));margin:0;padding:0 24px;text-align:center;font-size:16px;opacity:0;pointer-events:none;overflow-wrap:anywhere}#csay.on{opacity:1}
+
+#cam button{height:46px;padding:0 24px 0 30px;font-size:16px;white-space:nowrap;border:0 solid;border-image:var(--kd) 0 88 fill/0 44px;color:var(--bone)}
+#cam button:hover{filter:brightness(1.15)}#cam button[aria-pressed=true]{border-image-source:var(--kw);color:var(--ink);text-shadow:none}#cam small{font:17px/1 var(--num);margin-left:6px;opacity:.75}
+#cx{position:absolute;right:calc(16px + var(--sr));top:calc(14px + var(--st))}
+#cui{position:absolute;left:calc(24px + var(--sl));right:calc(24px + var(--sr));bottom:calc(20px + var(--sb));display:grid;grid-template-columns:1fr auto;gap:10px 20px;align-items:end;pointer-events:none}#cui>div>*{pointer-events:auto}
+#clens{display:flex;align-items:flex-start;gap:14px;width:min(100%,430px)}#clens label{width:78px;font-size:14px;line-height:34px;white-space:nowrap}#clens output{font:34px/34px var(--num);margin-right:4px}#clens>div{flex:1}#clens input{display:block}
+#clens p{position:relative;height:28px;margin:0 9px}#cam #clens p button{position:absolute;top:0;transform:translateX(-50%);height:28px;min-width:40px;padding:0;border-image:none;text-align:center;font:18px/28px var(--num);opacity:.8}
+#cset{grid-row:2;display:flex;flex-wrap:wrap;gap:6px}
+#cgo{grid-row:1/3;grid-column:2;display:flex;align-items:flex-end;gap:8px}#cgo>div{display:flex;gap:2px}
+#cam #csnap{height:66px;padding:0 44px 0 48px;font:26px var(--head);border-image-source:var(--kf);color:var(--ink);text-shadow:none}
+
+@media(max-width:1180px),(max-height:480px){#cam button{height:42px;padding:0 13px 0 19px;font-size:15px}#cam #csnap{height:56px;font-size:22px;padding:0 28px 0 34px}}
+@media(max-height:480px){#cui{bottom:calc(8px + var(--sb));gap:2px 8px;left:calc(14px + var(--sl));right:calc(14px + var(--sr))}#cset{gap:2px;flex-wrap:nowrap}#cgo{gap:2px}#clens{width:300px}#cam button{padding:0 9px 0 16px;font-size:14px}#cam #cgo small,#cx kbd{display:none}#cam #csnap{height:52px;padding:0 26px 0 28px}}
+@media(max-width:760px) and (orientation:portrait){
+ #time button{min-width:38px}
+ #cui{grid-template-columns:minmax(0,1fr);left:calc(12px + var(--sl));right:calc(12px + var(--sr));bottom:calc(14px + var(--sb));gap:12px}#clens{width:100%}#cset{gap:6px 4px}#cgo{grid-row:auto;grid-column:1;justify-content:space-between;gap:4px}
+ #cam #cgo button{padding:0 9px 0 16px}#cx kbd,#cam #cgo small{display:none}#cam #cgo #csnap{height:58px;padding:0 32px 0 28px}#cmark{left:calc(16px + var(--sl))}#cmark b{font-size:19px;max-width:calc(100vw - 130px)}
+}

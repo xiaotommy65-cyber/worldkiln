@@ -1,7 +1,8 @@
 /* ───────────── 手機的返回鍵 ─────────────
-   瀏覽器的返回本來會直接離開遊戲。所以進遊戲後先墊一層紀錄：按返回只會退掉這一層，我們關掉星圖或選單，再墊回去。
+   瀏覽器的返回本來會直接離開遊戲。所以進遊戲後先墊一層紀錄：按返回只會退掉這一層，我們關掉星圖、選單或攝影無人機，再墊回去。
    什麼都沒開時先提醒一句，兩秒半內再按一次才真的離開。開始畫面不攔。 */
 import { hud } from './hud';
+import { late } from './late';
 import { map } from './map';
 import { ui } from './ui';
 
@@ -18,6 +19,11 @@ export const back = {
     if (!on)
       addEventListener('popstate', () => {
         if (history.state === LAYER) return;
+        const D = late.drone.now?.drone;
+        if (D?.on) {
+          D.close();
+          return push();
+        }
         if (map.on || ui.on) {
           map.open(false);
           ui.close();

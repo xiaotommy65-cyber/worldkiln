@@ -1,5 +1,9 @@
 precision highp float;varying vec2 vUv;uniform vec3 uPos;uniform mat3 uW;${NOISE}
 vec3 dirOf(vec2 u){float t=3.14159265*(1.-u.y),p=u.x*6.2831853;return vec3(-cos(p)*sin(t),cos(t),sin(p)*sin(t));}
+#ifdef PLATE
+uniform vec3 uX,uY,uZ;
+#define dirOf(u) normalize(uZ+uX*(u.x*2.-1.)+uY*(u.y*2.-1.))
+#endif
 void main(){vec3 w=dirOf(vUv),d=uW*w,o=uPos;const float H=2.8;float iy=1./(abs(d.y)<1e-4?1e-4:d.y),ta=(-H-o.y)*iy,tb=(H-o.y)*iy,t0=max(min(ta,tb),0.),t1=max(ta,tb);
  float A=dot(d.xz,d.xz)+1e-9,B=dot(o.xz,d.xz),C=dot(o.xz,o.xz)-3364.,Q=B*B-A*C;vec3 c=vec3(0.);float T=1.;
  if(Q>0.){Q=sqrt(Q);t0=max(t0,(-B-Q)/A);t1=min(t1,(-B+Q)/A);if(t1>t0){bool ins=t0<.001;float jt=h31(vec3(gl_FragCoord.xy,3.)),Ln=log(t1/.03+1.);

@@ -9,6 +9,7 @@ import './notices';
 import './haptics';
 import './feel';
 import * as THREE from './three';
+import * as Sim from '../sim/index';
 import { $, GFX, PLANETS, Q, QUALITY, TUNE } from './core';
 import { game } from './state';
 import { camera, post, renderer, shakeCam } from './render';
@@ -82,8 +83,17 @@ FEATS.find(f => f.id === 'arms')!.goal = WEAPONS.length;
 for (const w of WEAPONS) refit(w.id);
 refit('blade');
 resize();
+// 別人分享的星標網址（?star=…&p=…）優先，沒有才回到上次離開的地方。用過就從網址拿掉，重新整理才不會又跳回去
+const visit = Sim.readStar(Q.get('star'), Q.get('p'));
+if (visit) {
+  Q.delete('star');
+  Q.delete('p');
+  try {
+    history.replaceState(history.state, '', location.pathname + (Q.size ? '?' + Q : '') + location.hash);
+  } catch {}
+}
 {
-  const m = store.meta?.at,
+  const m = visit || store.meta?.at,
     L = systemOf(m?.star || HOME);
   await gpu.first(L, L[m ? m.i : 1] || L[0]);
   gpu.boot = false;
@@ -93,7 +103,7 @@ hud.init();
 if (store.s.mech) ship.morph(true, true);
 cockpit.on = !!store.s.fpv;
 {
-  const m = store.meta?.at;
+  const m = visit || store.meta?.at;
   univ.t = store.meta?.t || 0;
   univ.enter(m?.star || HOME);
   const p = univ.planets[m ? m.i : 1] || univ.planets[0];
@@ -101,7 +111,7 @@ cockpit.on = !!store.s.fpv;
   univ.setFocus(p);
   // 不能在背景編譯的裝置，趁開始畫面還蓋著先把同一個恆星系的都畫好
   if (!gpu.side) for (let i = 0; i < 200 && (univ.job || univ.low.length); i++) univ.step(true);
-  if (!m) store.arrive(p);
+  if (visit || !m) store.arrive(p);
   camera.position.copy(niceDir(p)).multiplyScalar(fitD);
   if (!m) univ.aim(univ.planets[0]); // 新遊戲先帶去熔岩星；之後由領航決定
   univ.update(0, 0);
