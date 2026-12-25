@@ -15,7 +15,11 @@ import * as THREE from './three';
 
 assets.kind<THREE.Texture>('image', {
   async open(url, o) {
-    const b = await createImageBitmap(new Blob([await bytes(url)]), {
+    // 單檔版的圖片寫在網頁裡，自己解開：有些內嵌的頁面不准用 fetch 讀它
+    const raw = url.startsWith('data:')
+        ? Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), c => c.charCodeAt(0))
+        : await bytes(url),
+      b = await createImageBitmap(new Blob([raw]), {
         imageOrientation: 'flipY',
         premultiplyAlpha: 'none',
         colorSpaceConversion: 'none',
