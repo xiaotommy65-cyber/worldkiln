@@ -68,6 +68,8 @@ export const comet = new (class {
       }),
     );
     setStage(this.mesh, 1, true);
+    this.mesh.frustumCulled = true;
+    g.boundingSphere = new THREE.Sphere();
   }
   enter(s: any, planets: any[]) {
     const d = (this.def = Sim.cometOf(s, planets));
@@ -122,6 +124,7 @@ export const comet = new (class {
     u.uB.value.copy(back.addScaledVector(u.uD.value, -back.dot(u.uD.value)).normalize());
     u.uL.value.set(26, d.tail, d.tail * 0.62, 0);
     u.uK.value = 0.9;
+    this.bound(cam, un, d.tail);
     if (un !== 1 || univ.focus || l > 900) return;
     const M = (this.core ||= this.make());
     M.visible = true;
@@ -136,6 +139,26 @@ export const comet = new (class {
       ),
     );
     M.instanceMatrix.needsUpdate = true;
+  }
+  /** 包住整顆彗星的球（照著著色器的壓縮距離算），不在畫面裡就省下那一道繪圖 */
+  bound(cam: V3, un: number, tail: number) {
+    const u = this.u,
+      at = (k: number, dust: boolean) => {
+        const L = dust ? tail * 0.62 : tail,
+          v = new V3().copy(u.uP.value).addScaledVector(u.uD.value, L * k * (dust ? 1 - 0.18 * k : 1));
+        if (dust) v.addScaledVector(u.uB.value, L * 0.34 * k * k);
+        const l = v.length() || 1,
+          z = comp(l / un) / l,
+          w = (dust ? 18 + L * 0.17 : 13 + L * 0.045) * k + 26;
+        // 尾巴有寬度，太細時還會補到一兩個像素，所以多留一點
+        return { p: v.multiplyScalar(z), w: Math.min(w * z * 1.2, 200) + 0.02 * z * l };
+      },
+      S = this.mesh.geometry.boundingSphere!,
+      A = [0, 0.25, 0.5, 0.75, 1].flatMap(k => [at(k, false), at(k, true)]);
+    S.center.set(0, 0, 0);
+    for (const a of A) S.center.addScaledVector(a.p, 1 / A.length);
+    S.radius = Math.max(...A.map(a => a.p.distanceTo(S.center) + a.w));
+    S.center.add(cam);
   }
   make() {
     const g = belt.lod[0].geometry.clone(),
