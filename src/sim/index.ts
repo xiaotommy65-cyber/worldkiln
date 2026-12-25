@@ -10,6 +10,7 @@ export * from './math';
 export * from './galaxy';
 export { landmarkOf } from './landmark';
 export { LANDMARKS } from '../data/landmarks';
+export * from './carve';
 export * from './crater';
 export * from './pack';
 export * from './save';
