@@ -35,6 +35,27 @@ const clockText = (t: number) => {
     s = t % 60;
   return h ? `${h} 小時 ${m} 分` : m ? `${m} 分 ${s} 秒` : `${s} 秒`;
 };
+/** 開關：左邊是名稱，右邊是推桿和「開／關」 */
+export const flip = (id: string, name: string, on: any) => {
+  const b = $(id);
+  b.setAttribute('aria-pressed', !!on);
+  b.innerHTML = `<span>${name}</span><i></i><em aria-hidden="true">${on ? '開' : '關'}</em>`;
+};
+// 段落名：目前看到哪一段就亮哪一個。剛點過的一直亮著，直到自己捲動（最後幾段太短，捲不到最上面）
+let pin = -1;
+const spot = () => {
+  const J = $('#jumps'),
+    B = $('#sbody'),
+    H = [...document.querySelectorAll<any>(`#t-${ui.tab}-p [data-j]`)].filter(h => h.offsetParent),
+    y = J.getBoundingClientRect().bottom + 60 * ui.z;
+  let k = 0;
+  H.forEach((h, i) => {
+    if (h.getBoundingClientRect().top < y) k = i;
+  });
+  if (B.scrollTop > 0 && B.scrollTop + B.clientHeight >= B.scrollHeight - 2) k = H.length - 1;
+  if (pin >= 0) k = pin;
+  [...J.children].forEach((b, i) => b.setAttribute('aria-current', String(i === k)));
+};
 /* 介面音：短促的金屬輕敲。開選單時遊戲音訊會暫停，所以自己用一個音訊環境 */
 export const chime = {
   c: null as any,
@@ -159,6 +180,8 @@ interface UiShape {
   here(): void;
   view(cam: any, rd: any): void;
   arms(): void;
+  last: string;
+  jumps(): void;
   codex(): void;
   keep(P: any, c: any): void;
   foes(): void;
@@ -179,6 +202,7 @@ export const ui: UiShape = {
   worn: Promise.resolve(),
   title: false,
   tab: 'arms',
+  last: 'codex', // 選單鈕打開上次看的那一頁；武器庫有自己的鍵，不算
   z: 1,
   lift: 0,
   // 大螢幕把整套介面等比放大（--z），版面仍以約 1280×720 的邏輯尺寸計算
@@ -200,7 +224,9 @@ export const ui: UiShape = {
     this.skin();
     document.querySelectorAll<any>('#tabs [data-tab]').forEach(b => (b.onclick = () => this.show(b.dataset.tab)));
     $('#sx').onclick = () => this.close();
-    $('#bMenu').onclick = () => this.open('codex');
+    $('#bMenu').onclick = () => this.open(this.last);
+    $('#sbody').addEventListener('scroll', () => spot(), { passive: true });
+    for (const t of ['wheel', 'touchmove']) $('#sbody').addEventListener(t, () => (pin = -1), { passive: true });
     this.el.addEventListener('click', (e: any) => {
       if (e.target === this.el) this.close();
     });
@@ -273,15 +299,23 @@ export const ui: UiShape = {
         const k = KNOBS.find(k => k[1] === id);
         return `<label for="s-${id}"><span>${k![2]}</span><input id="s-${id}" type="range" min="${k![4]}" max="${k![5]}" step=".05"><output for="s-${id}"></output></label>`;
       },
-      hv = $('#hands .vols');
-    $('#vols').innerHTML = ['vol', 'music', 'shake', 'flash', 'expo'].map(bar).join('');
-    hv.innerHTML = bar('look') + bar('gyro');
-    for (const v of [$('#vols'), hv])
-      v.addEventListener('input', (e: any) => {
-        TUNE[e.target.id.slice(2)] = +e.target.value;
-        this.pct(e.target);
+      put = (i: any) => {
+        TUNE[i.id.slice(2)] = +i.value;
+        this.pct(i);
         saveTune();
+      };
+    for (const v of document.querySelectorAll<any>('.vols')) {
+      v.innerHTML = v.dataset.k.split(' ').map(bar).join('');
+      v.addEventListener('input', (e: any) => put(e.target));
+      // 捲動頁面時手指剛好落在滑桿上，瀏覽器會先把滑桿移過去才開始捲：捲起來就還原
+      let was = '';
+      v.addEventListener('pointerdown', (e: any) => (was = e.target.value ?? ''), true);
+      v.addEventListener('pointercancel', (e: any) => {
+        if (!was || e.target.value === undefined) return;
+        e.target.value = was;
+        put(e.target);
       });
+    }
     $('#bDrag').onclick = () => {
       store.s.inv = store.s.inv ? 0 : 1;
       store.mark = '';
@@ -374,6 +408,7 @@ export const ui: UiShape = {
     document.body.classList.add('menu');
     this.el.showModal();
     this.port();
+    this.jumps(); // 打開之後才量得到標題
     $(`#tabs [data-tab=${tab}]`).focus();
   },
   pace() {
@@ -391,6 +426,8 @@ export const ui: UiShape = {
   },
   show(tab) {
     this.tab = document.body.dataset.tab = tab;
+    if (tab !== 'arms') this.last = tab;
+    $('#sx span').textContent = this.title ? '回到開始畫面' : '回到遊戲';
     document.querySelectorAll<any>('#tabs [data-tab]').forEach(b => {
       const s = b.dataset.tab === tab;
       b.setAttribute('aria-selected', s);
@@ -399,6 +436,29 @@ export const ui: UiShape = {
     });
     (this as any)[tab]();
     $('#sbody').scrollTop = 0;
+    this.jumps();
+  },
+  // 長的頁面在最上面放一排段落名，點了直接跳過去。段落就是帶 data-j 的標題
+  jumps() {
+    const J = $('#jumps'),
+      H = [...document.querySelectorAll<any>(`#t-${this.tab}-p [data-j]`)].filter(h => h.offsetParent);
+    pin = -1;
+    J.hidden = H.length < 2;
+    J.innerHTML = H.map(h => `<button>${h.dataset.j}</button>`).join('');
+    [...J.children].forEach((b: any, i) => {
+      b.onclick = () => {
+        const B = $('#sbody');
+        pin = i;
+        spot();
+        B.scrollTo({
+          top: i
+            ? B.scrollTop + (H[i].getBoundingClientRect().top - J.getBoundingClientRect().bottom) / this.z - 12
+            : 0,
+          behavior: CALM ? 'auto' : 'smooth',
+        });
+      };
+    });
+    spot();
   },
   // 舷窗：窗的位置與大小、艙壁材質，以及窗框上的完整度刻度（橘色＝低於一半）
   port() {
@@ -422,7 +482,7 @@ export const ui: UiShape = {
       key = [W, H, sf.l, sf.t, p?.name, Math.round(hurt * 5)].join(),
       dp = Math.min(devicePixelRatio || 1, 2, 3000 / innerWidth) * z,
       c = $('#wall'),
-      h = tall ? H - 72 - sf.t : H;
+      h = tall ? H - 20 - sf.t : H; // 20 與 #slab 的 top 一致
     if (key !== this.wk) {
       this.wk = key;
       this.g = kit.wall(c, {
@@ -436,6 +496,7 @@ export const ui: UiShape = {
         light: lit,
         horizon: tall,
         head: 112,
+        foot: 76 + sf.b, // 放得下最底下的返回鍵
       });
       S.setProperty('--wo', (this.g.outerR || 0) + 'px');
     }
@@ -560,7 +621,7 @@ export const ui: UiShape = {
           `<h3>${k}</h3>${(l as any)
             .map(([w, i]: any) => {
               const s = hud.slots.indexOf(i);
-              return `<button class="card" data-w="${i}" aria-pressed="${game.weapon === i}"><img alt="" ${bay.src(w.id)}><span><b>${w.name}${s >= 0 ? `<kbd>${hud.key(s)}</kbd>` : ''}</b><small>${w.desc}</small></span></button>`;
+              return `<button class="card" data-w="${i}" aria-pressed="${game.weapon === i}"><img alt="" ${bay.src(w.id)}><span><b><i>${w.name}</i>${s >= 0 ? `<kbd>${hud.key(s)}</kbd>` : ''}</b><small>${w.desc}</small><u>${w.gist}</u></span></button>`;
             })
             .join('')}`,
       )
@@ -568,7 +629,7 @@ export const ui: UiShape = {
     const look = (i: number) => {
       this.look = i;
       const w = WEAPONS[i];
-      this.side(w.name, w.desc, used(w));
+      this.side(w.name, w.desc, TALL.matches ? '點一下換上，按久一點先看說明' : used(w));
       if (LOW.matches) {
         const b = document.createElement('button');
         b.textContent = '裝備';
@@ -582,8 +643,13 @@ export const ui: UiShape = {
     };
     look(game.weapon);
     document.querySelectorAll<any>('.card').forEach(b => {
-      b.onclick = () => {
+      let t = 0;
+      b.onpointerdown = (e: any) => {
+        t = e.pointerType === 'touch' ? e.timeStamp : 0;
+      };
+      b.onclick = (e: any) => {
         const i = +b.dataset.w;
+        if (TALL.matches && t && e.timeStamp - t > 350) return look(i);
         if (LOW.matches && b.getAttribute('aria-pressed') !== 'true') return look(i);
         this.close();
         hud.arm(i);
@@ -596,19 +662,24 @@ export const ui: UiShape = {
     const s = store.s,
       n = FEATS.filter(f => s.feats[f.id]).length,
       row = (a: string, b: string) => `<div><dt>${a}</dt><dd>${b}</dd></div>`,
+      // 剛拿到的在最前面，接著是快要達成的
+      near = (f: any) => (s.feats[f.id] ? 2 : Math.min(1, f.val(s) / f.goal)),
+      list = [...FEATS].sort((a, b) => near(b) - near(a) || (s.feats[b.id] || 0) - (s.feats[a.id] || 0)),
       cls = [...CLS, ...ODD],
       clsId = [...CLASS_IDS, ...ODD_IDS],
       loc = (v: number) => Math.floor(v).toLocaleString('zh-TW'),
       kill = fmt(s.kills).split(' ');
     $('#t-codex-p').innerHTML =
-      `<dl class="stats">${row('毀滅星球', big(loc(s.dead), '顆'))}${row('消滅人口', big(kill[0], kill[1] || '人'))}${row('最快毀滅', s.best ? clockText(s.best).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> ') : '—')}${row('航行', big(loc(s.ly), '光年'))}${row('擊落敵機', big(loc(s.down), '架'))}${row('躍遷', big(loc(s.warps), '次'))}${row('遊玩', clockText(s.time).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> '))}</dl>${s.dead ? `<div class="kills" role="img" aria-label="擊毀標記">${'<i></i>'.repeat(Math.min(s.dead, 80))}</div>` : ''}
-   <h3>成就　${n}／${FEATS.length}</h3><div class="feats">${FEATS.map(f => {
-     const d = s.feats[f.id],
-       v = Math.min(f.goal, f.val(s));
-     return `<div class="feat${d ? ' done' : ''}">${sealOf(f, d)}<span><b>${f.name}</b><small>${f.desc}${d || f.goal < 3 ? '' : `　<u>${fmt(v)}／${fmt(f.goal)}</u>`}</small></span></div>`;
-   }).join('')}</div>
-   <h3>星球</h3><div class="orbs">${PLANETS.map(k => `<div class="${s.seen[k.id] ? '' : 'no'}">${s.seen[k.id] && s.th[k.id] ? `<img class="orb" alt="" src="${s.th[k.id]}">` : '<i class="orb"></i>'}<b>${s.seen[k.id] ? k.name : '未發現'}</b><small>${s.seen[k.id] ? `毀滅 ${s.broke[k.id] || 0} 顆` : '躍遷去找'}</small></div>`).join('')}</div>
-   <h3>恆星</h3><div class="orbs">${cls
+      `<h3 data-j="紀錄" class="top">紀錄</h3><dl class="stats">${row('毀滅星球', big(loc(s.dead), '顆'))}${row('消滅人口', big(kill[0], kill[1] || '人'))}${row('最快毀滅', s.best ? clockText(s.best).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> ') : '—')}${row('航行', big(loc(s.ly), '光年'))}${row('擊落敵機', big(loc(s.down), '架'))}${row('躍遷', big(loc(s.warps), '次'))}${row('遊玩', clockText(s.time).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> '))}</dl>${s.dead ? `<div class="kills" role="img" aria-label="擊毀標記">${'<i></i>'.repeat(Math.min(s.dead, 80))}</div>` : ''}
+   <h3 data-j="成就">成就　${n}／${FEATS.length}</h3><div class="feats">${list
+     .map(f => {
+       const d = s.feats[f.id],
+         v = Math.min(f.goal, f.val(s));
+       return `<div class="feat${d ? ' done' : ''}">${sealOf(f, d)}<span><b>${f.name}</b><small>${f.desc}${d || f.goal < 3 ? '' : `　<u>${fmt(v)}／${fmt(f.goal)}</u>`}</small></span></div>`;
+     })
+     .join('')}</div>
+   <h3 data-j="星球">星球</h3><div class="orbs">${PLANETS.map(k => `<div class="${s.seen[k.id] ? '' : 'no'}">${s.seen[k.id] && s.th[k.id] ? `<img class="orb" alt="" src="${s.th[k.id]}">` : '<i class="orb"></i>'}<b>${s.seen[k.id] ? k.name : '未發現'}</b><small>${s.seen[k.id] ? `毀滅 ${s.broke[k.id] || 0} 顆` : '躍遷去找'}</small></div>`).join('')}</div>
+   <h3 data-j="恆星">恆星</h3><div class="orbs">${cls
      .map((k, i) => {
        const T = [3100, 4300, 5700, 8400, 15000, 4000, 22000, 3400, 28000, 0, 5600, 3000, 17000, 7600][i],
          c = T ? tint(T).map(v => (v * 255) | 0) : [0, 0, 0],
@@ -622,25 +693,18 @@ export const ui: UiShape = {
     store.s.th[PLANETS[P.type].id] ||= c.toDataURL();
   },
   foes() {
-    const b = $('#bFoes'),
-      on = !!store.s.foes;
-    b.setAttribute('aria-pressed', on);
-    b.textContent = '敵方小隊會反擊' + (on ? '：開' : '：關');
+    flip('#bFoes', '敵方小隊會反擊', store.s.foes);
   },
   drag() {
-    const on = !!store.s.inv;
-    $('#bDrag').setAttribute('aria-pressed', on);
-    $('#bDrag').textContent = on ? '拖曳時：鏡頭跟著手指' : '拖曳時：景物跟著手指';
+    flip('#bDrag', '拖曳方向相反', store.s.inv);
     for (const [id, k, t] of [
       ['#bSpace', 'space', '立體音效（耳機）'],
       ['#bRadio', 'radio', '截聽無線電'],
       ['#bOrb', 'orbits', '軌道弧線與鄰星標記'],
       ['#bBuzz', 'buzz', '震動回饋'],
       ['#bPoke', 'poke', '點空白處開火'],
-    ] as const) {
-      $(id).setAttribute('aria-pressed', !!store.s[k]);
-      $(id).textContent = t + (store.s[k] ? '：開' : '：關');
-    }
+    ] as const)
+      flip(id, t, store.s[k]);
   },
   pct(i) {
     i.nextElementSibling.textContent = Math.round(i.value * 100) + '%';
@@ -655,9 +719,13 @@ export const ui: UiShape = {
     }
     $('#sstat').textContent = store.newer
       ? '這台裝置上的存檔來自較新的版本，請重新整理更新遊戲；在那之前進度不會保留。'
-      : store.ok && store.db
-        ? '進度會自動存在這個瀏覽器裡，換瀏覽器或清除瀏覽資料就會消失，重要的進度請匯出備份。'
-        : '這個瀏覽器目前不允許儲存，關掉分頁後進度不會保留。';
+      : store.lost
+        ? '最近的進度沒有存進去，多半是這台裝置空間不足。遊戲會自動再試，請先清出空間，或匯出備份。'
+        : store.slow
+          ? '這次沒有讀到星球的損傷，新的損傷也不會保留。舊的還在，重新整理就會再讀一次。'
+          : store.got
+            ? '進度會自動存在這個瀏覽器裡，換瀏覽器或清除瀏覽資料就會消失，重要的進度請匯出備份。'
+            : '這個瀏覽器目前不允許儲存，關掉分頁後進度不會保留。';
     $('#sstat').textContent += pwa.note();
   },
   // 成就提示：一次一則；崩解與結算時不跳，改列在結算畫面
