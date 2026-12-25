@@ -4,8 +4,9 @@
    和長槍一樣是「按住蓄力、放開出手」，所以開火鍵外圈、滑到 ✕ 取消、早按 0.12 秒都共用（weapons.ts 的 charger）。 */
 import { bus, emit } from './bus';
 import * as Sim from '../sim/index';
-import { CALM, TAU, TUNE, V3, clamp, lerp, rnd, rvec, sstep } from './core';
+import { CALM, TAU, TUNE, V3, clamp, lerp, rnd, rvec, sstep, typeOf } from './core';
 import { game } from './state';
+import { hud } from './hud';
 import { K, fx, parts, toLocal } from './fx';
 import { rig } from './universe';
 import { moves } from './moves';
@@ -63,6 +64,7 @@ export const grapple = new (class {
   /** 衛星被甩滿扯下來，撞上時要閃 */
   due = false;
   private ropes: Tether[] = [];
+  private told = new Set<string>();
   get on() {
     return !!this.o;
   }
@@ -104,16 +106,22 @@ export const grapple = new (class {
     const o = range.by(
       'grapple',
       () =>
-        new Sim.Grapple(range, n, n ? null : this.sky(), {
-          latch: o => this.latch(o),
-          fling: o => this.fling(o),
-          clip: w => {
-            star(w, 0.3 * foes.a);
-            fx.punch(0.2, 0.03, 0);
-            sfx.play('missile', { gain: 0.35, rate: 1.4, dur: 0.2, at: w });
+        new Sim.Grapple(
+          range,
+          n,
+          n ? null : this.sky(),
+          {
+            latch: o => this.latch(o),
+            fling: o => this.fling(o),
+            clip: w => {
+              star(w, 0.3 * foes.a);
+              fx.punch(0.2, 0.03, 0);
+              sfx.play('missile', { gain: 0.35, rate: 1.4, dur: 0.2, at: w });
+            },
+            block: w => foes.sparks(w as any, 8, ICE),
           },
-          block: w => foes.sparks(w as any, 8, ICE),
-        }),
+          typeOf(game.planet).surface,
+        ),
     );
     this.o = o;
     this.show(o, rope);
@@ -142,6 +150,11 @@ export const grapple = new (class {
     );
     star(at, 0.12 * nearK(at as any) + 0.2 * foes.a);
     if (o.kind !== 'rock') foes.sparks(at as any, 16, ICE);
+    // 每種地殼第一次抓到時說一次
+    if (o.crust && !this.told.has(o.crust.name)) {
+      this.told.add(o.crust.name);
+      hud.tip(`${o.crust.name}：${o.crust.tip}`, true);
+    }
   }
   private fling(o: Sim.Grapple) {
     const e = o.e;
@@ -252,7 +265,11 @@ export const grapple = new (class {
       rock.visible = rock.tail.visible = false;
       rock.u.uD.value.set(0, 0, 0);
       rock.u.uI.value = 0.7;
-      rock.u.uK.value = 0.25; // 剛撕下來的地殼：深色岩石，只有裂縫微微發紅
+      // 剛撕下來的地殼，顏色跟著星球
+      const c = o.crust!;
+      rock.u.uK.value = c.ember;
+      rock.u.uC.value.set(...c.col);
+      rock.u.uG.value.set(...c.glow);
     }
     let cut = 0,
       thrown = 0;
@@ -263,6 +280,8 @@ export const grapple = new (class {
       if (!rock) return;
       rock.tail.visible = true;
       rock.u.uK.value = 1;
+      rock.u.uC.value.set(0.17, 0.13, 0.11);
+      rock.u.uG.value.set(0, 0, 0);
       asteroids.put(rock);
     };
     const fn = (dt: number, rd: number) => {

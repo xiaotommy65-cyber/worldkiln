@@ -188,3 +188,84 @@ export const HITS: Record<string, HitSpec> = {
     punch: [0.4, 0.03, 0.08],
   },
 };
+
+/* 重力抓鉤從地面撕起來的那一塊，順序同 planets.ts 的 surface。
+   mass 重量（類地的岩層是 1）；r、depth、base 是坑的寬、深與傷害倍率；wide 是砸中敵人時波及多遠的倍率。
+   after 砸中之後多做的事：splash 濺出 n 小塊再砸 n 個小坑、frost 把落點（與沒死的敵人）凍住、again 過一會兒再炸一次。
+   col 石頭的顏色；ember 裂縫多紅（0–1）；glow 裂縫另外透出的光 */
+export interface Crust {
+  name: string;
+  tip: string;
+  mass: number;
+  r?: number;
+  depth?: number;
+  base?: number;
+  wide?: number;
+  after?: { do: 'splash'; n: number } | { do: 'frost' } | { do: 'again'; wait: number };
+  col: [number, number, number];
+  ember: number;
+  glow: [number, number, number];
+}
+export const CRUSTS: Crust[] = [
+  { name: '岩層', tip: '砸得扎實', mass: 1, col: [0.17, 0.13, 0.11], ember: 0.25, glow: [0, 0, 0] },
+  {
+    name: '熔岩塊',
+    tip: '砸下去會濺開',
+    mass: 1.15,
+    after: { do: 'splash', n: 4 },
+    col: [0.09, 0.06, 0.05],
+    ember: 1,
+    glow: [0.5, 0.1, 0],
+  },
+  {
+    name: '冰層',
+    tip: '砸中的地方會結凍，再打更痛',
+    mass: 0.85,
+    after: { do: 'frost' },
+    col: [0.4, 0.5, 0.6],
+    ember: 0,
+    glow: [0.05, 0.22, 0.45],
+  },
+  { name: '荒岩', tip: '特別重，坑特別深', mass: 1.6, col: [0.2, 0.16, 0.12], ember: 0.1, glow: [0, 0, 0] },
+  {
+    name: '金屬氫',
+    tip: '炸得又寬又淺，波及很遠',
+    mass: 0.75,
+    r: 1.6,
+    depth: 0.5,
+    base: 1.45,
+    wide: 1.6,
+    col: [0.3, 0.32, 0.35],
+    ember: 0,
+    glow: [0.5, 0.42, 0.3],
+  },
+  {
+    name: '海床',
+    tip: '帶著海水，震得很遠',
+    mass: 1.1,
+    r: 1.2,
+    wide: 1.3,
+    col: [0.07, 0.1, 0.11],
+    ember: 0,
+    glow: [0, 0.06, 0.1],
+  },
+  {
+    name: '晶簇',
+    tip: '碎成一片尖晶',
+    mass: 0.9,
+    wide: 1.2,
+    after: { do: 'splash', n: 7 },
+    col: [0.3, 0.42, 0.5],
+    ember: 0,
+    glow: [0.12, 0.5, 0.8],
+  },
+  {
+    name: '整個街區',
+    tip: '過一會兒反應爐會再炸一次',
+    mass: 1.2,
+    after: { do: 'again', wait: 0.7 },
+    col: [0.12, 0.13, 0.15],
+    ember: 0,
+    glow: [0.9, 0.6, 0.28],
+  },
+];

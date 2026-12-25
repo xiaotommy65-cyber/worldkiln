@@ -156,13 +156,21 @@ export const asteroids = new Pool(() => {
     v.multiplyScalar(s);
     p.setXYZ(i, v.x, v.y * 0.82, v.z);
   }
-  const u = { uTime: U.uTime, uSunW: { value: SUN }, uD: { value: new V3() }, uI: { value: 1 }, uK: { value: 1 } };
+  const u = {
+    uTime: U.uTime,
+    uSunW: { value: SUN },
+    uD: { value: new V3() },
+    uI: { value: 1 },
+    uK: { value: 1 },
+    uC: { value: new V3(0.17, 0.13, 0.11) },
+    uG: { value: new V3() },
+  };
   (g as any).rock = new THREE.Mesh(
     geo,
     new THREE.ShaderMaterial({
       uniforms: u,
       vertexShader: `varying vec3 vW,vO;void main(){vO=position;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `precision highp float;varying vec3 vW,vO;uniform vec3 uSunW,uD;uniform float uK;${NOISE}${RAMP}void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));float k=fbm(vO*3.,4),f=max(dot(n,uD),0.);gl_FragColor=vec4(vec3(.17,.13,.11)*(.3+k)*(.06+1.8*max(dot(n,uSunW),0.))+hot(f*1.05+(1.-smoothstep(.0,.12,abs(k-.5)))*.38*uK),1.);}`,
+      fragmentShader: `precision highp float;varying vec3 vW,vO;uniform vec3 uSunW,uD;uniform vec3 uC,uG;uniform float uK;${NOISE}${RAMP}void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));float k=fbm(vO*3.,4),f=max(dot(n,uD),0.);float cr=1.-smoothstep(.0,.12,abs(k-.5));gl_FragColor=vec4(uC*(.3+k)*(.06+1.8*max(dot(n,uSunW),0.))+hot(f*1.05+cr*.38*uK)+uG*cr*cr,1.);}`,
     }),
   );
   (g as any).tail = new THREE.Mesh(

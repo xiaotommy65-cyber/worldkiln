@@ -30,7 +30,7 @@ export { FLAG, PARTS } from '../data/flagship';
 export * from './moon';
 export * from './moonskin';
 export * from './glide';
-export { HITS } from '../data/hits';
+export { CRUSTS, HITS } from '../data/hits';
 export * from './range';
 export * from './mods';
 export { MODS } from '../data/mods';

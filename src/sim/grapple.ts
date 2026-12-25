@@ -5,16 +5,16 @@
    衛星與旗艦太大，不會繞著機體轉：抓著的時候繩子繃緊、它跟著晃，放開那一下才扯過來。
    P 是抓著的東西、H 是抓鉤，都是渲染座標；畫面讀它們來畫。 */
 import { ARMS } from '../data/arms';
-import { HITS, type HitSpec } from '../data/hits';
+import { CRUSTS, HITS, type Crust, type HitSpec } from '../data/hits';
 import type { Foe } from './foes';
-import { clamp, lerp, sstep, TAU, type P3 } from './math';
+import { clamp, lerp, rnd, sstep, TAU, type P3 } from './math';
 import type { Moon } from './moon';
 import { Strike, type Aim, type Range } from './range';
-import { arc, bez, rv, spin, Quat, Vec3 } from './vec';
+import { arc, bez, rv, spin, tangent, Quat, Vec3 } from './vec';
 
 export type Catch = 'foe' | 'part' | 'moon' | 'rock' | '';
-/** 砸在地面的坑：m 是重量（一塊地殼是 1）、e 是甩了幾段（0–3） */
-export function flingHit(m: number, e: number): HitSpec {
+/** 砸在地面的坑：m 是重量（一塊地殼是 1）、e 是甩了幾段（0–3）、c 是哪一種地殼 */
+export function flingHit(m: number, e: number, c?: Crust | null): HitSpec {
   const h = HITS.fling,
     s = Math.cbrt(m),
     k = (n: number) => (h.fx![n as never] as number) || 0,
@@ -23,10 +23,10 @@ export function flingHit(m: number, e: number): HitSpec {
     F[n] = Math.round(k(n as never) * lerp(0.45, 1, Math.min(1, m)));
   return {
     ...h,
-    st: { ...h.st, r: h.st.r * s * (1 + 0.15 * e) },
-    base: h.base * Math.pow(m, 0.8) * (1 + 0.5 * e),
+    st: { ...h.st, r: h.st.r * s * (1 + 0.15 * e) * (c?.r ?? 1), depth: h.st.depth! * (c?.depth ?? 1) },
+    base: h.base * Math.pow(m, 0.8) * (1 + 0.5 * e) * (c?.base ?? 1),
     fx: { ...F, s: k('s' as never) * Math.min(1.3, s) },
-    waves: h.waves!.map(w => ({ ...w, max: w.max * s * (1 + 0.12 * e) })),
+    waves: h.waves!.map(w => ({ ...w, max: w.max * s * (1 + 0.12 * e) * (c?.r ?? 1) })),
   };
 }
 const massOf = (o: Foe) => (ARMS.grapple.mass as Record<string, number>)[o.kind] ?? clamp(o.max / 200, 0.25, 2.5);
@@ -42,6 +42,8 @@ export class Grapple extends Strike {
   /** 抓著誰 */
   o: Foe | null = null;
   mass = 1;
+  /** 撕起來的是哪一種地殼 */
+  crust: Crust | null = null;
   /** 抓著的東西多大（渲染座標） */
   size = 0;
   /** 這一段做到幾成；甩了幾段（0–3）、滿了幾段、轉到哪裡、轉多快、一共轉了幾圈 */
@@ -84,6 +86,8 @@ export class Grapple extends Strike {
       /** 擋下一發敵彈 */
       block?(w: Vec3): void;
     } = {},
+    /** 腳下這顆星球的地表（planets.ts 的 surface） */
+    ground = 0,
   ) {
     super(R, n || new Vec3());
     this.A = new Vec3().copy(R.port.gunner.bow());
@@ -93,6 +97,7 @@ export class Grapple extends Strike {
     this.kind = n ? (n.foe ? (n.foe.D.moon ? 'moon' : n.foe.D.part ? 'part' : 'foe') : 'rock') : '';
     this.o = n?.foe || null;
     if (this.o && this.kind === 'foe') this.mass = massOf(this.o);
+    if (this.kind === 'rock') this.mass = (this.crust = CRUSTS[ground] || CRUSTS[0]).mass;
   }
   /** 太大、甩不動的 */
   get big() {
@@ -176,7 +181,7 @@ export class Grapple extends Strike {
     this.from.copy(this.w);
     this.set.add(o);
     if (this.kind === 'rock') {
-      this.size = 0.12 * R.foes.a;
+      this.size = 0.12 * Math.cbrt(this.mass) * R.foes.a;
       R.impact(n, HITS.rip);
     } else if (this.kind === 'foe') {
       this.size = o!.D.r * o!.D.size * R.foes.a;
@@ -349,10 +354,31 @@ export class Grapple extends Strike {
     else if (n) {
       this.ground = true;
       const d = this.W.clone().sub(this.A);
-      R.impact(n, flingHit(mass, e), d);
+      R.impact(n, flingHit(mass, e, this.crust), d);
+      this.after(n);
       if (!R.ok) return this.end('off');
     }
     return this.end('hit');
+  }
+  /** 不同的地殼砸在地面之後多做的事 */
+  private after(n: Aim) {
+    const { R, e, arm } = this,
+      a = this.crust?.after,
+      k = 0.7 + 0.2 * e;
+    if (!a) return;
+    const h = HITS.shard,
+      hit = (p: P3, s: number, base: number) =>
+        R.ok && R.by(arm, () => R.impact(p, { ...h, st: { ...h.st, r: h.st.r * s }, base }));
+    if (a.do === 'frost') {
+      const f = R.port.freeze(n, ARMS.grapple.frost * k);
+      f.r = Math.max(f.r, ARMS.grapple.frost * k);
+    } else if (a.do === 'again') R.port.later(a.wait, () => hit(n, 1.25 * k, 1.5 * k));
+    else
+      for (let i = 0; i < a.n; i++) {
+        const c = new Vec3().copy(n);
+        c.addScaledVector(tangent(c), rnd(0.16, 0.34) * k).normalize();
+        R.port.later(0.12 + 0.06 * i, () => hit(c, rnd(0.4, 0.6), (1.4 / a.n) * k));
+      }
   }
   /** 砸中敵人：炸開、把旁邊的推開；被炸死的再各自炸一次 */
   private smash(w: Vec3) {
@@ -360,7 +386,7 @@ export class Grapple extends Strike {
       { foes } = R,
       F = ARMS.grapple.foe,
       m = Math.sqrt(mass),
-      r = F.r * (0.8 + 0.4 * m) * foes.a,
+      r = F.r * (0.8 + 0.4 * m) * (this.crust?.wide ?? 1) * foes.a,
       near: Foe[] = foes.rivals.filter(f => !f.D.part && f.w.distanceTo(w) < r * 1.6),
       p = R.into(w),
       go = p.clone().sub(R.into(this.A)).normalize();
@@ -378,6 +404,7 @@ export class Grapple extends Strike {
         l = d.length();
       f.v.addScaledVector(go, F.push).addScaledVector(l > 0.02 ? d.divideScalar(l) : rv(1), F.push * 0.7);
       f.stag = Math.max(f.stag, 1.4);
+      if (this.crust?.after?.do === 'frost') f.ice = Math.max(f.ice, ARMS.freeze.foe.hold);
     }
   }
   /** 旗艦被整艘拖下去，斷開之後砸在地面 */
