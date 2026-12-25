@@ -13,7 +13,7 @@ import * as Sim from '../sim/index';
 import { $, GFX, PLANETS, Q, QUALITY, TUNE } from './core';
 import { game } from './state';
 import { camera, post, renderer, shakeCam } from './render';
-import { U, air, detail, scars, surf, world } from './planet';
+import { U, air, deck, detail, scars, surf, world } from './planet';
 import { fx, parts, rocks, toLocal, toWorld } from './fx';
 import { damage } from './damage';
 import { FEATS, packScar, store, unpackScar } from './store';
@@ -145,6 +145,7 @@ window.WORLDKILN = {
   gpu,
   air,
   detail,
+  deck,
   QUALITY,
   cockpit,
   foes,
