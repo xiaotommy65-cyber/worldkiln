@@ -13,14 +13,15 @@ const js = {
   // 底層：誰都會用到，壞了到處都壞
   'core state space three main wire bus glsl range pool spring': ALL,
   render: LOOK + ' lean photo',
-  'planet scars': LOOK + ' weapons collapse lean',
-  gpu: 'core render lean',
+  'planet scars': LOOK + ' weapons collapse lean mend',
+  crew: 'save weapons collapse mend',
+  gpu: 'core render lean mend',
   loop: 'core render photo flight tuner',
   fx: 'weapons feel lean render',
   // 宇宙與導航
   universe: 'universe seed course exotic wards lean save flight pulse',
   'course nav': 'course wards pulse universe',
-  map: 'universe course phone touch',
+  'map trace': 'universe course phone touch',
   belt: 'exotic lean',
   tracks: 'wards lean render',
   // 機體
@@ -53,10 +54,10 @@ const js = {
   'hud gauge notices': 'touch phone menu weapons course',
   'ui bay kit armory back': 'menu touch phone arsenal course',
   patches: 'menu',
-  'tuner late': 'tuner photo menu',
+  'tuner late': 'tuner photo menu mend',
   drone: 'photo gyro',
   // 存檔與素材
-  store: 'save backup universe course menu',
+  store: 'save backup mend universe course menu',
   tally: 'save menu exodus foes',
   backup: 'backup save',
   'assets models gltf wkm files': 'models files pwa',
@@ -65,7 +66,7 @@ const sim = {
   'index math vec range bus units': ALL,
   arms: 'weapons arsenal rack foes',
   shots: 'weapons arsenal rack foes',
-  'crater damage pack': 'weapons collapse arsenal save render',
+  'crater carve damage pack': 'weapons collapse arsenal save render',
   'planet-type events check': 'react seed collapse',
   foes: 'foes fort latch',
   fort: 'fort foes',
@@ -81,7 +82,7 @@ const sim = {
   nav: 'course wards',
   radio: 'feel',
   ruin: 'collapse',
-  save: 'save backup',
+  save: 'save backup mend',
   voyage: 'universe course wards',
   wards: 'wards seed course',
 };
@@ -109,7 +110,7 @@ const shaders = {
   exodus: LOOK + ' exodus',
   ruin: LOOK + ' collapse',
   cockpit: LOOK + ' flight',
-  'accretion air-bake atmosphere bake blackhole clouds detail dwarf gate magnetar meter particle planet post-final pulsar ring sky-bake sky stars sun-glow sun upscale': LOOK,
+  'accretion air-bake atmosphere bake blackhole clouds detail dwarf gate magnetar meter particle planet post-final puff pulsar ring sky-bake sky stars sun-glow sun upscale': LOOK,
 };
 const table = new Map();
 const add = (o, name) => { for (const [k, v] of Object.entries(o)) for (const f of k.split(' ')) for (const p of name(f)) table.set(p, v); };
