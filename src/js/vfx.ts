@@ -80,7 +80,8 @@ function sparks(o: Layer, S: Spot, x: number, n: number) {
     const life = rnd(l0, l1);
     if (hold) {
       // 往內吸：繞著中心螺旋掉進去，剛好到中心時消失
-      const e = rvec(r * rnd(0.45, 1)),
+      // 有 l 的從槍身旁邊往前匯，不是從四面八方被吸進來
+      const e = rvec(r * rnd(0.45, 1)).addScaledVector(S.d, -at(o.l, x) * S.s * rnd(0.3, 1)),
         w = _c.crossVectors(S.d, e).multiplyScalar(0.5 / life);
       parts.emit(
         K.TRAIL,
@@ -192,6 +193,7 @@ const DRAW: Record<
     const n = o.n || 2,
       r = at(o.r, x) * S.s,
       l = at(o.l, x, 0.4) * S.s,
+      tip = at(o.tip, x),
       [u, v] = plasma.side(S.d).map((q, i) => side[i].copy(q)),
       // 從頭尾看去整條疊在一點，要收暗
       thin = lerp(0.3, 1, Math.sqrt(Math.max(0, 1 - _c.subVectors(camera.position, S.p).normalize().dot(S.d) ** 2)));
@@ -200,10 +202,13 @@ const DRAW: Record<
         P.ARC,
         (a * thin) / (1 + 0.35 * j),
         at(o.hot, x),
-        s => r * (0.55 + 0.45 * j) * (0.35 + Math.sin(Math.min(1, s * 0.9 + 0.1) * PI)),
+        s =>
+          r *
+          (0.55 + 0.45 * j) *
+          lerp(0.35 + Math.sin(Math.min(1, s * 0.9 + 0.1) * PI), 0.12 + 1.9 * Math.sqrt(s) * Math.pow(1 - s, 0.8), tip),
         (s, p) => {
           const q = (j / n) * TAU + s * 1.5 + t * 0.9,
-            R = r * 0.35 * j * Math.sin(s * PI);
+            R = r * 0.35 * j * Math.sin(s * PI) * (1 + tip * (1 - s));
           return p
             .copy(S.p)
             .addScaledVector(S.d, -l * (1 - s) + 0.03 * S.s * s)
@@ -226,7 +231,7 @@ const DRAW: Record<
         s => r * Math.sin(Math.min(1, 0.12 + s * 0.95) * PI),
         (s, p) => {
           const q = s * 0.62 * TAU - t * 1.3 + (j / n) * TAU,
-            R = l * (0.3 + 0.06 * j) * Math.pow(1 - s, 0.8);
+            R = l * (0.19 + 0.05 * j) * Math.pow(1 - s, 0.8);
           return p
             .copy(S.p)
             .addScaledVector(S.d, -l * (1 - s))
