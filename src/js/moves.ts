@@ -556,7 +556,16 @@ export const moves = {
     },
     // 投擲類武器：keys 寫在 rack.ts 的武器表裡
     fire(f: any) {
-      return { T: f.T, k: f.k || 3.2, hot: f.hot || 0.2, free: f.free, keys: f.keys, spin: f.spin };
+      return {
+        T: f.T,
+        k: f.k || 3.2,
+        hot: f.hot || 0.2,
+        free: f.free,
+        keys: f.keys,
+        spin: f.spin,
+        twirl: f.twirl,
+        fist: f.fist,
+      };
     },
   },
   // 把幾個姿勢按比例加起來：回傳「目標＝A－B×站姿」的形式，缺的關節就當作不動
@@ -607,6 +616,17 @@ export const moves = {
     if (!s) return 0;
     const u = clamp((this.t - s[0]) / (s[1] - s[0]), 0, 1);
     return u >= 1 ? 0 : TAU * u * u * (3 - 2 * u);
+  },
+  // 招式指定的手勢（-1 張開、1 握拳），沒指定就是 undefined。寫成 { R: [[秒, 手勢], …] }
+  fist(h: string): number | undefined {
+    let v;
+    for (const [t, x] of this.cur?.fist?.[h] || []) if (this.t >= t) v = x;
+    return v;
+  },
+  // 武器在手上轉了幾度（接住長槍時轉一圈）
+  twirl() {
+    const s = this.cur?.twirl;
+    return s ? TAU * sstep(s[0], s[1], this.t) : 0;
   },
   /* 把目前這一招疊到目標角度 o 上 */
   at(o: any) {
