@@ -42,6 +42,8 @@ export interface Orbit {
 }
 export interface Planet extends Orbit {
   star: Star;
+  /** 伴星繞著哪一顆巨行星；一般行星沒有。它的 a、e、inc 是相對於巨行星 */
+  host?: Planet;
   /** 存檔用的代號：恆星／第幾顆 */
   key: string;
   /** 在 PLANETS 裡的位置 */
@@ -233,10 +235,12 @@ export const HOME: Star = {
 /* 星球型態清單。內容從 src/data 送進來，這裡不認得任何一種星球 */
 export const TYPES: PlanetType[] = [];
 export const typeOf = (p: { type: number }) => TYPES[p.type];
-const at = (id: string) => TYPES.findIndex(t => t.id === id);
+export const at = (id: string) => TYPES.findIndex(t => t.id === id);
 /** 直接生成的五種，抽籤時各占一格。這裡的順序是亂數的一部分，不能動；PLANETS 的順序則可以隨意排 */
 export const BASES = ['terra', 'lava', 'ice', 'rock', 'gas'];
 
+export { make as spawn, become as retype };
+export const prefix = (r: Rand) => N1[(r() * 18) | 0] + N2[(r() * 16) | 0];
 function make(star: Star, id: string, name: string, a: number, r: Rand, o: Partial<Planet> = {}): Planet {
   const type = at(id),
     D = TYPES[type],
@@ -405,7 +409,7 @@ function homeSystem(s: Star, r: Rand): Planet[] {
   ];
 }
 // 克卜勒方程 M=E−e·sinE：Danby 初值 ＋ 牛頓法
-export function orbitAt(p: Orbit, t: number): P3 {
+export function anomaly(p: Orbit, t: number): number {
   const m = (p.M0 + (TAU * t) / p.T) % TAU;
   let E = m + 0.85 * p.e * Math.sign(Math.sin(m));
   for (let i = 0; i < 6; i++) {
@@ -413,6 +417,10 @@ export function orbitAt(p: Orbit, t: number): P3 {
     E -= d;
     if (Math.abs(d) < 1e-10) break;
   }
+  return E;
+}
+export function orbitAt(p: Orbit, t: number): P3 {
+  const E = anomaly(p, t);
   const x = p.a * (Math.cos(E) - p.e),
     z = p.a * Math.sqrt(1 - p.e * p.e) * Math.sin(E),
     c = Math.cos(p.w),
@@ -424,13 +432,14 @@ export function orbitAt(p: Orbit, t: number): P3 {
 
 /** 衛星有幾顆、多大、長什麼樣。i 是行星在恆星系裡的順序 */
 export function moonsOf(p: Planet, i: number) {
+  if (p.host) i = -1; // 伴星身邊不再放衛星
   const r = prng(mix32(p.star.seed, 83, i, 29, 11)),
     q = r(),
     D = typeOf(p),
     cut = D.moons || [0.3, 0.82],
     k = cut.findIndex(m => q < m),
     n = p.star.home ? [0, 1, 1, 2, 1][i] : k < 0 ? cut.length : k;
-  return Array.from({ length: n }, (_, k) => {
+  return Array.from({ length: i < 0 ? 0 : n }, (_, k) => {
     const s = r(),
       big = k ? 0 : 1,
       c = r();
@@ -455,7 +464,8 @@ export interface Belt {
   seed: number;
 }
 /** 小行星帶在哪兩顆行星之間；沒有就是 null */
-export function beltOf(s: Star, y: Planet[]): Belt | null {
+export function beltOf(s: Star, all: Planet[]): Belt | null {
+  const y = all.filter(p => !p.host);
   const r = prng(mix32(s.seed, 3, 17, 23, 41));
   if (!s.home && r() > 0.42) return null;
   let b: { i: number; R: number; w: number; z: number } | null = null;
@@ -479,4 +489,8 @@ export function beltOf(s: Star, y: Planet[]): Belt | null {
   };
 }
 /** 聯邦駐軍守哪一顆 */
-export const fortOf = (s: Star, y: Planet[]) => (s.home ? y[4] : y[mix32(s.seed, 61, 7, 19, 3) % y.length]);
+export const fortOf = (s: Star, y: Planet[]) => {
+  let n = y.length;
+  while (n && y[n - 1].host) n--; // 伴星排在最後面，不參加抽籤
+  return s.home ? y[4] : y[mix32(s.seed, 61, 7, 19, 3) % n];
+};

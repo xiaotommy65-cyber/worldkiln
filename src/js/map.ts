@@ -236,7 +236,7 @@ export const map = new (class {
   select(s: any) {
     this.sel = s;
     const S = info(s),
-      ps = systemOf(s),
+      ps: any[] = Sim.tourOf(systemOf(s)),
       here = s.id === univ.star.id,
       left = course.left(s),
       d = Math.hypot(s.x - univ.gal.x, s.y - univ.gal.y, s.z - univ.gal.z) * LY,

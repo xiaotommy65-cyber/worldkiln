@@ -251,14 +251,14 @@ export const ringMat = (uniforms: any, defines = {}) =>
     transparent: true,
     vertexShader: `varying vec3 vP;
 #ifdef FAR
-attribute vec3 aSun;flat varying vec3 uSunW;
+attribute vec3 aSun;flat varying vec3 uSunW,vCm;
 #define M instanceMatrix
 #else
 #define M modelMatrix
 #endif
 void main(){mat3 m=mat3(M);vP=m*position/length(m[0]);
 #ifdef FAR
-uSunW=aSun;
+uSunW=aSun;vCm=(cameraPosition-M[3].xyz)/length(m[0]);
 #endif
 gl_Position=projectionMatrix*viewMatrix*M*vec4(position,1.);}`,
     fragmentShader: RING_FRAG,
