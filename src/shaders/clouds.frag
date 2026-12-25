@@ -1,6 +1,8 @@
 precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;${NOISE}${RAMP}${TRI}
 void main(){vec3 p=normalize(vP);vec2 cu=vUv+vec2(uCloudRot,0.);vec4 t=texture2D(tC,cu);float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);
  vec3 d=texture2D(tD,fy(vUv)).rgb*keep;float h=texture2D(tH,fy(vUv)).r*keep;
+ // 沒有雲也沒有落塵的地方（通常是半顆星球）完全透明，不必算。以 2×2 像素為單位一起跳，後面自動算模糊層級才不會出錯
+ float on=t.r*uCloud>0.||d.b>.2?1.:0.;on+=abs(dFdx(on));on+=abs(dFdy(on));if(on<=0.){gl_FragColor=vec4(0.);return;}
  float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);float cov=t.r*(.62+.6*t.g),nr=uLook.z*smoothstep(2.7,1.5,length(uCam));float tx=.5;if(nr>.01){float m;vec3 q=p+vec3(uTime*.00022,0.,uTime*.00012);float a=tri(p,q,16.,m).w,b=tri(p.zxy,q.zxy,58.,m).w;tx=a*.58+b*.42;cov*=mix(1.,smoothstep(.24,.60,tx*.80+cov*.42),nr);}for(int i=0;i<8;i++){if(i>=uAny.x)break;vec4 o=uBore[i];if(o.w<=0.)continue;float c=dot(p,o.xyz);if(uBoreD[i].x>=1.)c=abs(c);cov*=smoothstep(o.w*1.4,o.w*4.,acos(clamp(c,-1.,1.))+(t.g-.5)*.03);}cov*=1.-.8*smoothstep(.15,.8,d.b);
  float ash=smoothstep(.45,.75,t.g+.15*vn(p*9.+uTime*.05))*smoothstep(.2,.9,d.b)*.55*(1.-smoothstep(.05,.35,h));
  float push=0.;for(int i=0;i<${NW};i++){if(i>=uAny.z)break;if(uWB[i].w<=0.)continue;float x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/uWB[i].w,I=min(length(uWB[i].rgb),1.);cov*=1.-I*smoothstep(1.,-1.,x);push+=I*exp(-x*x);}
