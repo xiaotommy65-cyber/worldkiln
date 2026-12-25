@@ -1,4 +1,4 @@
-precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;uniform float uDet,uPit,uWear;${NOISE}${RAMP}${AIR}${SKY}
+precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;uniform float uDet,uPit,uWear;${GRAIN}${RAMP}${AIR}${SKY}
 ${TRI}
 const mat3 R2=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6),R3=mat3(.6,0.,.8,.64,.6,-.48,-.48,.8,.36);
 // 坑洞比網格挖得更深：坑口焦土隆起一圈。uPit 是 0 時和原本的深度一樣
@@ -21,7 +21,7 @@ void ground(){
   for(int i=0;i<9;i++){float h=z+x*vz+x*x*l*l*.5+dig(d);if(h<ep)break;x=min(x+h*c,.2);d=dent(vUv+q*k*x);}
   pv=q*k*x;p=normalize(p+(E*q.x+No*q.y)*x);s=max(sqrt(1.-p.y*p.y),.03);E=vec3(p.z,0.,-p.x)/s;No=cross(p,E);
   float e=dot(p,uSun);if(e>.02){z=-dig(d);vec2 o=vec2(dot(uSun,E),dot(uSun,No));l=max(length(o),.02);o*=k/l;e/=l;float L=min(-z/e,.2),m=0.;for(int i=1;i<4;i++){float a=float(i)*.3333;a=L*a*a;m=max(m,(-dig(dent(vUv+pv+o*a))-z-a*e)/(.009+a*.2));}pit=1.-.78*smoothstep(0.,1.,m)*smoothstep(.01,.1,d.g);}}}
- float n1=vn(p*62.),n2=vn(p*62.+19.),n3=vn(p*150.);
+ vec4 na=vn4(p*62.),nb=vn4(p*150.);float n1=na.r,n2=na.g,n3=nb.r;
  // 貫穿孔：在片段內求視線與隧道內壁的交點，看得到地層斷面；打穿後直接露出背後的星空
  float rim=0.;for(int i=0;i<8;i++){if(i>=uAny.x)break;vec4 o=uBore[i];if(o.w<=0.||p.y>uHeal)continue;vec3 ax=o.xyz;float D=uBoreD[i].x,cc=dot(p,ax);if(D>=1.&&cc<0.){ax=-ax;cc=-cc;}if(cc<.9)continue;
   float z0=dot(vP,ax);vec3 pp=vP-ax*z0;float rr=length(pp),R=o.w*(.86+.3*n1);
@@ -34,20 +34,20 @@ void ground(){
  float gas=step(abs(uLook.w-4.),.5),cty=step(6.5,uLook.w);if(gas>.5){vec3 q=p*vec3(5.,16.,5.);uv.x+=(vn(q+vec3(uTime*.05,0.,0.))-.5)*.012+(vn(q*3.1-vec3(uTime*.09,0.,0.))-.5)*.004;uv.y+=(vn(q*1.7+vec3(0.,uTime*.04,9.))-.5)*.003;} // 氣態星：雲帶緩緩流動
  // 近看細節：三種尺度疊加；同一份坡度也拿來推歪低解析度的地圖，海岸線與色塊邊緣才不會糊成一團
  float nr=uLook.z*smoothstep(NEAR,1.5,length(uCam)),dv=.5,m1=.5,m2=.5,m3=.5;vec3 dg=vec3(0.);vec4 t1=vec4(0.,0.,0.,.5),t2=t1,t3=t1;
- if(nr>.01){t1=tri(p,p,7.,m1);vec3 q=R2*R3*p;{float mm,k=smoothstep(.40,.60,vn(p*4.3+3.));vec4 t=tri(q,q,5.3,mm);t.xyz=t.xyz*(R2*R3);t1=mix(t1,t,k);m1=mix(m1,mm,k);}q=R2*p;t2=tri(q,q,37.,m2);t2.xyz=t2.xyz*R2;q=R3*p;t3=tri(q,q,190.,m3);t3.xyz=t3.xyz*R3;dg=t1.xyz+t2.xyz*.8+t3.xyz*.6;dv=t1.w*.4+t2.w*.35+t3.w*.25;uv+=vec2(dot(t2.xyz+t1.xyz*.6,E)/(6.2831853*s),dot(t2.xyz+t1.xyz*.6,No)/3.14159265)*${GFX.map>2048?'.00055':'.0011'}*nr*(1.-gas)*(1.-step(5.5,uLook.w)*.85);}
+ float ft=foot(p);if(nr>.01){vec3 q=R2*R3*p;{float mm,k=smoothstep(.40,.60,vn(p*4.3+3.));if(k<1.)t1=trl(p,p,7.,ft,m1);if(k>0.){vec4 t=trl(q,q,5.3,ft,mm);t.xyz=t.xyz*(R2*R3);t1=mix(t1,t,k);m1=mix(m1,mm,k);}}q=R2*p;t2=trl(q,q,37.,ft,m2);t2.xyz=t2.xyz*R2;q=R3*p;t3=trl(q,q,190.,ft,m3);t3.xyz=t3.xyz*R3;dg=t1.xyz+t2.xyz*.8+t3.xyz*.6;dv=t1.w*.4+t2.w*.35+t3.w*.25;uv+=vec2(dot(t2.xyz+t1.xyz*.6,E)/(6.2831853*s),dot(t2.xyz+t1.xyz*.6,No)/3.14159265)*${GFX.map>2048?'.00055':'.0011'}*nr*(1.-gas)*(1.-step(5.5,uLook.w)*.85);}
  float cl=gas*smoothstep(2.6,1.35,length(uCam));vec4 a=texture2D(tA,uv,cl*3.2),b=texture2D(tB,uv);if(nr>.01){float k=smoothstep(.34,.66,b.g+(m2-.5)*(uWear>0.?.16:.35));b.g=mix(b.g,mix(k,min(b.g,k),uLava),nr*(1.-gas));}vec3 d=dent(du);vec2 ht=glow(du);
  float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);d*=keep;ht*=keep;
  vec3 d0=dent(uv);float dl=.0032,h0=a.a*.034-dig(d0);vec2 g=vec2(hh(uv+vec2(dl/(6.2831853*s),0.))-h0,hh(uv+vec2(0.,dl/3.14159265))-h0)/dl;
 if(uWear>0.)g+=(texture2D(tC,uv).ba-.5)*uWear; // 沖刷過的星球：坡度烤的時候就算好了，比拿高度相減細得多
 #if REAL
  if(abs(uLook.w-3.)<.5&&uWear<=0.)g*=2.;
- g+=(vec2(n3,vn(p*150.+7.))-.5)*(.02+.5*d.r)
+ g+=(vec2(n3,nb.g)-.5)*(.02+.5*d.r)
 #else
- g+=(vec2(n3,vn(p*150.+7.))-.5)*(.10+.5*d.r)
+ g+=(vec2(n3,nb.g)-.5)*(.10+.5*d.r)
 #endif
  *(1.-b.g*(1.-d.r)*(1.-uLava));
  g*=1.-gas*smoothstep(2.7,1.5,length(uCam)); // 氣態星沒有地形，貼近時只看得到雲
- vec3 bump=vec3(0.);if(nr>.01){float w=b.g*(1.-uLava)*(1.-smoothstep(.1,.5,d.r));if(w>.01){float mm;vec3 wv=tri(p,p+vec3(uTime*.0004,0.,uTime*.0003),90.,mm).xyz+tri(p,p-vec3(0.,uTime*.0002,uTime*.0003),310.,mm).xyz*.7;dg=mix(dg,wv*.12,w);}
+ vec3 bump=vec3(0.);if(nr>.01){float w=b.g*(1.-uLava)*(1.-smoothstep(.1,.5,d.r));if(w>.01){float mm;vec3 wv=trl(p,p+vec3(uTime*.0004,0.,uTime*.0003),90.,ft,mm).xyz+trl(p,p-vec3(0.,uTime*.0002,uTime*.0003),310.,ft,mm).xyz*.7;dg=mix(dg,wv*.12,w);}
   bump=(dg-p*dot(dg,p))*nr*uDet*mix(.42,1.,smoothstep(1.62,1.18,length(uCam)));}
 #if REAL
  // 重複貼的細節只在貼近時當主角；遠看讓真正的地形（坑、山脈）說話

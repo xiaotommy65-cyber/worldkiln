@@ -4,7 +4,7 @@ import * as THREE from './three';
 import { GFX, PI, QUALITY, V3, clamp, sstep } from './core';
 import { SUN, blit, mapOpt, pass, renderer, scene } from './render';
 import { ScarField } from './scars';
-import { BORES, FROST } from '../sim/index';
+import { BORES, FROST, prng } from '../sim/index';
 import AIR_BAKE_FRAG from '../shaders/air-bake.frag';
 import ATMOSPHERE_FRAG from '../shaders/atmosphere.frag';
 import LIMB_FRAG from '../shaders/limb.frag';
@@ -73,6 +73,18 @@ export const detail = {
     U.tG.value = this.rt[tex].texture;
   },
 };
+// 地表雜訊的格點（lib-grain.glsl）：固定的亂數，每台裝置都一樣
+const grain = (() => {
+  const N = 32,
+    d = new Uint8Array(N * N * N * 4),
+    r = prng(1234567);
+  for (let i = 0; i < d.length; i++) d[i] = r() * 256;
+  const t = new THREE.Data3DTexture(d, N, N, N);
+  t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+})();
 export const scars = new ScarField();
 export const U = {
   tA: { value: land.on[0].texture },
@@ -81,6 +93,7 @@ export const U = {
   tG: { value: detail.rt[0].texture },
   tAir: { value: null as any },
   tSky: { value: null as any },
+  tN: { value: grain },
   tD: { value: scars.scar.t },
   tH: { value: scars.heat.t },
   uSun: { value: SUN.clone() },
@@ -290,6 +303,7 @@ interface RingUShape {
   tG: any;
   tAir: any;
   tSky: any;
+  tN: any;
   tD: any;
   tH: any;
   uSun: any;
