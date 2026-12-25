@@ -2,6 +2,7 @@
 // 用法：node tools/cost.mjs [場景…] [--vs 舊版資料夾] [--parts]
 //   --vs    資料夾裡要有舊的 index.html或 dist/（例：git worktree add /tmp/old HEAD，再到那裡組裝），會列出省了幾成、畫面差多少，並把兩張圖存到 .shots/cost/
 //   --mech  改用機甲形態量（預設是星艦形態）
+//   Q=high  環境變數，改用別的畫質量（預設標準；立體雲只有精緻才有）
 //   --parts 逐一藏起場景裡的東西，看各佔多少
 // 只有軟體渲染，絕對數字沒有意義，只看比例。預設一倍解析度，DPR=2 較慢但接近真機。一次只跑一個，其他工作會干擾結果。
 import { start, ROOT, DIST } from '../tests/harness.mjs';
@@ -11,7 +12,7 @@ const SCENES = { orbit: '軌道', low: '低空', night: '夜面', battle: '轟�
 const names = Object.keys(SCENES).filter(n => !want.length || want.includes(n)), DIR = path.join(ROOT, '.shots', 'cost'); fs.mkdirSync(DIR, { recursive: true });
 // 亂數與時間都固定，開機後只跑固定的影格數就停住，兩個版本才會停在同一刻
 const init = () => { let s = 1234567, vt = 0, n = 0; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => raf(() => { let up = false; try { up = !!WORLDKILN; } catch { /* 還沒載入完 */ } if (up && ++n > 3) { window.parked = true; return; } f(vt += 1000 / 60); }); };
-const open = async (root, foes) => { const g = await start({ query: `?q=mid&foes=${foes ? 1 : 0}`, width: 393, height: 852, deviceScaleFactor: +process.env.DPR || 1, hasTouch: true, isMobile: true, root, init }); await g.page.waitForFunction(() => window.parked, null, { polling: 50 }); await g.page.evaluate(() => { const W = WORLDKILN, u = W.univ; W.hold = true; W.store.s.guide = 99; for (let i = 0; i < 600 && (u.job || u.low.length); i++) u.step(true); W.game.t = 5; }); return g; };
+const open = async (root, foes) => { const g = await start({ query: `?q=${process.env.Q || 'mid'}&foes=${foes ? 1 : 0}`, width: 393, height: 852, deviceScaleFactor: +process.env.DPR || 1, hasTouch: true, isMobile: true, root, init }); await g.page.waitForFunction(() => window.parked, null, { polling: 50 }); await g.page.evaluate(() => { const W = WORLDKILN, u = W.univ; W.hold = true; W.store.s.guide = 99; for (let i = 0; i < 600 && (u.job || u.low.length); i++) u.step(true); W.game.t = 5; }); return g; };
 const setup = ([id, mech]) => { const W = WORLDKILN, u = W.univ, V = W.camera.position.constructor, R = W.rig, adv = s => { for (let i = 0; i < s * 60; i++) W.advance(1 / 60); };
   if (mech) W.ship.morph(true, true); let seed = 99; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const go = i => { const q = u.planets[i]; if (u.focus !== q) { u.dropFocus(); u.finish(q); u.setFocus(q); } R.pos.copy(q.pos); }, drain = () => { for (let i = 0; i < 600 && (u.job || u.low.length); i++) u.step(true); }, far = k => { const s = W.stars.near(u.gal, 400).map(x => x.s).find(s => !W.info(s).kind && W.systemOf(s).some(p => p.type === k)); u.dropFocus(); u.enter(s); go(u.planets.findIndex(p => p.type === k)); drain(); };

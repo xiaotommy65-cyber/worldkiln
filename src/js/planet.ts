@@ -1,7 +1,7 @@
 /* ───────────── 星球材質 ───────────── */
 import { NL, NW, UNI } from './glsl';
 import * as THREE from './three';
-import { GFX, PI, QUALITY, V3, sstep } from './core';
+import { GFX, PI, QUALITY, V3, clamp, sstep } from './core';
 import { SUN, blit, camera, mapRT, pass, renderer, scene } from './render';
 import { ScarField } from './scars';
 import { BORES, FROST } from '../sim/index';
@@ -218,11 +218,21 @@ globe.onBeforeRender = () => {
 export const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.0175, 128, 64), cloudMat);
 clouds.renderOrder = 2;
 clouds.geometry.boundingSphere = new THREE.Sphere(new V3(), 1.04);
-// 離地一個半徑以內漸漸長出厚度；拍照的無人機會貼到雲裡，那時收回成一層，鏡頭才不會卡在殼裡
+// 離地一個半徑以內漸漸長出厚度；拍照的無人機會貼到雲裡，那時收回成一層，鏡頭才不會卡在殼裡。
+// 顯示卡跑不動時先犧牲它：清晰度被降到七成以下就慢慢收成一層，等清晰度完全回來才再長出來
+export const deck = {
+  on: true,
+  k: 1,
+  tick(rd: number, sharp: number) {
+    if (sharp < 0.7) this.on = false;
+    else if (sharp >= 1) this.on = true;
+    this.k = clamp(this.k + (this.on ? rd : -rd) * 0.5, 0, 1);
+  },
+};
 if (VOL)
   clouds.onBeforeRender = () => {
     const d = U.uCam.value.length();
-    U.uVol.value = sstep(1.7, 1.3, d) * sstep(1.035, 1.08, d);
+    U.uVol.value = U.uCloud.value > 0.01 ? deck.k * sstep(1.7, 1.3, d) * sstep(1.035, 1.08, d) : 0;
   };
 export const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.104, 128, 64), atmoMat);
 atmo.renderOrder = 3;
