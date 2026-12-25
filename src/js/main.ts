@@ -73,6 +73,7 @@ import { models } from './models';
 import { bgm } from './stream';
 import { back } from './back';
 import { course } from './course';
+import { trace } from './trace';
 import { latch } from './latch';
 import { tracks } from './tracks';
 import { gyro } from './gyro';
@@ -135,6 +136,7 @@ document.addEventListener('visibilitychange', () => {
 window.WORLDKILN = {
   bus,
   course,
+  trace,
   latch,
   gyro,
   gpu,
