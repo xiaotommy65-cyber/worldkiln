@@ -177,6 +177,7 @@ const release = (e: any) => {
 addEventListener('pointerup', release);
 addEventListener('pointercancel', release);
 addEventListener('blur', () => {
+  if (lance.on) lance.cancel(); // 來電、切走不是放手，不要自己擲出去
   input.down = input.look = input.wb = false;
   input.keys = {};
   hand.m.clear();

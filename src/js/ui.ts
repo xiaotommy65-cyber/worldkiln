@@ -11,6 +11,7 @@ import { WEAPONS } from './weapons';
 import { foes } from './foes';
 import { sfx } from './sound';
 import { input } from './input';
+import { lance } from './lance';
 import { bus } from './bus';
 import { late, lateFill, lateSrc, openTuner } from './late';
 import { kit } from './kit';
@@ -210,6 +211,7 @@ interface UiShape {
   pct(i: any): void;
   set(): void;
   q: any[];
+  held: number;
   feat(f: any): void;
   pop(): void;
   result(): void;
@@ -433,6 +435,7 @@ export const ui: UiShape = {
     this.on = true;
     chime.cue('ui_panel_open', 0.5, 0);
     this.t0 = game.time;
+    if (lance.on) lance.cancel(); // 開選單是中斷，不是放手擲槍
     input.down = false;
     input.keys = {};
     if (!this.title) hud.time(0);
@@ -755,8 +758,9 @@ export const ui: UiShape = {
             : '這個瀏覽器目前不允許儲存，關掉分頁後進度不會保留。';
     $('#sstat').textContent += pwa.note();
   },
-  // 成就提示：一次一則；崩解與結算時不跳，改列在結算畫面
+  // 成就提示：一次一則；崩解與結算時不跳，改列在結算畫面。直向手機的提示在畫面中間，有敵人時先收著，打完再跳
   q: [],
+  held: 0,
   feat(f) {
     this.fresh = [...(this.fresh || []), f];
     if ($('#end').classList.contains('on')) this.result();
@@ -767,6 +771,11 @@ export const ui: UiShape = {
   },
   pop() {
     if (this.busy || !this.q.length || document.body.classList.contains('over')) return;
+    if (TALL.matches && foes.busy) {
+      clearTimeout(this.held);
+      this.held = setTimeout(() => this.pop(), 400);
+      return;
+    }
     this.busy = true;
     const f = this.q.shift(),
       e = document.createElement('div');
@@ -787,6 +796,7 @@ export const ui: UiShape = {
       r = p.st.run || { t: 0, w: {} as Record<string, any> },
       w = WEAPONS.filter(w => r.w[w.id]).sort((a, b) => r.w[b.id] - r.w[a.id]),
       f = (this.fresh || []).filter((f: any) => store.s.feats[f.id] >= (r.at || 0));
+    this.q = this.q.filter((x: any) => !f.includes(x)); // 已經列在結算的，之後不再跳一次
     $('#sum').innerHTML =
       `<dl><div><dt>用時</dt><dd>${clockText(r.t).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> ')}</dd></div><div><dt>累計毀滅</dt><dd>${store.s.dead} <em>顆</em></dd></div></dl><div class="kills stamp" aria-hidden="true">${'<i></i>'.repeat(Math.min(store.s.dead, 20))}</div><div class="used">${w.map(w => `<span title="${w.name}"><img alt="${w.name}" ${bay.src(w.id)}>${r.w[w.id]}</span>`).join('')}${r.w.blade ? `<span><b>光刃</b>${r.w.blade}</span>` : ''}</div><div id="newf">${f.map((f: any) => `<div>${sealOf(f, 1)}${f.name}</div>`).join('')}</div>`;
   },
