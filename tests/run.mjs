@@ -13,9 +13,11 @@ const json = f => { try { return JSON.parse(fs.readFileSync(path.join(CACHE, f),
 const patch = (f, o) => { const t = path.join(CACHE, `${f}.${process.pid}`); fs.writeFileSync(t, JSON.stringify({ ...json(f), ...o })); fs.renameSync(t, path.join(CACHE, f)); };
 // 量每幀成本的那一段：旁邊有別的瀏覽器在搶處理器就不準，最後單獨跑
 const SOLO = ['perf'];
-const LONG = 600; // 一段最多幾秒
+// WK_SLOW=1：所有瀏覽器擠在第 1 個核心（2 就是第 2 個，可以分幾路同時跑），連畫圖都慢好幾倍（Linux）。在雲端容器裡就能找出「慢機器過不了」的檢查，不必等 GitHub 失敗
+const SLOW = !!process.env.WK_SLOW;
+const LONG = SLOW ? 1800 : CI ? 1200 : 600; // 一段最多幾秒
 // 沒跑過的電腦用這些秒數排順序；跑過之後用自己的紀錄
-const GUESS = { render: 85, exotic: 70, core: 70, course: 60, save: 60, tuner: 80, flight: 60, files: 60, photo: 50, wards: 50, react: 45, lean: 45, backup: 45, pwa: 40, models: 40, foes: 45, touch: 40, fingers: 40 };
+const GUESS = { render: 400, exotic: 70, core: 70, course: 60, save: 60, tuner: 80, flight: 60, files: 60, photo: 50, wards: 50, react: 45, lean: 45, backup: 45, pwa: 40, models: 40, foes: 45, touch: 40, fingers: 40 };
 const secs = (n, t = json('times.json')) => t[n] || GUESS[n] || 25;
 
 /** 同時開幾個瀏覽器：一個約用一個多核心與 1 GB 記憶體，最多三個 */
@@ -63,7 +65,7 @@ export async function run(file, names, keys = {}, times = 1) {
   const t0 = Date.now(), bad = [], sum = [0, 0], mem = json('times.json');
   fs.mkdirSync(LOGS, { recursive: true });
   const one = ([n, k]) => new Promise(done => {
-    const t = Date.now(), log = path.join(LOGS, n + (k ? '-' + k : '') + '.log'), c = spawn(process.execPath, [file, n], { env: { ...process.env, WK_DIST: DIST, WK_CHILD: '1' } });
+    const t = Date.now(), log = path.join(LOGS, n + (k ? '-' + k : '') + '.log'), c = spawn(...(SLOW ? ['taskset', ['-c', String(process.env.WK_SLOW - 1), process.execPath, file, n]] : [process.execPath, [file, n]]), { env: { ...process.env, WK_DIST: DIST, WK_CHILD: '1' } });
     let o = '', rest = '';
     const add = d => { const L = (rest + d).split('\n'); rest = L.pop(); for (const l of L) o += `${((Date.now() - t) / 1000).toFixed(1).padStart(6)}  ${l}\n`; };
     c.stdout.setEncoding('utf8').on('data', add); c.stderr.setEncoding('utf8').on('data', add);
@@ -84,7 +86,7 @@ export async function run(file, names, keys = {}, times = 1) {
         console.log(`    完整輸出 ${path.relative(ROOT, log)}${m ? `；用同樣的亂數重來：WK_SEED=${m[3]} npm test -- ${n}` : ''}`);
       } else {
         patch('times.json', { [n]: Math.round(s) });
-        if (keys[n] && times === 1 && !process.env.WK_SLOW) patch('passed.json', { [n]: keys[n] });
+        if (keys[n] && times === 1 && !SLOW) patch('passed.json', { [n]: keys[n] });
       }
       if (CI) console.log(`::group::${n} 完整輸出\n${o}::endgroup::`);
       done();
