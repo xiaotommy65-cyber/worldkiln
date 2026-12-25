@@ -139,4 +139,10 @@ const battle = (p, integrity, on, tick, sec) => { const pilot = new Sim.Pilot(),
   const L = t => [...t].map(c => ({ gone: c === 'x', hurt: c !== 'o' })), n = (t, i) => Sim.nextOrb(L(t), i), T = { a: 'clear', b: 'part', c: 'new' };
   ok(n('xoxoo', 3) === 4 && n('xoxoo', 4) === 1 && n('xxoxx', 2) === -1 && n('xxx', 0) === -1 && n('oo', -1) === 0 && n('', -1) === -1, '下一站跳過毀滅的，數到底再從頭'); ok(Sim.nextStar(['a', 'b', 'c'], s => T[s]) === 'b' && Sim.nextStar(['a'], s => T[s]) === null && [['xx', 1], ['xo', 1], ['ho', 1], ['oo', 1], ['oo', 0]].map(([t, b]) => Sim.trailOf(L(t), !!b)).join() === 'clear,part,part,been,new', '清空的恆星系不會再被推薦');
 }
+{ // 星雲與彗星：每次都一樣，不碰原本的亂數
+  const H = Sim.HOME, N = Sim.nebulaeNear(H), M = load().Sim.nebulaeNear(H), ids = L => L.map(o => [o.n.id, o.n.x, o.n.heart.id].join()).join('|'); ok(N.length > 4 && ids(N) === ids(M), '同一個地方看到的星雲每次都相同', `${N.length} 座`);
+  const far = { x: 9000, y: 0, z: -21000 }, all = [...N, ...Sim.nebulaeNear(far)].map(o => o.n); ok(all.every(n => Math.hypot(n.x - n.heart.x, n.y - n.heart.y, n.z - n.heart.z) < n.R * .6 && Sim.nebulaAt(n.heart) && Sim.starById(n.heart.id)), '每座星雲裡都有一顆真的恆星可以去');
+  ok(all.filter(n => n.kind.shell).length > 1 && all.every(n => !n.kind.shell || ['pulsar', 'magnetar'].includes(Sim.info(n.heart).kind)), '超新星殘骸的中心是脈衝星或磁星');
+  const c = S0.map((s, i) => Sim.cometOf(s, before[i])), some = c.filter(Boolean); ok(some.length / c.length > .28 && some.length / c.length < .46 && Sim.cometOf(H, Sim.planetsOf(H)), '約三分之一的恆星系有彗星，母星系一定有', `${some.length} / ${c.length}`);
+  ok(c.every((d, i) => { if (!d) return true; const p = Sim.orbitAt(d, 0), r = Math.hypot(p.x, p.y, p.z), q = d.a * (1 - d.e); return r < q * 2.5 && q > Sim.info(S0[i]).R * 2; }), '彗星都在近日點附近，也不會撞進恆星'); }
 console.log(`結果：${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);

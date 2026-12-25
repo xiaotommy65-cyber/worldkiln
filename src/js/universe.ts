@@ -13,6 +13,7 @@ import { CZ, quadGeo, starU, sunF, sunLight, sunT, viewU } from './space';
 import { fx, parts, phys, rocks } from './fx';
 import { store, unpackScar } from './store';
 import { belt } from './belt';
+import { comet } from './comet';
 import { entities } from './range';
 import { ship } from './ship';
 import { cockpit } from './cockpit';
@@ -348,6 +349,7 @@ export const skyBake = pass(
     uPos: { value: new V3() },
     uW: { value: W2G },
     uNn: { value: 0 },
+    uNt: { value: [0, 0, 0] },
     uNo: { value: vec4s(3) },
     uNs: { value: vec4s(3) },
     uNq: { value: vec4s(3) },
@@ -395,6 +397,7 @@ export const skyJob = {
       const { kind: K, R, seed: s } = n;
       u.uNo.value[i].set((g.x - n.x) / R, (g.y - n.y) / R, (g.z - n.z) / R, k);
       u.uNs.value[i].set(s.x, s.y, s.z, K.freq);
+      u.uNt.value[i] = K.thick;
       u.uNq.value[i].set(K.fil, K.hole, K.shell, K.dust);
       [u.uNa, u.uNb, u.uNc].forEach((c, j) => c.value[i].set(...K.col[j]));
     });
@@ -773,6 +776,10 @@ interface UnivShape {
   vg: V3;
   scan: number;
   nearStars: any[];
+  /** 天上看得到的星雲，看起來最大的在前面 */
+  clouds: ReturnType<typeof Sim.nebulaeNear>;
+  /** 人在哪一座星雲裡；還沒算過是 undefined */
+  fog: Sim.Nebula | null | undefined;
   want: any;
   galOf(): V3;
   enter(s: any): void;
@@ -821,6 +828,8 @@ export const univ: UnivShape = {
   vg: new V3(),
   scan: 0,
   nearStars: [],
+  clouds: [],
+  fog: undefined,
   want: null,
   galOf() {
     return new V3()
@@ -836,6 +845,7 @@ export const univ: UnivShape = {
     this.planets = systemOf(s);
     this.suns = sunsOf(s, this.t);
     belt.enter(s);
+    comet.enter(s, this.planets);
     models.arrive(s.id);
     assets.stay(s.id);
     this.low = [...this.planets];
@@ -849,6 +859,10 @@ export const univ: UnivShape = {
     });
     stars.dirty();
     hud.system();
+    const fog = Sim.nebulaAt(s);
+    if (fog && this.fog !== undefined && fog !== this.fog)
+      emit('nebula.enter', { name: fog.name, kind: fog.kind.name });
+    this.fog = fog;
   },
   // 分時載入：地表烘焙 12 步、CPU 查表 16 步、清傷痕 8 步，每幀一步，避免躍遷途中卡頓
   *load(p) {
@@ -1057,7 +1071,7 @@ export const univ: UnivShape = {
     if (t?.belt) {
       if (rig.mode === 'orbit') this.undock();
       this.aim(t);
-      emit('belt.near', {});
+      emit('belt.near', { name: t.name });
       return false;
     }
     if (!t || !['play', 'dead', 'void'].includes(game.mode) || rig.mode === 'warp') return false;
@@ -1214,6 +1228,7 @@ export const univ: UnivShape = {
     }
     this.suns = sunsOf(this.star, this.t, this.suns);
     belt.drift(dt);
+    comet.drift();
     if (R.mode === 'orbit') {
       const k = input.keys,
         o = camera.position,
@@ -1280,6 +1295,7 @@ export const univ: UnivShape = {
     if ((this.scan -= rd) < 0) {
       this.scan = 0.4;
       this.nearStars = stars.near(g, 7);
+      this.clouds = Sim.nebulaeNear(g);
       const c = this.nearStars[0],
         ds = R.pos.length() / LY;
       if (R.mode === 'flight' && !f && c && c.d < ds * 0.8 && ds > 0.05) {
@@ -1488,6 +1504,7 @@ export const univ: UnivShape = {
       exoU.uSz.value = D * Math.tan(Math.min(1.36, ea * 1.03)) * 1.25;
     }
     belt.place(cam, un, o, !!f);
+    comet.place(cam, un);
     const seen: any[] = [];
     for (const p of this.planets) {
       if (p === f) continue;

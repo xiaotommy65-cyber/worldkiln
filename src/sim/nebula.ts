@@ -27,6 +27,8 @@ export interface NebulaKind {
   shell: number;
   /** 擋住後面星光的黑色塵埃 */
   dust: number;
+  /** 發光的氣體有多濃 */
+  thick: number;
   /** 紋路的粗細，越大越細 */
   freq: number;
 }
@@ -151,3 +153,6 @@ export function nebulaeNear(g: P3): { n: Nebula; d: number; k: number }[] {
 }
 /** 站在這裡，人在哪一座星雲裡 */
 export const nebulaAt = (g: P3): Nebula | null => nebulaeNear(g).find(o => o.d < o.n.R * 0.9)?.n || null;
+/** 這顆恆星是不是某座星雲的目的地 */
+export const nebulaOf = (s: Star): Nebula | undefined =>
+  nebulaeNear(s).find(o => o.d < o.n.R && o.n.heart.id === s.id)?.n;

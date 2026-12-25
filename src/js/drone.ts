@@ -18,6 +18,7 @@ import { store } from './store';
 import { tracks } from './tracks';
 import { AU, G2W, LY, W2G, cosmos, far, info, rig, skyJob, stars, univ } from './universe';
 import { belt } from './belt';
+import { comet } from './comet';
 import { ship } from './ship';
 import { cockpit } from './cockpit';
 import { music } from './music';
@@ -637,7 +638,7 @@ export const drone = {
       const keep = new Set<Obj3>(cosmos);
       if (plate.mesh) keep.add(plate.mesh);
       keep.add(tracks.mesh);
-      if (this.at.length() < 900 * AU) keep.add(belt.far);
+      if (this.at.length() < 900 * AU) keep.add(belt.far).add(comet.mesh);
       this.hid = scene.children.filter(o => o.visible && !keep.has(o));
       for (const o of this.hid) o.visible = false;
     } else camera.position.copy(l).divideScalar(un);

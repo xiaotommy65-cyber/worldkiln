@@ -19,6 +19,7 @@ import { damage } from './damage';
 import { FEATS, packScar, store, unpackScar } from './store';
 import {
   AU,
+  G2W,
   HOME,
   LY,
   ODD,
@@ -37,6 +38,7 @@ import {
   univ,
 } from './universe';
 import { belt } from './belt';
+import { comet } from './comet';
 import { moves, soon } from './moves';
 import { motion } from './motion';
 import { mecha } from './mecha';
@@ -239,6 +241,7 @@ window.WORLDKILN = {
   known,
   info,
   belt,
+  comet,
   ODD,
   kepler,
   galaxy,
@@ -246,6 +249,8 @@ window.WORLDKILN = {
   AU,
   LY,
   comp,
+  neb: Sim.nebulaeNear,
+  g2w: (v: any) => v.applyMatrix3(G2W),
 }; // 除錯與自動驗證用
 requestAnimationFrame(t => {
   begin(t);

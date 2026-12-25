@@ -11,15 +11,16 @@ export const NEBULAE: NebulaKind[] = [
     chance: 0.28,
     R: [70, 95],
     col: [
-      [1, 0.13, 0.2],
+      [1, 0.19, 0.26],
       [0.2, 0.62, 0.72],
       [1, 0.66, 0.4],
     ],
     fil: 0.35,
-    hole: 0.34,
+    hole: 0.22,
     shell: 0,
-    dust: 1,
-    freq: 2.1,
+    dust: 2.6,
+    thick: 1,
+    freq: 2.7,
   },
   {
     id: 'amber',
@@ -33,9 +34,10 @@ export const NEBULAE: NebulaKind[] = [
       [1, 0.85, 0.5],
     ],
     fil: 0.2,
-    hole: 0.3,
+    hole: 0.2,
     shell: 0,
     dust: 1.7,
+    thick: 1.15,
     freq: 1.7,
   },
   {
@@ -50,10 +52,11 @@ export const NEBULAE: NebulaKind[] = [
       [0.8, 0.92, 1],
     ],
     fil: 0.55,
-    hole: 0.2,
+    hole: 0.14,
     shell: 0,
-    dust: 0.6,
-    freq: 1.5,
+    dust: 2.4,
+    thick: 0.42,
+    freq: 2.5,
   },
   {
     id: 'orchid',
@@ -67,9 +70,10 @@ export const NEBULAE: NebulaKind[] = [
       [0.7, 0.8, 1],
     ],
     fil: 0.7,
-    hole: 0.38,
+    hole: 0.24,
     shell: 0,
-    dust: 0.8,
+    dust: 2.2,
+    thick: 0.75,
     freq: 2.3,
   },
   {
@@ -87,14 +91,15 @@ export const NEBULAE: NebulaKind[] = [
     hole: 0,
     shell: 1,
     dust: 0,
+    thick: 1,
     freq: 2.6,
   },
 ];
 
 /** 固定位置的星雲。at 是離母星系多遠（光年） */
 export const SPOTS: NebulaSpot[] = [
-  { id: 'curtain', name: '緋帳星雲', kind: 'rose', at: [-150, 95, 330], R: 135 },
+  { id: 'curtain', name: '緋帳星雲', kind: 'rose', at: [-520, -60, -330], R: 135 },
   { id: 'sail', name: '青帆星雲', kind: 'veil', at: [420, -60, -160], R: 80 },
-  { id: 'pillars', name: '沉金柱', kind: 'amber', at: [-520, 40, -420], R: 130 },
+  { id: 'pillars', name: '沉金柱', kind: 'amber', at: [-190, 90, 520], R: 130 },
   { id: 'husk', name: '碎冠遺骸', kind: 'remnant', at: [210, 70, 190], R: 52 },
 ];

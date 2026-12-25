@@ -73,9 +73,11 @@ export interface GameEvents {
   /** 躍遷：出發（ly 是距離，光年）、抵達 */
   'warp.start': { to: Planet; ly: number };
   'warp.end': { at: Planet };
-  /** 靠近小行星帶、飛進去 */
-  'belt.near': Nothing;
+  /** 選了小行星帶或彗星當目的地（name 是名字）、飛進小行星帶 */
+  'belt.near': { name: string };
   'belt.enter': Nothing;
+  /** 飛進一片星雲 */
+  'nebula.enter': { name: string; kind: string };
   /** 變形開始、最後一塊卡進去 */
   'ship.morph': { mech: boolean };
   'ship.lock': Nothing;
