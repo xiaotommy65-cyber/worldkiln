@@ -1006,18 +1006,23 @@ export const mecha = new (class {
     o.tp += pt * 0.3 * A;
     // 待機：重心落在一腳、胯與肩往反方向斜成 S 型，胸口起伏；頭先看向準心，身體慢一點跟過去
     const idle =
-      (1 - F) * (1 - A) * (1 - lance.w) * (1 - W.stun) * (cut || fp ? 0 : 1) * (1 - Math.min(1, flight.mv.length()));
+      clamp((1 - F) / 0.75, 0, 1) *
+      (1 - A) *
+      (1 - lance.w) *
+      (1 - W.stun) *
+      (cut || fp ? 0 : 1) *
+      (1 - Math.min(1, flight.mv.length()));
     X.air = Math.sin(t * 1.3 - 0.9) * idle;
     if (idle > 0.01) {
-      o.rz += 0.055 * idle;
-      o.wz -= 0.1 * idle;
-      o.tr += 0.075 * idle;
-      o.wx -= 0.05 * idle;
-      o.tp += (0.05 + b * 0.02) * idle;
-      o.ax += 0.1 * idle;
-      o.ak -= 0.2 * idle;
-      o.bx += 0.05 * idle;
-      o.bk -= 0.07 * idle;
+      o.rz += 0.12 * idle;
+      o.wz -= 0.2 * idle;
+      o.tr += 0.13 * idle;
+      o.wx -= 0.1 * idle;
+      o.tp += (0.09 + b * 0.035) * idle;
+      o.ax += 0.24 * idle;
+      o.ak -= 0.42 * idle;
+      o.bx -= 0.06 * idle;
+      o.bk -= 0.04 * idle;
       o.hy += yw * 0.6 * idle;
       o.hx += pt * 0.45 * idle;
       o.tw += yw * 0.14 * idle;

@@ -831,7 +831,7 @@ export const flight: FlightShape = {
         this.fov) *
       (1 - Math.exp(-rd * 4));
     // 衝刺的推背感：視野瞬間撐開 8 度，再穩在 3 度，停下來才收回
-    const push = CALM || !on ? 0 : this.dash > 0 ? 3 + 5 * sstep(0.34, 0.6, this.dash) : 0;
+    const push = CALM || !on ? 0 : this.dash > 0 ? 3 + 5 * sstep(0.22, 0.48, this.dash) : 0;
     this.shove += (push - this.shove) * (1 - Math.exp(-rd * (push > this.shove ? 26 : 7)));
     const alt = univ.focus ? camera.position.length() - 1 : 9,
       nr = clamp(alt * 0.13, 0.008, 0.05);

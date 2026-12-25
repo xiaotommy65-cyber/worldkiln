@@ -7,7 +7,7 @@ import { foes } from './foes';
 import { aimAt, input, mid } from './input';
 import { latch } from './latch';
 
-const TINT = ['#f4f7f6', '#ff6a2e', '#ffd25e'],
+const TINT = ['#f4f7f6', '#ff8038', '#ffd25e'],
   LIFE = [0.14, 0.2, 0.34];
 /** 離準心幾像素內開始變慢、最慢剩幾倍 */
 export const PULL = { near: 24, far: 40, slow: 0.65 };
@@ -17,7 +17,9 @@ el.setAttribute('class', 'hud');
 el.setAttribute('viewBox', '-30 -30 60 60');
 el.setAttribute('aria-hidden', 'true');
 el.style.display = 'none';
-el.innerHTML = '<path d="M-17 -17l8 8M17 -17l-8 8M-17 17l8 -8M17 17l-8 -8"/>';
+// 底下墊一層粗的深色，打在同色的敵機上也看得清楚
+const X = 'd="M-18 -18l9 9M18 -18l-9 9M-18 18l9 -9M18 18l-9 -9"';
+el.innerHTML = `<path ${X} stroke="#05080ce0" stroke-width="7"/><path ${X}/>`;
 document.body.append(el);
 
 export const mark = {

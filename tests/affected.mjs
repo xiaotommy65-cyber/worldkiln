@@ -42,7 +42,7 @@ const js = {
   rack: 'rack arsenal weapons',
   'pike pike-spec lance-model lance plasma pillar': 'lance rack mecha replay lean',
   ink: 'collapse replay render',
-  'sway hits': 'feel flight foes thumbs latch lean',
+  'sway hits': 'grip feel flight foes thumbs latch lean',
   blade: 'foes mecha lance',
   foes: 'foes fort latch lean moon',
   'flagship fort': 'fort foes lean',

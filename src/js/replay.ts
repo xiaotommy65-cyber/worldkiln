@@ -160,7 +160,7 @@ export const replay = {
     beam.visible = false;
     U.uLB.value[0].set(0, 0, 0);
     for (const o of [...fx.waves, ...fx.lights]) o.t = 9;
-    fx.shake = fx.stop = fx.ca = fx.pull = fx.far = fx.nova = 0;
+    fx.shake = fx.stop = fx.rest = fx.ca = fx.pull = fx.far = fx.nova = 0;
     fx.flash.set(0, 0, 0);
     pinch.w = 0;
     post.comp.uniforms.uPinch.value.w = 0;

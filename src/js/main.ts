@@ -46,6 +46,8 @@ import { motion } from './motion';
 import { mecha } from './mecha';
 import { entities, range, refit } from './range';
 import { ink } from './ink';
+import { mark } from './hits';
+import { sway } from './sway';
 import { plasma } from './plasma';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
@@ -64,7 +66,7 @@ import { radio } from './radio';
 import { SoundManager, sfx } from './sound';
 import { music } from './music';
 import { ruin } from './ruin';
-import { input, pick } from './input';
+import { input, pick, mid } from './input';
 import { hud } from './hud';
 import { chime, guide, sessionTake, ui } from './ui';
 import { trigger } from './keys';
@@ -209,6 +211,9 @@ window.WORLDKILN = {
   range,
   ink,
   plasma,
+  sway,
+  mark,
+  mid,
   SoundManager,
   pick,
   toLocal,

@@ -185,7 +185,7 @@ export const motion = {
         E.set(
           this.pit.x * 0.05 - this.fork.x * 0.05,
           0,
-          s * (this.side.x * 0.12 + this.air * 0.05) - this.late.wing[0] * 0.3 * ship.m,
+          s * (this.side.x * 0.12 + this.air * 0.05 * ship.m) - this.late.wing[0] * 0.3 * ship.m,
         );
         return true;
       case 6:
@@ -199,7 +199,7 @@ export const motion = {
               this.sweep.x * 0.28 +
               s * this.trail.x * 0.1 +
               this.shake.x * 0.12 +
-              this.air * 0.07) -
+              this.air * 0.07 * ship.m) -
             this.late.wing[0] * 0.35 * ship.m,
         );
         return true;

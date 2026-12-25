@@ -83,7 +83,7 @@ body.over #radio{opacity:0}
 #pad{right:26px;bottom:78px;display:none;gap:8px}body.fly #pad{display:flex}#pad button{height:58px;min-width:92px;padding-left:18px;border:0 solid;border-image:var(--kd) 0 88 fill/0 44px;font:19px var(--head);touch-action:none}#pad button:active{border-image-source:var(--kw);color:var(--ink);text-shadow:none}
 @media(hover:hover) and (pointer:fine){body.fly #pad{display:none}}
 /* 飛行準心：細線加深色描邊，亮地面和黑太空都看得到；對到地面時變亮 */
-#hitm{left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;fill:none;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 1.5px #000a);will-change:transform,opacity;pointer-events:none}#sight{left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;stroke:var(--bone);stroke-width:1.6;opacity:.55;will-change:transform;transition:opacity .15s}#sight circle{fill:var(--bone);stroke:none}#sight.hot{opacity:1}body.over #sight,body.warp #sight{visibility:hidden}
+#hitm{left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;fill:none;stroke-width:3.4;stroke-linecap:round;will-change:transform,opacity;pointer-events:none}#sight{left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;stroke:var(--bone);stroke-width:1.6;opacity:.55;will-change:transform;transition:opacity .15s}#sight circle{fill:var(--bone);stroke:none}#sight.hot{opacity:1}body.over #sight,body.warp #sight{visibility:hidden}
 
 /* 機甲的三格推進：準心下方三小段弧，用掉才出現，滿了就淡掉 */
 #thr{left:0;top:0;width:120px;height:120px;fill:none;stroke-linecap:butt;will-change:transform,opacity}#thr .t{stroke:rgba(11,15,17,.6);stroke-width:6}#thr .v{stroke:var(--bone);stroke-width:3}#thr .no{stroke:#ff8a5c}body.over #thr,body.warp #thr{visibility:hidden}
