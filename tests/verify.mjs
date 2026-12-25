@@ -1,6 +1,6 @@
 // 端對端驗收：真實滑鼠／鍵盤／觸控輸入，逐項斷言 SPEC.md 的驗收條件。
 // 用法：node tests/verify.mjs [分段名稱…]，不給名稱就全部跑；加 --repeat 6 每段重複六次，用來找偶發失敗。各段開獨立瀏覽器平行執行，調度與輸出在 run.mjs。
-import { start, singleFile, ROOT, DIST, SEED } from './harness.mjs'; import { keys, passed, run, shards } from './run.mjs'; import { build } from '../tools/build.mjs'; import { makeGlb, SHIP } from './glb.mjs';
+import { start, singleFile, ROOT, DIST, SEED } from './harness.mjs'; import { keys, known, passed, run, shards, stamp } from './run.mjs'; import { build } from '../tools/build.mjs'; import { makeGlb, SHIP } from './glb.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const SHOTS = path.join(ROOT, '.shots'); fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0; const ok = (c, name, info = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  → ' + info : ''}`); };
@@ -1136,12 +1136,13 @@ const want = process.argv.slice(2), rep = want.indexOf('--repeat'), times = rep 
 if (want[0] === '--list') { console.log(JSON.stringify(Object.keys(PARTS))); process.exit(0); }
 // 這幾段要不要 ffmpeg：直接看它的程式有沒有用到，不必另外維護名單
 if (want[0] === '--ffmpeg') { console.log(want.slice(1).some(n => /execFileSync\('ffmpeg'/.test(PARTS[n] || '')) ? 'yes' : 'no'); process.exit(0); }
-// 分成幾組給 GitHub 同時跑：--shards 組數
-if (want[0] === '--shards') { console.log(JSON.stringify(shards(Object.keys(PARTS), +want[1]))); process.exit(0); }
+const ask = /^--(shards|left|stamp)$/.test(want[0]) ? want.shift() : '', groups = ask === '--shards' ? +want.shift() : 0;
 const odd = want.filter(n => !PARTS[n]); if (odd.length) { console.error(`沒有這個分段：${odd.join('、')}\n有：${Object.keys(PARTS).join(' ')}`); process.exit(1); }
 // 真正執行的是由 run() 開出來的子行程，一個行程只跑一段
 if (process.env.WK_CHILD) { for (const n of want) { part = n; try { await PARTS[n](); } catch (e) { ok(false, n + ' 中斷', `${e.message.split('\n')[0]}（verify.mjs 第 ${e.stack.match(/verify\.mjs:(\d+:\d+)/)?.[1].replace(':', ' 行第 ')} 字）`); for (const p of live) console.log('FAIL 當時：' + await scene(p)); } } console.log(`#${pass},${fail} ${SEED}`); process.exit(fail ? 1 : 0); }
 const id = keys(fs.readFileSync(me, 'utf8'), PARTS); if (want[0] === undefined) want.push(...Object.keys(PARTS));
+// 給 GitHub 用（test.yml）：--shards 組數 分成幾組同時跑，--left 只留還沒通過的，--stamp 通過的分段要記成什麼名字。全都通過過也留一段最短的實際跑一次，確認環境是好的
+if (ask) { const done = ask === '--shards' && process.env.WK_REUSE || ask === '--left' ? await known(want, id) : [], left = want.filter(n => !done.includes(n)); if (done.length) console.error(`沿用 ${done.length} 段：${done.join(' ')}`); console.log(ask === '--stamp' ? stamp(want, id) : ask === '--left' ? left.join(' ') : JSON.stringify(shards(left.length ? left : ['seed'], groups))); process.exit(0); }
 // npm run check 用：內容沒變、之前通過過的不再跑
 const reuse = process.env.WK_REUSE ? passed(id).filter(n => want.includes(n)) : [], todo = want.filter(n => !reuse.includes(n));
 if (reuse.length) console.log(`沿用 ${reuse.length} 段：內容沒變，之前已經通過（${reuse.join(' ')}）`);

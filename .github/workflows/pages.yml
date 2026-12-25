@@ -7,8 +7,11 @@ permissions: { contents: read }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
   # 門檻：任何一段失敗，deploy 就不會執行，網站維持原本那一版
+  # 分支上剛通過、內容一樣的分段直接沿用，所以分支先跑過的話，推上來幾分鐘就上線
   test:
+    permissions: { contents: read, actions: read }
     uses: ./.github/workflows/test.yml
+    with: { reuse: true }
   deploy:
     needs: test
     runs-on: ubuntu-latest
