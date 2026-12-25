@@ -119,7 +119,7 @@ const data = {
   vfx: 'lance rack replay',
 };
 const shaders = {
-  'lib-air lib-noise lib-ramp lib-sky': LOOK + ' photo wards',
+  'lib-air lib-noise lib-ramp lib-sky lib-grain': LOOK + ' photo wards',
   'swarm': LOOK + ' collapse lean',
   'comet lib-nebula': LOOK + ' photo',
   'lib-metal ship prop': LOOK + ' ship mecha models lean',

@@ -7,7 +7,7 @@ void main(){vec3 p=normalize(vP),V=normalize(uCam-vP);vec2 vu=vUv;float va=0.,vh
  if(uVol>0.){vk=uVol;va=march(p,vu,-V,vh,vl);} // 低空：雲有真的厚度，和精緻畫質同一套
 #endif
  float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);
- vec3 d=tx2(tD,fy(vu)).rgb*keep;float h=tx2(tH,fy(vu)).r*keep;
+ vec3 d=dent(vu)*keep;float h=glow(vu).r*keep;
  float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);vec2 k=vec2(.15915494/s,.31830989),cu=vu+vec2(uCloudRot,0.);float nv=max(dot(p,V),0.);
  cu-=vec2(dot(V,E),dot(V,No))*k/(nv+.35)*tx2(tC,cu).r*.0055*(1.-vk);vec4 t=tx2(tC,cu);
  float far=length(uCam),nr=uLook.z*smoothstep(2.6,1.5,far),tx=.5;if(vk>0.){
