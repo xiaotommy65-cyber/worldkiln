@@ -335,13 +335,23 @@ export const stick: StickShape = {
 
 /* ───────────── 多指點按 ─────────────
    瀏覽器只在「全程只有一根手指」時才送出 click：左手按著搖桿時，右手點什麼按鈕都沒反應。
-   所以自己記住每根手指按在哪個按鈕上，過程中只要出現過第二根手指，放開時就由這裡補送 click。 */
+   所以自己記住每根手指按在哪個按鈕上，過程中只要出現過第二根手指，放開時就由這裡補送 click。
+   只有一根手指時照樣交給瀏覽器，但它偶爾會漏掉（剛放開搖桿就點按鈕），等一下還沒送來也由這裡補。 */
 export const taps = {
   m: new Map(),
   last: null as any,
   t: 0,
+  late: 0 as any, // 正在等瀏覽器送 click 的計時
   init() {
     const on = (t: string, f: any) => addEventListener(t, f, true);
+    const send = (b: any, e: any) => {
+      if (!b.isConnected || b.disabled) return;
+      this.last = b;
+      this.t = e.timeStamp;
+      b.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: e.clientX, clientY: e.clientY }),
+      );
+    };
     on('pointerdown', (e: any) => {
       if (e.pointerType !== 'touch') return;
       input.touch = true;
@@ -354,14 +364,13 @@ export const taps = {
     addEventListener('pointerup', e => {
       const o = this.m.get(e.pointerId);
       this.m.delete(e.pointerId);
-      if (!o?.n || !o.b || o.b.disabled || Math.hypot(e.clientX - o.x, e.clientY - o.y) > 14) return;
-      this.last = o.b;
-      this.t = e.timeStamp;
-      o.b.dispatchEvent(
-        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: e.clientX, clientY: e.clientY }),
-      );
+      if (!o?.b || Math.hypot(e.clientX - o.x, e.clientY - o.y) > 14) return;
+      if (o.n) return send(o.b, e);
+      clearTimeout(this.late);
+      this.late = setTimeout(() => send(o.b, e), 80);
     });
     on('click', (e: any) => {
+      if (e.isTrusted) clearTimeout(this.late);
       if (e.isTrusted && this.last && e.timeStamp - this.t < 400 && this.last.contains(e.target)) {
         e.stopImmediatePropagation();
         e.preventDefault();

@@ -36,6 +36,9 @@ const BLIND = () => {
 export const SEED = +process.env.WK_SEED || 1 + Math.floor(Math.random() * 1e6);
 const DICE = seed => { let a = seed; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
+// 記下最後 12 次按下、放開、點擊：時間與按到什麼。測試中斷時印出來
+const PAWS = () => { const L = window.PAWS = []; for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'click']) addEventListener(t, e => { L.push(`${Math.round(e.timeStamp)} ${t}${e.isTrusted ? '' : '（補送）'} ${e.target.closest?.('[id]')?.id || e.target.nodeName}`); if (L.length > 12) L.shift(); }, true); };
+
 export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = '', root = DIST, sw = false, init = null, blind = false, real = false, ...ctxOpt } = {}) {
   if (!query.includes('start=')) query += (query ? '&' : '?') + 'start=0'; // 預設跳過開始畫面與教學
   if (!query.includes('foes=')) query += '&foes=0'; // 預設關掉會反擊的敵人，結果才可重現；測敵人時明寫 foes=1
@@ -60,6 +63,7 @@ export async function start({ query = '?q=low', width = 960, height = 600, sfxDi
   await ctx.addInitScript(DICE, SEED);
   if (blind) await ctx.addInitScript(BLIND); // 掛在 ctx：同一段另外開的分頁也適用
   if (cache) await ctx.addInitScript(BAKES, URL_AT);
+  await ctx.addInitScript(PAWS);
   if (init) await page.addInitScript(init); // 需要在遊戲啟動前先動手腳時用（例：固定亂數）
   // 只防真的卡死，不是效能門檻：三個瀏覽器一起跑、或 GitHub 的機器慢時，Playwright 內建的 30 秒連一張截圖都可能不夠
   ctx.setDefaultTimeout(120000);

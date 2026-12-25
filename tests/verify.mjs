@@ -11,8 +11,10 @@ const still = p => p.waitForFunction(() => WORLDKILN.wheel.p === WORLDKILN.wheel
 const SEEN = new Set(['render', 'core', 'lean', 'perf']);
 // 也看畫面，但只在量的時候畫（自己呼叫 draw 或 shot）；地表一律真的算，不用快取
 const LAZY = new Set(['exotic']); let part = '';
+// 中途斷掉時說清楚：停在哪一行、那一刻遊戲在做什麼、最後幾次觸控與點擊。在 GitHub 上才會壞的，靠這幾行就能查
+const live = new Set(); const scene = p => Promise.race([p.evaluate(() => { const W = window.WORLDKILN; if (!W) return '遊戲還沒啟動'; const r = W.rig, f = W.flight; return JSON.stringify({ 模式: W.game.mode, 鏡頭: r.mode, 星球: W.univ.focus?.name, 完整度: +W.game.integrity.toFixed(2), 機甲: W.ship.mech, 武器: W.game.weapon, 自動飛: !!f.auto, 選單: !!document.querySelector('#sheet')?.open, 幀: W.renderer.info.render.frame, 現在: Math.round(performance.now()), 輸入: window.PAWS }); }), new Promise(r => setTimeout(r, 8000, '頁面 8 秒沒有回應'))]).catch(e => e.message.split('\n')[0]);
 async function open(opt = {}) {
-  const t = await start({ width: 1000, height: 620, blind: !SEEN.has(part), real: LAZY.has(part), ...opt }), p = t.page;
+  const t = await start({ width: 1000, height: 620, blind: !SEEN.has(part), real: LAZY.has(part), ...opt }), p = t.page; live.add(p); p.on('close', () => live.delete(p));
   return { t, p, snap: t.snap, ev: (f, a) => p.evaluate(f, a), hold: () => p.evaluate(() => { WORLDKILN.hold = true; }),
     adv: (s, h = 1 / 60) => p.evaluate(([s, h]) => { for (let i = 0; i < s; i += h) WORLDKILN.advance(h); }, [s, h]),
     draw: on => p.evaluate(on => { window.DRAW = on; }, on), // 不畫圖的分段裡，要看畫面的幾項前後各呼叫一次
@@ -361,12 +363,13 @@ const PARTS = {
 
   // 多指操作：左手按著搖桿（甚至右手也按著開火）時，其他按鍵都要有反應
   async fingers() {
-    const g = await open({ width: 393, height: 852, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), { p, ev, adv, snap } = g; await g.hold(); await ev(() => { WORLDKILN.store.s.guide = 1; WORLDKILN.input.touch = true; WORLDKILN.ship.morph(true, true); }); await adv(.5);
+    const eat = () => addEventListener('click', e => { if (window.EAT && e.isTrusted) e.stopImmediatePropagation(); }, true); // EAT：假裝瀏覽器沒送這次點擊
+    const g = await open({ init: eat, width: 393, height: 852, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), { p, ev, adv, snap } = g; await g.hold(); await ev(() => { WORLDKILN.store.s.guide = 1; WORLDKILN.input.touch = true; WORLDKILN.ship.morph(true, true); }); await adv(.5);
     const cdp = await p.context().newCDPSession(p), tp = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) }), mid = async s => { const b = await p.locator(s).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; }, S = [...await mid('#stick'), 1], F = [...await mid('#bFire'), 2];
     // 按住 held 這幾指，再點一下 at，全部放開；回傳前後的狀態
     const look = () => ev(() => { const W = WORLDKILN; return { w: W.game.weapon, m: W.ship.mech, c: W.cockpit.on, t: W.game.time, a: document.querySelector('#sheet').open, b: W.store.s.blade }; }), tap = async (held, at) => { const a = await look(), now = []; for (const h of held) { now.push(h); await tp('touchStart', now); } await adv(.1); await tp('touchStart', [...now, [...at, 9]]); await tp('touchEnd', []); await p.waitForTimeout(60); await adv(.1); return [a, await look()]; };
     const bad = []; for (const [n, held] of [['兩指', [S]], ['三指', [S, F]]]) for (const [s, f] of [['.arm[aria-pressed=false]:visible >> nth=1', (a, b) => a.w !== b.w], ['#bView', (a, b) => a.c !== b.c], ['#bMech', (a, b) => a.m !== b.m], ['#time [data-t="2"]', (a, b) => a.t !== b.t], ['#bArms', (a, b) => b.a]]) { await ev(() => { if (!WORLDKILN.ship.mech) WORLDKILN.ship.morph(true, true); }); await adv(.2); const [a, b] = await tap(held, await mid(s)); if (!f(a, b)) bad.push(n + s); if (b.a) { await ev(() => WORLDKILN.ui.close()); await p.waitForTimeout(300); } await adv(.3); }
-    ok(bad.length === 0, '按住搖桿與開火鍵時，換武器、視角、變形、時間、武器庫照樣點得動', bad.join('、')); const one = await tap([], await mid('#bView')); ok(one[0].c !== one[1].c, '單指點按鈕只算一次'); await ev(() => { WORLDKILN.cockpit.toggle(false); WORLDKILN.hud.time(1); WORLDKILN.hud.arm(0); }); await adv(9); // 等前面射出去的武器都落地
+    ok(bad.length === 0, '按住搖桿與開火鍵時，換武器、視角、變形、時間、武器庫照樣點得動', bad.join('、')); const one = await tap([], await mid('#bView')); ok(one[0].c !== one[1].c, '單指點按鈕只算一次'); { const m = () => ev(() => WORLDKILN.ship.mech), a = await m(); await ev(() => { window.EAT = 1; }); await p.tap('#bMech'); await p.waitForTimeout(500); const b = await m(); await ev(() => { window.EAT = 0; }); await p.tap('#bMech'); await p.waitForTimeout(500); const c = await m(); ok(b !== a && c === a, '瀏覽器漏送點擊時由遊戲補上，沒漏時不會多算一次', [a, b, c].join()); } await ev(() => { WORLDKILN.cockpit.toggle(false); WORLDKILN.hud.time(1); WORLDKILN.hud.arm(0); }); await adv(9); // 等前面射出去的武器都落地
     const slip = await ev(() => { const W = WORLDKILN, h = W.hand; W.store.s.poke = 1; h.tap({ clientX: innerWidth / 2, clientY: innerHeight / 2 }); const a = W.input.down; W.hud.arm(2); const b = W.input.down; W.hud.arm(0); W.store.s.poke = 0; return a && !b; }); ok(slip, '點一下的雷射還沒燒完就換武器，新武器不會自己開火');
     // 搖桿跟著拇指：按在外圍不會立刻偏一邊，推了才動；放開歸位
     const off = [S[0] + 70, S[1] - 62, 1], a = await snap(); await tp('touchStart', [off]); const z = await ev(() => [WORLDKILN.stick.id !== null, WORLDKILN.stick.x, WORLDKILN.stick.y]); await tp('touchMove', [[off[0] + 40, off[1], 1]]); const y = await ev(() => WORLDKILN.stick.x); await adv(.3); await tp('touchEnd', []); await adv(.3); const b = await mid('#stick'); ok(z[0] && Math.abs(z[1]) + Math.abs(z[2]) < .05 && y > .8 && Math.abs(b[0] - S[0]) < 1 && (await snap()).stamps === a.stamps, '按在搖桿旁邊也能用，中心跟著拇指走', `按下 ${z[1].toFixed(2)}，推動 ${y.toFixed(2)}，歸位差 ${(b[0] - S[0]).toFixed(1)}，誤射 ${(await snap()).stamps - a.stamps}`);
@@ -1120,7 +1123,7 @@ if (want[0] === '--ffmpeg') { console.log(want.slice(1).some(n => /execFileSync\
 if (want[0] === '--shards') { console.log(JSON.stringify(shards(Object.keys(PARTS), +want[1]))); process.exit(0); }
 const odd = want.filter(n => !PARTS[n]); if (odd.length) { console.error(`沒有這個分段：${odd.join('、')}\n有：${Object.keys(PARTS).join(' ')}`); process.exit(1); }
 // 真正執行的是由 run() 開出來的子行程，一個行程只跑一段
-if (process.env.WK_CHILD) { for (const n of want) { part = n; try { await PARTS[n](); } catch (e) { ok(false, n + ' 中斷', e.message.split('\n')[0]); } } console.log(`#${pass},${fail} ${SEED}`); process.exit(fail ? 1 : 0); }
+if (process.env.WK_CHILD) { for (const n of want) { part = n; try { await PARTS[n](); } catch (e) { ok(false, n + ' 中斷', `${e.message.split('\n')[0]}（verify.mjs 第 ${e.stack.match(/verify\.mjs:(\d+:\d+)/)?.[1].replace(':', ' 行第 ')} 字）`); for (const p of live) console.log('FAIL 當時：' + await scene(p)); } } console.log(`#${pass},${fail} ${SEED}`); process.exit(fail ? 1 : 0); }
 const id = keys(fs.readFileSync(me, 'utf8'), PARTS); if (want[0] === undefined) want.push(...Object.keys(PARTS));
 // npm run check 用：內容沒變、之前通過過的不再跑
 const reuse = process.env.WK_REUSE ? passed(id).filter(n => want.includes(n)) : [], todo = want.filter(n => !reuse.includes(n));
