@@ -11,8 +11,10 @@ const still = p => p.waitForFunction(() => WORLDKILN.wheel.p === WORLDKILN.wheel
 const SEEN = new Set(['render', 'core', 'lean', 'perf']);
 // 也看畫面，但只在量的時候畫（自己呼叫 draw 或 shot）；地表一律真的算，不用快取
 const LAZY = new Set(['exotic']); let part = '';
+// 中途斷掉時說清楚：停在哪一行、那一刻遊戲在做什麼、最後幾次觸控與點擊。在 GitHub 上才會壞的，靠這幾行就能查
+const live = new Set(); const scene = p => Promise.race([p.evaluate(() => { const W = window.WORLDKILN; if (!W) return '遊戲還沒啟動'; const r = W.rig, f = W.flight; return JSON.stringify({ 模式: W.game.mode, 鏡頭: r.mode, 星球: W.univ.focus?.name, 完整度: +W.game.integrity.toFixed(2), 機甲: W.ship.mech, 武器: W.game.weapon, 自動飛: !!f.auto, 選單: !!document.querySelector('#sheet')?.open, 幀: W.renderer.info.render.frame, 現在: Math.round(performance.now()), 輸入: window.PAWS }); }), new Promise(r => setTimeout(r, 8000, '頁面 8 秒沒有回應'))]).catch(e => e.message.split('\n')[0]);
 async function open(opt = {}) {
-  const t = await start({ width: 1000, height: 620, blind: !SEEN.has(part), real: LAZY.has(part), ...opt }), p = t.page;
+  const t = await start({ width: 1000, height: 620, blind: !SEEN.has(part), real: LAZY.has(part), ...opt }), p = t.page; live.add(p); p.on('close', () => live.delete(p));
   return { t, p, snap: t.snap, ev: (f, a) => p.evaluate(f, a), hold: () => p.evaluate(() => { WORLDKILN.hold = true; }),
     adv: (s, h = 1 / 60) => p.evaluate(([s, h]) => { for (let i = 0; i < s; i += h) WORLDKILN.advance(h); }, [s, h]),
     draw: on => p.evaluate(on => { window.DRAW = on; }, on), // 不畫圖的分段裡，要看畫面的幾項前後各呼叫一次
@@ -1120,7 +1122,7 @@ if (want[0] === '--ffmpeg') { console.log(want.slice(1).some(n => /execFileSync\
 if (want[0] === '--shards') { console.log(JSON.stringify(shards(Object.keys(PARTS), +want[1]))); process.exit(0); }
 const odd = want.filter(n => !PARTS[n]); if (odd.length) { console.error(`沒有這個分段：${odd.join('、')}\n有：${Object.keys(PARTS).join(' ')}`); process.exit(1); }
 // 真正執行的是由 run() 開出來的子行程，一個行程只跑一段
-if (process.env.WK_CHILD) { for (const n of want) { part = n; try { await PARTS[n](); } catch (e) { ok(false, n + ' 中斷', e.message.split('\n')[0]); } } console.log(`#${pass},${fail} ${SEED}`); process.exit(fail ? 1 : 0); }
+if (process.env.WK_CHILD) { for (const n of want) { part = n; try { await PARTS[n](); } catch (e) { ok(false, n + ' 中斷', `${e.message.split('\n')[0]}（verify.mjs 第 ${e.stack.match(/verify\.mjs:(\d+:\d+)/)?.[1].replace(':', ' 行第 ')} 字）`); for (const p of live) console.log('FAIL 當時：' + await scene(p)); } } console.log(`#${pass},${fail} ${SEED}`); process.exit(fail ? 1 : 0); }
 const id = keys(fs.readFileSync(me, 'utf8'), PARTS); if (want[0] === undefined) want.push(...Object.keys(PARTS));
 // npm run check 用：內容沒變、之前通過過的不再跑
 const reuse = process.env.WK_REUSE ? passed(id).filter(n => want.includes(n)) : [], todo = want.filter(n => !reuse.includes(n));
