@@ -16,17 +16,17 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none;touch-action:manip
    .pk 分兩層，座不動、.cap 陷下去；電腦版沒有這兩層，只縮一點點。::after 是往外擴散的那一圈光 */
 .hud,.hud button,#marks button{touch-action:none}#worlds .set,#worlds .world{touch-action:pan-x}
 .cap{display:contents;font-style:normal}.cap svg,.ring,#drop{display:none}
-#nb button,#pad button,#time button,.world{transition:transform .13s cubic-bezier(.3,1.25,.5,1)}:is(#nb,#pad,#time) button.dn,.world.dn{transform:scale(.96);transition-duration:.03s;filter:brightness(1.25)}
+#nb button,#pad button,#time button,.world{transition:transform .09s cubic-bezier(.2,.8,.3,1)}:is(#nb,#pad,#time) button.dn,.world.dn{transform:scale(.96);transition-duration:.03s;filter:brightness(1.25)}
 #stick,#bFire{display:none;touch-action:none;pointer-events:auto}
-#stick{width:124px;height:124px;background:var(--gj) center/100% 100%}#stick i{position:absolute;left:27px;top:27px;width:70px;height:70px;background:var(--gn) center/100% 100%;filter:drop-shadow(0 5px 5px rgba(0,0,0,.7));transition:transform .13s cubic-bezier(.3,1.25,.5,1)}#stick.on i{transition:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.8)) brightness(1.35)}
+#stick{width:124px;height:124px;background:var(--gj) center/100% 100%}#stick i{position:absolute;left:27px;top:27px;width:70px;height:70px;background:var(--gn) center/100% 100%;filter:drop-shadow(0 5px 5px rgba(0,0,0,.7));transition:transform .09s cubic-bezier(.2,.8,.3,1)}#stick.on i{transition:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.8)) brightness(1.35)}
 
 /* 兩種手機版面共用：右下武器轉輪與開火旋鈕，衝刺和斬擊夾在兩者之間；變形、視角、煞車、飛往在搖桿上方 */
 @media(max-height:480px) and (orientation:landscape),(max-width:760px) and (orientation:portrait){
- .pk,#nb :is(.pk,#x),#pad .pk{--d:50px;position:fixed;width:var(--d);height:var(--d);min-width:0;padding:0;border:0;border-image:none;border-radius:50%;background:var(--gs) center/100% 100%;color:var(--bone);text-shadow:none;touch-action:none;transition:transform .13s cubic-bezier(.3,1.25,.5,1)}#pad .pk{position:absolute}#nb :is(.pk.k2,#x),#pad .pk.k2{--d:58px}
- .pk .cap{position:absolute;inset:8.5%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--gk) center/100% 100%;border-radius:50%;filter:drop-shadow(0 2px 2px rgba(0,0,0,.75));transition:transform .13s cubic-bezier(.3,1.25,.5,1)}
+ .pk,#nb :is(.pk,#x),#pad .pk{--d:50px;position:fixed;width:var(--d);height:var(--d);min-width:0;padding:0;border:0;border-image:none;border-radius:50%;background:var(--gs) center/100% 100%;color:var(--bone);text-shadow:none;touch-action:none;transition:transform .09s cubic-bezier(.2,.8,.3,1)}#pad .pk{position:absolute}#nb :is(.pk.k2,#x),#pad .pk.k2{--d:58px}
+ .pk .cap{position:absolute;inset:8.5%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--gk) center/100% 100%;border-radius:50%;filter:drop-shadow(0 2px 2px rgba(0,0,0,.75));transition:transform .09s cubic-bezier(.2,.8,.3,1)}
  #nb .pk .cap svg,.pk .cap svg{display:block;width:19px;height:19px;filter:none;stroke-width:2}#nb .pk .cap span,.pk .cap span{display:block;font:13px/14px var(--head)}#nb .pk.k2 .cap svg,.pk.k2 .cap svg{width:23px;height:23px}
  .pk::after{content:'';position:absolute;inset:-3px;border-radius:50%;opacity:0;pointer-events:none;background:radial-gradient(closest-side,transparent 74%,var(--wc,#dff6ff) 88%,transparent 100%)}
- #nb .pk.dn,#pad .pk.dn,.pk.dn{transform:scale(.985);transition-duration:.03s;filter:none}.pk.dn .cap{transform:scale(.94);transition-duration:.02s;filter:brightness(1.4)}
+ #nb .pk.dn,#pad .pk.dn,.pk.dn{transform:none;filter:none;box-shadow:0 0 0 3px var(--wc,#dff6ff),0 0 16px 5px rgba(150,225,255,.6)}.pk.dn .cap{transform:translateY(1px) scale(.92);transition-duration:0s;filter:brightness(1.35)}
  /* 顏色照 DESIGN.md：青白是推進與光刃，骨白是其他；開著的狀態整顆換成骨白鍵 */
  #pGo .cap svg,#bSlash .cap svg{color:#9feaff}#pad .pk[aria-pressed=true] .cap,body.mech #nb #bMech .cap{color:#ff8a5c}
  #pad #pGo{right:calc(108px + var(--sr));bottom:calc(40px + var(--sb))}#pad #pNo{left:calc(78px + var(--sl));bottom:calc(142px + var(--sb))}#pad #pFar{left:calc(78px + var(--sl));bottom:calc(198px + var(--sb))}#pad #pLock{left:calc(18px + var(--sl));bottom:calc(258px + var(--sb))}
@@ -36,24 +36,24 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none;touch-action:manip
  /* 開火鍵。::before 是看不見的加大範圍；z-index 比旁邊的鍵低，重疊的地方一律算旁邊那顆 */
  #bFire{z-index:4;width:94px;height:94px;background-image:var(--gS)}#bFire::before{content:'';position:absolute;inset:-16px;border-radius:50%}
  #bFire .cap{inset:6.4%;background-image:var(--gf);color:var(--ink)}#bFire .cap span{font:23px/1 var(--head)}#bFire::after{inset:-6px;background:radial-gradient(closest-side,transparent 78%,var(--wc,#ffb48a) 90%,transparent 100%)}
- #bFire.dn .cap{transform:scale(.945);filter:brightness(1.22)}#bFire .cap{transition:transform .13s cubic-bezier(.3,1.25,.5,1),opacity .2s}#bFire.away .cap{opacity:.5}
+ #bFire.dn{box-shadow:0 0 0 3px #ffb48a,0 0 22px 8px rgba(255,130,70,.6)}#bFire.dn .cap{transform:translateY(2px) scale(.93);filter:brightness(1.22)}#bFire .cap{transition:transform .09s cubic-bezier(.2,.8,.3,1),opacity .2s}#bFire.away .cap{opacity:.5}
  .ring{display:block;position:absolute;inset:-7px;width:108px;height:108px;overflow:visible;fill:none;stroke-linecap:butt;opacity:0;pointer-events:none;transition:opacity .15s}#bFire .ring{filter:none}.ring path{stroke-width:4.500}.ring .t{stroke:rgba(5,8,10,.78);stroke-width:6.500}.ring .v{stroke:var(--tint)}.ring .c{stroke:var(--bone);stroke-width:3;opacity:.85}
  #bFire:is(.charge,.cycle) .ring{opacity:1}#bFire:not(.charge) .ring g,#bFire:not(.cycle) .ring .c{display:none}#bFire.full .ring .v{animation:brim .42s ease-in-out infinite alternate}@keyframes brim{from{stroke-width:4.500}to{stroke-width:8}}
  /* 蓄力時斬擊用不到，原地換成 ✕：手指滑過來停住再放開就收回長槍 */
- #drop{width:58px;height:58px;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;background:var(--gk) center/100% 100%;opacity:.86;font:13px/14px var(--head);text-shadow:none;transition:transform .13s cubic-bezier(.3,1.25,.5,1)}#drop svg{width:22px;height:22px}#drop.on{transform:scale(1.2);opacity:1;color:var(--ink);background-image:var(--gW)}body.charge #drop{display:flex}body.charge #nb #bSlash{visibility:hidden}
+ #drop{width:58px;height:58px;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;background:var(--gk) center/100% 100%;opacity:.86;font:13px/14px var(--head);text-shadow:none;transition:transform .09s cubic-bezier(.2,.8,.3,1)}#drop svg{width:22px;height:22px}#drop.on{transform:scale(1.2);opacity:1;color:var(--ink);background-image:var(--gW)}body.charge #drop{display:flex}body.charge #nb #bSlash{visibility:hidden}
 
  /* 武器轉輪 */
  .arm kbd,#bArms kbd,.arm small{display:none}#arms>.arm,#arms>#bArms{margin:0;padding:0;justify-content:center}
  #arms>.arm em{position:absolute;margin:0;opacity:0;color:var(--bone);text-shadow:var(--sh);pointer-events:none}#arms>.arm.say em{opacity:1}#arms .arm:nth-child(n) em{right:66px;font-size:21px}
- #arms{display:block;right:var(--sr);bottom:var(--sb);top:auto;transform:none;width:0;height:0;touch-action:none}#arms>.arm,#arms>#bArms{position:absolute;width:52px;height:52px;right:calc(var(--ax) - 26px);bottom:calc(var(--ay) - 26px);border-radius:50%;touch-action:none;transition:transform .13s cubic-bezier(.3,1.25,.5,1)}#arms .arm[aria-pressed=true]{z-index:1}
+ #arms{display:block;right:var(--sr);bottom:var(--sb);top:auto;transform:none;width:0;height:0;touch-action:none}#arms>.arm,#arms>#bArms{position:absolute;width:52px;height:52px;right:calc(var(--ax) - 26px);bottom:calc(var(--ay) - 26px);border-radius:50%;touch-action:none;transition:transform .09s cubic-bezier(.2,.8,.3,1)}#arms .arm[aria-pressed=true]{z-index:1}
  .arm::before,#bArms::before{border:0;border-image:none;inset:-2px;background:var(--gw) center/100% 100%;opacity:1;transition:none}#arms .arm[aria-pressed=true]::before{background-image:var(--gW);inset:-6px}
- .arm img{width:50px;height:50px;margin:0;filter:drop-shadow(0 3px 2px rgba(0,0,0,.6)) brightness(1.18);transition:transform .13s cubic-bezier(.3,1.25,.5,1)}#arms .arm[aria-pressed=true] img{transform:scale(1.16)}#bArms::before{background:var(--gk) center/100% 100%}#bArms svg{width:25px;height:25px}
- #arms>.arm.dn,#arms>#bArms.dn{transform:scale(.93);transition-duration:.02s}:is(.arm,#bArms).dn::before{filter:brightness(1.3)}
+ .arm img{width:50px;height:50px;margin:0;filter:drop-shadow(0 3px 2px rgba(0,0,0,.6)) brightness(1.18);transition:transform .09s cubic-bezier(.2,.8,.3,1)}#arms .arm[aria-pressed=true] img{transform:scale(1.16)}#bArms::before{background:var(--gk) center/100% 100%}#bArms svg{width:25px;height:25px}
+ #arms>.arm.dn,#arms>#bArms.dn{transform:scale(.93);transition-duration:0s}:is(.arm,#bArms).dn::before{filter:brightness(1.3)}
  #rail{z-index:3;right:var(--sr);bottom:var(--sb);top:auto;transform:none;pointer-events:auto;touch-action:none;clip-path:circle(206px at calc(100% - 36px) calc(100% - 36px))}
  body.over #rail,body.menu #rail{pointer-events:none}
  #pad{inset:0;gap:0}
  /* 層級：正在開火或揮刀時，用不到的介面退到後面，停手兩秒再回來；變淡時照樣按得到 */
- #time,#nav #nt,#nb :is(#bJump,#bFly,#bMap),#worlds,#nb #bView,#pad #pFar,#bZero{transition:opacity .35s,transform .13s cubic-bezier(.3,1.25,.5,1)}body.fight :is(#time,#nav #nt,#nb :is(#bJump,#bFly,#bMap),#worlds:not(.open),#nb #bView,#pad #pFar){opacity:.3}
+ #time,#nav #nt,#nb :is(#bJump,#bFly,#bMap),#worlds,#nb #bView,#pad #pFar,#bZero{transition:opacity .35s,transform .09s cubic-bezier(.2,.8,.3,1)}body.fight :is(#time,#nav #nt,#nb :is(#bJump,#bFly,#bMap),#worlds:not(.open),#nb #bView,#pad #pFar){opacity:.3}
 
  /* 上方：時間列與導航三顆鍵，圖示下面寫名稱，不用猜 */
  #time{border-image:none;background:none;padding:0;gap:3px}#time button,#time button[aria-pressed=true],#nb :is(#bJump,#bFly,#bMap){border:0 solid;border-image:var(--gd) 34% 25% fill/15px;height:44px;color:var(--bone)}#time button{min-width:42px}#time button[aria-pressed=true]{border-image-source:var(--gb);color:var(--ink)}
@@ -92,7 +92,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none;touch-action:manip
  #map h2{left:calc(16px + var(--sl));top:calc(14px + var(--st))}#mside{top:calc(16px + var(--st))}#mbtn{left:calc(12px + var(--sl));width:calc(var(--ml) - 26px - var(--sl));bottom:calc(10px + var(--sb))}
  #tune{padding-right:calc(24px + var(--sr))}}
 /* 橫向放不下整排行星：平常只露出眼前這顆與總數，點它才攤開（hud.ts 的 fold） */
-@media(max-height:480px) and (orientation:landscape){.world{transition:width .22s,padding .22s,opacity .22s,transform .13s cubic-bezier(.3,1.25,.5,1)}#worlds:not(.open) .set:has(.world[aria-pressed=true]) .world[aria-pressed=false]{width:0;padding:0;opacity:0;visibility:hidden;overflow:hidden}#worlds:not(.open) .set:has(.world[aria-pressed=true])::before{right:auto;width:16px}#worlds:not(.open) .set:has(.world[aria-pressed=true]){padding-right:52px}#worlds:not(.open) .world[aria-pressed=true]::before{all:unset;content:'共 ' attr(data-n) ' 顆';position:absolute;left:46px;top:11px;white-space:nowrap;font:13px/16px var(--txt);color:var(--bone)}}
+@media(max-height:480px) and (orientation:landscape){.world{transition:width .22s,padding .22s,opacity .22s,transform .09s cubic-bezier(.2,.8,.3,1)}#worlds:not(.open) .set:has(.world[aria-pressed=true]) .world[aria-pressed=false]{width:0;padding:0;opacity:0;visibility:hidden;overflow:hidden}#worlds:not(.open) .set:has(.world[aria-pressed=true])::before{right:auto;width:16px}#worlds:not(.open) .set:has(.world[aria-pressed=true]){padding-right:52px}#worlds:not(.open) .world[aria-pressed=true]::before{all:unset;content:'共 ' attr(data-n) ' 顆';position:absolute;left:46px;top:11px;white-space:nowrap;font:13px/16px var(--txt);color:var(--bone)}}
 /* 觸控裝置才有搖桿；游標在小視窗裡用不到 */
 @media(max-height:480px) and (orientation:landscape) and (pointer:coarse){
  #stick,body.fly #stick{display:block;left:calc(14px + var(--sl));bottom:calc(10px + var(--sb))}#bFire{display:block;right:calc(14px + var(--sr));bottom:calc(10px + var(--sb))}
@@ -104,6 +104,6 @@ body.title #nb #bMech,body.title #nb #bView,body.title #nb #bSlash{visibility:hi
 @media(max-height:480px) and (max-width:700px) and (orientation:landscape){.card img{display:none}.card[aria-pressed=true]{border-image:none;background:#d9d7cd;border-radius:3px}body[data-tab=arms] #side p{display:none}body[data-tab=arms] #side{justify-content:flex-end}}
 
 /* 陀螺儀的「歸零」：收得到感測器時才出現。拍照時也在，所以不屬於 .hud */
-#bZero{display:none;position:fixed;z-index:8;min-width:58px;height:48px;border:0 solid;border-image:var(--kg) 26 fill/13px;transition:opacity .25s,transform .13s cubic-bezier(.3,1.25,.5,1)}
+#bZero{display:none;position:fixed;z-index:8;min-width:58px;height:48px;border:0 solid;border-image:var(--kg) 26 fill/13px;transition:opacity .25s,transform .09s cubic-bezier(.2,.8,.3,1)}
 @media(max-height:480px) and (orientation:landscape),(max-width:760px) and (orientation:portrait){#bZero{min-width:0;height:var(--d);border:0;border-image:none}}body.gyro:not(.title,.menu,.over,.warp) #bZero{display:block}body:has(#map:not([hidden])) #bZero{display:none!important}body:has(#cam.busy) #bZero{opacity:0;pointer-events:none}
 #bZero{right:calc(10px + var(--sr));bottom:calc(300px + var(--sb))}@media(max-height:480px) and (orientation:landscape){#bZero{right:calc(150px + var(--sr));bottom:calc(212px + var(--sb))}}

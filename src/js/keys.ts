@@ -5,7 +5,7 @@
 import { $, CALM, clamp } from './core';
 import { game } from './state';
 import { bus } from './bus';
-import { buzz } from './haptics';
+import { buzz, tap } from './haptics';
 import { input, pause } from './input';
 import { blade } from './blade';
 import { lance } from './lance';
@@ -13,7 +13,8 @@ import { sfx } from './sound';
 import { chime } from './ui';
 
 const HUD = '#nb button,#pad button,#time button,#worlds button,#arms button,#bFire,#bZero',
-  // 行程短、彈回快才扎實：幅度與時間在 phone.css 的 .dn，放大或拖長就會覺得鬆。
+  // 扎實靠四件事：一碰就到底、彈回不晃、聲音有低頻、手指外圍看得到亮圈（鍵本身被手指蓋住）。
+  // 幅度與時間在 phone.css 的 .dn，放大、拖長或加過衝就會覺得鬆。
   // 越大顆的鍵聲音越低沉：[音量, 播放速度]
   heavy: [number, number] = [0.65, 0.9],
   mid: [number, number] = [0.54, 1.04],
@@ -22,20 +23,21 @@ const HUD = '#nb button,#pad button,#time button,#worlds button,#arms button,#bF
   MID = '#pGo,#bSlash,#bMech';
 
 /** 從按鍵往外擴散的一圈光 */
-export function wave(b: HTMLElement, c = '', s = 1.26) {
+export function wave(b: HTMLElement, c = '', s = b.matches(BIG) ? 1.3 : 1.6) {
   if (CALM) return;
   if (c) b.style.setProperty('--wc', c);
   else b.style.removeProperty('--wc');
   b.animate(
     [
-      { opacity: 0.95, transform: 'scale(.9)' },
+      { opacity: 0.95, transform: 'scale(1)' },
       { opacity: 0, transform: `scale(${s})` },
     ],
-    { duration: 170, easing: 'cubic-bezier(.15,.7,.3,1)', pseudoElement: '::after' },
+    { duration: 190, easing: 'cubic-bezier(.15,.7,.3,1)', pseudoElement: '::after' },
   );
 }
 export const keys = {
-  m: new Map<number, { b: HTMLElement; x: number; y: number }>(),
+  m: new Map<number, { b: HTMLElement; x: number; y: number; t: number }>(),
+  late: new WeakMap<Element, number>(), // 點得太快的，晚一點才彈起來
   heard: new WeakSet<Element>(), // 按下時已經出過聲的，放開時不要再響一次
   init() {
     addEventListener('pointerdown', e => this.down(e), true);
@@ -59,13 +61,15 @@ export const keys = {
     const b = (e.target as Element).closest?.<HTMLButtonElement>(HUD);
     if (!b || b.disabled || e.button > 0) return;
     this.up(e.pointerId, true);
-    this.m.set(e.pointerId, { b, x: e.clientX, y: e.clientY });
+    this.m.set(e.pointerId, { b, x: e.clientX, y: e.clientY, t: performance.now() });
+    clearTimeout(this.late.get(b));
     b.classList.add('dn');
     sfx.unlock();
     this.heard.add(b);
     const [g, r] = b.matches(BIG) ? heavy : b.matches(MID) ? mid : light;
     chime.cue('ui_click', g, r, 0.05, r);
-    buzz(10);
+    chime.knock(620 * r, 170 * r, 0.055, g * 0.5);
+    tap(b.matches(BIG) ? 18 : b.matches(MID) ? 15 : 12);
     if (b.matches('.pk')) wave(b);
   },
   up(id: number, lost = false) {
@@ -74,7 +78,10 @@ export const keys = {
     this.m.delete(id);
     if (lost) this.heard.delete(o.b);
     for (const q of this.m.values()) if (q.b === o.b) return; // 另一根手指還按著
-    o.b.classList.remove('dn');
+    if (!lost) chime.knock(2300, 1500, 0.014, 0.07); // 彈起來的那一下，很輕
+    const rest = lost ? 0 : 70 - (performance.now() - o.t);
+    if (rest <= 0) return o.b.classList.remove('dn');
+    this.late.set(o.b, +setTimeout(() => o.b.classList.remove('dn'), rest));
   },
 };
 /** 碰到就動作的鍵。click 只留給鍵盤與輔助工具（detail 是 0） */

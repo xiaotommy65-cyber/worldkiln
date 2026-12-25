@@ -10,6 +10,11 @@ type Beat = number | number[];
 export const buzz = (p: Beat) => {
   if (p && store.s.buzz && !CALM && TUNE.shake > 0 && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(p);
 };
+let end = 0; // 目前這段震動到什麼時候
+/** 按鍵的輕震。新的震動會蓋掉舊的，所以爆炸還在震時讓給它 */
+export const tap = (ms: number) => {
+  if (performance.now() >= end) buzz(ms);
+};
 const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = {
   // 命中：越重的震越久，飛彈那種小爆炸輕輕一下；連續的小傷不震
   'planet.hit': e => (e.h.punch && e.h.punch[0] >= 0.15 ? Math.round(6 + e.h.punch[0] * 45) : 0),
@@ -35,5 +40,9 @@ const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = 
 };
 for (const k in BEAT) {
   const b = BEAT[k as keyof GameEvents] as Beat | ((e: unknown) => Beat);
-  bus.on(k as keyof GameEvents, e => buzz(typeof b === 'function' ? b(e) : b));
+  bus.on(k as keyof GameEvents, e => {
+    const p = typeof b === 'function' ? b(e) : b;
+    if (p) end = performance.now() + (typeof p === 'number' ? p : p.reduce((a, v) => a + v, 0));
+    buzz(p);
+  });
 }

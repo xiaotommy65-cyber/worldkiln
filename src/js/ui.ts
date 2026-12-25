@@ -86,6 +86,24 @@ export const chime = {
     } catch {}
   },
   last: '',
+  /** 一下很短的敲擊，從 a 赫茲滑到 b。錄音的按鍵聲要 12 毫秒才到最響、又幾乎沒有低頻，靠它補上「到底」的那一下 */
+  knock(a: number, b: number, d: number, g: number) {
+    if (sfx.muted || !sfx.ctx) return;
+    try {
+      const c = (this.c ||= new AudioContext()),
+        t = c.currentTime,
+        o = c.createOscillator(),
+        v = c.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(a, t);
+      o.frequency.exponentialRampToValueAtTime(b, t + d);
+      v.gain.setValueAtTime(g * Math.min(1, TUNE.vol as any), t);
+      v.gain.exponentialRampToValueAtTime(1e-4, t + d);
+      o.connect(v).connect(c.destination);
+      o.start(t);
+      o.stop(t + d);
+    } catch {}
+  },
   play(f = 1, g = 0.05) {
     if (sfx.muted || !sfx.ctx) return;
     try {
