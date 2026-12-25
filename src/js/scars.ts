@@ -95,17 +95,17 @@ const put=(i,x)=>postMessage([id,i,x],[x.buffer]);if(a.heat>0)put(-1,K.warm(a,A)
       },
     );
   }
-  shape(c: Sim.Cut, parts: number): Sim.Shape | null {
+  override shape(c: Sim.Cut, parts: number): Sim.Shape | null {
     if (!this.hand || this.told < 1) return null;
     const s: Sim.Shape = { parts: Array(parts).fill(undefined), late: patience(3) };
     this.out.set(++this.n, s);
     this.hand.postMessage([this.n, c, parts]);
     return s;
   }
-  changed(L: any) {
+  override changed(L: any) {
     L.t.needsUpdate = true;
   }
-  send(L: any, x0: number, x1: number, y0: number, y1: number) {
+  override send(L: any, x0: number, x1: number, y0: number, y1: number) {
     const b = this.box;
     b.min.set(x0, y0);
     b.max.set(x1 + 1, y1 + 1);

@@ -220,13 +220,13 @@ export const lance = new (class extends Sim.Charge {
   get busy() {
     return this.on || !!this.sq || !!this.out || this.cd > 0 || !!blade.act;
   }
-  begin() {
+  override begin() {
     if (this.busy) return false;
     super.begin();
     return true;
   }
   // 蓄力中被打中
-  jolt() {
+  override jolt() {
     if (!super.jolt()) return false;
     foes.sparks(ship.bow(), 20, hotC(0.6));
     return true;

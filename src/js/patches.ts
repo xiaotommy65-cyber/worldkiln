@@ -630,21 +630,25 @@ export function sewing() {
           h(
             -32,
             60,
-            (m: any, x: any, y: any, a: any) =>
+            (m: any, _x: any, _y: any, a: any) =>
               sew(m('M0 -13L7.5 -4L5.5 8L0 13L-5.5 8L-7.5 -4Z'), G, a) +
               sew(m('M0 -13L7.5 -4L5.5 8L0 13Z'), W, a + 60, { s: 0 }),
           ) +
           h(
             -10,
             59,
-            (m: any, x: any, y: any, a: any) =>
+            (m: any, _x: any, _y: any, a: any) =>
               sew(m('M-5 6L-5 -4Q-4.5 -11 0 -15Q4.5 -11 5 -4L5 6L9 13L-9 13Z'), W, a) +
               sew(m('M-5 -4Q-4.5 -11 0 -15Q4.5 -11 5 -4Z'), F, a + 90, { s: 0 }),
           ) +
-          h(32, 60, (m: any, x: any, y: any) => rope(O(x, y, 7), 5, F) + sew(O(x, y, 5), K, 0, { s: 0 })) +
-          h(-23, 37, (m: any, x: any, y: any, a: number) => sew(m('M0 -18L4 -8L4 8L-4 8L-4 -8Z'), S, a + 90)) +
-          h(23, 40, (m: any, x: any, y: any) => rock(x, y, 0.95, 20, Y)) +
-          h(-1, 35, (m: any, x: any, y: any, a: any) => rope(O(x, y, 8.5, 4, a + 55), 1.8, W) + sew(O(x, y, 5), V, a)) +
+          h(32, 60, (_m: any, x: any, y: any) => rope(O(x, y, 7), 5, F) + sew(O(x, y, 5), K, 0, { s: 0 })) +
+          h(-23, 37, (m: any, _x: any, _y: any, a: number) => sew(m('M0 -18L4 -8L4 8L-4 8L-4 -8Z'), S, a + 90)) +
+          h(23, 40, (_m: any, x: any, y: any) => rock(x, y, 0.95, 20, Y)) +
+          h(
+            -1,
+            35,
+            (_m: any, x: any, y: any, a: any) => rope(O(x, y, 8.5, 4, a + 55), 1.8, W) + sew(O(x, y, 5), V, a),
+          ) +
           rope(O(50, 85, 7), 5, W) +
           sew(O(50, 85, 4), K, 0, { s: 0 })
         );
@@ -662,7 +666,7 @@ export function sewing() {
         8,
       ),
       c: F,
-      c2: [G, (x: any, y: number) => y > 50],
+      c2: [G, (_x: any, y: number) => y > 50],
       g: K,
       a: () =>
         sew('M-5 -5L105 -5L105 40L92 60L80 40L72 62L58 34L50 58L38 36L27 64L18 42L8 58L-5 40Z', F, 90) +
