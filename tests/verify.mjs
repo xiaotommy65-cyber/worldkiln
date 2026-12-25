@@ -875,6 +875,8 @@ const PARTS = {
 const want = process.argv.slice(2), me = fileURLToPath(import.meta.url);
 // 列出全部分段，給每晚的自動測試分工用（.github/workflows/nightly.yml）
 if (want[0] === '--list') { console.log(JSON.stringify(Object.keys(PARTS))); process.exit(0); }
+// 這一段要不要 ffmpeg：直接看它的程式有沒有用到，不必另外維護名單
+if (want[0] === '--ffmpeg') { console.log(/execFileSync\('ffmpeg'/.test(PARTS[want[1]]) ? 'yes' : 'no'); process.exit(0); }
 if (want.length) { for (const n of want) { part = n; try { await PARTS[n](); } catch (e) { ok(false, n + ' 中斷', e.message.split('\n')[0]); } } console.log(`#${pass},${fail}`); process.exit(fail ? 1 : 0); }
 const run = n => new Promise(r => { let o = ''; const c = spawn(process.execPath, [me, n], { env: { ...process.env, WK_DIST: DIST } }); c.stdout.on('data', d => o += d); c.stderr.on('data', d => o += d); c.on('close', () => { const m = o.match(/#(\d+),(\d+)/); pass += m ? +m[1] : 0; fail += m ? +m[2] : 1; console.log(`── ${n}\n` + o.replace(/#\d+,\d+\s*$/, '')); r(); }); });
 // 同時最多兩個瀏覽器；會重新載入網頁或量時間的幾段單獨跑，否則電腦一忙就逾時
