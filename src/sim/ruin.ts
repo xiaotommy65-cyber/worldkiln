@@ -20,6 +20,16 @@ export interface RuinPort {
   /** 動態效果關掉時沒有快門 */
   readonly calm: boolean;
 }
+/** 炸開的四種聲音，以及爆點在錄音的第幾秒：照這個提早放，爆點才會落在炸開的瞬間 */
+export const TOLL = { collapse: 0.1, collapse_antimatter: 0.48, collapse_blackhole: 2.46, collapse_shatter: 0.04 };
+export type Toll = keyof typeof TOLL;
+/** 最後一擊用什麼武器、星球是哪一種地表 → 用哪一種。冰封與結晶星像玻璃一樣碎 */
+export const toll = (arm: string, surface: number): Toll =>
+  arm === 'antimatter' || arm === 'blackhole'
+    ? `collapse_${arm}`
+    : arm === 'lance' || arm === 'blade' || surface === 2 || surface === 6
+      ? 'collapse_shatter'
+      : 'collapse';
 export class Ruin {
   /** 這個階段過了幾秒、警報要響多久、碎塊飛了多久 */
   t = 0;

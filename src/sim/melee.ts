@@ -327,7 +327,7 @@ export class Charge {
   k = 0;
   e = 0;
   lv = 0;
-  /** 第二段以上：擲出前收縮的那 0.1 秒 */
+  /** 第二段以上：擲出前收縮的那一下 */
   sq: { t: number; n: Aim | null; e: number } | null = null;
   begin() {
     this.on = true;
@@ -370,7 +370,7 @@ export class Charge {
   release(n: Aim | null) {
     if (this.e < 2) return null;
     this.on = false;
-    return (this.sq = { t: 0.1, n, e: this.e });
+    return (this.sq = { t: ARMS.lance.squeeze[this.e > 2.999 ? 1 : 0], n, e: this.e });
   }
 }
 /** 短刺：一道短促的穿刺，直接命中瞄準的地方 */
@@ -387,7 +387,7 @@ export class Jab extends Strike {
     return this.end('hit');
   }
 }
-/** 擲出去的長槍：貫穿敵人後插進星球，一秒後從內部引爆，再飛回手上 */
+/** 擲出去的長槍：貫穿敵人後插進星球，過一會兒從內部引爆，再飛回手上 */
 export class Javelin extends Strike {
   /** 飛出去、插在地上、飛回來 */
   st: 'go' | 'in' | 'back' = 'go';
@@ -417,7 +417,13 @@ export class Javelin extends Strike {
     way: P3 | null,
     readonly k: number,
     readonly e: number,
-    private show: { land(o: Javelin, w: Vec3): void; burst(o: Javelin, w: Vec3): void; crack(p: Vec3): void },
+    private show: {
+      land(o: Javelin, w: Vec3): void;
+      burst(o: Javelin, w: Vec3): void;
+      crack(p: Vec3): void;
+      /** 穿過第 i 個敵人（從 1 算起） */
+      pierce?(w: Vec3, i: number): void;
+    },
   ) {
     super(R, n || new Vec3());
     const L = ARMS.lance.foe;
@@ -430,6 +436,12 @@ export class Javelin extends Strike {
     this.Q = R.into(this.A);
     if (n) this.d = R.into(R.spot(n)).sub(this.Q).normalize();
     else this.d.copy(way!);
+  }
+  private sweep() {
+    const { set, R } = this,
+      n = set.size;
+    R.foes.sweep(this.L, this.P, ARMS.lance.foe.near * R.foes.a, this.hurt, set, true);
+    if (set.size > n) this.show.pierce?.(this.P, set.size);
   }
   private land(w: Vec3) {
     const n = (this.hit = this.R.local(w).normalize());
@@ -487,7 +499,7 @@ export class Javelin extends Strike {
       const x = (this.x = this.grow = Math.min(1, this.t / T.fly)),
         w = (this.w = R.world(n));
       bez(P, A, arc(A, w), w, x * x * (0.5 + 0.5 * x));
-      foes.sweep(L, P, T.foe.near * foes.a, this.hurt, set, true);
+      this.sweep();
       if (x >= 1) this.land(w);
       return;
     }
@@ -496,7 +508,7 @@ export class Javelin extends Strike {
     this.s += dt * (3 + 34 * this.t);
     if (F && foes.live(F) && !set.has(F)) d.copy(R.into(F.w).sub(Q)).normalize();
     P.copy(R.out(Q.clone().addScaledVector(d, this.s)));
-    foes.sweep(L, P, T.foe.near * foes.a, this.hurt, set, true);
+    this.sweep();
     if (P.lengthSq() < 1 && R.port.planet && !far) this.land(P.clone());
     else if (this.s > (far ? 40 : 9) || (far && set.has(F))) this.back(P);
   }

@@ -1,5 +1,5 @@
 /* ───────────── 13 蓄力長槍 ─────────────
-   按住：側身蓄力，分三段、共約三秒；放開：擲出，貫穿敵人後插進星球，一秒後從內部引爆，再飛回手上。
+   按住：側身蓄力，分三段、共約三秒；放開：擲出，貫穿敵人後插進星球，約一秒後從內部引爆，再飛回手上。
    第一段光點從四周被吸過來；第二段光流繞著槍身往前捲；第三段遠處的光也匯進槍尖，擲出去會貫穿整顆星球。
    顏色一律照「窯火升溫」：暗紅 → 橘金 → 白金，由 hotC() 依溫度算，白色只留給槍尖。
    輕點：短刺。蓄力中噴射（機甲）：連人帶槍突刺，動作在 blade.ts 的 thrust。
@@ -302,13 +302,19 @@ export const lance = new (class extends Sim.Charge {
     }
     this.add(dt);
     if (dt > 0 && this.t > ARMS.lance.tap) {
-      const own = sfx.source.lance_charge === 'file';
+      const { e } = this,
+        own = sfx.source.lance_charge === 'file';
       this.snd = own
         ? sfx.hold(this.snd, 'lance_charge', { loop: true, gain: 0.35, exact: true })
         : sfx.hold(this.snd, 'laser', { loop: true, gain: 0.26, rate: 0.5 });
-      this.snd?.set?.(own ? 1 + this.e * 0.25 : 0.5 + this.e * 0.42);
-      if (own) this.snd?.vol?.(0.35 + this.e * 0.1);
-      else if (this.e > 2) this.low = sfx.hold(this.low, 'laser', { loop: true, gain: 0.34, rate: 0.2 });
+      this.snd?.set?.(own ? 1 + e * 0.25 : 0.5 + e * 0.42);
+      if (own) this.snd?.vol?.(0.35 + e * 0.1);
+      // 第三段：底下再疊一層，跟著畫面壓暗的程度變大聲
+      if (e > 2 && sfx.source.lance_charge_overdrive === 'file') {
+        this.low = sfx.hold(this.low, 'lance_charge_overdrive', { loop: true, gain: 0.02, exact: true });
+        this.low.vol?.(0.8 * this.hush);
+        this.low.set?.(0.96 + 0.26 * (e - 2));
+      } else if (e > 2) this.low = sfx.hold(this.low, 'laser', { loop: true, gain: 0.34, rate: 0.2 });
       else if (this.low) this.low = this.low.stop(0.2) || null;
       this.charge(dt);
     }
@@ -318,9 +324,10 @@ export const lance = new (class extends Sim.Charge {
       e = this.e,
       tap = this.tap;
     if (this.release(n)) {
-      this.snd?.stop(0.03);
-      this.low?.stop(0.03);
+      this.snd?.stop(0.02);
+      this.low?.stop(0.02);
       this.snd = this.low = null;
+      if (this.sq!.t > 0.4) sfx.own('lance_squeeze', { gain: 1.1, prio: true, exact: true }, null);
       mecha.q.gz.v += 1.2; // 機體往後拉到底
       return;
     }
@@ -488,10 +495,18 @@ export const lance = new (class extends Sim.Charge {
     emit('weapon.fire', { id: 'lance' });
     if (ship.m >= 1) moves.play('fire', LANCE.hurl);
     ship.kick(1);
-    sfx.own('lance_throw', { gain: 0.7 + 0.12 * lv }, () => {
+    // 段數越高越低沉、越響
+    const [rate, gain] = [
+      [1.12, 0.74],
+      [1.12, 0.74],
+      [1, 0.9],
+      [0.9, 1.08],
+    ][lv];
+    sfx.own('lance_throw', { gain, rate, prio: lv > 2 }, () => {
       launch('antimatter');
       if (lv > 1) sfx.play('missile', { gain: 0.3 + 0.12 * lv, rate: 1.5 - 0.25 * lv });
     });
+    if (lv > 2) sfx.give();
     fx.punch(0.24 + 0.2 * k + 0.16 * Math.max(0, lv - 1), 0, 0.04);
     if (lv > 1) {
       // 爆發：槍尖張開錐形震波，鏡頭一推，機體被後座力往後帶
@@ -528,18 +543,32 @@ export const lance = new (class extends Sim.Charge {
           {
             land(_, w) {
               size = nearK(w);
-              sfx.play('rod', { gain: 0.9, prio: true, at: w });
-            },
-            burst(j) {
-              sfx.own('lance_blast', { gain: 1.1, prio: true, at: toWorld(j.hit) }, () =>
-                sfx.play('erupt', { gain: 1, rate: 1.12, prio: true, at: toWorld(j.hit) }),
+              sfx.own('lance_drill', { gain: 1.1, prio: true, exact: true, at: w }, () =>
+                sfx.play('rod', { gain: 0.9, prio: true, at: w }),
               );
+            },
+            pierce: (w, i) =>
+              sfx.own('lance_pierce', { gain: 1, prio: true, rate: Math.min(1.4, 0.96 + 0.06 * (i - 1)), at: w }, null),
+            burst(j) {
+              boom(1);
               jet(j.hit, 1.1 + 0.7 * k, 0.8 * size);
             },
             crack: p => jetPuff(toWorld(p), 0.4),
           },
         ),
     );
+    // 這兩顆錄音的爆點不在開頭，要提早放：引爆在第 0.08 秒，接槍的「喀鏘」在第 0.364 秒
+    let rung = false,
+      caught = false;
+    const boom = (x: number) => {
+      if (rung || (1 - x) * ARMS.lance.stick > 0.08) return;
+      rung = true;
+      const at = toWorld(o.hit);
+      sfx.own('lance_blast', { gain: 1.1, prio: true, exact: true, at }, () =>
+        sfx.play('erupt', { gain: 1, rate: 1.12, prio: true, at }),
+      );
+      sfx.give();
+    };
     // 飛出去：螺旋航跡，剛離手時白金，慢慢冷成橘再轉暗紅；段數越高越粗、留越久
     const fly = () => {
       const P = new V3().copy(o.P as any),
@@ -579,6 +608,7 @@ export const lance = new (class extends Sim.Charge {
       const x = o.x,
         w = toWorld(o.hit),
         j = 0.004 * x * x * size;
+      boom(x);
       fold(lerp(o0, Math.max(o0, 2), x), 0.4 + 0.6 * x * x);
       face(w.clone().negate());
       g.scale.setScalar(size);
@@ -593,6 +623,10 @@ export const lance = new (class extends Sim.Charge {
     const back = (dt: number) => {
       const x = o.x,
         y = x * x * (3 - 2 * x);
+      if (!caught && (1 - x) * ARMS.lance.back <= 0.364) {
+        caught = true;
+        sfx.own('lance_catch', { gain: 0.8, prio: true, exact: true }, null);
+      }
       fold(o0 * (1 - y), 0.5 * (1 - x));
       g.position.copy(o.P as any);
       g.scale.setScalar(lerp(size, ship.g.scale.x, y));

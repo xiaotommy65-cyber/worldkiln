@@ -4,7 +4,7 @@
 import { emit } from './bus';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
-import { $, CALM, V3, lerp, rnd, rvec } from './core';
+import { $, CALM, V3, lerp, rnd, rvec, typeOf } from './core';
 import { game } from './state';
 import { NOISE } from './glsl';
 import { GLOW, camera, orbit, scene } from './render';
@@ -21,6 +21,7 @@ import { input } from './input';
 import { hud } from './hud';
 import { shutter } from './shutter';
 import { fitD } from './loop';
+import { witness } from './witness';
 import RUIN_FRAG from '../shaders/ruin.frag';
 import RUIN_VERT from '../shaders/ruin.vert';
 
@@ -104,8 +105,8 @@ export function collapse() {
   emit('planet.critical', { planet: game.planet });
   input.down = false;
   missiles.list.length = 0;
-  ruin.snd = sfx.play('collapse', { gain: 1.25, prio: true });
-  ruin.collapse(ruin.snd?.rate || 1);
+  ruin.collapse(1);
+  ruin.bell.ring(witness.arm);
   job = null;
   ruin.due = true;
   shutter.warn();
@@ -137,8 +138,7 @@ export function rebuild() {
   if (univ.focus) fort.reset(univ.focus);
   missiles.list.length = 0;
   shutter.cancel();
-  ruin.snd?.stop(0.3);
-  ruin.snd = null;
+  ruin.bell.stop();
   input.down = false;
   hud.end(false);
   if (!game.time) hud.time(hud.lastT);
@@ -146,11 +146,35 @@ export function rebuild() {
   // 撞擊倒著放：碎石由遠而近收回來，最重的那一下剛好落在星球復原時
   if (game.mode === 'reform')
     sfx.play('asteroid', { back: true, offset: 2.3, rate: 1.4, gain: 0.8, prio: true, exact: true });
-  else sfx.play('missile', { back: true, offset: 0.4, rate: 1.4, gain: 0.8, prio: true, exact: true });
+  else sfx.play('asteroid', { back: true, offset: 2.6, rate: 1.4, gain: 0.6, prio: true, exact: true });
+}
+/* 崩解的聲音：先是升壓，再接炸開。炸開的聲音各有各的前奏，要提早放，爆點才會落在 left 倒數到 0 的那一刻。重播也用它 */
+export class Bell {
+  private name: Sim.Toll | null = null;
+  private on: ReturnType<typeof sfx.play>[] = [];
+  ring(arm: string) {
+    this.on.length = 0;
+    const n = Sim.toll(arm, typeOf(game.planet).surface);
+    this.name = sfx.source[n] === 'file' ? n : 'collapse';
+    // 黑洞那種自己從頭吸到尾，升壓退到後面
+    this.on.push(sfx.play('rise', { gain: this.name === 'collapse_blackhole' ? 0.55 : 1.1, prio: true, exact: true }));
+  }
+  /** 每幀一次；left 是離炸開還有幾秒 */
+  update(left: number) {
+    const n = this.name;
+    if (!n || left > Sim.TOLL[n]) return;
+    this.name = null;
+    this.on.push(sfx.play(n, { gain: 1.25, prio: true, exact: true, offset: Sim.TOLL[n] - Math.max(0, left) }));
+    sfx.give();
+  }
+  stop() {
+    this.name = null;
+    for (const v of this.on.splice(0)) v.stop(0.3);
+  }
 }
 // 時間與狀態在 src/sim/ruin.ts，這裡是爆炸、碎塊與鏡頭
 export const ruin = new (class extends Sim.Ruin {
-  snd: any = null;
+  bell = new Bell();
   due = false; // 還沒照這次的傷重切
   constructor() {
     super(game, {
@@ -176,6 +200,7 @@ export const ruin = new (class extends Sim.Ruin {
     if (was === 'critical') {
       if (game.mode !== was) return;
       if (this.due && t > 0.25) this.due = !crack(false); // 避開最後一擊那一幀，趁警報時切好
+      this.bell.update(this.dur - t);
       this.tremble(x, t, rd);
     } else if (was === 'dead') {
       this.drift(this.gone, dt);

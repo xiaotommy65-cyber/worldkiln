@@ -1082,8 +1082,7 @@ export const univ: UnivShape = {
     phys.solid = false;
     U.uCrit.value = 0;
     body.scale.setScalar(1);
-    ruin.snd?.stop(0.4);
-    ruin.snd = null;
+    ruin.bell.stop();
     world.visible = false;
     ring.visible = false;
     ember.visible = novaRing.visible = false;

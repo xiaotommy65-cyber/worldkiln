@@ -277,7 +277,7 @@ export class BlackHole extends Strike {
     if (this.tick > T.tick && dt > 0 && !C) {
       const b = this.tick * T.burn;
       R.port.blast(n, { r: 0.05 + 0.17 * x, depth: 0.035, heat: 0.36 + 0.24 * x, jag: 0.6, dark: 1.7 }, h =>
-        R.harm(h, b),
+        R.by(this.arm, () => R.harm(h, b)),
       );
       this.tick = 0;
     }

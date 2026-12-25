@@ -118,16 +118,16 @@ export const synth = {
     for (let k = 0; k < 2; k++) r.copyToChannel(b.getChannelData(k).subarray(2 * SR, 4 * SR), k);
     return r;
   },
-  // 0–0.85 秒蓄能 → 躍遷轟鳴
+  // 0–0.76 秒蓄能 → 躍遷轟鳴
   jump() {
     return this.render(3.6, (c: any, o: any) => {
       const x = this.drive(c, o, 2);
-      this.tone(c, o, { type: 'sawtooth', f0: 48, f1: 420, d: 0.84, g: 0.15, a: 0.55 });
-      this.tone(c, o, { f0: 90, f1: 900, d: 0.84, g: 0.2, a: 0.6 });
-      this.hiss(c, o, { type: 'bandpass', f0: 300, f1: 4200, q: 1.5, d: 0.84, g: 0.3, a: 0.6 });
-      this.tone(c, x, { f0: 120, f1: 26, t: 0.85, d: 1.6, g: 0.9 });
-      this.hiss(c, x, { f0: 6000, f1: 160, t: 0.85, d: 2.6, g: 0.5, a: 0.02 });
-      [220, 330, 495].forEach(f => this.tone(c, o, { f0: f, f1: f * 0.5, t: 0.9, d: 2.5, g: 0.07, a: 0.3 }));
+      this.tone(c, o, { type: 'sawtooth', f0: 48, f1: 420, d: 0.74, g: 0.15, a: 0.55 });
+      this.tone(c, o, { f0: 90, f1: 900, d: 0.74, g: 0.2, a: 0.6 });
+      this.hiss(c, o, { type: 'bandpass', f0: 300, f1: 4200, q: 1.5, d: 0.74, g: 0.3, a: 0.6 });
+      this.tone(c, x, { f0: 120, f1: 26, t: 0.76, d: 1.6, g: 0.9 });
+      this.hiss(c, x, { f0: 6000, f1: 160, t: 0.76, d: 2.6, g: 0.5, a: 0.02 });
+      [220, 330, 495].forEach(f => this.tone(c, o, { f0: f, f1: f * 0.5, t: 0.81, d: 2.5, g: 0.07, a: 0.3 }));
     });
   },
   missile() {
@@ -149,7 +149,7 @@ export const synth = {
       this.crackle(c, o, { t: 0.15, d: 2.6, n: 46, g: 0.35 });
     });
   },
-  // 0–0.27 秒抽氣 → 極短真空 → 0.35 秒引爆
+  // 0–0.13 秒抽氣 → 極短真空 → 0.16 秒引爆
   antimatter() {
     return this.render(4, (c: any, o: any) => {
       const s = this.noise(c),
@@ -158,25 +158,25 @@ export const synth = {
       f.type = 'bandpass';
       f.Q.value = 2.4;
       f.frequency.setValueAtTime(240, 0);
-      f.frequency.exponentialRampToValueAtTime(5200, 0.27);
+      f.frequency.exponentialRampToValueAtTime(5200, 0.13);
       v.gain.setValueAtTime(0.002, 0);
-      v.gain.exponentialRampToValueAtTime(0.75, 0.262);
-      v.gain.linearRampToValueAtTime(0, 0.272);
+      v.gain.exponentialRampToValueAtTime(0.75, 0.128);
+      v.gain.linearRampToValueAtTime(0, 0.135);
       s.connect(f).connect(v).connect(o);
       s.start();
-      s.stop(0.28);
+      s.stop(0.14);
       const w = c.createOscillator(),
         wv = c.createGain();
       w.frequency.setValueAtTime(90, 0);
-      w.frequency.exponentialRampToValueAtTime(1500, 0.27);
+      w.frequency.exponentialRampToValueAtTime(1500, 0.13);
       wv.gain.setValueAtTime(0.002, 0);
-      wv.gain.exponentialRampToValueAtTime(0.3, 0.262);
-      wv.gain.linearRampToValueAtTime(0, 0.272);
+      wv.gain.exponentialRampToValueAtTime(0.3, 0.128);
+      wv.gain.linearRampToValueAtTime(0, 0.135);
       w.connect(wv).connect(o);
       w.start();
-      w.stop(0.28);
+      w.stop(0.14);
       const x = this.drive(c, o, 2.8),
-        t = 0.35;
+        t = 0.16;
       this.tone(c, x, { f0: 74, f1: 17, t, d: 2.8, g: 1 });
       this.hiss(c, x, { f0: 7000, f1: 90, t, d: 1.7, g: 0.75 });
       [311, 466, 739, 1108].forEach((f, i) =>
@@ -185,46 +185,19 @@ export const synth = {
       this.hiss(c, o, { type: 'bandpass', f0: 2600, f1: 130, q: 5, t: t + 0.05, d: 3, g: 0.5, a: 0.1 });
     });
   },
+  // 黑洞：低沉的和弦，上面有氣流一圈一圈掃過；所有成分都以 2 秒為週期
   blackhole() {
-    return this.render(4.7, (c: any, o: any) => {
-      const m = c.createGain();
-      m.gain.setValueAtTime(1e-3, 0);
-      m.gain.exponentialRampToValueAtTime(0.5, 0.6);
-      m.gain.linearRampToValueAtTime(1, 3.95);
-      m.gain.exponentialRampToValueAtTime(1e-3, 4.65);
+    return this.loop((c: any, o: any) => {
       const x = this.drive(c, o, 1.6);
-      m.connect(x);
       [
-        [36.7, 0.6],
-        [37.9, 0.45],
-        [55.1, 0.4],
-        [73.6, 0.24],
-        [110.8, 0.12],
-      ].forEach(([f, g]) => {
-        const s = c.createOscillator(),
-          v = c.createGain();
-        s.frequency.setValueAtTime(f, 0);
-        s.frequency.linearRampToValueAtTime(f * 1.35, 4.4);
-        v.gain.value = g;
-        s.connect(v).connect(m);
-        s.start();
-      });
-      const n = this.noise(c),
-        f = c.createBiquadFilter(),
-        l = c.createOscillator(),
-        lg = c.createGain(),
-        nv = c.createGain();
-      f.type = 'bandpass';
-      f.Q.value = 9;
-      f.frequency.value = 260;
-      l.frequency.setValueAtTime(1.4, 0);
-      l.frequency.linearRampToValueAtTime(8, 4.4);
-      lg.gain.value = 150;
-      nv.gain.value = 1.3;
-      l.connect(lg).connect(f.frequency);
-      l.start();
-      n.connect(f).connect(nv).connect(m);
-      n.start();
+        [36.5, 0.6],
+        [38, 0.45],
+        [55, 0.4],
+        [73.5, 0.24],
+        [111, 0.12],
+      ].forEach(([f, g]) => this.osc(c, x, 'sine', f, g));
+      const w = this.band(c, x, 'bandpass', 260, 9, 1.3);
+      this.osc(c, w.b.frequency, 'sine', 2, 150);
     });
   },
   // 快門：鋼板撞擊與殘響，接著液壓洩氣打開
@@ -586,23 +559,22 @@ export const synth = {
       this.tone(c, o, { type: 'sawtooth', f0: 1180, f1: 760, t: 0.36, d: 0.4, g: 0.08, a: 0.05 });
     });
   },
-  // 0–1.8 秒臨界升壓 → 超新星
-  collapse() {
-    return this.render(8, (c: any, o: any) => {
-      const x = this.drive(c, o, 3),
-        R = (type: string, f0: number, f1: number, g: number) => {
-          const s = c.createOscillator(),
-            v = c.createGain();
-          s.type = type;
-          s.frequency.setValueAtTime(f0, 0);
-          s.frequency.exponentialRampToValueAtTime(f1, 1.72);
-          v.gain.setValueAtTime(0.004, 0);
-          v.gain.exponentialRampToValueAtTime(g, 1.7);
-          v.gain.linearRampToValueAtTime(0, 1.74);
-          s.connect(v).connect(o);
-          s.start();
-          s.stop(1.76);
-        };
+  // 崩解前的升壓：1.76 秒，斷掉之後才炸開（炸開是 collapse）
+  rise() {
+    return this.render(1.8, (c: any, o: any) => {
+      const R = (type: string, f0: number, f1: number, g: number) => {
+        const s = c.createOscillator(),
+          v = c.createGain();
+        s.type = type;
+        s.frequency.setValueAtTime(f0, 0);
+        s.frequency.exponentialRampToValueAtTime(f1, 1.72);
+        v.gain.setValueAtTime(0.004, 0);
+        v.gain.exponentialRampToValueAtTime(g, 1.7);
+        v.gain.linearRampToValueAtTime(0, 1.74);
+        s.connect(v).connect(o);
+        s.start();
+        s.stop(1.76);
+      };
       R('sawtooth', 32, 196, 0.22);
       R('sine', 48, 392, 0.35);
       R('triangle', 64, 830, 0.12);
@@ -619,7 +591,12 @@ export const synth = {
       n.connect(f).connect(v).connect(o);
       n.start();
       n.stop(1.76);
-      const t = 1.8;
+    });
+  },
+  collapse() {
+    return this.render(6.4, (c: any, o: any) => {
+      const x = this.drive(c, o, 3),
+        t = 0.08;
       this.tone(c, x, { f0: 66, f1: 14, t, d: 5.4, g: 1 });
       this.tone(c, x, { type: 'triangle', f0: 210, f1: 22, t, d: 1.2, g: 0.8 });
       this.hiss(c, x, { f0: 9000, f1: 60, t, d: 3.6, g: 0.95 });
@@ -634,19 +611,25 @@ export const synth = {
 // 這個瀏覽器先試哪種音檔：舊款 iPhone 讀不了 ogg
 export const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
   // 按住才響的循環音，錄音檔一律剛好 2 秒
-  LOOPS = ['laser', 'wind', 'cutter', 'freeze', 'gatling', 'lance_charge'],
+  LOOPS = ['laser', 'wind', 'cutter', 'freeze', 'gatling', 'blackhole', 'lance_charge', 'lance_charge_overdrive'],
   // 錄音檔做得一樣響，但遊戲裡的音量是照合成音調的（大爆炸響、警報輕）。這裡拉開一半的差距。
   // 大爆炸頂多 1.1 倍左右，層次靠把小聲音往下放，否則疊起來會破音。沒列的一律 0.7
   BALANCE = {
     blackhole: 1.12,
     collapse: 1.15,
+    collapse_antimatter: 1.15,
+    collapse_blackhole: 1.05,
+    collapse_shatter: 1.2,
+    rise: 1,
+    lance_throw: 1,
+    lance_catch: 0.8,
     erupt: 1.15,
     asteroid: 0.94,
     flare: 0.93,
     cutter: 0.91,
     jump: 0.86,
     charge: 0.85,
-    antimatter: 0.84,
+    antimatter: 0.78,
     dash: 0.84,
     laser: 0.95,
     burst: 0.82,
@@ -654,7 +637,7 @@ export const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
     shield: 0.59,
     bolt: 1.05,
     shutter: 0.56,
-    blade: 0.55,
+    blade: 0.42,
     drone: 0.55,
     morph: 0.55,
     warn: 1.35,
@@ -665,8 +648,6 @@ export const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
   LEAN: Record<string, [number, number]> = {
     laser: [0.89, 2.22],
     freeze: [0.82, 1.43],
-    lance_charge: [0.87, 3.88],
-    blackhole: [0.8, 6],
     charge: [1, 1.8],
     flag_cannon: [1, 2.25],
     quake: [0.7, 1.23],
@@ -674,17 +655,9 @@ export const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
   },
   // 常出現的聲音各有三版錄音輪著放，連續打才不會像複製貼上：[錄音, 和主檔一樣大聲要乘幾倍]
   TAKES: Record<string, [string, number][]> = {
-    missile: [
-      ['missile_2', 1],
-      ['missile_3', 0.91],
-    ],
     burst: [
       ['burst_2', 0.95],
       ['burst_3', 0.92],
-    ],
-    blade: [
-      ['blade_2', 0.73],
-      ['blade_3', 0.78],
     ],
     bolt: [
       ['bolt_2', 0.97],
@@ -781,6 +754,7 @@ export class SoundManager {
   declare clean: any;
   declare lines: any;
   declare ear: Ear | null;
+  declare hush: number; // duck() 到什麼時候才放開
   space = true; // 設定裡的「立體音效」
   static NAMES = [
     'laser',
@@ -788,6 +762,7 @@ export class SoundManager {
     'asteroid',
     'antimatter',
     'blackhole',
+    'rise',
     'collapse',
     'jump',
     'shutter',
@@ -820,6 +795,14 @@ export class SoundManager {
     'lance_lock_3',
     'lance_throw',
     'lance_blast',
+    'lance_charge_overdrive',
+    'lance_squeeze',
+    'lance_pierce',
+    'lance_drill',
+    'lance_catch',
+    'collapse_antimatter',
+    'collapse_blackhole',
+    'collapse_shatter',
     'flag_cannon',
     'flag_sink',
     'moon_break',
@@ -853,6 +836,7 @@ export class SoundManager {
     this.turned = {};
     this.turn = {};
     this.muted = this.paused = false;
+    this.hush = 0;
     this.ctx = this.ear = null;
     this.ready = this._prepare();
   }
@@ -1149,9 +1133,9 @@ export class SoundManager {
     gain *= TUNE.vol as any;
     const file = this.source[name] === 'file',
       level = file ? ((BALANCE as any)[name] ?? 0.7) : 1,
-      fit = (v: number) => (file && !exact ? tame(v) : v); // exact：要和畫面同步的慢動作，照給的倍速放
+      fit = (v: number) => (file && !exact ? tame(v) : v); // exact：爆點要對準畫面，照給的倍速放，不加隨機
     gain *= level;
-    const jitter = 1 + (Math.random() * 2 - 1) * 0.08,
+    const jitter = exact ? 1 : 1 + (Math.random() * 2 - 1) * 0.08,
       r = fit(rate * jitter),
       [take, even] = loop || back || offset || exact || dur ? [name, 1] : this._take(name),
       b = back ? this._back(name) : this.buffers[take];
@@ -1242,11 +1226,23 @@ export class SoundManager {
   duck(sec: number) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    this.hush = t + sec;
     for (const k in this.lines) {
       const g = this.lines[k].bus.gain;
       g.cancelScheduledValues(t);
       g.setTargetAtTime(0.015, t, 0.02);
       g.setTargetAtTime(1, t + sec, 0.07);
+    }
+  }
+  /** 大招出手：其他聲音讓 4 分貝，0.25 秒後慢慢回來。配樂自己會退（music.dip）；正在 duck 就不插手 */
+  give() {
+    const t = this.ctx?.currentTime;
+    if (t === undefined || t < this.hush) return;
+    for (const k in this.lines) {
+      const g = this.lines[k].bus.gain;
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(0.63, t, 0.015);
+      g.setTargetAtTime(1, t + 0.25, 0.15);
     }
   }
   pause(on: boolean) {

@@ -56,7 +56,8 @@ bus.table({
     });
     fx.punch(0.14 + 0.08 * lv, lv > 1 ? 0.035 : 0, 0);
   },
-  'lance.back': () => sfx.play('rack', { gain: 0.45, rate: 1.7 }),
+  // 有錄音時，接槍的聲音由 lance 提早放，「喀鏘」才會剛好落在手上
+  'lance.back': () => sfx.source.lance_catch === 'file' || sfx.play('rack', { gain: 0.45, rate: 1.7 }),
   'planet.hurt': e => e.deep && hud.hit(),
   'foe.down'({ foe }) {
     const big = foe.D.big,
@@ -116,12 +117,12 @@ bus.table({
     back(0.7);
     sfx.own('moon_impact', { gain: 1.4, prio: true, at }, () => {
       sfx.play('asteroid', { gain: 1.3, rate: 0.5, prio: true, at });
-      sfx.play('antimatter', { offset: 0.35, gain: 0.9, rate: 0.55 });
+      sfx.play('antimatter', { offset: 0.14, gain: 0.9, rate: 0.55 });
     });
   },
-  'warp.start': () => sfx.play('jump', { gain: 0.9, prio: true }),
+  'warp.start': () => sfx.play('jump', { gain: 0.9, prio: true, rate: 0.9, exact: true }), // 爆點對上轉頭完、衝出去的 0.85 秒
   'warp.end'() {
-    sfx.play('jump', { gain: 0.5, rate: 0.62, offset: 0.8 });
+    sfx.play('jump', { gain: 0.5, rate: 0.62, offset: 0.72 });
     fx.punch(0.3, 0, 0.1, [0.6, 1, 0.95]);
   },
   'ship.morph': () => sfx.play('morph', { gain: 0.9, prio: true }),
