@@ -13,7 +13,7 @@ import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { $, GFX, PLANETS, Q, TUNE } from './core';
 import { game } from './state';
-import { bake, camera, post, renderer, shakeCam } from './render';
+import { bake, camera, eye, post, renderer, shakeCam } from './render';
 import { U, air, deck, detail, scars, surf, world, land } from './planet';
 import { fx, parts, rocks, toLocal, toWorld } from './fx';
 import { swarm } from './swarm';
@@ -46,6 +46,7 @@ import { entities, range, refit } from './range';
 import { ink } from './ink';
 import { mark } from './hits';
 import { shot } from './shot';
+import { dof } from './dof';
 import { sway } from './sway';
 import { plasma, plasmaC } from './plasma';
 import { vfx } from './vfx';
@@ -211,6 +212,8 @@ window.WORLDKILN = {
   vfx,
   sway,
   shot,
+  dof,
+  eye,
   mark,
   mid,
   SoundManager,

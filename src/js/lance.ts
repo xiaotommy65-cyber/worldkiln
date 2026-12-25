@@ -641,7 +641,9 @@ export const lance = new (class extends Sim.Charge {
       const more = o.advance(dt, size);
       if (more && o.st !== this.st) {
         this.st = o.st;
-        if (lv > 2 || o.st === 'go') shot.to('lance', lv > 2 ? o.st : 'throw', o.hit ? toWorld(o.hit) : null);
+        // 引爆的機位（burst）自己會接到接槍，這裡不要搶
+        if (!(o.st === 'back' && o.hit) && (lv > 2 || o.st === 'go'))
+          shot.to('lance', lv > 2 ? o.st : 'throw', o.hit ? toWorld(o.hit) : null);
         if (o.st === 'back' && ship.m >= 1 && rack.id === 'lance' && !blade.act) moves.play('fire', LANCE.recall);
       }
       if (more) {

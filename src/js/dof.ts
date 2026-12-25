@@ -7,7 +7,7 @@ import DOF_FRAG from '../shaders/dof.frag';
 import { BONES } from './bones';
 import { GFX, clamp } from './core';
 import { pike } from './pike';
-import { blit, pass, post, renderer } from './render';
+import { blit, pass, post, quad, renderer } from './render';
 import { ship } from './ship';
 
 const MOST = 0.013; // 最糊時的半徑，畫面高的幾分之幾
@@ -40,6 +40,16 @@ export const dof = new (class {
     m.userData.like = like;
     this.sc.add(m);
     this.L.push(m);
+  }
+  /** 先編好著色器，第一次演出才不會卡一下 */
+  warm(cam: THREE.Camera) {
+    if (!GFX.blur) return Promise.resolve();
+    if (!this.L.length) this.mask(ship.hull);
+    if (this.L.length < 2 && pike.hand) this.mask(pike.hand);
+    return Promise.all([
+      renderer.compileAsync(this.sc, cam),
+      renderer.compileAsync(new THREE.Mesh(quad.geometry, this.mat), cam),
+    ]);
   }
   /** 場景畫好、調色之前 */
   draw(cam: THREE.Camera) {

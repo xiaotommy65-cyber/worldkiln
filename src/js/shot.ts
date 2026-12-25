@@ -62,6 +62,7 @@ export const shot = new (class {
   /** 現在的機位；空的就是平常的鏡頭 */
   now: Frame | null = null;
   id = '';
+  name = '';
   t = 0;
   /** 每一項各一根彈簧 */
   s = Object.fromEntries(KEYS.map(k => [k, spring(1, 0.9)])) as Record<keyof typeof REST, ReturnType<typeof spring>>;
@@ -73,6 +74,7 @@ export const shot = new (class {
   private last = -99; // 上一次完整演出是什麼時候
   private clock = 0;
   private was = false;
+  private rush = false; // 玩家要回鏡頭：快一點還
   private hot = 0; // 慢動作剩幾秒
   private pace = 1;
   constructor() {
@@ -106,6 +108,7 @@ export const shot = new (class {
     if (this.now !== F && F.slow && !this.fight) [this.pace, this.hot] = F.slow;
     this.now = F;
     this.id = id;
+    this.name = String(name);
     this.t = 0;
     if (at) this.to3.copy(at);
     else this.aim(this.to3);
@@ -149,15 +152,18 @@ export const shot = new (class {
       const w = WEAPONS[game.weapon]?.id;
       if (!this.ok || w !== this.id || (F.T && this.t > F.T && !F.next)) this.end();
       // 純演出途中玩家又動手了：馬上還給他
-      else if (F.free && this.t > 0.05 && (press || input.look)) this.end();
-      else if (F.next && F.T && this.t > F.T) this.to(this.id, F.next, this.to3);
+      else if (F.free && this.t > 0.05 && (press || input.look)) {
+        this.end();
+        this.rush = true;
+      } else if (F.next && F.T && this.t > F.T) this.to(this.id, F.next, this.to3);
     }
     if (!this.now && input.down && this.ok) this.to(WEAPONS[game.weapon]?.id, 'hold');
     else if (this.now && this.now === CINE[this.id]?.hold && !input.down) this.end();
     const N = this.now,
       T = (N && TALL.matches ? { ...N, ...(N.tall || (N.free && narrow(N))) } : N) as Frame | null,
       k = (TUNE.cine as number) * (busy ? FIGHT : 1),
-      f = T?.f ?? (this.ok ? 0.8 : 3);
+      f = T?.f ?? (this.rush || !this.ok ? 3 : 0.8);
+    if (N) this.rush = false;
     let live = false;
     for (const key of KEYS) {
       let to = T?.[key] ?? REST[key];
@@ -169,7 +175,12 @@ export const shot = new (class {
       if ((key === 'look' || key === 'focus') && !T) to = s[key].x;
       s[key].f = f * (key === 'focus' ? 2.2 : key === 'blur' ? 1.6 : 1);
       sprung(s[key], to, rd);
-      if (key !== 'look' && key !== 'focus' && Math.abs(s[key].x - REST[key]) > 2e-3) live = true;
+      if (
+        key !== 'look' &&
+        key !== 'focus' &&
+        Math.abs(s[key].x - REST[key]) > (key === 'az' || key === 'el' || key === 'roll' ? 0.04 : 2e-3)
+      )
+        live = true;
     }
     this.on = live || !!N;
     if (this.on) this.place(rd);
