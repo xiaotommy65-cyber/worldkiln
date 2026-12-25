@@ -182,6 +182,15 @@ export const store = new (class {
       if (this.due) this.write();
     }
   }
+  /** 訪客：從全新的宇宙開始，也不寫存檔。測試裝置時用，不會動到玩家的進度 */
+  guest() {
+    this.off = true;
+    this.pl.clear();
+    this.meta = null;
+    this.s = newStats();
+    this.s.guide = 99;
+    this.s.foes = 0;
+  }
   // 讀不懂或有壞掉的欄位時，原文另外留一份，再用修好的內容繼續
   read(t: string) {
     let o: unknown = null;

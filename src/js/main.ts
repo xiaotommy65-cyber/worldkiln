@@ -87,6 +87,8 @@ ship.init();
 cockpit.init();
 fort.join(foes);
 await store.open();
+const testing = sessionTake('bench') || Q.get('bench') === '1';
+if (testing) store.guest();
 FEATS.find(f => f.id === 'arms')!.goal = WEAPONS.length;
 for (const w of WEAPONS) refit(w.id);
 refit('blade');
@@ -129,8 +131,9 @@ cockpit.on = !!store.s.fpv;
   univ.update(0, 0);
   skyJob.update(univ.gal, 0, true);
 }
+await ui.worn; // 介面的材質圖換好了才掀開
 ship.idle();
-if (Q.get('start') !== '0') {
+if (Q.get('start') !== '0' && !testing) {
   if (sessionTake('go')) {
     if (!store.s.guide) guide.begin();
   } else ui.enter();
@@ -273,7 +276,8 @@ requestAnimationFrame(t => {
   begin(t);
   $('#boot').classList.add('off');
   setTimeout(() => {
-    gpu.warm();
+    const warm = gpu.warm();
+    if (testing) late.tuner.load().then(m => m.bench.auto(warm));
     models.start();
     if (store.slow) emit('save.slow', {});
   }, 30);

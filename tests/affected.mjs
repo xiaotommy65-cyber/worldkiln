@@ -59,6 +59,7 @@ const js = {
   'hud gauge notices': 'touch phone menu weapons course',
   'ui bay kit armory back': 'menu touch phone arsenal course',
   patches: 'menu',
+  lab: 'tuner menu',
   'tuner late': 'tuner photo menu mend',
   drone: 'photo gyro replay',
   // 存檔與素材
