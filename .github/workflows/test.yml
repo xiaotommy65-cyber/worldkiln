@@ -2,8 +2,11 @@
 name: 完整驗收
 on:
   workflow_call:
-    inputs: { parts: { type: string, default: '' } }
-permissions: { contents: read }
+    inputs:
+      parts: { type: string, default: '' }
+      # 內容完全一樣、在這個儲存庫的 GitHub 上已經通過的分段不再跑（做法在 tests/run.mjs 的 known）。每晚那次不用，亂數每次不同才抓得到偶發的錯
+      reuse: { type: boolean, default: false }
+permissions: { contents: read, actions: read }
 jobs:
   quick:
     name: 型別與純邏輯
@@ -17,7 +20,7 @@ jobs:
       - run: npm ci
       - run: npx prettier --check "src/{js,sim,data}/*.ts" && npm run types && npm run test:sim
       - id: list
-        env: { ONLY: '${{ inputs.parts }}' }
+        env: { ONLY: '${{ inputs.parts }}', GH_TOKEN: '${{ github.token }}', WK_REUSE: "${{ inputs.reuse && '1' || '' }}" }
         run: |
           if [ -n "$ONLY" ]; then echo "shards=$(jq -nc --arg p "$ONLY" '[$p]')"; else echo "shards=$(node tests/verify.mjs --shards 14 | tail -1)"; fi >> "$GITHUB_OUTPUT"
   test:
@@ -43,4 +46,14 @@ jobs:
       # 地表烘焙的結果（tests/bakes.mjs）：著色器與星球資料沒變就沿用上次的，不必每台都重算
       - uses: actions/cache@v4
         with: { path: .cache/bakes, key: "bakes-${{ strategy.job-index }}-${{ hashFiles('src/shaders/bake.frag', 'src/shaders/lib-*.glsl', 'src/js/glsl.ts', 'src/data/planets.ts', 'src/sim/galaxy.ts', 'src/sim/wards.ts', 'package-lock.json') }}", restore-keys: 'bakes-${{ strategy.job-index }}-' }
-      - run: node tests/verify.mjs $PARTS
+      # 只重跑失敗的那一組時，同組裡已經通過的也不必再跑
+      - env: { GH_TOKEN: '${{ github.token }}', AGAIN: "${{ github.run_attempt > 1 && '1' || '' }}" }
+        run: |
+          if [ -n "$AGAIN" ] && [[ "$PARTS" != *--* ]]; then PARTS="$(node tests/verify.mjs --left $PARTS | tail -1)"; [ -z "$PARTS" ] && exit 0; fi
+          node tests/verify.mjs $PARTS
+      - id: ok
+        if: always() && !contains(matrix.parts, '--')
+        run: echo "name=$(node tests/verify.mjs --stamp $PARTS | tail -1)" >> "$GITHUB_OUTPUT"
+      - if: always() && startsWith(steps.ok.outputs.name, 'ok--')
+        uses: actions/upload-artifact@v4
+        with: { name: '${{ steps.ok.outputs.name }}', path: .cache/passed.json, include-hidden-files: true, retention-days: 14, overwrite: true }

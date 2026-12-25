@@ -20,7 +20,7 @@ import GATE_FRAG from '../shaders/gate.frag';
 // 出手那一聲，每把武器不同；命中的聲音另外放。小行星是開門丟進來的，所以是躍遷聲
 const LAUNCH: Record<string, [string, any]> = {
   missile: ['boost', { rate: 1.2, gain: 0.5 }],
-  asteroid: ['jump', { offset: 0.86, rate: 1.4, gain: 0.3, dur: 1.2 }],
+  asteroid: ['jump', { offset: 0.77, rate: 1.4, gain: 0.3, dur: 1.2 }],
   antimatter: ['boost', { rate: 0.7, gain: 0.7 }],
   blackhole: ['dash', { rate: 0.7, gain: 0.4 }],
   rod: ['dash', { rate: 1.4, gain: 0.5, dur: 0.55 }],
@@ -79,7 +79,7 @@ const metals = new Crowd(
 export const missiles = {
   logic: new Sim.Volley(range, {
     trail: o => missiles.trail(o),
-    hit(o, w) {
+    hit(_o, w) {
       if (missiles.thump > 0) return;
       sfx.play('missile', { gain: rnd(0.55, 0.8), at: w });
       missiles.thump = 0.07;
@@ -347,6 +347,7 @@ export function toScreen(p: any, r: number) {
   _s.copy(p).project(camera);
   return { x: _s.x * 0.5 + 0.5, y: _s.y * 0.5 + 0.5, z: r / (2 * d * Math.tan((camera.fov * PI) / 360)) };
 }
+const BANG = 0.16; // antimatter 這顆錄音的爆點在第幾秒
 function antimatter(n: any) {
   const F = n.foe,
     z = F ? Math.max(0.12, foes.a) : 1,
@@ -355,7 +356,8 @@ function antimatter(n: any) {
     o = new Sim.Antimatter(range, n);
   ship.kick(1);
   launch('antimatter');
-  let sucked = false;
+  let sucked = false,
+    rung = false;
   const draw = (dt: number) => {
     const { t, w, P, x, s } = o;
     g.rings[0].rotation.set(t * 7, t * 4, 0);
@@ -370,6 +372,9 @@ function antimatter(n: any) {
     if (!sucked) {
       sucked = true;
       sfx.duck(I / (game.time || 1));
+    }
+    if (!rung && (1 - x) * I <= BANG) {
+      rung = true;
       sfx.play('antimatter', { exact: true, rate: game.time || 1, gain: 1.1, prio: true, at: P });
     }
     g.scale.setScalar((1 - x * 0.7) * z);
@@ -459,7 +464,7 @@ function blackhole(n: any) {
     LIFE = ARMS.blackhole.life;
   let snd: any = null;
   const o = new Sim.BlackHole(range, n, () => {
-    snd = sfx.play('blackhole', { exact: true, gain: 1, rate: game.time || 1, at: o.w });
+    snd = sfx.play('blackhole', { loop: true, exact: true, gain: 0.45, rate: 0.9 * (game.time || 1), at: o.w });
     g.disk.visible = true;
   });
   ship.kick(1);
@@ -479,6 +484,9 @@ function blackhole(n: any) {
       }
       return;
     }
+    // 越吞越響、越轉越快
+    snd?.vol?.(lerp(0.45, 1, sstep(0, 0.7, x)));
+    snd?.set?.(1 + 0.4 * x);
     const out = sstep(LIFE - 0.22, LIFE, t),
       z = o.size * sstep(0, 0.5, t) * (0.8 + 0.45 * x + 0.03 * Math.sin(t * 23)) * (1 - out * 0.86);
     g.scale.setScalar(Math.max(0.001, z));
@@ -551,7 +559,7 @@ function blackhole(n: any) {
       const v = rvec(rnd(1.2, 3));
       parts.emit(K.MOTE, p.x, p.y, p.z, v.x, v.y, v.z, rnd(0.4, 1.1), rnd(0.004, 0.009), 3, 2.3, 3.4);
     }
-    sfx.play('antimatter', { offset: 0.35, rate: 0.82, gain: 1.15, at: o.w });
+    sfx.play('antimatter', { offset: BANG - 0.02, rate: 0.82, gain: 1.15, at: o.w });
   });
 }
 /* 6 動能穿甲棒 */
@@ -754,7 +762,7 @@ function icy(o: any, rate: number, draw: any) {
 // 打敵人：凍住目標和旁邊的敵人
 function chill(n: any) {
   const o = new Sim.Chill(range, n, e => foes.sparks(e.w, 16, [0.8, 1.7, 2.4]));
-  icy(o, 1.1, (dt: any, B: any, A: any) => {
+  icy(o, 1.1, (_dt: any, B: any, A: any) => {
     const a = foes.a;
     B.M.value.copy(A).add(o.w).multiplyScalar(0.5);
     B.uP.value = sstep(0, 0.1, o.x) * sstep(1, 0.8, o.x);
@@ -818,10 +826,12 @@ function freeze(n: any) {
 }
 
 /* 武器配方表：加新武器只要在這裡加一列。hold＝按住時的連發間隔（模擬秒），ret＝準星大小；kind＝武器庫分類，desc＝說明；gist＝手機武器庫卡片上的一句話，最多 8 個字；圖示皆原創 */
+/* short 是手機開火鍵上的名字，最多三個字 */
 export const WEAPONS = [
   {
     id: 'laser',
     kind: '光束',
+    short: '雷射',
     gist: '燒溝、打穿地核',
     desc: '按住拖曳燒出溝槽；停在一點會聚焦，打穿地核。',
     name: '軌道雷射',
@@ -833,6 +843,7 @@ export const WEAPONS = [
   {
     id: 'missile',
     kind: '投射',
+    short: '飛彈',
     gist: '七發連續轟炸',
     desc: '七發飛彈弧線飛入，連續炸出熔岩坑。',
     name: '洲際飛彈齊射',
@@ -844,6 +855,7 @@ export const WEAPONS = [
   {
     id: 'asteroid',
     kind: '投射',
+    short: '小行星',
     gist: '砸出大片岩漿',
     desc: '斜角撞上地表，留下大片岩漿坑與碎石。',
     name: '小行星撞擊',
@@ -855,6 +867,7 @@ export const WEAPONS = [
   {
     id: 'antimatter',
     kind: '特裝',
+    short: '反物質',
     gist: '內吸後撕開地表',
     desc: '先向內吸，再撕開一大片地表。',
     name: '反物質炸彈',
@@ -866,6 +879,7 @@ export const WEAPONS = [
   {
     id: 'blackhole',
     kind: '特裝',
+    short: '黑洞',
     gist: '吞噬後引爆',
     desc: '懸浮四秒吞噬地表，最後蒸發引爆。',
     name: '微型黑洞',
@@ -877,6 +891,7 @@ export const WEAPONS = [
   {
     id: 'rod',
     kind: '投射',
+    short: '穿甲棒',
     gist: '瞬間貫穿星球',
     desc: '不帶炸藥，一瞬間貫穿整顆星球。',
     name: '動能穿甲棒',
@@ -888,6 +903,7 @@ export const WEAPONS = [
   {
     id: 'cutter',
     kind: '光束',
+    short: '切割環',
     gist: '沿大圓切一圈',
     desc: '光環套住星球，沿大圓切一整圈。',
     name: '行星切割環',
@@ -899,6 +915,7 @@ export const WEAPONS = [
   {
     id: 'freeze',
     kind: '光束',
+    short: '冰凍',
     gist: '結凍後傷害更高',
     desc: '凍結地表並停電，之後的傷害變成 1.7 倍。',
     name: '冰凍射線',
@@ -910,6 +927,7 @@ export const WEAPONS = [
   {
     id: 'gatling',
     kind: '投射',
+    short: '機砲',
     gist: '掃射越打越準',
     desc: '按住掃射，越轉越準，還夾雜熾熱彈。',
     name: '旋管機砲',
@@ -921,6 +939,7 @@ export const WEAPONS = [
   {
     id: 'quake',
     kind: '特裝',
+    short: '震盪樁',
     gist: '裂縫連鎖噴發',
     desc: '釘進地殼錘三下，裂縫自己分岔，再沿線連鎖噴發。',
     name: '地殼震盪樁',
@@ -932,6 +951,7 @@ export const WEAPONS = [
   {
     id: 'flare',
     kind: '光束',
+    short: '導流錨',
     gist: '背光面也打得到',
     desc: '從恆星扯下一股電漿甩過地表，背光面也打得到。',
     name: '日冕導流錨',
@@ -943,6 +963,7 @@ export const WEAPONS = [
   {
     id: 'drones',
     kind: '特裝',
+    short: '獵機',
     gist: '自己找敵人打',
     desc: '六架小獵機盤旋十秒，自己找目標，優先打敵人。',
     name: '自律獵機群',
@@ -954,6 +975,7 @@ export const WEAPONS = [
   {
     id: 'lance',
     kind: '特裝',
+    short: '長槍',
     gist: '蓄力後擲出引爆',
     desc: '按住蓄力，最多三段，放開擲出後從星球內部引爆，再飛回手上；蓄滿三段會貫穿整顆星球；輕點是短刺，機甲蓄力中噴射會連人帶槍突刺。',
     name: '蓄力長槍',

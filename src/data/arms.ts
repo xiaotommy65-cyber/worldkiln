@@ -73,7 +73,8 @@ export const ARMS = {
   lance: {
     tap: 0.2, // 比這短就是輕點
     full: 1.05, // 第一段蓄滿要多久；之後每段一秒
-    stick: 1, // 插進星球多久後引爆
+    squeeze: [0.1, 0.43], // 放開後光先縮成一點再擲出：滿兩段、滿三段（和 lance_squeeze 錄音一樣長）
+    stick: 1.1, // 插進星球多久後引爆，和 lance_drill 錄音一樣長
     fly: 0.3,
     back: 0.46,
     through: 0.5,

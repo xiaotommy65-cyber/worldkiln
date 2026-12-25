@@ -49,7 +49,7 @@ export const gpu = {
       .every(Boolean);
   },
   // 啟動：第一個畫面要用的著色器一起送出，邊等邊回報進度。一支一支等的話，時間會加在一起
-  async first(planets: any, p: any) {
+  async first(p: any) {
     if (!this.side) return;
     const q = (m: any) => new THREE.Mesh(quad.geometry, m),
       L = [detail.m, air.m, air.v, skyBake, post.down, post.up, post.meter, post.comp, post.upx].map(q);

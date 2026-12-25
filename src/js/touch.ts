@@ -15,6 +15,7 @@ import { oggFirst, sfx } from './sound';
 import { buzz } from './haptics';
 import { fire, hitAt, input, mid, pause, press, setPos } from './input';
 import { hud } from './hud';
+import { trigger } from './keys';
 import { FAN, LOW, chime, ui } from './ui';
 import { latch } from './latch';
 import { gyro } from './gyro';
@@ -147,7 +148,8 @@ export const hand = {
     this.ay = clamp(this.ay + y * k, -1.5, 1.5);
   },
   // 按住按鈕再拖曳，也是轉視角：開火時修正瞄準、衝刺時轉彎，右拇指都不必放開
-  swing(b: any) {
+  // dead：手指要滑多遠才開始轉（按得用力時指腹會滾動）；k：轉得多慢
+  swing(b: any, dead = 8, k = 1) {
     let id: any = null,
       x = 0,
       y = 0,
@@ -165,8 +167,8 @@ export const hand = {
     b.addEventListener('pointermove', (e: any) => {
       const dx = e.clientX - x,
         dy = e.clientY - y;
-      if (e.pointerId !== id || (!on && Math.hypot(dx, dy) < 8)) return;
-      if (on) this.turn(dx, dy);
+      if (e.pointerId !== id || (!on && Math.hypot(dx, dy) < dead)) return;
+      if (on) this.turn(dx * k, dy * k);
       on = true;
       x = e.clientX;
       y = e.clientY;
@@ -290,6 +292,7 @@ export const stick: StickShape = {
     const up = (v?: any) => {
       if (v && v.pointerId !== fid) return;
       fid = null;
+      trigger.drop();
       input.aim = false;
       input.down = false;
     };
@@ -310,7 +313,10 @@ export const stick: StickShape = {
         if (fire() !== false) input.cd = pause();
       }
     });
-    hand.swing(f);
+    f.addEventListener('pointermove', (v: any) => {
+      if (v.pointerId === fid) trigger.over(v);
+    });
+    hand.swing(f, 12, 0.72);
     hand.swing($('#pGo'));
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) f.addEventListener(t, up);
     addEventListener('blur', () => up());

@@ -68,7 +68,6 @@ export const cockpit = new (class {
       uEmb: S.uEmb,
       uFd: { value: this.fd },
       uCh: S.uCh,
-      uTh: S.uTh,
       uTime: S.uTime,
       uWarn: { value: 0 },
       uPm: { value: this.pm },

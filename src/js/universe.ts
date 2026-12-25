@@ -792,8 +792,6 @@ interface UnivShape {
   job: any;
   low: any[];
   gal: V3;
-  pg: V3;
-  vg: V3;
   scan: number;
   nearStars: any[];
   /** 天上看得到的星雲，看起來最大的在前面 */
@@ -848,8 +846,6 @@ export const univ: UnivShape = {
   job: null,
   low: [],
   gal: new V3(),
-  pg: new V3(),
-  vg: new V3(),
   scan: 0,
   nearStars: [],
   clouds: [],
@@ -1086,8 +1082,7 @@ export const univ: UnivShape = {
     phys.solid = false;
     U.uCrit.value = 0;
     body.scale.setScalar(1);
-    ruin.snd?.stop(0.4);
-    ruin.snd = null;
+    ruin.bell.stop();
     world.visible = false;
     ring.visible = false;
     ember.visible = novaRing.visible = false;
@@ -1429,7 +1424,7 @@ export const univ: UnivShape = {
       su.uEmb.value.set(0, 0, 0);
       ship.hotK = 0;
     }
-    belt.update(dt, rd);
+    belt.update(dt);
     lane.update(rd);
     if (lane.a > 0.01 && !f) {
       su.uFd.value.set(0, 1, -0.3).applyQuaternion(camera.quaternion).normalize();
@@ -1564,7 +1559,7 @@ export const univ: UnivShape = {
       exoU.uO.value.copy(rig.pos).divideScalar(S.R);
       exoU.uSz.value = D * Math.tan(Math.min(1.36, ea * 1.03)) * 1.25;
     }
-    belt.place(cam, un, o, !!f);
+    belt.place(cam, un, o);
     comet.place(cam, un);
     const seen: any[] = [];
     for (const p of this.planets) {
