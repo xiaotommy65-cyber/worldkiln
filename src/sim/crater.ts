@@ -2,9 +2,10 @@
    scar（2048×1024）R=焦化 G=深度 B=停電；heat（1024×512）R=熱度 G=反物質熱度
    以球面角距離寫入像素，極區不變形；第 0 列是北極。這裡只改陣列，送進顯示卡由繼承它的類別負責（send、changed）。
    一個坑分兩步：carve.ts 算出形狀（可以在背景執行緒），這裡的 merge 把形狀疊上去、算出損傷。 */
-import { type P3, PI, TAU, clamp, cross, rnd, side } from './math';
+import { type P3, PI, TAU, clamp, cross, rnd, side, unit } from './math';
 import { type Cut, carver } from './carve';
 import type { Hit } from './damage';
+import type { Wounds } from './crack';
 
 /** 一顆星球最多幾個貫穿孔、幾片冰霜，和 planet.frag 的陣列一樣長 */
 export const BORES = 8,
@@ -440,6 +441,24 @@ export class CraterField {
       j = Math.min(DH - 1, ((Math.acos(clamp(n.y, -1, 1)) / PI) * DH) | 0),
       q = (j * DW + ((u * DW) | 0)) * 4;
     return [...this.scar.d.slice(q, q + 3)];
+  }
+  /** 給 crack.ts 看的傷勢：坑的深度加上焦黑，取附近五點平均 */
+  wounds(): Wounds {
+    const at = (n: P3) => {
+      let s = 0;
+      for (const [x, y] of [
+        [0, 0],
+        [0.05, 0.05],
+        [-0.05, 0.05],
+        [0.05, -0.05],
+        [-0.05, -0.05],
+      ]) {
+        const d = this.scarAt(unit({ x: n.x + x, y: n.y + y, z: n.z + x * y * 20 }));
+        s += d[1] + d[0] * 0.3;
+      }
+      return s;
+    };
+    return { at, last: this.last };
   }
   flush() {
     if (this.d1 < 0) return;

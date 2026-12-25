@@ -1,5 +1,5 @@
 /* ───────────── 核心崩解與重建 ─────────────
-   預先把球殼切成不規則碎塊（外殼＋斷面＋內側），一次 draw call，由頂點著色器依時間 uT 推開；
+   球殼照傷勢切成碎塊（外殼＋斷面＋內側，切法在 sim/crack.ts），一次 draw call，由頂點著色器依時間 uT 推開；
    重建時把 uT 倒帶，碎塊就會飛回原位。 */
 import { emit } from './bus';
 import * as THREE from './three';
@@ -24,91 +24,19 @@ import { fitD } from './loop';
 import RUIN_FRAG from '../shaders/ruin.frag';
 import RUIN_VERT from '../shaders/ruin.vert';
 
-function shatter(cells: number, detail: any, rad: number, rin: number[]) {
-  const src = new THREE.IcosahedronGeometry(1, detail).attributes.position,
-    seeds: any[] = [],
-    pos: number[] = [],
-    aC: number[] = [],
-    aR: any = [],
-    aL: any = [],
-    v = [0, 1, 2].map(() => new V3()),
-    m = new V3();
-  for (let i = 0; i < cells; i++) {
-    const y = 1 - (2 * (i + 0.5)) / cells,
-      r = Math.sqrt(1 - y * y),
-      a = i * 2.39996;
-    const s = new V3(Math.cos(a) * r, y, Math.sin(a) * r).add(rvec(rnd(0, 1.1 / Math.sqrt(cells)))).normalize();
-    seeds.push({
-      s,
-      r: [Math.random(), Math.random(), Math.random(), Math.random()],
-      d: rnd(...(rin as [number, number])),
-    });
-  }
-  const edges = new Map(),
-    key = (p: any) => `${Math.round(p.x * 9e3)},${Math.round(p.y * 9e3)},${Math.round(p.z * 9e3)}`;
-  const put = (p: any, k: number, l: number, S: any) => {
-    pos.push(p.x * k * rad, p.y * k * rad, p.z * k * rad);
-    aC.push(S.s.x * rad, S.s.y * rad, S.s.z * rad);
-    aR.push(...S.r);
-    aL.push(l);
+/* 切法在 src/sim/crack.ts。外殼每次崩解照傷勢重切，熔核共用一種 */
+const cracker = (detail: number, rad: number, deep: [number, number]) =>
+    new Sim.Cracker(new THREE.IcosahedronGeometry(1, detail).attributes.position.array, rad, deep),
+  chunks = (s: Sim.Shards) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(s.pos, 4, true));
+    g.setAttribute('aC', new THREE.BufferAttribute(s.mid, 4, true));
+    g.setAttribute('aR', new THREE.BufferAttribute(s.dice, 4, true));
+    g.setAttribute('aL', new THREE.BufferAttribute(s.tag, 4, true));
+    return g;
   };
-  for (let i = 0; i < src.count; i += 3) {
-    v.forEach((p, k) => p.fromBufferAttribute(src, i + k).normalize());
-    m.copy(v[0]).add(v[1]).add(v[2]).normalize();
-    m.x += 0.06 * Math.sin(m.y * 17 + m.z * 9);
-    m.y += 0.06 * Math.sin(m.z * 15 + m.x * 11);
-    m.z += 0.06 * Math.sin(m.x * 19 + m.y * 7);
-    let b = 0,
-      bd = -9;
-    seeds.forEach((s, k) => {
-      const d = s.s.dot(m);
-      if (d > bd) {
-        bd = d;
-        b = k;
-      }
-    });
-    const S = seeds[b];
-    put(v[0], 1, 0, S);
-    put(v[1], 1, 0, S);
-    put(v[2], 1, 0, S);
-    put(v[0], S.d, 1, S);
-    put(v[2], S.d, 1, S);
-    put(v[1], S.d, 1, S);
-    for (let k = 0; k < 3; k++) {
-      const p = v[k],
-        q = v[(k + 1) % 3],
-        a = key(p),
-        c = key(q),
-        id = a < c ? a + '|' + c : c + '|' + a,
-        o = edges.get(id);
-      if (!o) edges.set(id, { b, p: p.clone(), q: q.clone() });
-      else {
-        edges.delete(id);
-        if (o.b !== b)
-          for (const [P, Q2, T] of [
-            [p, q, S],
-            [o.p, o.q, seeds[o.b]],
-          ]) {
-            put(P, 1, 0, T);
-            put(P, T.d, 1, T);
-            put(Q2, 1, 0, T);
-            put(Q2, 1, 0, T);
-            put(P, T.d, 1, T);
-            put(Q2, T.d, 1, T);
-          }
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  [
-    ['position', pos, 3],
-    ['aC', aC, 3],
-    ['aR', aR, 4],
-    ['aL', aL, 1],
-  ].forEach(([n, a, k]) => g.setAttribute(n as any, new THREE.Float32BufferAttribute(a as any, k as any)));
-  g.userData.seeds = seeds;
-  return g;
-}
+const CELLS = 150,
+  hull = cracker(21, 1, [0.5, 0.76]);
 const chunkMat = (core: number) =>
   new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
@@ -117,8 +45,24 @@ const chunkMat = (core: number) =>
     fragmentShader: RUIN_FRAG,
   });
 export const ruinT = { value: 0 };
-const crust = new THREE.Mesh(shatter(92, 21, 1, [0.5, 0.76]), chunkMat(0)),
-  cores = new THREE.Mesh(shatter(26, 9, 0.43, [0.02, 0.2]), chunkMat(1));
+const first = hull.cut(CELLS, Sim.prng(1)),
+  crust = new THREE.Mesh(chunks(first), chunkMat(0)),
+  cores = new THREE.Mesh(chunks(cracker(9, 0.43, [0.02, 0.2]).cut(26, Sim.prng(2))), chunkMat(1));
+/** 照這顆星球現在的傷重新切開；早就炸掉的星球沒有傷痕可看，就只照星球自己的種子切。一次做一步，做完回傳 true */
+let job: Generator<void, Sim.Shards> | null = null;
+export function crack(all = true) {
+  const [a, b, c] = game.planet.seed.map((v: any) => (v * 1e6) | 0);
+  job ||= hull.steps(CELLS, Sim.prng(Sim.mix32(a, b, c, 71, 3)), scars.stamps ? scars.wounds() : null);
+  let r;
+  do r = job.next();
+  while (all && !r.done);
+  if (!r.done) return false;
+  job = null;
+  crust.geometry.dispose();
+  crust.geometry = chunks(r.value);
+  swarm.follow(r.value.bits);
+  return true;
+}
 export const ember = new THREE.Mesh(
   new THREE.PlaneGeometry(2, 2),
   new THREE.ShaderMaterial({
@@ -147,7 +91,7 @@ ember.renderOrder = 4;
   body.add(m);
 });
 scene.add(ember, novaRing);
-swarm.init(ruinT, body, crust.geometry.userData.seeds);
+swarm.init(ruinT, body, first.bits);
 export const whole = (on: boolean) => {
   globe.visible = clouds.visible = atmo.visible = on;
   crust.visible = cores.visible = ember.visible = novaRing.visible = !on;
@@ -162,6 +106,8 @@ export function collapse() {
   missiles.list.length = 0;
   ruin.snd = sfx.play('collapse', { gain: 1.25, prio: true });
   ruin.collapse(ruin.snd?.rate || 1);
+  job = null;
+  ruin.due = true;
   shutter.warn();
 }
 /* 按「重建星球」或 R：打到一半的要在兩秒半內再按一次，免得誤觸就全部復原。已經炸掉的、幾乎沒傷的直接重建 */
@@ -205,6 +151,7 @@ export function rebuild() {
 // 時間與狀態在 src/sim/ruin.ts，這裡是爆炸、碎塊與鏡頭
 export const ruin = new (class extends Sim.Ruin {
   snd: any = null;
+  due = false; // 還沒照這次的傷重切
   constructor() {
     super(game, {
       get calm() {
@@ -228,6 +175,7 @@ export const ruin = new (class extends Sim.Ruin {
     const { t, x } = this;
     if (was === 'critical') {
       if (game.mode !== was) return;
+      if (this.due && t > 0.25) this.due = !crack(false); // 避開最後一擊那一幀，趁警報時切好
       this.tremble(x, t, rd);
     } else if (was === 'dead') {
       this.drift(this.gone, dt);
@@ -297,6 +245,7 @@ export const ruin = new (class extends Sim.Ruin {
     U.uCrit.value = 0;
     body.scale.setScalar(1);
     scars.flush();
+    if (this.due) this.due = !crack();
     whole(false);
     fx.punch(1.7, 0.16, 2, [1, 0.96, 0.9]);
     fx.nova = 1;
