@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build, single, ROOT } from '../tools/build.mjs';
+import { BAKES, URL_AT, store } from './bakes.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 export { ROOT };
@@ -31,7 +32,11 @@ const BLIND = () => {
 export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = '', root = DIST, sw = false, init = null, blind = false, ...ctxOpt } = {}) {
   if (!query.includes('start=')) query += (query ? '&' : '?') + 'start=0'; // 預設跳過開始畫面與教學
   if (!query.includes('foes=')) query += '&foes=0'; // 預設關掉會反擊的敵人，結果才可重現；測敵人時明寫 foes=1
+  // 預設用軟體渲染，每台電腦結果一致；設 GPU=1 會打開看得見的視窗、改用真的顯示卡（桌機量效能、拍圖鑑時用）
+  const gpu = !!process.env.GPU, browser = await chromium.launch({ headless: !gpu, args: [...gpu ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  const cache = blind && !file && !gpu && !process.env.NOCACHE && store(path.join(ROOT, '.cache', 'bakes'), browser.version());
   const server = http.createServer((q, r) => {
+    if (cache && q.url.startsWith(URL_AT)) return cache(q, r);
     const p = decodeURIComponent(q.url.split('?')[0]);
     if (p === '/favicon.ico') { r.writeHead(204); return r.end(); }
     if (p.startsWith('/sfx/') && !sfxDir && root === DIST) { r.writeHead(404); return r.end(); } // 預設不給錄音檔，測的是合成音
@@ -42,11 +47,10 @@ export async function start({ query = '?q=low', width = 960, height = 600, sfxDi
   // 系統隨機給的連接埠偶爾是瀏覽器禁用的，換一個再試
   const banned = [1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080];
   do { if (server.listening) await new Promise(r => server.close(r)); await new Promise(r => server.listen(0, r)); } while (banned.includes(server.address().port));
-  // 預設用軟體渲染，每台電腦結果一致；設 GPU=1 會打開看得見的視窗、改用真的顯示卡（桌機量效能、拍圖鑑時用）
-  const gpu = !!process.env.GPU, browser = await chromium.launch({ headless: !gpu, args: [...gpu ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: sw ? 'allow' : 'block', ...ctxOpt });
   const page = await ctx.newPage();
   if (blind) await page.addInitScript(BLIND);
+  if (cache) await page.addInitScript(BAKES, URL_AT);
   if (init) await page.addInitScript(init); // 需要在遊戲啟動前先動手腳時用（例：固定亂數）
   const log = { errors: [], warnings: [] };
   page.on('console', m => { if (m.type() === 'error') log.errors.push(m.text()); else if (m.type() === 'warning') log.warnings.push(m.text()); });
