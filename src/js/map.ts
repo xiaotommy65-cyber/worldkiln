@@ -152,10 +152,14 @@ export const map = new (class {
         $('#mlist').append(li);
       }
       const marks = stars.marks(univ.gal),
-        W = [...marks, ...stars.wonders(univ.gal).filter((w: any) => !marks.some(m => m.s.id === w.s.id))],
+        W = [
+          ...marks,
+          ...univ.clouds.slice(0, 4).map(({ n, d }) => ({ s: n.heart, d, c: n })),
+          ...stars.wonders(univ.gal).filter((w: any) => !marks.some(m => m.s.id === w.s.id)),
+        ],
         wl = $('#mwon');
       wl.innerHTML = '';
-      for (const n of [...univ.clouds.slice(0, 4).map(c => ({ s: c.n.heart, d: c.d, c: c.n })), ...W]) {
+      for (const n of W) {
         const c: Sim.Nebula | undefined = (n as any).c;
         const li = document.createElement('li'),
           b = document.createElement('button');

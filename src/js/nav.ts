@@ -231,7 +231,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
       if (m === 'orbit' && store.s.orbits && game.mode === 'play' && !foes.busy)
         for (const p of univ.planets) if (p !== f && !show.includes(p)) show.push(p);
       // 天上看得到的星雲與彗星：環繞時也標名字，飛行時點一下就設為目的地
-      if (rig.wf < 0.8 && game.mode !== 'critical' && !foes.busy) {
+      if (rig.wf < 0.8 && game.mode !== 'critical' && !foes.busy && (m === 'flight' || store.s.orbits)) {
         for (const { n, d } of univ.clouds.slice(0, 3))
           if (n.R / d > 0.09 && d > n.R && n.heart.id !== T?.id) show.push(n);
         if (m === 'orbit' && comet.spot && comet.spot !== T) show.push(comet.spot);
