@@ -4,6 +4,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app"
+        android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
         android:appCategory="game"
         android:theme="@android:style/Theme.Translucent.NoTitleBar">
 
@@ -39,6 +40,19 @@
                 <data android:scheme="https" android:host="xiaotommy65-cyber.github.io" android:pathPrefix="/worldkiln" />
             </intent-filter>
         </activity>
+
+        <!-- 函式庫啟動時一定會去找這兩個，少宣告就一開就閃退 -->
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+            android:excludeFromRecents="true"
+            android:exported="false">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="@string/url" />
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
