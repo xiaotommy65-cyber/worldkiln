@@ -4,8 +4,10 @@
    左右對稱的零件用 s（-1 左、1 右）鏡射：座標乘 s，繞 Y、Z 的角度也乘 s。
    材質編號和 mecha.ts 的 build() 相同。 */
 import * as THREE from './three';
+import { loft } from './facet';
 import { armoryKit, armoryPool } from './solid';
 
+const H90 = Math.PI / 2;
 const mm = (a: any) => (typeof a === 'number' ? a / 1000 : a.map(mm)); // 毫米 → 艦體座標。建模器的門檻是照艦體大小寫的，要先換算
 export class Plating {
   declare add: any;
@@ -45,13 +47,13 @@ export class Plating {
   done() {
     for (const n in armoryPool) delete armoryPool[n];
   }
-  // 薄板：XY 平面的多邊形、厚 d、倒角 b。0.6 以下的小倒角交給著色器畫（lib-metal.glsl 的 edgeN），不花面數
+  // 薄板：XY 平面的多邊形、厚 d、倒角 b。0.95 以下的小倒角交給著色器畫（lib-metal.glsl 的 edgeN），不花面數
   plate(m: any, poly: any, d: any, p = [0, 0, 0], r: any = null, b = 0.6) {
-    this.k.at(mm(p), r, () => this.k.prism(mm(poly), mm(d), { b: b > 0.6 ? mm(b) : 0 }));
+    this.k.at(mm(p), r, () => this.k.prism(mm(poly), mm(d), { b: b > 0.95 ? mm(b) : 0 }));
     this.put(m);
   }
   box(m: number, w: number, h: number, d: number, p: number[], r: number[] | null = null, b = 0) {
-    this.k.at(mm(p), r, () => this.k.box(mm(w), mm(h), mm(d), b > 0.6 ? mm(b) : 0));
+    this.k.at(mm(p), r, () => this.k.box(mm(w), mm(h), mm(d), b > 0.95 ? mm(b) : 0));
     this.put(m);
   }
   // 車削件：輪廓 [沿軸的位置, 半徑]，軸朝 dir
@@ -128,6 +130,88 @@ export class Plating {
       8,
     );
   }
+  // 有體積的大塊裝甲：一段段切角截面疊起來，每列是 [高, 半寬, 半深, 切角比例, 偏右, 偏後]。b 是上下緣的倒角
+  shell(m: number, rows: number[][], p: any = [0, 0, 0], r: any = null, b = 0) {
+    this.k.at(mm(p), r, () => {
+      const S: any = rows.map(([y, w, d, c = 0.35, x = 0, z = 0]) => [...mm([y, w, d]), c, ...mm([x, z])]);
+      if (b) S.b = b / 1000;
+      this.add.fine = 1.5;
+      this.add(loft(S).applyMatrix4(this.k.m), m, 0, 0, 0);
+      this.add.fine = 1;
+    });
+  }
+  // 側面輪廓 [往前, 高] 往左右擠出 w 寬
+  side(m: number, w: number, poly: any, x = 0, r: any = null, b = 0.7) {
+    this.at([x, 0, 0], r, () => this.plate(m, poly, w, [0, 0, 0], [0, H90, 0], b));
+  }
+  // 噴在漆面上的編號：七段鏤空字，朝 -Z，h 是字高。只是一層很薄的面，不算縫隙陰影也看不到厚度
+  mark(text: string, h: number, p: any, r: any = null, m = 10) {
+    const P: number[] = [],
+      t = h * 0.17,
+      w = h * 0.52,
+      g = h * 0.035,
+      q = (x0: number, y0: number, x1: number, y1: number) => {
+        // 從外面看，右邊是 -X
+        const [a, b] = [-x1, -x0];
+        for (const [x, y] of [
+          [a, y0],
+          [a, y1],
+          [b, y1],
+          [a, y0],
+          [b, y1],
+          [b, y0],
+        ])
+          P.push(...mm([x, y, 0]));
+      },
+      SEG: any = { 0: 63, 1: 6, 2: 91, 3: 79, 4: 102, 5: 109, 6: 125, 7: 7, 8: 127, 9: 111, '-': 64 };
+    let x = (-text.length * h * 0.7) / 2;
+    for (const ch of text) {
+      const n = SEG[ch];
+      if (n & 1) q(x + t + g, h - t, x + w - t - g, h);
+      if (n & 2) q(x + w - t, h / 2 + g, x + w, h);
+      if (n & 4) q(x + w - t, 0, x + w, h / 2 - g);
+      if (n & 8) q(x + t + g, 0, x + w - t - g, t);
+      if (n & 16) q(x, 0, x + t, h / 2 - g);
+      if (n & 32) q(x, h / 2 + g, x + t, h);
+      if (n & 64) q(x + t + g, (h - t) / 2, x + w - t - g, (h + t) / 2);
+      x += h * 0.7;
+    }
+    this.k.at(mm(p), r, () => {
+      const o = new THREE.BufferGeometry();
+      o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      this.add.fine = 40;
+      this.add(o.applyMatrix4(this.k.m), m, 0, 0, 0);
+      this.add.fine = 1;
+    });
+  }
+  // 噴口：外殼、內壁與底部的發熱面，從 p 朝 dir 噴，l 長、r 出口半徑、t 喉部佔出口的比例（尾焰的根部要藏得進去）
+  bell(p: any, dir: any, l: number, r: number, s = 16, t = 0.5) {
+    const n = t + (1 - t) * 0.25,
+      T = (m: number, P: number[][]) =>
+        this.turn(
+          m,
+          P.map(([x, y]) => [x * l, y * r]),
+          p,
+          dir,
+          s,
+        );
+    T(5, [
+      [-0.3, n - 0.12],
+      [-0.3, n],
+      [-0.1, n + 0.1],
+      [0, n],
+      [0.3, n + 0.1],
+      [0.94, 1.01],
+      [1, 1],
+      [1, 0.9],
+      [0.4, t + 0.08],
+      [0.2, t],
+    ]);
+    T(3, [
+      [0.21, t + 0.03],
+      [0.23, 0],
+    ]);
+  }
   // 散熱柵：n 片斜葉，w 寬，間距 g，中心在 p；熱的那種後面透出火光
   vent(n: number, w: number, g: number, p: any, r: any, hot: number) {
     this.at(p, r, () => {
@@ -136,7 +220,6 @@ export class Plating {
     });
   }
 }
-const H90 = Math.PI / 2;
 export const armor = {
   /* 胸口（骨頭 9）：兩塊胸甲夾著反應爐，腹部收窄成 V 形；側面露出肋骨，背面是兩片背甲與散熱柵 */
   chest(K: any) {
@@ -1809,30 +1892,54 @@ export const armor = {
       [0, H90, 0],
       0.6,
     );
+  },
+  /* 四指根節（骨頭 40、41），軸在指根 */
+  fingers(K: any) {
     for (let i = 0; i < 4; i++) {
-      const x = (i - 1.5) * 3.7,
-        w = 3.1;
+      const x = (i - 1.5) * 3.7;
       K.turn(
         9,
         [
-          [-w / 2, 0],
-          [-w / 2, 1.9],
-          [w / 2, 1.9],
-          [w / 2, 0],
+          [-1.55, 0],
+          [-1.55, 1.9],
+          [1.55, 1.9],
+          [1.55, 0],
         ],
-        [x, -13.8, 0.4],
+        [x, 0, 0],
         [1, 0, 0],
         8,
       );
-      K.at([x, -13.8, 0.4], [0.22, 0, 0], () => {
-        K.box(5, w, 5.4, 4.2, [0, -3, 0], null, 0.5);
-        K.at([0, -5.8, 0], [0.5, 0, 0], () => {
-          K.box(5, w - 0.2, 4.2, 3.7, [0, -2.2, 0], null, 0.5);
-          K.at([0, -4.4, 0], [0.45, 0, 0], () => K.box(5, w - 0.4, 3.6, 3.2, [0, -1.6, 0], null, 0.6));
-        });
+      K.at([x, 0, 0], [0.22, 0, 0], () => {
+        K.box(5, 3.1, 5.4, 4.2, [0, -3, 0], null, 0.5);
+        K.box(10, 2.7, 4, 1, [0, -2.6, 2.4], null, 0.3);
       });
     }
-    K.at([-s * 7.2, -7, -3], [0.5, 0, -s * 0.35], () => {
+  },
+  /* 四指的前兩節（骨頭 42、43） */
+  tips(K: any) {
+    for (let i = 0; i < 4; i++) {
+      const x = (i - 1.5) * 3.7;
+      K.turn(
+        9,
+        [
+          [-1.5, 0],
+          [-1.5, 1.7],
+          [1.5, 1.7],
+          [1.5, 0],
+        ],
+        [x, 0, -1.2],
+        [1, 0, 0],
+        8,
+      );
+      K.at([x, 0, -1.2], [0.72, 0, 0], () => {
+        K.box(5, 2.9, 4.2, 3.7, [0, -2.2, 0], null, 0.5);
+        K.at([0, -4.4, 0], [0.45, 0, 0], () => K.box(5, 2.7, 3.6, 3.2, [0, -1.6, 0], null, 0.6));
+      });
+    }
+  },
+  /* 拇指（骨頭 44、45） */
+  thumb(K: any, s: number) {
+    K.at([0, 0, 0], [0.5, 0, -s * 0.35], () => {
       K.box(5, 4, 6, 4.8, [0, -2, 0], null, 0.6);
       K.at([0, -5, 0], [0.4, 0, s * 0.3], () => K.box(5, 3.5, 5, 4, [0, -2.2, 0], null, 0.7));
     });
