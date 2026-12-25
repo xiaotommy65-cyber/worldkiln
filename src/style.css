@@ -144,7 +144,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 @media(max-height:480px) and (max-width:760px){#again{font-size:0;gap:0}#again kbd{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
-/* 狀態：躍遷中收起教學、武器變暗；結算時收起會打架的東西；教學時提示該看哪裡 */
-body.warp #guide{visibility:hidden}body.warp #arms,body.warp #rail{opacity:.35}
+/* 狀態：躍遷中武器變暗；結算時收起會打架的東西 */
+body.warp #arms,body.warp #rail{opacity:.35}
 body.over #worlds,body.over #nav,body.over #arms,body.over #rail,body.over #hint,body.over #toasts,body.over #marks{opacity:0;visibility:hidden}
-body[data-step="0"] #dialg,body[data-step="4"] #bFly,body[data-step="6"] #bJump{animation:look 1.300s 3 ease-in-out}@keyframes look{50%{filter:brightness(1.500) drop-shadow(0 0 10px rgba(255,120,60,.9))}}

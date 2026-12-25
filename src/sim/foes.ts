@@ -191,6 +191,8 @@ export class Squad {
   calm = 9;
   /** 同時最多幾架能出手 */
   turns = 3;
+  /** 開場引導的練習：不照波次派兵，敵機由引導自己放 */
+  drill = false;
   /** 旗艦與駐軍，由 Garrison 自己掛上來 */
   fort!: Garrison;
   private id = 0;
@@ -1013,7 +1015,8 @@ export class Squad {
         this.heavy = false;
         this.next = 1.2;
       }
-    } else if (this.fort.on) this.fort.tick(dt);
+    } else if (this.drill) return;
+    else if (this.fort.on) this.fort.tick(dt);
     else if (I <= 85) {
       const n = this.crew().length,
         h = I <= 55;

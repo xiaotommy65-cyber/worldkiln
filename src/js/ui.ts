@@ -1,8 +1,7 @@
-/* ───────────── 選單、武器庫、圖鑑、設定、教學、開始畫面 ───────────── */
+/* ───────────── 選單、武器庫、圖鑑、設定、開始畫面 ───────────── */
 import { $, CALM, KNOBS, PI, PLANETS, Q, TUNE, clamp, gfxPref, lerp, rnd, saveTune, sstep } from './core';
 import { game } from './state';
-import { camera, orbit } from './render';
-import { scars } from './planet';
+import { orbit } from './render';
 import { FEATS, store } from './store';
 import { CLS, ODD, info, rig, tint, univ } from './universe';
 import { CLASS_IDS, ODD_IDS } from '../sim/index';
@@ -19,6 +18,7 @@ import { crew } from './crew';
 import { buzz } from './haptics';
 import { fmt, hud } from './hud';
 import { bay } from './bay';
+import { guide } from './guide';
 import { map } from './map';
 import { pace } from './loop';
 import { pwa } from './touch';
@@ -423,6 +423,7 @@ export const ui: UiShape = {
         }, 4000);
         return;
       }
+      guide.keep();
       await store.wipe();
       sessionSet('go');
       location.reload();
@@ -773,7 +774,7 @@ export const ui: UiShape = {
     }
   },
   pop() {
-    if (this.busy || !this.q.length || document.body.classList.contains('over')) return;
+    if (this.busy || guide.i >= 0 || !this.q.length || document.body.classList.contains('over')) return;
     if (TALL.matches && foes.busy) {
       clearTimeout(this.held);
       this.held = setTimeout(() => this.pop(), 400);
@@ -829,7 +830,7 @@ export const ui: UiShape = {
     $('#title').hidden = true;
     hud.hm = 0;
     back.arm();
-    if (!store.s.guide) guide.begin();
+    guide.meet();
   },
 };
 export const sessionSet = (k: string) => {
@@ -854,88 +855,4 @@ export const sessionSet = (k: string) => {
     }
   };
 
-/* 新手教學：每一步做到了才前進，隨時可略過 */
-export const guide = {
-  b: undefined as any,
-  i: -1,
-  steps: [
-    {
-      t: '打到 0% 星球就會崩解。先<b>按住左鍵拖曳</b>，燒出熔岩',
-      m: '打到 0% 星球就會崩解。先<b>按住右下的橘色開火鍵拖曳</b>試試',
-      p: '打到 0% 星球就會崩解。先用<b>一根手指拖曳</b>試試',
-      of: () => scars.stamps,
-      done: (v: number, b: number) => v >= b + 15,
-    },
-    {
-      t: '<b>停在同一點按住不放</b>約 4 秒，打穿地核',
-      m: '<b>按住開火鍵不動</b>約 4 秒，打穿地核',
-      p: '<b>按住同一點不放</b>約 4 秒，打穿地核',
-      of: () => store.s.pierce,
-      done: (v: number, b: number) => v > b,
-      prep: () => {
-        if (game.weapon) hud.arm(0);
-      },
-    },
-    {
-      t: '<b>按住右鍵拖曳</b>，繞到背面看出口',
-      m: '<b>左手推搖桿</b>移動，<b>右手拖曳</b>轉視角，繞到背面',
-      p: '<b>兩指拖曳</b>，繞到背面看出口',
-      of: () => camera.position.clone().normalize(),
-      done: (v: any, b: any) => v.angleTo(b) > 0.9,
-    },
-    {
-      t: '按 <b>B</b> 打開武器庫，挑一種新武器試射',
-      m: '<b>滑動右下的武器轉輪</b>，換一種武器試射',
-      of: () => store.s.shots - (store.s.w.laser || 0),
-      done: (v: number, b: number) => v > b,
-    },
-    {
-      t: '按 <b>F</b> 離開軌道，飛到地表上空',
-      m: '點右上的<b>離軌鍵</b>，再把<b>搖桿往上推</b>，飛到地表',
-      p: '點右上的<b>離軌鍵</b>，飛到地表上空',
-      of: () => 0,
-      done: () => rig.mode === 'flight' && camera.position.length() < 1.5,
-    },
-    {
-      t: '<b>Shift</b> 衝刺，按住就直飛亮框的星球。再按 <b>F</b> 回到軌道',
-      m: '<b>衝刺</b>點一下噴射，看到亮框就按住直飛。再點<b>入軌鍵</b>回去',
-      of: () => 0,
-      done: () => rig.mode === 'orbit',
-    },
-    {
-      t: '按 <b>J</b> 躍遷到下一顆星球',
-      m: '點橘色的<b>躍遷鍵</b>，飛往下一顆星球',
-      of: () => store.s.warps,
-      done: (v: number, b: number) => v > b,
-    },
-  ],
-  begin() {
-    this.go(0);
-  },
-  go(i: any) {
-    this.i = i;
-    document.body.dataset.step = this.steps[i] ? i : '';
-    const s = this.steps[i],
-      e = $('#guide');
-    if (!s) {
-      this.i = -1;
-      e.hidden = true;
-      store.s.guide = 1;
-      store.mark = '';
-      return;
-    }
-    s.prep?.();
-    this.b = s.of();
-    e.hidden = false;
-    $('#gt').innerHTML = !input.touch && !matchMedia('(pointer:coarse)').matches ? s.t : FAN.matches ? s.m : s.p || s.m; // p：沒有搖桿的平板
-    $('#gn').textContent = `${i + 1}／${this.steps.length}`;
-    e.classList.remove('in');
-    void e.offsetWidth;
-    e.classList.add('in');
-  },
-  tick() {
-    const s = this.steps[this.i];
-    if (s && s.done(s.of() as any, this.b)) this.go(this.i + 1);
-  },
-};
 bus.on('feat.done', f => ui.feat(f));
