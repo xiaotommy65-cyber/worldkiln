@@ -240,7 +240,7 @@ export function eroder() {
           : [1.55, 1, 1.5, 8];
     // 水面（熔岩面、乾海床）在哪個值，以及到多高算是內陸
     const sea = t === 0 ? 0.503 : t === 1 ? 0.4425 : t === 2 ? 0.41 : t === 3 ? 0.4 : 0.615,
-      top = t === 5 ? 0.12 : t === 0 ? 0.16 : 0.2;
+      top = t === 5 ? 0.05 : t === 0 ? 0.16 : 0.2;
     const at: number[] = []; // 每一層雜訊的頻率：這一級的格子畫得出來才加
     for (let i = 0, f = fq; i < oc; i++, f *= 2.03) at.push(f);
     let sum = 0;
@@ -349,68 +349,71 @@ export function eroder() {
         dt = 0.05;
       let cnt = 0;
       for (let q = 0; q < rounds; q++) {
-        // 從海岸往內陸淹：水位由低到高，每一格都找得到出海的路，不會有流不出去的窪地
-        let hi = 0;
-        for (let c = 0; c < T; c++) if (H[c] > hi) hi = H[c];
-        const sc = (LV - 2) / (hi || 1);
-        head.fill(-1);
-        st.fill(0);
-        cnt = 0;
-        const put = (c: number, l: number) => {
-          st[c] = 1;
-          nx[c] = head[l];
-          head[l] = c;
-        };
-        for (let c = 0; c < T; c++)
-          if (wet[c]) {
-            st[c] = 2;
-          }
-        for (let c = 0; c < T; c++) {
-          if (wet[c]) continue;
-          for (let k = 0; k < 8; k++)
-            if (wet[nb(c, k)]) {
-              put(c, (H[c] * sc) | 0);
-              rec[c] = nb(c, k);
-              break;
+        // 細的那幾層，水路每兩輪重找一次就好，省一半時間
+        if (first || !(q & 1)) {
+          // 從海岸往內陸淹：水位由低到高，每一格都找得到出海的路，不會有流不出去的窪地
+          let hi = 0;
+          for (let c = 0; c < T; c++) if (H[c] > hi) hi = H[c];
+          const sc = (LV - 2) / (hi || 1);
+          head.fill(-1);
+          st.fill(0);
+          cnt = 0;
+          const put = (c: number, l: number) => {
+            st[c] = 1;
+            nx[c] = head[l];
+            head[l] = c;
+          };
+          for (let c = 0; c < T; c++)
+            if (wet[c]) {
+              st[c] = 2;
             }
-        }
-        for (let l = 0; l < LV; l++)
-          for (let c = head[l]; c >= 0; c = head[l]) {
-            head[l] = nx[c];
-            ord[cnt++] = c;
-            st[c] = 2;
-            const m = c % M,
-              i = m % n,
-              j = (m / n) | 0,
-              s = S[m],
-              ins = i > 0 && j > 0 && i < N1 && j < N1,
-              o = ins ? 0 : slot((c / M) | 0, i, j) * 8,
-              h = H[c];
-            let best = 0,
-              to = rec[c],
-              dd = s;
-            for (let k = 0; k < 8; k++) {
-              const b = ins ? c + D[k] : E[o + k];
-              if (st[b] === 0) {
-                rec[b] = c;
-                const v = (H[b] * sc) | 0;
-                put(b, v > l ? v : l);
-              } else if (st[b] === 2) {
-                const d = k < 4 ? s : s * 1.41421356,
-                  v = (h - H[b]) / d;
-                if (v > best) {
-                  best = v;
-                  to = b;
-                  dd = d;
+          for (let c = 0; c < T; c++) {
+            if (wet[c]) continue;
+            for (let k = 0; k < 8; k++)
+              if (wet[nb(c, k)]) {
+                put(c, (H[c] * sc) | 0);
+                rec[c] = nb(c, k);
+                break;
+              }
+          }
+          for (let l = 0; l < LV; l++)
+            for (let c = head[l]; c >= 0; c = head[l]) {
+              head[l] = nx[c];
+              ord[cnt++] = c;
+              st[c] = 2;
+              const m = c % M,
+                i = m % n,
+                j = (m / n) | 0,
+                s = S[m],
+                ins = i > 0 && j > 0 && i < N1 && j < N1,
+                o = ins ? 0 : slot((c / M) | 0, i, j) * 8,
+                h = H[c];
+              let best = 0,
+                to = rec[c],
+                dd = s;
+              for (let k = 0; k < 8; k++) {
+                const b = ins ? c + D[k] : E[o + k];
+                if (st[b] === 0) {
+                  rec[b] = c;
+                  const v = (H[b] * sc) | 0;
+                  put(b, v > l ? v : l);
+                } else if (st[b] === 2) {
+                  const d = k < 4 ? s : s * 1.41421356,
+                    v = (h - H[b]) / d;
+                  if (v > best) {
+                    best = v;
+                    to = b;
+                    dd = d;
+                  }
                 }
               }
+              rec[c] = to;
+              ds[c] = dd;
             }
-            rec[c] = to;
-            ds[c] = dd;
-          }
-        // 雨水往下游匯集
-        for (let c = 0; c < T; c++) A[c] = S[c % M] * S[c % M];
-        for (let i = cnt - 1; i >= 0; i--) A[rec[ord[i]]] += wet[rec[ord[i]]] ? 0 : A[ord[i]];
+          // 雨水往下游匯集
+          for (let c = 0; c < T; c++) A[c] = S[c % M] * S[c % M];
+          for (let i = cnt - 1; i >= 0; i--) A[rec[ord[i]]] += wet[rec[ord[i]]] ? 0 : A[ord[i]];
+        }
         // 下切：由海往上游算，用隱式解，步子再大也不會發散
         const cut = K.cut * dt * 9;
         for (let i = 0; i < cnt; i++) {

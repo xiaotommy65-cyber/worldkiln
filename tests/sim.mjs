@@ -16,6 +16,12 @@ ok(Sim.checkData(Sim.PLANETS, Sim.EVENTS).length === 0, '星球與事件資料�
 const starsNear = S => { const L = []; for (let l = 0; l < 8; l++) for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) for (let k = -1; k <= 1; k++) { const c = S.LV[l].S, H = S.HOME; S.cellStars(l, Math.floor(H.x / c) + i, S.LV[l].flat ? 0 : Math.floor(H.y / c) + k, Math.floor(H.z / c) + j, L); if (S.LV[l].flat) break; } return L; };
 const S0 = starsNear(Sim), before = S0.map(s => Sim.planetsOf(s));
 
+{ // 地形沖刷：用文字版（背景執行緒收到的那份）單獨執行，指紋和記下來的一樣，才代表每次來、每台裝置都是同一個地形。故意改了算法才更新指紋
+  const src = String(Sim.eroder), odd = src.match(/Math\.(?!floor\b|sqrt\b)\w+/g); ok(!odd, '沖刷只用每台裝置結果都相同的運算', odd?.join('、'));
+  const run = vm.runInNewContext(`(${src})()`), old = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/relief.json'), 'utf8')), now = {}; let wet = 0, big = 0;
+  for (const p of Sim.PLANETS) if (p.wear) { const R = run({ id: 'x', surface: p.surface, seed: [12.3, 34.5, 7.8], v: .2, wear: p.wear, size: 128 }); let h = 2166136261; for (const a of R) for (let i = 0; i < a.length; i++) { h = Math.imul(h ^ a[i], 16777619); if (i % 4 === 0 && a[i] > 0x7bff) wet++; if (i % 4 === 1 && a[i] > 0x3266) big++; } now[p.id] = h >>> 0; }
+  if (process.env.UPDATE) fs.writeFileSync(path.join(ROOT, 'tests/relief.json'), JSON.stringify(now) + '\n');
+  ok(Object.keys(now).length === 5 && Object.keys(now).every(k => now[k] === old[k]), '五種星球的河谷山脊和記下來的指紋相同', JSON.stringify(now)); ok(!wet && big > 200, '沒有算壞的高度，也真的長出大河', `${big} 格`); }
 { // 坑洞與傷害：沒有顯示卡，用固定的人口分布就能算
   const F = new Sim.CraterField(), b = new Uint8Array(Sim.DW * Sim.DH * 4).fill(128), total = 8e9; F.popK = total / F.field(b, 0, 1);
   const g = { integrity: 100, alive: total, total }, r = F.stamp({ x: 0, y: 0, z: 1 }, { r: .3 }), o = Sim.settle(g, r, 0, 1);

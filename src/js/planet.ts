@@ -200,7 +200,10 @@ export const world = new THREE.Group(),
 scene.add(world);
 world.add(body);
 world.rotation.order = 'ZYX';
-export const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 288, 144), planetMat);
+export const globe = new THREE.Mesh(
+  new THREE.SphereGeometry(1, ...(GFX.map > 2048 ? [480, 240] : [288, 144])),
+  planetMat,
+);
 globe.frustumCulled = false;
 // 貫穿孔、冰霜、震波、光源各用到第幾格：平常全是 0，著色器就整段跳過
 globe.onBeforeRender = () => {

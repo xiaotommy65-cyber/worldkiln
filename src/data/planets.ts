@@ -95,7 +95,7 @@ export const PLANETS: PlanetType[] = [
     atm: [0.13, 0.62, 0.95],
     city: [1, 0.84, 0.56],
     cloud: 1,
-    wear: { cut: 1, soft: 1, age: 1, high: 0.8 },
+    wear: { cut: 0.8, soft: 0.6, age: 1, high: 1.2 },
     R: [1.1, 0.9],
     pop: [1.4e9, 6.6e9],
     ring: 0,

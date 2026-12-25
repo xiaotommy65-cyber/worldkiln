@@ -9,7 +9,7 @@ const min = a => Math.min(...a), max = a => Math.max(...a);
 // 武器轉輪停穩才量版面：轉動途中，快淡出的按鈕會從武器庫鍵旁邊滑過
 const still = p => p.waitForFunction(() => WORLDKILN.wheel.p === WORLDKILN.wheel.goal, null, { timeout: 15000 });
 // 這些分段只看數字與介面，不看 3D 畫面，所以不畫圖（快約一倍）。畫面由 render、core、exotic 把關：改了外觀一定要跑那三段
-const BLIND = new Set('weapons arsenal collapse ship mecha rack lance motion view foes fort moon music universe save backup tuner menu touch phone fingers flight exodus react feel course pulse latch wards gyro'.split(' ')); let part = '';
+const BLIND = new Set('weapons arsenal collapse ship mecha rack lance motion view foes fort moon music universe save backup tuner menu touch phone fingers flight exodus react feel course pulse latch wards gyro wear'.split(' ')); let part = '';
 async function open(opt = {}) {
   const t = await start({ width: 1000, height: 620, blind: BLIND.has(part), ...opt }), p = t.page;
   return { t, p, snap: t.snap, ev: (f, a) => p.evaluate(f, a), hold: () => p.evaluate(() => { WORLDKILN.hold = true; }),
@@ -204,6 +204,21 @@ const PARTS = {
     // iPhone：requestPermission 要在點擊當下同步呼叫；拒絕就說明原因並關掉
     const i = await open({ width: 393, height: 852, hasTouch: true, isMobile: true, init: () => { window.DeviceOrientationEvent.requestPermission = () => { window.asked = (window.asked || 0) + 1; window.sync = navigator.userActivation.isActive && !!window.event; return Promise.resolve(window.say || 'denied'); }; } }); await i.hold(); await i.ev(() => WORLDKILN.ui.open('set')); await i.p.locator('#bGyro').scrollIntoViewIfNeeded(); await i.p.tap('#bGyro'); await i.p.waitForTimeout(200); const no = await i.ev(() => [window.asked, window.sync, WORLDKILN.gyro.state, WORLDKILN.store.s.gyro, document.querySelector('#gmsg').textContent]); ok(no[0] === 1 && no[1] && no[2] === 'no' && !no[3] && /權限/.test(no[4]), 'iPhone 在點擊當下同步問權限，被拒絕會說明', no.join('、'));
     await i.ev(() => { window.say = 'granted'; }); await i.p.tap('#bGyro'); const none = await i.p.waitForFunction(() => WORLDKILN.gyro.state === 'none', null, { timeout: 9000 }).then(() => 1, () => 0); ok(none && await i.ev(() => /收不到/.test(document.querySelector('#gmsg').textContent) && getComputedStyle(document.querySelector('#bZero')).display === 'none'), '收不到感測器時會說明，不出現沒用的歸零鍵'); await i.close('陀螺儀權限段');
+  },
+  async wear() { // 地形沖刷：背景算、晚到時換上、和存檔與傷痕無關
+    const hash = () => { const W = WORLDKILN, S = W.scars; let h = 7; for (const a of [S.nA, S.nB]) for (let i = 0; i < a.length; i += 3) h = Math.imul(h ^ a[i], 16777619); return [h, S.popK, W.univ.focus.key]; };
+    const o = await open({ query: '?q=low&wear=0' }); await o.hold(); const h0 = await o.ev(hash), off = await o.ev(() => WORLDKILN.U.uWear.value); await o.close('不沖刷');
+    const g = await open({ query: '?q=low&wear=1' }), { ev } = g; await g.hold();
+    // 一邊推進一邊讓瀏覽器喘氣，背景的結果才進得來
+    await ev(() => { window.go = async (f, ms = 60000) => { const t = performance.now(); while (!f() && performance.now() - t < ms) { WORLDKILN.advance(1 / 60); await new Promise(r => setTimeout(r, 4)); } return !!f(); }; window.pix = k => { const W = WORLDKILN, t = W.land.on[k], b = new Uint8Array(t.width * 64 * 4); W.renderer.readRenderTargetPixels(t, 0, t.height * .55 | 0, t.width, 64, b); let h = 7; for (const v of b) h = Math.imul(h ^ v, 16777619); return h; }; });
+    const a = await ev(async () => { const W = WORLDKILN, S = W.scars; S.stamp({ x: 0, y: .3, z: .95 }, { r: .2 }); const d = S.scar.d.slice(), up = await go(() => W.U.uWear.value > 0 && !W.univ.job); return { up, same: d.every((v, i) => v === S.scar.d[i]), back: W.land.back === null, ms: W.wear.ms }; });
+    ok(!off && a.up && a.back, '開場先給看，背景算好就換上有河谷的地表，備用貼圖還給顯示卡', `背景算了 ${(a.ms / 1000).toFixed(1)} 秒`); ok(a.same, '換上時，炸出來的坑一個像素都沒動');
+    const h1 = await ev(hash); ok(h0.join() === h1.join(), '人口分布與坑洞用的雜訊和沖刷無關，舊紀錄對得上', h1.join('、'));
+    ok(await ev(() => { const W = WORLDKILN, p = W.univ.focus, t = W.wear.got.get(p.key), R = W.eroder()(W.wear.job(p)); return R.every((r, f) => r.every((v, i) => v === t.image[f].image.data[i])); }), '背景算的和當場算的一模一樣');
+    const re = await ev(() => { const a = [0, 1, 2].map(pix); WORLDKILN.univ.regen(); return [a, [0, 1, 2].map(pix)]; }); ok(re[0].join() === re[1].join(), '顯示卡中斷後重畫，河谷還在');
+    const w = await ev(async () => { const W = WORLDKILN, u = W.univ, q = u.planets.find(p => p !== u.focus && W.wear.job(p)), home = u.focus; const land = async p => { u.jump(p); const r = await go(() => W.rig.mode === 'orbit' && u.focus === p); return r && W.U.uWear.value > 0; }; const one = await land(q), k1 = pix(0); await land(home); const hop = [...W.wear.got.keys()].length; W.wear.got.clear(); await land(q); await go(() => W.U.uWear.value > 0 && !u.job); return { one, same: pix(0) === k1, hop }; });
+    ok(w.one, '飛過去的路上就算好，抵達時已經有河谷'); ok(w.same, '離開再回來，長得一模一樣'); ok(w.hop <= 3, '最多只留三顆的結果', w.hop);
+    const gas = await ev(async () => { const W = WORLDKILN, u = W.univ, q = u.planets.find(p => !W.wear.job(p)); u.jump(q); await go(() => W.rig.mode === 'orbit' && u.focus === q); return W.U.uWear.value; }); ok(gas === 0, '沒有沖刷資料的星球維持原樣'); await g.close('沖刷段');
   },
   async latch() { // 右手只管看、軟鎖定、電腦版六方向移動與甩尾
     const g = await open({ query: '?q=low&foes=1', width: 393, height: 852, hasTouch: true, isMobile: true }), { p, ev, adv } = g; await g.hold(); await ev(() => { const W = WORLDKILN; W.store.s.guide = 99; W.store.s.guideMoon = 9; W.input.touch = true; W.ship.morph(true, true); window.run = (s, f) => { for (let i = 0; i < s * 60; i++) { W.advance(1 / 60); if (f?.()) return i / 60; } return 99; }; run(1); });

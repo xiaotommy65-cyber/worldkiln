@@ -138,6 +138,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.WORLDKILN = {
   wear,
+  eroder: Sim.eroder,
   land,
   bus,
   course,

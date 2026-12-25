@@ -1510,4 +1510,4 @@ export function niceDir(p: any) {
 export let baked = null;
 // 眼前這張地表是照誰的沖刷結果畫的；沒有就是 null
 export let washed: any = null;
-const RELIEF = 0.55; // 坡度在光影裡放大多少
+const RELIEF = 0.7; // 坡度在光影裡放大多少
