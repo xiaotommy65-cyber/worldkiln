@@ -18,12 +18,13 @@ export const wear = {
   hand: null as Worker | false | null,
   sync: null as ((w: Sim.Weather) => Sim.Relief) | null,
   job(p: any): Sim.Weather | null {
+    if (!Array.isArray(p?.seed)) return null; // 目標也可能是恆星或小行星帶
     const { wear: w, surface } = typeOf(p);
     return w && MODE && GFX.wear ? { id: p.key, surface, seed: p.seed, v: p.v, wear: w, size: GFX.wear } : null;
   },
   /** 先替這顆算。算過、正在算都不會重來 */
   ask(p: any) {
-    const j = p && this.job(p);
+    const j = this.job(p);
     if (!j || this.hand === false || this.got.has(j.id) || this.busy === j.id) return;
     this.line = this.line.filter(o => o.id !== j.id);
     this.line.push(j);

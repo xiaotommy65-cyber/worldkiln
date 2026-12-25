@@ -827,10 +827,10 @@ export const univ: UnivShape = {
     while (this.focus && this.focus !== p) yield;
     moon.ahead(p);
     baked = null;
-    // 沖刷還沒算好就等，但要留兩秒半給後面的步驟；來不及就先畫原本的地形，算好了再由 wash 換上
+    // 沖刷還沒算好就等，但要留時間給後面的步驟；來不及就先畫原本的地形，算好了再由 wash 換上
     for (let i = 0; i < 300 && !wear.of(p) && wear.due(p) && !scars.rush; i++) {
       const w = rig.mode === 'warp' && rig.w;
-      if (w && w.t > w.T - 2.5) break;
+      if (w && w.t > w.T - (GFX.map > 2048 ? 3.4 : 2.5)) break;
       yield;
     }
     yield* this.paint(p, land.on);
@@ -862,11 +862,13 @@ export const univ: UnivShape = {
       renderer.initTexture(er);
       yield;
     }
-    for (let k = 0; k < 3; k++)
-      for (let s = 0; s < n; s++) {
-        bake(L[k], p, k, s, n, 0, er);
+    for (let k = 0; k < 3; k++) {
+      const c = n * (er ? [2, 1, 4][k] : 1); // 坡度要把高度算三次，切細一點，每一幀的工作量才和以前差不多
+      for (let s = 0; s < c; s++) {
+        bake(L[k], p, k, s, c, 0, er);
         yield;
       }
+    }
   },
   // 人已經到了，沖刷才算好：畫在備用的一組，畫完一次換上
   *wash(p) {

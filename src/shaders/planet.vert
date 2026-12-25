@@ -1,5 +1,5 @@
 ${UNI}uniform float uWear;
-#define LOD ${GFX.map > 2048 ? '3.' : '2.8'}
+#define LOD ${GFX.map > 2048 ? '3.8' : '2.8'}
 varying vec2 vUv;varying vec3 vP;
 void main(){vUv=uv;vec3 p=normalize(position);float g=texture2D(tD,fy(uv)).g;if(p.y>uHeal)g=0.;
  float h=textureLod(tA,uv,uWear>0.?LOD:0.).a; // 沖刷過的稜線比網格還細：讀糊一點的那層，輪廓才不會亂跳

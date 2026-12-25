@@ -12,7 +12,7 @@ import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { $, GFX, PLANETS, Q, QUALITY, TUNE } from './core';
 import { game } from './state';
-import { camera, post, renderer, shakeCam } from './render';
+import { bake, camera, post, renderer, shakeCam } from './render';
 import { U, air, detail, scars, surf, world, land } from './planet';
 import { fx, parts, rocks, toLocal, toWorld } from './fx';
 import { damage } from './damage';
@@ -139,6 +139,7 @@ document.addEventListener('visibilitychange', () => {
 window.WORLDKILN = {
   wear,
   eroder: Sim.eroder,
+  bake,
   land,
   bus,
   course,
