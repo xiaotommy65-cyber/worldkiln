@@ -8,7 +8,7 @@ vec3 vd(vec3 x){vec3 i=floor(x),f=fract(x),u=f*f*(3.-2.*f);vec2 g=6.*f.xy*(1.-f.
  return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y,g*vec2(b-a+k*u.y,c-a+k*u.x));}
 #endif
 void main(){float r=dot(q,q),k=vC.w,f=1.-vA;if(r>1.)discard;vec3 c=vC.rgb;bool cold=c.b>c.r*2.&&c.g>c.r*1.2;
-    if((k<.5||k>4.5)&&c.b>c.r*2.){float w=1.-q.x*q.x,d=abs(q.y),p=max(fwidth(q.y),.02);w*=.24*w;gl_FragColor=vec4((c*clamp((w-d)/p+.5,0.,1.)*1.1+vec3(.9,1.,1.3)*clamp((w*.42-d)/p+.5,0.,1.)*f+c*(exp(-r*7.)-.001)*.16)*mix(vec3(1.),vec3(.4,.3,.9),vA)*f,0.);return;} // 電漿碎光：兩頭尖的銳利光針，不是一團糊的光點
+    if((k<.5||k>4.5)&&c.b>c.r*1.2){float w=1.-q.x*q.x,d=abs(q.y),p=max(fwidth(q.y),.02);w*=.24*w;gl_FragColor=vec4((c*clamp((w-d)/p+.5,0.,1.)*1.1+vec3(.9,1.,1.3)*clamp((w*.42-d)/p+.5,0.,1.)*f+c*(exp(-r*7.)-.001)*.16)*mix(vec3(1.),vec3(.4,.3,.9),vA)*f,0.);return;} // 電漿碎光：兩頭尖的銳利光針，不是一團糊的光點
     if(k<.5||k>3.5){float a=exp(-r*4.5)-.011;if(k<.5||k>4.5)c*=mix(vec3(1.),cold?vec3(.22,.24,.8):k<.5?vec3(1.,.32,.08):vec3(.8,.12,.02),k<.5?vA:sqrt(vA));gl_FragColor=vec4(c*a*f,0.);return;}
     if(k>2.5){float a=1.-sqrt(r);gl_FragColor=vec4(c*a*a*a*f*f,0.);return;}
     vec2 w=q; // 火與煙沿著雜訊的等高線流（旋度，不會往中間擠），越燒捲得越開
