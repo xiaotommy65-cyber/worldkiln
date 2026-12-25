@@ -228,44 +228,14 @@ export const ruin = new (class extends Sim.Ruin {
     const { t, x } = this;
     if (was === 'critical') {
       if (game.mode !== was) return;
-      U.uCrit.value = x * x * 1.15;
-      fx.shake = Math.max(fx.shake, 0.35 + 0.75 * x);
-      body.scale.setScalar(1 - 0.055 * x * x + 0.006 * Math.sin(t * 61) * x);
-      for (let k = rd * (60 + 500 * x); k > 0; k--)
-        if (Math.random() < k) {
-          const w = rvec(),
-            v = w.clone().multiplyScalar(rnd(0.6, 2.2)).add(rvec(0.2));
-          parts.emit(
-            Math.random() < 0.8 ? K.SPARK : K.FIRE,
-            w.x,
-            w.y,
-            w.z,
-            v.x,
-            v.y,
-            v.z,
-            rnd(0.4, 1),
-            rnd(0.005, 0.012),
-            4,
-            2.2,
-            0.8,
-          );
-        }
+      this.tremble(x, t, rd);
     } else if (was === 'dead') {
-      const T = (ruinT.value = this.gone);
+      this.drift(this.gone, dt);
       ember.quaternion.copy(camera.quaternion);
-      if (ring.visible) {
-        ringU.uFade.value = Math.max(0, 1 - T * 0.4);
-        ring.scale.setScalar(1 + T * 0.16);
-      }
       if (t < 2.6 && rig.mode === 'orbit') {
         const l = camera.position.length(),
           g = Math.min(orbit.maxDistance, fitD * 1.5);
         if (l < g) camera.position.setLength(l + (g - l) * (1 - Math.exp(-rd * 1.5)));
-      }
-      if (Math.random() < dt * 26) {
-        const w = rvec(rnd(0.1, 0.5)),
-          v = rvec(rnd(0.05, 0.4));
-        parts.emit(K.MOTE, w.x, w.y, w.z, v.x, v.y, v.z, rnd(1, 3), rnd(0.004, 0.009), 4, 1.8, 0.6);
       }
     } else if (was === 'reform') {
       ruinT.value = this.gone;
@@ -278,8 +248,51 @@ export const ruin = new (class extends Sim.Ruin {
       body.scale.setScalar(lerp(body.scale.x, 1, 1 - Math.exp(-rd * 8)));
     }
   }
+  /* 下面三個只有畫面，重播（replay.ts）也用同一套 */
+  /** 崩解前的顫抖：x 做到幾成、t 第幾秒 */
+  tremble(x: number, t: number, rd: number) {
+    U.uCrit.value = x * x * 1.15;
+    fx.shake = Math.max(fx.shake, 0.35 + 0.75 * x);
+    body.scale.setScalar(1 - 0.055 * x * x + 0.006 * Math.sin(t * 61) * x);
+    for (let k = rd * (60 + 500 * x); k > 0; k--)
+      if (Math.random() < k) {
+        const w = rvec(),
+          v = w.clone().multiplyScalar(rnd(0.6, 2.2)).add(rvec(0.2));
+        parts.emit(
+          Math.random() < 0.8 ? K.SPARK : K.FIRE,
+          w.x,
+          w.y,
+          w.z,
+          v.x,
+          v.y,
+          v.z,
+          rnd(0.4, 1),
+          rnd(0.005, 0.012),
+          4,
+          2.2,
+          0.8,
+        );
+      }
+  }
+  /** 碎塊飛了 T 秒 */
+  drift(T: number, dt: number) {
+    ruinT.value = T;
+    if (ring.visible) {
+      ringU.uFade.value = Math.max(0, 1 - T * 0.4);
+      ring.scale.setScalar(1 + T * 0.16);
+    }
+    if (Math.random() < dt * 26) {
+      const w = rvec(rnd(0.1, 0.5)),
+        v = rvec(rnd(0.05, 0.4));
+      parts.emit(K.MOTE, w.x, w.y, w.z, v.x, v.y, v.z, rnd(1, 3), rnd(0.004, 0.009), 4, 1.8, 0.6);
+    }
+  }
   nova() {
     emit('planet.dead', { planet: game.planet });
+    this.burst();
+  }
+  /** 炸開的那一瞬間 */
+  burst() {
     ruinT.value = 0;
     U.uCrit.value = 0;
     body.scale.setScalar(1);

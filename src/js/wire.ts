@@ -20,6 +20,14 @@ import { sfx } from './sound';
 const big = (w: any, o: any) =>
   o?.sparks >= 90 && swarm.hit(w, o.sparks, o.v ?? 1, o.s ?? 1, o.col ?? [2.4, 1.3, 0.45]);
 
+/** 打在地面的那一下，只有畫面 */
+export const strike: (typeof live)['hit'] = (n, w, h, axis) => {
+  h.waves!.forEach(o => fx.wave(n, o));
+  fx.light(n, h.light);
+  burst(w, { ...h.fx, axis } as any);
+  big(w, h.fx);
+  fx.punch(...(h.punch as [any, any, any]));
+};
 const live: ConstructorParameters<typeof Sim.Range>[0] = {
   get foes() {
     return foes;
@@ -76,11 +84,7 @@ const live: ConstructorParameters<typeof Sim.Range>[0] = {
   dig: (n, o, base) => react.dig(n, o, base),
   hit(n, w, h, axis) {
     emit('planet.hit', { n, w, h });
-    h.waves!.forEach(o => fx.wave(n, o));
-    fx.light(n, h.light);
-    burst(w, { ...h.fx, axis } as any);
-    big(w, h.fx);
-    fx.punch(...(h.punch as [any, any, any]));
+    strike(n, w, h, axis);
   },
   shatter(n, w, h) {
     burst(w, { sparks: 60, debris: 16, smoke: 6, v: 1.2, s: 1, col: [0.7, 1.6, 2.4] });

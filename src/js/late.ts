@@ -30,6 +30,8 @@ export const late = {
   tuner: part(() => import('./tuner')),
   /** 攝影無人機 */
   drone: part(() => import('./drone')),
+  /** 毀滅重播 */
+  replay: part(() => import('./replay')),
 };
 /** 效能測試正在跑 */
 export const benching = () => !!late.tuner.now?.bench.on;
@@ -43,6 +45,12 @@ export const openDrone = () =>
   late.drone.load().then(
     m => m.drone.open(),
     () => emit('part.miss', {}),
+  );
+/** 重播剛才的毀滅（Y 或「看重播」）。主迴圈從 late.drone 找鏡頭，所以兩塊都要載好 */
+export const openReplay = () =>
+  Promise.all([late.replay.load(), late.drone.load()]).then(
+    ([m]) => m.replay.open(),
+    () => {},
   );
 const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 /** 圖片的 src：做得出來就直接給，否則先留白、記下要什麼，等 lateFill() 補上 */

@@ -25,7 +25,7 @@ import { map } from './map';
 import { hand } from './touch';
 import { latch } from './latch';
 import { gpu } from './gpu';
-import { openDrone, openTuner } from './late';
+import { openDrone, openReplay, openTuner } from './late';
 
 interface InputShape {
   x: number;
@@ -303,6 +303,7 @@ addEventListener('keydown', e => {
     if (rig.mode !== 'flight') hud.time(game.time ? 0 : hud.lastT || 1); // 飛行中是上升，暫停按 O
   } else if (k === 'p') openTuner();
   else if (k === 'k') openDrone();
+  else if (k === 'y') openReplay();
   else if (k === 'v') ship.morph();
   else if (k === 'c') cockpit.toggle();
   else if (k === 'x') blade.go();
