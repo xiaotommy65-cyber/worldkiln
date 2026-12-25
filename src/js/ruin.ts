@@ -106,6 +106,7 @@ function shatter(cells: number, detail: any, rad: number, rin: number[]) {
     ['aR', aR, 4],
     ['aL', aL, 1],
   ].forEach(([n, a, k]) => g.setAttribute(n as any, new THREE.Float32BufferAttribute(a as any, k as any)));
+  g.userData.seeds = seeds;
   return g;
 }
 const chunkMat = (core: number) =>
@@ -146,7 +147,7 @@ ember.renderOrder = 4;
   body.add(m);
 });
 scene.add(ember, novaRing);
-swarm.init(ruinT);
+swarm.init(ruinT, body, crust.geometry.userData.seeds);
 export const whole = (on: boolean) => {
   globe.visible = clouds.visible = atmo.visible = on;
   crust.visible = cores.visible = ember.visible = novaRing.visible = !on;

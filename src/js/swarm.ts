@@ -13,6 +13,7 @@ import SWARM_FRAG from '../shaders/swarm.frag';
 import SWARM_VERT from '../shaders/swarm.vert';
 
 const SLOTS = 8, // 同時最多幾個命中，每個分到 max / 8 顆
+  KS = 26, // 拖著火屑的碎塊有幾塊
   LIFE = 4, // 命中的碎屑最久活幾秒
   DUST = 26; // 星球炸開的碎屑最久活幾秒
 const four = () => Array.from({ length: SLOTS }, () => new THREE.Vector4(0, 0, 0, -1));
@@ -25,8 +26,8 @@ export const swarm = {
   ease: 1,
   next: 0,
   all: 0, // 這次星球爆炸用幾顆
-  /** gone：爆炸後經過的時間，和碎塊共用同一個 */
-  init(gone: { value: number }) {
+  /** gone：爆炸後經過的時間，和碎塊共用同一個；body：碎塊掛在誰底下；chunks：每塊的中心與亂數，照 ruin.vert 的 aC、aR */
+  init(gone: { value: number }, body: any, chunks: { s: V3; r: number[] }[]) {
     if (!this.max) return;
     const e = new THREE.Euler(-1.25, 0.25, 0); // 和 novaRing 同一個平面
     this.u = {
@@ -38,6 +39,14 @@ export const swarm = {
       uT: gone,
       uNova: { value: 0 },
       uPer: { value: Math.floor(this.max / SLOTS) },
+      // 挑飛得最遠的幾塊
+      ...((L: any[]) => ({
+        uKa: { value: L.map(o => new THREE.Vector4(o.s.x, o.s.y, o.s.z, 0)) },
+        uKb: { value: L.map(o => new THREE.Vector4(...(o.r as [number, number, number, number]))) },
+      }))(
+        [...chunks].sort((a, b) => b.r[1] * 1.25 + b.r[2] ** 5 * 1.7 - a.r[1] * 1.25 - a.r[2] ** 5 * 1.7).slice(0, KS),
+      ),
+      uBody: { value: body.matrixWorld },
       uSolid: { value: 1 },
       uR1: { value: new V3(1, 0, 0).applyEuler(e) },
       uR2: { value: new V3(0, 1, 0).applyEuler(e) },
@@ -53,7 +62,7 @@ export const swarm = {
         blending: THREE.CustomBlending,
         blendSrc: THREE.OneFactor,
         blendDst: THREE.OneMinusSrcAlphaFactor,
-        defines: { SLOTS },
+        defines: { SLOTS, KS },
         uniforms: this.u,
         vertexShader: SWARM_VERT,
         fragmentShader: SWARM_FRAG,
