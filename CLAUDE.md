@@ -38,7 +38,7 @@
 | `python3 tools/bundle-fonts.py` | 介面用到新的字時重跑，組裝時會警告 |
 | `node tools/model.mjs 檔案.glb --slot ship` | 外部模型轉成 `.wkm`。規則在 `src/data/models.ts` |
 
-會壓縮變數名：不要依賴 `函式.name`；把函式轉成文字丟給 Worker 時（`store.ts` 的 `packer`、`moonskin.ts`），裡面不能用到函式外的東西。
+會壓縮變數名：不要依賴 `函式.name`；把函式轉成文字丟給 Worker 時（`carve.ts`、`moonskin.ts`、`patches.ts`、`store.ts` 的 `packer`），裡面不能用到函式外的東西。
 
 ## 測試
 同時最多兩個瀏覽器。`verify.mjs` 的 `BLIND` 列出不畫 3D 的分段：快很多，但看不出畫面壞掉，所以**改了外觀一定要跑 `render`、`core`、`exotic`**；在這些分段裡要看畫面，用 `g.draw(1)`、`g.draw(0)` 包起來。小改跑相關分段，交付前跑全部，失敗時只重跑失敗的。雲端只有軟體渲染，FPS 沒有參考價值，流暢度要請使用者跑遊戲內的效能測試。
@@ -91,7 +91,7 @@
 - **座標**：有焦點星球時，渲染原點是星球中心、單位是星球半徑；否則原點是鏡頭。真正的位置用雙精度存在 `univ.gal`（光年）與 `rig.pos`。敵人的 `p` 是「戰場座標」（鏡頭為原點、單位是艦體大小 `foes.a`），`o.w` 才是當幀的渲染座標。
 - **低空**：鏡頭離地只有 0.11 半徑、離機體約 0.1。發光的東西、從艦上射出的模型、鏡頭平移都要跟著 `ship.rs` 或距離縮小，否則整片發白或糊滿畫面。
 - 整幀繪圖指令要少於 52 道。會同時出現好幾個的小零件用 `Crowd`（`weapons.ts`）合併。
-- 傷痕像素改了要擴大髒矩形再 `flush()`，直接改陣列畫面不會變。寫坑洞用 `scars.stamp`（當場）或 `scars.blast`（分幾幀）；離開星球或存檔前先 `scars.drain()`，快照由 `univ.settle()` 收尾。
+- 傷痕像素改了要擴大髒矩形再 `flush()`，直接改陣列畫面不會變。寫坑洞用 `scars.stamp`（當場）或 `scars.blast`（背景算、分幾幀疊，大坑一律用它）；離開星球或存檔前先 `scars.drain()`，快照由 `univ.settle()` 收尾。
 - 顯示卡資源隨時會被收走：新增用 GPU 烤出來、之後不再重畫的貼圖，要在 `univ.regen()` 補重畫。用 `Pool` 建的新著色器要加進 `gpu.warm()`，否則第一次出現會卡。
 - 拍照中（`drone.on`）畫圖前會把 `camera`、`rig.pos`、`univ.focus` 暫時換成無人機的，畫完還原。照鏡頭位置算、又會留到畫圖時才用的東西，要在 `drone.frame()` 補算一次，否則從無人機看會錯位。
 - `bake.frag` 每型每層各編一支（`bakeMat`），不要併回一支：Windows 的驅動會編兩三分鐘。
