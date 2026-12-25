@@ -23,6 +23,7 @@ import { ship } from './ship';
 import { cockpit } from './cockpit';
 import { music } from './music';
 import { input, reticle } from './input';
+import { lance } from './lance';
 import { ember } from './ruin';
 import { hud } from './hud';
 import { chime, ui } from './ui';
@@ -196,6 +197,7 @@ export const drone = {
     if (!['orbit', 'flight'].includes(rig.mode)) return hud.tip('抵達之後才能放出無人機');
     this.build();
     this.was = { time: game.time, fpv: cockpit.on };
+    if (lance.on) lance.cancel(); // 放無人機是中斷，不是放手擲槍
     input.down = input.look = input.boost = input.wb = false;
     input.keys = {};
     hand.m.clear();
