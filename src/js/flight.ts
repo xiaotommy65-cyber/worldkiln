@@ -189,6 +189,7 @@ export const flight: FlightShape = {
         const v = this.way(t),
           b = o.dot(v);
         if (b < 0 && o.lengthSq() - b * b < 1.02) return 9;
+        if (univ.veiled(t, v)) return 9;
         const s = v.multiplyScalar(150).add(o).project(camera);
         return s.z < 1 && Math.abs(s.x) < 0.86 && Math.abs(s.y) < 0.7 ? Math.hypot(s.x, s.y) : 9;
       };

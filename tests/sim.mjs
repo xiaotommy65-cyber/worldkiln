@@ -37,7 +37,7 @@ const S0 = starsNear(Sim), before = S0.map(s => Sim.planetsOf(s));
   ok(S0.every((s, i) => { const y = X.planetsOf(S[i]); return y.length === before[i].length && y.every((p, k) => id(X, p) === id(Sim, before[i][k])); }), '星球清單倒過來排，整個宇宙一模一樣', `${S.length} 個恆星系`); ok(!X.checkData(X.PLANETS, X.EVENTS).length, '倒過來排也通過資料檢查'); }
 { // 星標網址：每顆星來回都認得，被改壞的一律不理
   const back = s => { const q = new URLSearchParams(Sim.starQuery(s, 3)); return Sim.readStar(q.get('star'), q.get('p')); };
-  ok([Sim.HOME, ...S0.filter((_, i) => i % 40 === 0)].every(s => { const r = back(s); return r?.star.id === s.id && r.star.seed === s.seed && r.i === 3; }), '星標網址轉一圈回來是同一顆星、同一顆行星');
+  ok([Sim.HOME, ...S0.filter((_, i) => i % 40 === 0)].every(s => { const r = back(s); return r?.star.id === s.id && r.star.seed === s.seed && r.i === 3; }) && Sim.readStar('home', '10').i === 10, '星標網址轉一圈回來是同一顆星、同一顆行星');
   ok([null, '', 'x', '9:0:0:0:0', '2:0:0:0', '2:a:0:0:1', '2:999999:999999:999999:5', '__proto__', '2:1e9:0:0:1'].every(s => Sim.readStar(s, '1') === null) && Sim.readStar('home', '-4').i === 0, '不存在或被改壞的星標當作沒有'); }
 { // 攝影無人機的運鏡
   const V = f => Math.tan(Sim.lensFov(f, 1.6) * Math.PI / 360), D = new Sim.DollyZoom(35, 2); let worst = 0, r; for (let i = 0; i < 1000; i++) { r = D.step(1 / 60); worst = Math.max(worst, Math.abs(r.d * V(r.f) / (2 * V(35)) - 1)); if (r.done) break; }

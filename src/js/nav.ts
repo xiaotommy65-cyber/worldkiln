@@ -26,7 +26,6 @@ const HINT = {
     '<b>滑鼠</b> 轉向　<b>左鍵</b> 開火　<b>按住 Shift</b> 飛往準心旁的星球　<b>WASD</b> 移動　<b>空白鍵／Z</b> 升降　<b>L</b> 鎖定　<b>T</b> 甩尾　<b>C</b> 視角　<b>F</b> 入軌',
   warp: '<b>滑鼠</b> 在航道裡游移　<b>Q／E</b> 翻滾　<b>A／D 連按兩下</b> 側閃',
 };
-const _c = new V3();
 const NAV: Record<string, any> & ThisType<typeof hud> = {
   nt: 0,
   mk: new Map(),
@@ -260,13 +259,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         const b = camera.position.dot(d);
         hid = b < 0 && camera.position.lengthSq() - b * b < 1;
         // 被巨行星擋住的也不標
-        const h = f.host;
-        if (h && t !== h && !hid) {
-          const c = h.mesh.position,
-            l = _c.copy(c).sub(camera.position),
-            k = l.dot(d);
-          hid = k > 0 && l.lengthSq() - k * k < h.mesh.scale.x ** 2 && k < o.distanceTo(camera.position);
-        }
+        hid ||= univ.veiled(t, d);
       }
       o.project(camera);
       const back = o.z > 1;

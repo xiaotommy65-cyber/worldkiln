@@ -116,7 +116,10 @@ export function systemOf(s: any) {
   systems.set(s, y);
   return y;
 }
-export const kepler = (p: any, t: number) => p.pos.copy(Sim.placeAt(p, t));
+export const kepler = (p: any, t: number): V3 => {
+  if (p.host) kepler(p.host, t); // 伴星要用到巨行星的位置（還沒進到那個恆星系時也是）
+  return p.pos.copy(Sim.placeAt(p, t));
+};
 
 /* 恆星場：每層一段實例緩衝；速度越快，小尺度層淡出（速度 LOD）；光行差與都卜勒在頂點著色器計算 */
 export const stars = new (class {
@@ -760,6 +763,8 @@ interface UnivShape {
   warp(fd: any): void;
   dock(nice?: any): void;
   toggle(): void;
+  /** 站在伴星旁，往 dir 看 t 時，被巨行星擋住了沒 */
+  veiled(t: any, dir: V3): boolean;
   /** 腳下這顆（14 個半徑以內），附近有別的天體更近也算它 */
   held(): { p: any; d: number } | null;
   update(dt: any, rd: any): void;
@@ -1133,6 +1138,13 @@ export const univ: UnivShape = {
     rig.q0.copy(camera.quaternion);
     orbit.enabled = false;
   },
+  veiled(t, dir) {
+    const h = this.focus?.host;
+    if (!h || t === h || h.st.dead) return false;
+    const l = h.pos.clone().sub(rig.pos),
+      k = l.dot(dir);
+    return k > 0 && l.lengthSq() - k * k < h.R * h.R && k < this.distTo(t);
+  },
   held() {
     const p = this.focus,
       d = p ? p.pos.distanceTo(rig.pos) - p.R : 0;
@@ -1217,8 +1229,8 @@ export const univ: UnivShape = {
     // 在巨行星與伴星之間飛：離哪一顆比較近（大小也算進去）就換成那一顆
     if (R.mode === 'flight' && ['play', 'dead'].includes(game.mode) && F && n && Sim.kin(F, n.p)) {
       const d = F.pos.distanceTo(R.pos) - F.R;
-      if ((!flight.goal || flight.goal === n.p) && n.d / Math.sqrt(n.p.R) < (0.8 * d) / Math.sqrt(F.R))
-        this.dropFocus();
+      // 直飛的目標就是它：馬上換，才來得及在路上準備
+      if (flight.goal ? flight.goal === n.p : n.d / Math.sqrt(n.p.R) < (0.8 * d) / Math.sqrt(F.R)) this.dropFocus();
     }
     // 直飛巨行星（或伴星）的路上會先靠近它的家人：只準備真正要去的那顆
     const T = R.mode === 'warp' ? R.w.p : flight.goal,
