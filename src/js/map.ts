@@ -3,6 +3,7 @@ import * as Sim from '../sim/index';
 import { $, TAU, clamp, lerp, sstep } from './core';
 import { HOME, LV, LY, cellStars, galaxy, info, rig, stars, systemOf, tint, univ } from './universe';
 import { belt } from './belt';
+import { comet } from './comet';
 import { fort } from './fort';
 import { input } from './input';
 import { kit } from './kit';
@@ -14,6 +15,7 @@ import { trace } from './trace';
 
 /* 奇觀的圖示：星圖與清單共用，畫在 24×24 裡 */
 const ODDI: Record<string, string> = {
+  nebula: 'M4 15c-2-4 2-7 5-6 1-5 8-5 9-1 4 0 4 6 1 7-1 4-6 4-8 2-3 2-6 1-7-2M9 14q3-3 6 0',
   hole: 'M12 7.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 1 0 0-9M2.500 15.500C5 19.500 19 14 21.500 8.500',
   pulsar:
     'M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 1 0 0-5M14.500 9.500 20 2.500M16.500 11 22 6M9.500 14.500 4 21.500M7.500 13 2 18',
@@ -167,13 +169,18 @@ export const map = new (class {
         $('#mlist').append(li);
       }
       const marks = stars.marks(univ.gal),
-        W = [...marks, ...stars.wonders(univ.gal).filter((w: any) => !marks.some(m => m.s.id === w.s.id))],
+        W = [
+          ...marks,
+          ...univ.clouds.slice(0, 4).map(({ n, d }) => ({ s: n.heart, d, c: n })),
+          ...stars.wonders(univ.gal).filter((w: any) => !marks.some(m => m.s.id === w.s.id)),
+        ],
         wl = $('#mwon');
       wl.innerHTML = '';
       for (const n of W) {
+        const c: Sim.Nebula | undefined = (n as any).c;
         const li = document.createElement('li'),
           b = document.createElement('button');
-        b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ODDI[info((n as any).s).kind!]}"/></svg><b>${info((n as any).s).cls} ${info((n as any).s).name}</b><small>${hud.dist((n as any).d * LY)}</small>`;
+        b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ODDI[c ? 'nebula' : info((n as any).s).kind!]}"/></svg><b>${c ? c.name : info((n as any).s).cls + ' ' + info((n as any).s).name}</b><small>${hud.dist((n as any).d * LY)}</small>`;
         b.onclick = () => {
           this.span = Math.max(12, Math.min(this.span, (n as any).d * 3));
           this.select((n as any).s);
@@ -258,8 +265,9 @@ export const map = new (class {
       left = course.left(s),
       d = Math.hypot(s.x - univ.gal.x, s.y - univ.gal.y, s.z - univ.gal.z) * LY,
       c = $('#mcard'),
-      mark = Sim.landmarkOf(s);
-    c.innerHTML = `<b>${S.name}</b><p>${S.cls}　${Math.round(S.T).toLocaleString('zh-TW')} K<br>${here ? '本艦所在星系' : '距離 ' + hud.dist(d) + '　' + TRAIL[course.of(s)]}<br>${left ? (left < ps.length ? `${ps.length} 顆行星還剩 ${left} 顆` : `${left} 顆行星`) : `${ps.length} 顆行星已全部毀滅`}${belt.of(s) ? '　有小行星帶' : ''}</p>${mark ? `<p>${mark.note}</p>` : ''}`;
+      mark = Sim.landmarkOf(s),
+      fog = Sim.nebulaAt(s);
+    c.innerHTML = `<b>${S.name}</b><p>${S.cls}　${Math.round(S.T).toLocaleString('zh-TW')} K<br>${here ? '本艦所在星系' : '距離 ' + hud.dist(d) + '　' + TRAIL[course.of(s)]}<br>${left ? (left < ps.length ? `${ps.length} 顆行星還剩 ${left} 顆` : `${left} 顆行星`) : `${ps.length} 顆行星已全部毀滅`}${belt.of(s) ? '　有小行星帶' : ''}${Sim.cometOf(s, systemOf(s)) ? '　有彗星' : ''}</p>${mark ? `<p>${mark.note}</p>` : ''}${fog ? `<p>在${fog.name}裡：${fog.kind.note}</p>` : ''}`;
     const add = (cls: string, html: string, f: () => void) => {
       const b = document.createElement('button');
       b.className = cls;
@@ -296,6 +304,11 @@ export const map = new (class {
       add('pl', '<b>小行星帶</b><small>飛過去看看</small>', () => {
         this.open(false);
         univ.jump(belt.spot);
+      });
+    if (here && comet.spot)
+      add('pl', `<b>${comet.spot.name}</b><small>飛過去看看</small>`, () => {
+        this.open(false);
+        univ.jump(comet.spot);
       });
     ps.filter((p: any) => course.gone(p)).forEach(row);
     this.draw();
@@ -447,6 +460,41 @@ export const map = new (class {
     } else x.arc(a, b, r, t === 'part' ? Math.PI / 2 : 0, t === 'part' ? Math.PI * 1.5 : TAU);
     x.stroke();
   }
+  // 星雲：一團自己顏色的霧，夠大就寫名字
+  haze(X: (v: number) => number, Z: (v: number) => number, k: number) {
+    const x = this.x;
+    for (const { n } of Sim.nebulaeNear({ x: this.cx, y: 0, z: this.cz })) {
+      const r = n.R / k,
+        a = X(n.x),
+        b = Z(n.z);
+      if (r < 3 || a < -r || b < -r || a > innerWidth + r || b > innerHeight + r) continue;
+      const g = x.createRadialGradient(a, b, 0, a, b, r * 1.15),
+        c = (i: number, o: number) => `rgba(${n.kind.col[i].map(v => (40 + 215 * v) | 0)},${o})`;
+      g.addColorStop(0, c(1, 0.34));
+      g.addColorStop(0.62, c(0, 0.42));
+      g.addColorStop(1, c(0, 0));
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(a, b, r * 1.15, 0, TAU);
+      x.fill();
+      if (r > 8 && r < 400) this.names.push([n, a, b - Math.max(r * 0.72, 16)]);
+    }
+  }
+  /** 這次要寫名字的星雲。等恆星都畫完才寫，才不會被蓋住 */
+  names: [Sim.Nebula, number, number][] = [];
+  label() {
+    const x = this.x;
+    x.textAlign = 'center';
+    x.fillStyle = '#e9e2d2';
+    x.shadowColor = '#000';
+    x.shadowBlur = 6;
+    for (const [n, a, b] of this.names) {
+      x.fillText(n.name, a, b);
+      this.hits.push([n.heart, a, b, 20]);
+    }
+    x.textAlign = 'left';
+    x.shadowBlur = 0;
+  }
   pick(x: number, y: number) {
     let b = null,
       bd = 26;
@@ -510,6 +558,8 @@ export const map = new (class {
     x.drawImage(bg, 0, 0, W, H);
     this.realm(x, X, Z, dp);
     this.hits = [];
+    this.names = [];
+    if (this.span < 9000) this.haze(X, Z, k);
     const L: any = [],
       close = this.span < 260;
     for (const v of LV) {
@@ -572,6 +622,7 @@ export const map = new (class {
     this.counts(x);
     x.font = '15px "WK Head","Microsoft JhengHei",sans-serif';
     x.textBaseline = 'middle';
+    this.label();
     const lab = (px: number, pz: number, t: string, col: string, r: number) => {
       x.strokeStyle = x.fillStyle = col;
       x.lineWidth = 2;

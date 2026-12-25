@@ -18,6 +18,7 @@ import { quadGeo } from './space';
 import { K, fx, parts } from './fx';
 import { G2W, LY, info, rig, univ } from './universe';
 import { belt } from './belt';
+import { comet } from './comet';
 import { moves, soon } from './moves';
 import { motion } from './motion';
 import { ship } from './ship';
@@ -379,6 +380,7 @@ export const flight: FlightShape = {
       ...univ.planets,
       ...univ.nearStars.slice(0, 5).map(x => x.s),
       ...(belt.spot ? [belt.spot] : []),
+      ...(comet.spot ? [comet.spot] : []),
       ...(T ? [T] : []),
     ])) {
       if (!ok(t)) continue;
@@ -762,7 +764,7 @@ export const flight: FlightShape = {
         far: Math.min(4000 * LY, ...U.nearStars.map(o => Math.max(U.distTo(o.s), 1e6))),
         goal: this.sight(this.goal),
         loading: !!n && U.focus !== n.p,
-        slow: d => belt.slow(d),
+        slow: d => comet.slow(belt.slow(d)),
         seek: (f, h) => {
           this.up.copy(G.up);
           this.goal = this.mark || this.seek(this.a.copy(f), h);
@@ -777,7 +779,10 @@ export const flight: FlightShape = {
               if (m.st === 'orbit')
                 push(this.a.copy(m.p).multiplyScalar(U.focus.R).add(U.focus.pos), m.R * 1.12 * U.focus.R);
           for (const s of U.suns) push(s.p, s.R * (s.R > 60 ? 1.35 : 1.6));
-          if (!P || (U.focus === P && game.mode === 'dead')) belt.push(push);
+          if (!P || (U.focus === P && game.mode === 'dead')) {
+            belt.push(push);
+            comet.push(push);
+          }
         },
       },
       {

@@ -5,8 +5,9 @@ import { $, V3 } from './core';
 import { game } from './state';
 import { camera } from './render';
 import { viewU } from './space';
-import { AU, G2W, LIGHT, LY, info, rig, univ } from './universe';
+import { AU, G2W, LIGHT, LY, rig, univ } from './universe';
 import { belt } from './belt';
+import { comet } from './comet';
 import { flight } from './flight';
 import { sfx } from './sound';
 import { input } from './input';
@@ -50,7 +51,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         ? f(c, c < 100 ? 2 : 0) + ' 倍光速'
         : f(u / LY, 2) + ' 光年/秒';
   },
-  name: (t: any) => t.name || info(t).name,
+  name: (t: any) => course.name(t),
   initNav() {
     $('#bJump').onclick = () => this.jump();
     $('#bFly').onclick = () => univ.toggle();
@@ -228,11 +229,18 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
       if (m === 'flight' && rig.wf < 0.8) {
         for (const p of univ.planets) if (p !== f && p !== T) show.push(p);
         if (belt.spot && belt.spot !== T && belt.k < 0.05) show.push(belt.spot);
+        if (comet.spot && comet.spot !== T) show.push(comet.spot);
         for (const n of univ.nearStars.slice(0, 5)) if (n.s !== T) show.push(n.s);
       }
       // 環繞時：天上看得到的鄰星各標一個小名字，按不到，不會擋住拖曳
       if (m === 'orbit' && store.s.orbits && game.mode === 'play' && !foes.busy)
         for (const p of univ.planets) if (p !== f && !show.includes(p)) show.push(p);
+      // 天上看得到的星雲與彗星：環繞時也標名字，飛行時點一下就設為目的地
+      if (rig.wf < 0.8 && game.mode !== 'critical' && !foes.busy && (m === 'flight' || store.s.orbits)) {
+        for (const { n, d } of univ.clouds.slice(0, 3))
+          if (n.R / d > 0.09 && d > n.R && n.heart.id !== T?.id) show.push(n);
+        if (m === 'orbit' && comet.spot && comet.spot !== T) show.push(comet.spot);
+      }
       if (eye && eye !== f && !show.includes(eye)) show.push(eye);
     }
     for (const [t, e] of this.mk)
@@ -250,7 +258,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         e = document.createElement('button');
         e.innerHTML = `<i></i><span><b>${this.name(t)}</b><small></small></span>`;
         e.setAttribute('aria-label', '設為目的地：' + this.name(t));
-        e.onclick = () => univ.aim(t);
+        e.onclick = () => univ.aim(t.heart || t);
         e.ondblclick = () => hud.jump();
         $('#marks').append(e);
         this.mk.set(t, e);

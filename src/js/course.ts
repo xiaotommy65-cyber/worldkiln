@@ -49,5 +49,5 @@ export const course = {
     if (!T || T === univ.focus || T.id === univ.star.id || (T.pos && !univ.picked && this.gone(T))) return this.next();
     return T;
   },
-  name: (t: any): string => t.name || info(t).name,
+  name: (t: any): string => t.name || Sim.nebulaOf(t)?.name || info(t).name,
 };
