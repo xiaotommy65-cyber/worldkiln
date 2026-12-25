@@ -1,4 +1,4 @@
-# 每次推上 main：先查型別與純邏輯、再跑煙霧測試，通過才把可安裝、可離線的網站版放上 GitHub Pages
+# 每次推上 main：完整驗收全部通過，才把可安裝、可離線的網站版放上 GitHub Pages，最後確認公開網站真的換成這一版
 name: 更新網站
 on:
   push: { branches: [main] }
@@ -6,27 +6,13 @@ on:
 permissions: { contents: read }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
-  # 門檻：型別、純邏輯、核心與畫面兩段測試都通過。任何一段失敗，deploy 就不會執行
-  smoke:
-    name: 煙霧測試（${{ matrix.part }}）
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix: { part: [core, render] }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      # 型別、沒人用的程式、純邏輯：幾秒就好，先擋
-      - run: npm run types && npm run test:sim
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:${{ matrix.part }}
+  # 門檻：任何一段失敗，deploy 就不會執行，網站維持原本那一版
+  test:
+    uses: ./.github/workflows/test.yml
   deploy:
-    needs: smoke
+    needs: test
     runs-on: ubuntu-latest
-    permissions: { contents: read, pages: write, id-token: write }
+    permissions: { contents: read, pages: write, id-token: write, actions: read }
     environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +24,14 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
-      # GitHub 要幾秒才查得到剛上傳的成品，馬上發佈會失敗（No artifacts named "github-pages"）
-      - run: sleep 20
+      # GitHub 要幾秒才查得到剛上傳的成品，馬上發佈會失敗（No artifacts named "github-pages"），所以查到了才往下
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for i in $(seq 30); do
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq .total_count)" -gt 0 ] && break
+            sleep 2
+          done
+          sleep 3
       - id: deploy
         uses: actions/deploy-pages@v4
+      - run: npm run live

@@ -29,6 +29,10 @@ const BLIND = () => {
   } });
 };
 
+// 遊戲裡的亂數每次執行都不同，才碰得到各種情況；但種子會印出來，失敗時用 WK_SEED=種子 就能重來一次同樣的亂數
+export const SEED = +process.env.WK_SEED || 1 + Math.floor(Math.random() * 1e6);
+const DICE = seed => { let a = seed; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
 export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = '', root = DIST, sw = false, init = null, blind = false, ...ctxOpt } = {}) {
   if (!query.includes('start=')) query += (query ? '&' : '?') + 'start=0'; // 預設跳過開始畫面與教學
   if (!query.includes('foes=')) query += '&foes=0'; // 預設關掉會反擊的敵人，結果才可重現；測敵人時明寫 foes=1
@@ -49,8 +53,9 @@ export async function start({ query = '?q=low', width = 960, height = 600, sfxDi
   do { if (server.listening) await new Promise(r => server.close(r)); await new Promise(r => server.listen(0, r)); } while (banned.includes(server.address().port));
   const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: sw ? 'allow' : 'block', ...ctxOpt });
   const page = await ctx.newPage();
-  if (blind) await page.addInitScript(BLIND);
-  if (cache) await page.addInitScript(BAKES, URL_AT);
+  await ctx.addInitScript(DICE, SEED);
+  if (blind) await ctx.addInitScript(BLIND); // 掛在 ctx：同一段另外開的分頁也適用
+  if (cache) await ctx.addInitScript(BAKES, URL_AT);
   if (init) await page.addInitScript(init); // 需要在遊戲啟動前先動手腳時用（例：固定亂數）
   const log = { errors: [], warnings: [] };
   page.on('console', m => { if (m.type() === 'error') log.errors.push(m.text()); else if (m.type() === 'warning') log.warnings.push(m.text()); });

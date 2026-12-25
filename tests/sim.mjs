@@ -1,5 +1,5 @@
 // 純邏輯的測試：在 Node 裡直接跑，沒有瀏覽器、沒有顯示卡，幾秒就好。用法：node tests/sim.mjs
-import vm from 'node:vm'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
+import { audit } from './affected.mjs'; import vm from 'node:vm'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), esbuild = createRequire(import.meta.url)('esbuild');
 let pass = 0, fail = 0; const ok = (c, name, info = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  → ' + info : ''}`); };
 // 只給 JavaScript 本身的東西：程式一碰到 window、document、THREE 就會當場出錯
@@ -139,4 +139,6 @@ const battle = (p, integrity, on, tick, sec) => { const pilot = new Sim.Pilot(),
   const L = t => [...t].map(c => ({ gone: c === 'x', hurt: c !== 'o' })), n = (t, i) => Sim.nextOrb(L(t), i), T = { a: 'clear', b: 'part', c: 'new' };
   ok(n('xoxoo', 3) === 4 && n('xoxoo', 4) === 1 && n('xxoxx', 2) === -1 && n('xxx', 0) === -1 && n('oo', -1) === 0 && n('', -1) === -1, '下一站跳過毀滅的，數到底再從頭'); ok(Sim.nextStar(['a', 'b', 'c'], s => T[s]) === 'b' && Sim.nextStar(['a'], s => T[s]) === null && [['xx', 1], ['xo', 1], ['ho', 1], ['oo', 1], ['oo', 0]].map(([t, b]) => Sim.trailOf(L(t), !!b)).join() === 'clear,part,part,been,new', '清空的恆星系不會再被推薦');
 }
+{ // 每個原始檔都登記了要跑哪些測試分段，npm run check 才不會漏跑或白跑
+  const all = [...fs.readFileSync(path.join(ROOT, 'tests/verify.mjs'), 'utf8').matchAll(/^  async (\w+)\(\)/gm)].map(m => m[1]), bad = audit(all); ok(!bad.length, '每個檔案都登記了受影響的測試分段（tests/affected.mjs）', bad.join('、')); }
 console.log(`結果：${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);

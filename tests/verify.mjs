@@ -1,8 +1,7 @@
 // 端對端驗收：真實滑鼠／鍵盤／觸控輸入，逐項斷言 SPEC.md 的驗收條件。
-// 用法：node tests/verify.mjs [分段名稱…]
-// 不給分段名稱時，各段開獨立瀏覽器平行執行，最後單獨量測效能。
-import { start, singleFile, ROOT, DIST } from './harness.mjs'; import { build } from '../tools/build.mjs'; import { makeGlb, SHIP } from './glb.mjs';
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync, spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+// 用法：node tests/verify.mjs [分段名稱…]，不給名稱就全部跑。各段開獨立瀏覽器平行執行，調度與輸出在 run.mjs。
+import { start, singleFile, ROOT, DIST, SEED } from './harness.mjs'; import { keys, passed, run, shards } from './run.mjs'; import { build } from '../tools/build.mjs'; import { makeGlb, SHIP } from './glb.mjs';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const SHOTS = path.join(ROOT, '.shots'); fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0; const ok = (c, name, info = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  → ' + info : ''}`); };
 const min = a => Math.min(...a), max = a => Math.max(...a);
@@ -594,14 +593,14 @@ const PARTS = {
     const g = await open(), { p, ev, adv, fire } = g; await g.hold(); await p.mouse.move(500, 300); await adv(20);
     const a = await ev(() => { const X = WORLDKILN.exodus, k = X.at[2].array; let hop = 0, out = 0; for (let i = 0; i < X.max; i++) if (X.at[0].array[i * 4 + 3] >= 0) k[i * 4 + 3] ? hop++ : out++; return { city: X.city.length, hop, out, vis: X.mesh.visible, off: X.city.filter(c => Math.abs(c.n.length() - 1) > 1e-3).length }; });
     ok(a.city === 220 && !a.off && a.hop > 4 && !a.out && a.vis, '平時城市之間有航班，沒有人在逃', `${a.hop} 班`);
-    await fire('3', 480, 300); await adv(3.2); const alive = await ev(() => WORLDKILN.game.alive), tip = await p.textContent('#tip').catch(() => ''); await adv(9);
+    await fire('3', 480, 300); await adv(3.2); const alive = await ev(() => WORLDKILN.game.alive), tip = await ev(() => document.querySelector('#tip')?.textContent || ''); await adv(9);
     const b = await ev(() => { const W = WORLDKILN, X = W.exodus, N = X.at[0].array, K = X.at[2].array, S = W.scars.scar.d; let near = 0, n = 0, bad = 0; for (let i = 0; i < X.max; i++) if (N[i * 4 + 3] >= 0 && K[i * 4 + 3] === 0) { n++; const d = N[i * 4] * W.scars.last.x + N[i * 4 + 1] * W.scars.last.y + N[i * 4 + 2] * W.scars.last.z; if (d > .2) near++; } for (const at of X.at) for (const v of at.array) if (!Number.isFinite(v)) bad++; return { n, near, bad, ships: X.ships, alive: W.game.alive, told: W.store.s.guideFolk, dead: X.city.filter(c => !X.up(c)).length }; });
     ok(b.ships >= 5 && b.near / b.n > .6 && !b.bad, '挨打後撤離船從附近還在的城市起飛', `${b.ships} 艘，${b.near}／${b.n} 在附近`); ok(b.alive <= alive && b.alive > alive * .97, '撤離只是畫面，不會改人口數字'); ok(b.told === 1, '第一次撤離有提示', tip); ok(b.dead > 0, '被打中的城市不再起飛', `${b.dead}／220 座`);
     const c = await ev(() => { const W = WORLDKILN, X = W.exodus; X.fear = 0; W.game.integrity = 40; const s = X.ships; for (let i = 0; i < 600; i++) W.advance(1 / 60); const flow = X.ships - s; W.scars.scar.d.fill(255); const t = X.ships; for (let i = 0; i < 300; i++) W.advance(1 / 60); const none = X.ships - t; W.scars.clear(); return { flow, none }; }); ok(c.flow > 4 && c.none === 0, '傷重的星球持續有人離開；城市全毀就不再有船', `10 秒 ${c.flow} 艘`);
     const d = await ev(() => { const W = WORLDKILN, X = W.exodus, u = W.univ, q = u.planets[0]; u.dropFocus(); X.update(0); const off = !X.mesh.visible && !X.p; u.finish(q); u.setFocus(q); W.advance(1 / 60); return { off, p: X.p === q, fear: X.fear, ships: X.ships }; }); ok(d.off && d.p && !d.fear && !d.ships, '離開星球就收乾淨，換一顆重新開始'); await g.close('撤離段');
     // 尾煙側對鏡頭時是極細的三角形，抗鋸齒的內插值會失控：貼地飛一段，掃描還沒調色的畫面有沒有負值或上萬的亮度
-    const h = await open({ query: '?q=high', width: 1280, height: 720, blind: false }); await h.hold(); await h.p.mouse.move(430, 300); await h.adv(1); await h.p.mouse.down(); await h.p.mouse.move(750, 320, { steps: 12 }); await h.adv(2); await h.p.mouse.up(); await h.adv(4); await h.p.keyboard.press('f'); await h.adv(10);
-    const px = await h.ev(async () => { const W = WORLDKILN, f = h => { const e = (h >> 10) & 31, m = h & 1023; return (h >> 15 ? -1 : 1) * (e === 31 ? 1e9 : e ? 2 ** (e - 15) * (1 + m / 1024) : 2 ** -14 * (m / 1024)); }; let lo = 0, hi = 0; for (let k = 0; k < 16; k++) { for (let i = 0; i < 12; i++) W.advance(1 / 60); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const r = W.post.rt, b = new Uint16Array(r.width * r.height * 4); W.renderer.readRenderTargetPixels(r, 0, 0, r.width, r.height, b); for (let i = 0; i < b.length; i++) if (i % 4 < 3) { const v = f(b[i]); if (v < lo) lo = v; if (v > hi) hi = v; } } return { lo, hi, fly: W.rig.mode, n: W.exodus.ships }; });
+    const h = await open({ query: '?q=high', width: 1280, height: 720 }); await h.hold(); await h.p.mouse.move(430, 300); await h.adv(1); await h.p.mouse.down(); await h.p.mouse.move(750, 320, { steps: 12 }); await h.adv(2); await h.p.mouse.up(); await h.adv(4); await h.p.keyboard.press('f'); await h.adv(10);
+    await h.draw(1); const px = await h.ev(async () => { const W = WORLDKILN, f = h => { const e = (h >> 10) & 31, m = h & 1023; return (h >> 15 ? -1 : 1) * (e === 31 ? 1e9 : e ? 2 ** (e - 15) * (1 + m / 1024) : 2 ** -14 * (m / 1024)); }; let lo = 0, hi = 0; for (let k = 0; k < 16; k++) { for (let i = 0; i < 12; i++) W.advance(1 / 60); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const r = W.post.rt, b = new Uint16Array(r.width * r.height * 4); W.renderer.readRenderTargetPixels(r, 0, 0, r.width, r.height, b); for (let i = 0; i < b.length; i++) if (i % 4 < 3) { const v = f(b[i]); if (v < lo) lo = v; if (v > hi) hi = v; } } return { lo, hi, fly: W.rig.mode, n: W.exodus.ships }; });
     ok(px.fly === 'flight' && px.n > 3 && px.lo > -.5 && px.hi < 400, '貼地飛過撤離船，畫面沒有負值或爆亮的光點', `最暗 ${px.lo.toFixed(2)}、最亮 ${px.hi.toFixed(0)}`); await h.close('撤離低空段');
   },
   async fort() {
@@ -767,7 +766,7 @@ const PARTS = {
         const r = await q.evaluate(() => { const W = window.WORLDKILN; return W ? { mode: W.rig.mode, ui: W.ui.on, time: W.game.time, pop: isFinite(W.scars.popK) } : null; }); ok(early && r && r.mode === 'orbit' && !r.ui && r.time === 1 && r.pop && !errs.length && await at(q) === was, name + '也能進遊戲，存檔位置不變', JSON.stringify([early, r, errs[0]])); await q.close(); } }
     await g.close('存檔段');
     // 瀏覽器禁止儲存時照常可玩
-    const b = await start({ width: 700, height: 440 }); await b.page.addInitScript(() => { for (const k of ['localStorage', 'indexedDB']) Object.defineProperty(window, k, { get() { throw new DOMException('blocked', 'SecurityError'); } }); }); await b.page.reload(); await b.page.waitForFunction(() => window.WORLDKILN?.game.mode === 'play', null, { timeout: 60000 }); await b.page.evaluate(() => WORLDKILN.store.save()); await b.page.click('#bMenu'); await b.page.click('[data-tab=set]'); ok((await b.page.textContent('#sstat')).includes('不會保留') && !b.log.errors.length, '瀏覽器禁止儲存時照常可玩，並如實告知', b.log.errors[0] || ''); await b.stop();
+    const b = await start({ width: 700, height: 440, blind: true }); await b.page.addInitScript(() => { for (const k of ['localStorage', 'indexedDB']) Object.defineProperty(window, k, { get() { throw new DOMException('blocked', 'SecurityError'); } }); }); await b.page.reload(); await b.page.waitForFunction(() => window.WORLDKILN?.game.mode === 'play', null, { timeout: 60000 }); await b.page.evaluate(() => WORLDKILN.store.save()); await b.page.click('#bMenu'); await b.page.click('[data-tab=set]'); ok((await b.page.textContent('#sstat')).includes('不會保留') && !b.log.errors.length, '瀏覽器禁止儲存時照常可玩，並如實告知', b.log.errors[0] || ''); await b.stop();
   },
 
   async backup() { // 匯出、匯入、失敗退回、舊存檔不動
@@ -956,10 +955,15 @@ const PARTS = {
 const want = process.argv.slice(2), me = fileURLToPath(import.meta.url);
 // 列出全部分段，給每晚的自動測試分工用（.github/workflows/nightly.yml）
 if (want[0] === '--list') { console.log(JSON.stringify(Object.keys(PARTS))); process.exit(0); }
-// 這一段要不要 ffmpeg：直接看它的程式有沒有用到，不必另外維護名單
-if (want[0] === '--ffmpeg') { console.log(/execFileSync\('ffmpeg'/.test(PARTS[want[1]]) ? 'yes' : 'no'); process.exit(0); }
-if (want.length) { for (const n of want) { part = n; try { await PARTS[n](); } catch (e) { ok(false, n + ' 中斷', e.message.split('\n')[0]); } } console.log(`#${pass},${fail}`); process.exit(fail ? 1 : 0); }
-const run = n => new Promise(r => { let o = ''; const c = spawn(process.execPath, [me, n], { env: { ...process.env, WK_DIST: DIST } }); c.stdout.on('data', d => o += d); c.stderr.on('data', d => o += d); c.on('close', () => { const m = o.match(/#(\d+),(\d+)/); pass += m ? +m[1] : 0; fail += m ? +m[2] : 1; console.log(`── ${n}\n` + o.replace(/#\d+,\d+\s*$/, '')); r(); }); });
-// 同時最多兩個瀏覽器；會重新載入網頁或量時間的幾段單獨跑，否則電腦一忙就逾時
-const SOLO = ['save', 'backup', 'universe', 'moon', 'tuner', 'perf'], queue = Object.keys(PARTS).filter(n => !SOLO.includes(n)); await Promise.all(Array.from({ length: Math.min(2, os.cpus().length) }, async () => { while (queue.length) await run(queue.shift()); })); for (const n of SOLO) await run(n);
-console.log(`結果：${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
+// 這幾段要不要 ffmpeg：直接看它的程式有沒有用到，不必另外維護名單
+if (want[0] === '--ffmpeg') { console.log(want.slice(1).some(n => /execFileSync\('ffmpeg'/.test(PARTS[n])) ? 'yes' : 'no'); process.exit(0); }
+// 分成幾組給 GitHub 同時跑：--shards 組數
+if (want[0] === '--shards') { console.log(JSON.stringify(shards(Object.keys(PARTS), +want[1]))); process.exit(0); }
+const odd = want.filter(n => !PARTS[n]); if (odd.length) { console.error(`沒有這個分段：${odd.join('、')}\n有：${Object.keys(PARTS).join(' ')}`); process.exit(1); }
+// 真正執行的是由 run() 開出來的子行程，一個行程只跑一段
+if (process.env.WK_CHILD) { for (const n of want) { part = n; try { await PARTS[n](); } catch (e) { ok(false, n + ' 中斷', e.message.split('\n')[0]); } } console.log(`#${pass},${fail} ${SEED}`); process.exit(fail ? 1 : 0); }
+const id = keys(fs.readFileSync(me, 'utf8'), PARTS); if (want[0] === undefined) want.push(...Object.keys(PARTS));
+// npm run check 用：內容沒變、之前通過過的不再跑
+const reuse = process.env.WK_REUSE ? passed(id).filter(n => want.includes(n)) : [], todo = want.filter(n => !reuse.includes(n));
+if (reuse.length) console.log(`沿用 ${reuse.length} 段：內容沒變，之前已經通過（${reuse.join(' ')}）`);
+process.exit((await run(me, todo, id)).length ? 1 : 0);

@@ -1,0 +1,40 @@
+# 完整驗收：型別與純邏輯先擋，再把全部分段平均分成 10 組同時跑。上線（pages.yml）與每晚測試（nightly.yml）都用這一份
+name: 完整驗收
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  quick:
+    name: 型別與純邏輯
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs: { shards: '${{ steps.list.outputs.shards }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx prettier --check "src/{js,sim,data}/*.ts" && npm run types && npm run test:sim
+      - id: list
+        run: echo "shards=$(node tests/verify.mjs --shards 10 | tail -1)" >> "$GITHUB_OUTPUT"
+  test:
+    name: ${{ matrix.parts }}
+    needs: quick
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { parts: '${{ fromJson(needs.quick.outputs.shards) }}' }
+    env: { PARTS: '${{ matrix.parts }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - id: need
+        run: echo "ffmpeg=$(node tests/verify.mjs --ffmpeg $PARTS | tail -1)" >> "$GITHUB_OUTPUT"
+      - if: steps.need.outputs.ffmpeg == 'yes'
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: node tests/verify.mjs $PARTS
