@@ -9,10 +9,11 @@ import { AU, G2W, LIGHT, LY, rig, univ } from './universe';
 import { belt } from './belt';
 import { comet } from './comet';
 import { flight } from './flight';
+import { ship } from './ship';
 import { sfx } from './sound';
 import { input } from './input';
 import { hud } from './hud';
-import { LOW, guide, ui } from './ui';
+import { LOW, TALL, guide, ui } from './ui';
 import { map } from './map';
 import { course } from './course';
 import { instant } from './keys';
@@ -22,6 +23,27 @@ import { foes } from './foes';
 import { clock } from './loop';
 
 let listed: any[] = []; // 列在畫面上的行星
+
+/* 天上的標籤不能壓在儀表與按鍵上：量出介面各塊佔的位置（和視窗一樣的像素），版面或模式變了才重量，等它們滑到定位再量一次 */
+const BLOCKS = '#tele,#worlds,#again,#time,#nav,#arms .arm,#bArms,#pad button,#nb .pk,#bFire,#stick'; // 弧上的武器轉走了會有別把補上，位置不變
+let boxes: number[][] = [],
+  boxKey = '',
+  again = Infinity;
+const measure = () => {
+  const f = univ.focus,
+    k = [innerWidth, innerHeight, ui.z, rig.mode, !!f, game.mode, ship.mech, $('#worlds').className].join();
+  const now = performance.now();
+  if (k === boxKey && now < again) return;
+  again = k === boxKey ? Infinity : now + 500;
+  boxKey = k;
+  boxes = [...document.querySelectorAll<HTMLElement>(BLOCKS)]
+    .filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    .map(e => e.getBoundingClientRect())
+    .filter(r => r.width)
+    .map(r => [r.left, r.top, r.right, r.bottom]);
+};
+const block = (x0: number, x1: number, y: number) =>
+  boxes.find(b => x1 > b[0] - 4 && x0 < b[2] + 4 && y + 12 > b[1] && y - 12 < b[3]);
 
 const HINT = {
   orbit:
@@ -251,6 +273,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         e.remove();
         this.mk.delete(t);
       }
+    if (show.length) measure();
     const W = innerWidth,
       H = innerHeight,
       used: any = [],
@@ -300,6 +323,21 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
       if (hid) continue;
       x = (x * 0.5 + 0.5) * W;
       y = (0.5 - y * 0.5) * H;
+      const flip = x > W - 250,
+        sky = m === 'orbit' && !tg,
+        len = 36 + this.name(t).length * (sky ? 13 : 16) + (sky || TALL.matches ? 0 : 96), // 名稱加距離；不量元件，免得每幀重排
+        lap = (l = len) => block(flip ? x - l + 14 : x - 14, flip ? x + 14 : x + l - 14, y);
+      let tight = false;
+      if (t !== eye && lap()) {
+        // 目的地往畫面中間挪到空的地方；其餘的只留圖示，圖示也放不下就不標
+        const to = tg && m === 'flight';
+        if (to) for (let b, k = 0; k < 6 && (b = lap()); k++) y = y < H / 2 ? b[3] + 13 : b[1] - 13;
+        tight = !to;
+        if (to ? lap() : m === 'orbit' || lap(28)) {
+          e.style.display = 'none';
+          continue;
+        }
+      }
       const near = used.some((u: any) => Math.abs(u[0] - x) < 128 && Math.abs(u[1] - y) < 20);
       if (!near) used.push([x, y]);
       e.className =
@@ -308,8 +346,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         (tg ? ' tg' : '') +
         (t === eye ? ' eye' : '') +
         (m === 'orbit' && !tg && t !== eye ? ' sky' : '') +
-        ((near && !tg && t !== eye) || (LOW.matches && x > W - 300 && y > H - 250) ? ' mini' : '');
-      const flip = x > W - 250;
+        (tight || (near && !tg && t !== eye) || (LOW.matches && x > W - 300 && y > H - 250) ? ' mini' : '');
       e.classList.toggle('l', flip);
       e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)${flip ? ' translateX(calc(-100% + 28px))' : ''}`;
       if (this.txt || e.fresh) {
