@@ -1,8 +1,9 @@
 /* 任務臂章：27 枚成就標記，全部以程式「繡」出來。
    每塊色面由一排排真的針腳組成（掃描線與輪廓求交點），所以邊緣有線腳、方向可以逐塊指定。
-   用法：頁面放一次 patch.defs，之後 patch.draw(id,on) 取得 <svg>。on 為假時是尚未縫上臂章的絨布底座。
+   用法：sewing()(id,on) 取得圖片網址。on 為假時是尚未縫上臂章的絨布底座。
+   繡一枚要幾萬個座標，所以平常在背景執行緒繡（ui.ts 的 stitch）。sewing 整個會轉成文字丟過去，裡面不能用到函式外的東西。
    新增一枚：在 patchSet 加一列 {d 輪廓, c 邊線色, g 底布色, a 圖樣, o 壓在邊線上的圖樣}。座標都在 100×100 內。 */
-export const patch = (() => {
+export function sewing() {
   const K = '#0b0f11',
     W = '#f1f5f4',
     F = '#ff4f14',
@@ -1392,10 +1393,6 @@ export const patch = (() => {
 ${Object.keys(patchSet)
   .map(id => `<clipPath id="pt-c-${id}"><path d="${D(P((patchSet as any)[id].d))}"/></clipPath>`)
   .join('')}</defs></svg>`;
-  return {
-    defs,
-    art,
-    draw: (id: any, on: any) =>
-      `<svg class="patch" viewBox="0 0 100 100" aria-hidden="true">${wrap(on ? art[id] : mount(id))}</svg>`,
-  };
-})();
+  return (id: string, on: boolean) =>
+    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="208" height="208" class="patch" viewBox="0 0 100 100" aria-hidden="true">${defs}${wrap(on ? art[id] : mount(id))}</svg>`)}`;
+}
