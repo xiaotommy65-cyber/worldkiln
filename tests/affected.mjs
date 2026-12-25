@@ -40,7 +40,7 @@ const js = {
   swarm: 'collapse lean replay',
   'replay encode witness': 'replay',
   rack: 'rack arsenal weapons',
-  'pike pike-spec lance-model lance plasma pillar': 'lance rack mecha replay lean',
+  'pike pike-spec lance-model lance plasma pillar vfx': 'lance rack mecha replay lean',
   ink: 'collapse replay render',
   'sway hits': 'grip feel flight foes thumbs latch lean',
   blade: 'foes mecha lance',
@@ -63,6 +63,7 @@ const js = {
   'ui bay kit armory back': 'menu touch phone arsenal course',
   patches: 'menu',
   lab: 'tuner menu',
+  studio: 'lance menu',
   'tuner late': 'tuner photo menu mend',
   drone: 'photo gyro replay',
   // 存檔與素材
@@ -115,6 +116,7 @@ const data = {
   tracks: 'music models',
   radio: 'feel',
   shots: 'photo replay',
+  vfx: 'lance rack replay',
 };
 const shaders = {
   'lib-air lib-noise lib-ramp lib-sky': LOOK + ' photo wards',
@@ -144,6 +146,7 @@ const RULES = [
   [/^src\/.*\.css$/, 'touch phone menu weapons photo'],
   [/^src\/index\.html$/, 'touch phone menu weapons photo pwa files'],
   [/^src\/pwa\//, 'pwa'],
+  [/^src\/vfx\//, LOOK + ' lance rack replay pwa'],
   [/^src\/fonts\//, 'pwa files menu'],
   [/^sfx\//, 'files pwa'],
   [/^(models|music)\//, 'models pwa'],

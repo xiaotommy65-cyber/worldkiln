@@ -47,6 +47,7 @@ import { ink } from './ink';
 import { mark } from './hits';
 import { sway } from './sway';
 import { plasma, plasmaC } from './plasma';
+import { vfx } from './vfx';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
 import { flight } from './flight';
@@ -74,7 +75,7 @@ import { shutter } from './shutter';
 import { advance, begin, fitD, pace, perf, resize, scale } from './loop';
 import { hand, pwa, stick, wheel } from './touch';
 import { gpu } from './gpu';
-import { late } from './late';
+import { late, openStudio } from './late';
 import { assets } from './assets';
 import { models } from './models';
 import { bgm } from './stream';
@@ -206,6 +207,7 @@ window.WORLDKILN = {
   ink,
   plasma,
   plasmaC,
+  vfx,
   sway,
   mark,
   mid,
@@ -283,6 +285,8 @@ requestAnimationFrame(t => {
     const warm = gpu.warm();
     if (testing) late.tuner.load().then(m => m.bench.auto(warm));
     models.start();
+    vfx.load();
+    if (Q.has('vfx')) openStudio(Q.get('vfx') || '');
     if (store.slow) emit('save.slow', {});
   }, 30);
 });

@@ -1,5 +1,5 @@
 /* ───────────── 長槍打出來的電漿 ─────────────
-   一圈震波、飛行尾跡、地上的裂紋、炸開的光柱，都是 plasma.ts 的光帶，所以同時出現也只算一次繪圖。
+   飛行尾跡與地上的裂紋在這裡算形狀；炸開的光柱、雲、塵環是特效工廠的配方（data/vfx.ts）。
    只有畫面：何時命中、傷多少在 src/sim/melee.ts。重播（replay.ts）也用同一套。 */
 import type { P3 } from '../sim/math';
 import { CALM, TAU, V3, clamp, lerp, rnd, sstep } from './core';
@@ -7,19 +7,7 @@ import { camera } from './render';
 import { fx, toWorld } from './fx';
 import { entities } from './range';
 import { P, plasma } from './plasma';
-
-/** 一圈往外張開的淡白氣環，像戰機破音障：圓心 c、垂直於 d、半徑 r0 → r1，歷時 T 秒 */
-export function shock(c: P3, d: P3, r0: number, r1: number, T: number, heat: number, a = 1) {
-  const C = new V3().copy(c as V3),
-    D = new V3().copy(d as V3).normalize(),
-    h = rnd(0, 50);
-  let t = 0;
-  entities.push((_: number, rd: number) => {
-    if ((t += rd) > T) return false;
-    const x = 1 - Math.pow(1 - t / T, 2.4);
-    plasma.ring(C, D, lerp(r0, r1, x), a * (1 - t / T) ** 1.5, heat, r1 * lerp(0.06, 0.13, x), h);
-  });
-}
+import { vfx } from './vfx';
 
 /** 從側面看過去是 1，從頭尾看是 0 */
 export const side = (p: P3, d: P3) => {
@@ -48,8 +36,9 @@ export function wake(lv: number, z: number) {
     let fade = 1 - sstep(0, LIFE, now - H[H.length - 1].t);
     // 從正後方看去整條疊在一點，要收暗，否則是一大團白
     fade *= lerp(0.3, 1, side(H[H.length - 1].p, d));
-    plasma.strip(P.TRAIL, 0.95 * fade, 2, s => (0.014 + 0.008 * lv) * size * (0.35 + s), on, 30);
-    if (lv > 1) plasma.strip(P.FLOW, 0.4 * fade, 0.4, s => (0.03 + 0.014 * lv) * size * (1.4 - 0.6 * s), on, 31);
+    plasma.strip(P.TRAIL, 1.1 * fade, 1.7, s => (0.02 + 0.012 * lv) * size * (0.5 + s), on, 30);
+    // 外面那層散得慢，留下一條冷掉的藍
+    if (lv > 1) plasma.strip(P.TRAIL, 0.6 * fade, 0.4, s => (0.05 + 0.02 * lv) * size * (1.5 - 0.8 * s), on, 31);
   });
   return (p: P3, k: number) => {
     size = k;
@@ -118,53 +107,15 @@ export function crackle(n: P3, lv: number) {
   };
 }
 
-/** 光柱：從命中點筆直射向星空，內核死白、外緣羽化成湛藍，地面推開一圈淡淡的氣環。滿三段時 0.18 秒後背面穿出一道細的高能射線 */
+/** 引爆：光柱、噴發的雲、塵環與冷掉的煙都在配方 lanceBurst，這裡補上還沒熄滅的裂紋 */
 export function pillar(n: P3, lv: number, k = 1) {
   const c = new V3().copy(n as V3).normalize(),
-    T = 0.72 + 0.18 * lv,
-    W = (0.05 + 0.026 * lv) * (0.6 + 0.4 * k),
-    L = 2 + 1.1 * lv,
     crack = crackle(n, lv);
   let t = 0;
   if (!CALM) fx.pull = Math.max(fx.pull, 0.2 * lv);
+  vfx.ground('lanceBurst', c, (0.5 + 0.17 * lv) * (0.6 + 0.4 * k), lv);
   entities.push((_: number, rd: number) => {
-    if ((t += rd) > T + 0.2) return false;
-    const d = toWorld(c),
-      [u, w] = plasma.side(d).map(o => o.clone()),
-      // 一道光：x 過了幾成、o 方向（1 正面、-1 背面）、b 粗細、l 長度
-      beam = (x: number, o: number, b: number, l: number) => {
-        if (x <= 0 || x >= 1) return;
-        const rise = 1 - Math.pow(1 - Math.min(1, x / 0.12), 3),
-          a = 1 - sstep(0.4, 1, x),
-          fat = W * b * (0.4 + 0.6 * rise) * (1 - 0.7 * sstep(0.3, 1, x));
-        plasma.strip(
-          P.BEAM,
-          a,
-          2,
-          s => fat * (1 + 0.5 * Math.pow(1 - s, 18) - 0.25 * s),
-          (s, p) => p.copy(d).multiplyScalar(o * (0.985 + l * rise * s)),
-          o + 5,
-        );
-      },
-      // 貼著球面推開的氣環：半徑用角度算，才會沿著星球彎
-      y = clamp(t / T / 0.7, 0, 1),
-      th = lerp(0.05, 0.4 + 0.1 * lv, 1 - Math.pow(1 - y, 2));
-    beam(t / T, 1, 1, L);
-    if (lv > 2) beam((t - 0.18) / T, -1, 0.3, L * 1.25);
-    if (y < 1)
-      plasma.strip(
-        P.RING,
-        1.5 * (1 - y) ** 1.4,
-        1,
-        lerp(0.02, 0.05, y),
-        (s, p) =>
-          p
-            .copy(d)
-            .multiplyScalar(Math.cos(th) * 1.015)
-            .addScaledVector(u, Math.cos(s * TAU) * Math.sin(th) * 1.015)
-            .addScaledVector(w, Math.sin(s * TAU) * Math.sin(th) * 1.015),
-        60,
-      );
-    crack(0.8, 1.1 * (1 - sstep(0, 0.5, t / T)));
+    if ((t += rd) > 0.7) return false;
+    crack(0.8, 1.1 * (1 - sstep(0.1, 0.7, t)));
   });
 }
