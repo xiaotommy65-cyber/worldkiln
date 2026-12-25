@@ -19,10 +19,13 @@ export const SKY = LIB_SKY_GLSL;
 // 星球材質的震波與光源各留幾格
 export const NW = 8,
   NL = 6;
-// 星球各層共用的輸入。fy：破壞場貼圖的第 0 列是北極，取樣時上下對調
-export const UNI = `uniform sampler2D tA,tB,tC,tD,tH,tG,tAir;uniform vec3 uSun,uCam,uAtm,uCity,uSunC;uniform float uTime,uCloudRot,uFrac,uCrit,uHeal,uLava,uCloud,uIce,uAir,uRing;uniform vec4 uLook;uniform ivec4 uAny;
+// 星球各層共用的輸入。fy：破壞場貼圖的第 0 列是北極，取樣時上下對調。
+// dent、glow：傷痕與熱度，沒被炸過的星球（uHurt 是 0）不必讀貼圖。這兩張沒有縮小層，指定第 0 層和自動挑的一樣
+export const UNI = `uniform sampler2D tA,tB,tC,tD,tH,tG,tAir;uniform vec3 uSun,uCam,uAtm,uCity,uSunC;uniform float uTime,uCloudRot,uFrac,uCrit,uHeal,uLava,uCloud,uIce,uAir,uRing,uHurt;uniform vec4 uLook;uniform ivec4 uAny;
 uniform vec4 uWA[${NW}],uWB[${NW}],uLA[${NL}],uBH[3],uBore[8],uFz[6];uniform vec2 uBoreD[8];uniform vec3 uLB[${NL}];
-vec2 fy(vec2 u){return vec2(u.x,1.-u.y);}`;
+vec2 fy(vec2 u){return vec2(u.x,1.-u.y);}
+vec3 dent(vec2 u){return uHurt>0.?textureLod(tD,fy(u),0.).rgb:vec3(0.);}
+vec2 glow(vec2 u){return uHurt>0.?textureLod(tH,fy(u),0.).rg:vec2(0.);}`;
 // 三平面投影取細節貼圖：回傳高度與世界方向的坡度，沒有接縫也沒有極點。幾乎看不到的方向直接不取樣，平均只取一到兩次；
 // 模糊層級自己算（長短軸取中間值），不靠昂貴的非等向取樣
 export const TRI = `vec4 tri(vec3 p,vec3 q,float f,out float m){vec3 w=p*p;w*=w;w*=w;w/=w.x+w.y+w.z;w=max(w-.05,0.);w/=w.x+w.y+w.z;q*=f;vec3 dx=dFdx(q),dy=dFdy(q);float l=max(.25*log2(max(dot(dx,dx)*dot(dy,dy),1e-24))+9.2,0.);vec4 a=vec4(.5),b=a,c=a;

@@ -308,8 +308,7 @@ export const ship = new (class {
       }),
     );
     this.flame.renderOrder = 7;
-    this.hull.material.transparent = true;
-    this.hull.renderOrder = 4.6; // 排在大氣之後畫，貼地飛時機體才不會被大氣染成半透明
+    this.hull.renderOrder = -0.5; // 不透明又離鏡頭最近，搶在地表之前畫：被它擋住的地面就不必著色
     this.g = new THREE.Group();
     this.g.add(this.hull, this.flame);
     this.hull.frustumCulled = this.flame.frustumCulled = false;

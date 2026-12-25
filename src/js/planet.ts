@@ -109,6 +109,7 @@ export const U = {
   uPit: { value: 0 },
   uWear: { value: 0 },
   uRing: { value: 0 },
+  uHurt: { value: 0 },
   uLook: { value: new THREE.Vector4(1, 1, 1, 0) },
   uAny: { value: new THREE.Vector4() },
   uVol: { value: 0 },
@@ -246,6 +247,8 @@ globe.onBeforeRender = () => {
       return i;
     },
     w = (v: any) => v.w > 0;
+  U.uHurt.value = scars.used ? 1 : 0;
+  clouds.geometry.drawRange.count = U.uCloud.value > 0 || scars.used ? Infinity : 0; // 沒有雲也沒有落塵：整層透明，不必畫
   U.uPit.value = scars.used && U.uLook.value.w !== 4 ? GFX.pit : 0; // 沒被炸過的星球與沒有地面的氣態星整段跳過
   U.uAny.value.set(
     top(U.uBore.value, w),
@@ -315,6 +318,7 @@ interface RingUShape {
   uPit: any;
   uWear: any;
   uRing: any;
+  uHurt: any;
   uLook: any;
   uAny: any;
   uVol: any;
