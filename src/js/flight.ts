@@ -774,7 +774,7 @@ export const flight: FlightShape = {
           this.goal = this.mark || this.seek(this.a.copy(f), h);
           if (!this.goal) return null;
           U.aim(this.goal);
-          sfx.play('jump', { gain: 0.35, rate: 1.5 });
+          sfx.play('jump', { gain: 0.35, rate: 1.5, offset: 0.45 });
           return this.sight(this.goal);
         },
         solids: push => {

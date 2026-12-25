@@ -44,7 +44,7 @@ import { comet } from './comet';
 import { moves, soon } from './moves';
 import { motion } from './motion';
 import { mecha } from './mecha';
-import { entities, refit } from './range';
+import { entities, range, refit } from './range';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
 import { flight, gust, lane } from './flight';
@@ -204,6 +204,7 @@ window.WORLDKILN = {
   sfx,
   missiles,
   ruin,
+  range,
   SoundManager,
   pick,
   toLocal,

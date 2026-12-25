@@ -20,7 +20,7 @@ import GATE_FRAG from '../shaders/gate.frag';
 // 出手那一聲，每把武器不同；命中的聲音另外放。小行星是開門丟進來的，所以是躍遷聲
 const LAUNCH: Record<string, [string, any]> = {
   missile: ['boost', { rate: 1.2, gain: 0.5 }],
-  asteroid: ['jump', { offset: 0.86, rate: 1.4, gain: 0.3, dur: 1.2 }],
+  asteroid: ['jump', { offset: 0.77, rate: 1.4, gain: 0.3, dur: 1.2 }],
   antimatter: ['boost', { rate: 0.7, gain: 0.7 }],
   blackhole: ['dash', { rate: 0.7, gain: 0.4 }],
   rod: ['dash', { rate: 1.4, gain: 0.5, dur: 0.55 }],
@@ -347,6 +347,7 @@ export function toScreen(p: any, r: number) {
   _s.copy(p).project(camera);
   return { x: _s.x * 0.5 + 0.5, y: _s.y * 0.5 + 0.5, z: r / (2 * d * Math.tan((camera.fov * PI) / 360)) };
 }
+const BANG = 0.16; // antimatter 這顆錄音的爆點在第幾秒
 function antimatter(n: any) {
   const F = n.foe,
     z = F ? Math.max(0.12, foes.a) : 1,
@@ -355,7 +356,8 @@ function antimatter(n: any) {
     o = new Sim.Antimatter(range, n);
   ship.kick(1);
   launch('antimatter');
-  let sucked = false;
+  let sucked = false,
+    rung = false;
   const draw = (dt: number) => {
     const { t, w, P, x, s } = o;
     g.rings[0].rotation.set(t * 7, t * 4, 0);
@@ -370,6 +372,9 @@ function antimatter(n: any) {
     if (!sucked) {
       sucked = true;
       sfx.duck(I / (game.time || 1));
+    }
+    if (!rung && (1 - x) * I <= BANG) {
+      rung = true;
       sfx.play('antimatter', { exact: true, rate: game.time || 1, gain: 1.1, prio: true, at: P });
     }
     g.scale.setScalar((1 - x * 0.7) * z);
@@ -459,7 +464,7 @@ function blackhole(n: any) {
     LIFE = ARMS.blackhole.life;
   let snd: any = null;
   const o = new Sim.BlackHole(range, n, () => {
-    snd = sfx.play('blackhole', { exact: true, gain: 1, rate: game.time || 1, at: o.w });
+    snd = sfx.play('blackhole', { loop: true, exact: true, gain: 0.45, rate: 0.9 * (game.time || 1), at: o.w });
     g.disk.visible = true;
   });
   ship.kick(1);
@@ -479,6 +484,9 @@ function blackhole(n: any) {
       }
       return;
     }
+    // 越吞越響、越轉越快
+    snd?.vol?.(lerp(0.45, 1, sstep(0, 0.7, x)));
+    snd?.set?.(1 + 0.4 * x);
     const out = sstep(LIFE - 0.22, LIFE, t),
       z = o.size * sstep(0, 0.5, t) * (0.8 + 0.45 * x + 0.03 * Math.sin(t * 23)) * (1 - out * 0.86);
     g.scale.setScalar(Math.max(0.001, z));
@@ -551,7 +559,7 @@ function blackhole(n: any) {
       const v = rvec(rnd(1.2, 3));
       parts.emit(K.MOTE, p.x, p.y, p.z, v.x, v.y, v.z, rnd(0.4, 1.1), rnd(0.004, 0.009), 3, 2.3, 3.4);
     }
-    sfx.play('antimatter', { offset: 0.35, rate: 0.82, gain: 1.15, at: o.w });
+    sfx.play('antimatter', { offset: BANG - 0.02, rate: 0.82, gain: 1.15, at: o.w });
   });
 }
 /* 6 動能穿甲棒 */

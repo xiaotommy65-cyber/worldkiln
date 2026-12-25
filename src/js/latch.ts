@@ -57,7 +57,7 @@ export const latch = {
     flight.auto = false;
     flight.stop();
     buzz(14);
-    sfx.play('jump', { gain: 0.3, rate: 1.8 });
+    sfx.play('jump', { gain: 0.3, rate: 1.8, offset: 0.5 });
     this.show();
   },
   free() {
