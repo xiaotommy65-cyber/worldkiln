@@ -139,4 +139,8 @@ const battle = (p, integrity, on, tick, sec) => { const pilot = new Sim.Pilot(),
   const L = t => [...t].map(c => ({ gone: c === 'x', hurt: c !== 'o' })), n = (t, i) => Sim.nextOrb(L(t), i), T = { a: 'clear', b: 'part', c: 'new' };
   ok(n('xoxoo', 3) === 4 && n('xoxoo', 4) === 1 && n('xxoxx', 2) === -1 && n('xxx', 0) === -1 && n('oo', -1) === 0 && n('', -1) === -1, '下一站跳過毀滅的，數到底再從頭'); ok(Sim.nextStar(['a', 'b', 'c'], s => T[s]) === 'b' && Sim.nextStar(['a'], s => T[s]) === null && [['xx', 1], ['xo', 1], ['ho', 1], ['oo', 1], ['oo', 0]].map(([t, b]) => Sim.trailOf(L(t), !!b)).join() === 'clear,part,part,been,new', '清空的恆星系不會再被推薦');
 }
+{ // 統計存兩份：挑哪一份
+  const f = Sim.pickMeta, A = { v: 2, w: 5 }, B = { v: 2, w: 9 }, old = { v: 2 };
+  ok(f(A, B) === B && f(B, A) === B && f(A, undefined) === A && f(null, A) === A && f({ v: 2, w: 5 }, A) !== A && f(old, B) === old && f(null, null) === null, '兩份統計挑新的；讀不懂就用另一份；沒有時間的舊存檔以主要那份為準'); }
+
 console.log(`結果：${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);

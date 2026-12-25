@@ -1,7 +1,7 @@
 /* ───────────── 啟動 ─────────────
    進入點。模組之間可以互相 import，但載入當下只能用底層的東西（core、state、render、planet、space、fx、pool、spring、range），
    其餘要等這裡呼叫 init()、join() 或第一幀之後才用，這樣載入順序才不會有影響。 */
-import { bus } from './bus';
+import { bus, emit } from './bus';
 import './nav';
 import './wire';
 import './tally';
@@ -129,7 +129,10 @@ if (Q.get('start') !== '0') {
 if (!ui.title) back.arm();
 addEventListener('pagehide', () => store.save());
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) store.save();
+  if (document.hidden) {
+    store.save();
+    dispatchEvent(new Event('blur')); // 有些手機切走時不送 blur：手指與按鍵一律當作放開，回來才不會自己一直開火
+  }
   sfx.hide(document.hidden);
 });
 window.WORLDKILN = {
@@ -253,5 +256,6 @@ requestAnimationFrame(t => {
   setTimeout(() => {
     gpu.warm();
     models.start();
+    if (store.slow) emit('save.slow', {});
   }, 30);
 });
