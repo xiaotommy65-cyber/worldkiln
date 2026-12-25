@@ -53,7 +53,7 @@ try {
   for (const k of KNOBS)
     if (Number.isFinite(s[k[1]])) TUNE[k[1]] = Math.min(k[5] as any, Math.max(k[4] as any, s[k[1]]));
 } catch {}
-/* 畫質分級：scale 解析度、msaa 抗鋸齒、sky 天空貼圖寬、steps 黑洞光線步數、air 大氣取樣數、detail 近看地表細節。
+/* 畫質分級：scale 解析度、msaa 抗鋸齒、sky 天空貼圖寬、steps 黑洞光線步數、air 大氣取樣數、detail 近看地表細節、swarm 爆炸碎屑最多幾顆。
    auto＝桌機用 high、手機用 mid，並依流暢度自動調整解析度；網址 ?q=low|mid|high 優先。 */
 export const QUALITY = {
   low: {
@@ -68,6 +68,7 @@ export const QUALITY = {
     detail: 0,
     pit: 0,
     aniso: 2,
+    swarm: 0,
   },
   mid: {
     name: '標準',
@@ -81,6 +82,7 @@ export const QUALITY = {
     detail: 0.7,
     pit: 1,
     aniso: 4,
+    swarm: 0,
   },
   high: {
     name: '精緻',
@@ -94,6 +96,7 @@ export const QUALITY = {
     detail: 1,
     pit: 1,
     aniso: 8,
+    swarm: 32768,
   },
 };
 export const Q = new URLSearchParams(location.search),

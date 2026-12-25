@@ -10,6 +10,7 @@ import { NOISE } from './glsl';
 import { GLOW, camera, orbit, scene } from './render';
 import { U, atmo, body, clouds, globe, ring, ringU, scars, surf } from './planet';
 import { K, fx, parts, phys, rocks } from './fx';
+import { swarm } from './swarm';
 import { store } from './store';
 import { rig, univ } from './universe';
 import { missiles, shell } from './weapons';
@@ -145,10 +146,12 @@ ember.renderOrder = 4;
   body.add(m);
 });
 scene.add(ember, novaRing);
+swarm.init(ruinT);
 export const whole = (on: boolean) => {
   globe.visible = clouds.visible = atmo.visible = on;
   crust.visible = cores.visible = ember.visible = novaRing.visible = !on;
   phys.solid = on;
+  if (on) swarm.clear();
 };
 whole(true);
 export function collapse() {
@@ -283,6 +286,7 @@ export const ruin = new (class extends Sim.Ruin {
     whole(false);
     fx.punch(1.7, 0.16, 2, [1, 0.96, 0.9]);
     fx.nova = 1;
+    swarm.nova();
     const O = new V3();
     shell(O, 3.4, 2.6, [1.1, 0.7, 0.4], [1.1, 0.42, 0.55]);
     shell(O, 2.2, 1.7, [1.5, 1.1, 0.7], [1.1, 0.6, 0.3]);

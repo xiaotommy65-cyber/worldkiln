@@ -6,6 +6,7 @@ import { game } from './state';
 import { camera } from './render';
 import { scars, surf, world } from './planet';
 import { _q, burst, fx, wells } from './fx';
+import { swarm } from './swarm';
 import { damage } from './damage';
 import { rig, univ } from './universe';
 import { port } from './range';
@@ -14,6 +15,10 @@ import { jet } from './weapons';
 import { foes } from './foes';
 import { react } from './react';
 import { sfx } from './sound';
+
+// 夠大的命中才加上大量碎屑，連發的小武器不加
+const big = (w: any, o: any) =>
+  o?.sparks >= 90 && swarm.hit(w, o.sparks, o.v ?? 1, o.s ?? 1, o.col ?? [2.4, 1.3, 0.45]);
 
 const live: ConstructorParameters<typeof Sim.Range>[0] = {
   get foes() {
@@ -74,10 +79,12 @@ const live: ConstructorParameters<typeof Sim.Range>[0] = {
     h.waves!.forEach(o => fx.wave(n, o));
     fx.light(n, h.light);
     burst(w, { ...h.fx, axis } as any);
+    big(w, h.fx);
     fx.punch(...(h.punch as [any, any, any]));
   },
   shatter(n, w, h) {
     burst(w, { sparks: 60, debris: 16, smoke: 6, v: 1.2, s: 1, col: [0.7, 1.6, 2.4] });
+    big(w, { sparks: 110, v: 1.2, col: [0.7, 1.6, 2.4] });
     fx.wave(n, { d: 0.9, max: h.st.r * 5, w: 0.02, c: [0.5, 1.6, 2.4] });
   },
   through(n, o) {
