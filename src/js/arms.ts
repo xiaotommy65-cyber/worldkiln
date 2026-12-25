@@ -9,6 +9,7 @@ import { NOISE, RAMP } from './glsl';
 import { GLOW, SUN, camera, scene, setStage } from './render';
 import { U } from './planet';
 import { K, _q, burst, fx, parts, rocks, toWorld } from './fx';
+import { Crowd, PICK, SKIP } from './crowd';
 import { Pool } from './pool';
 import { rig } from './universe';
 import { mecha } from './mecha';
@@ -54,17 +55,6 @@ function armPart(build: any) {
   g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
   return g;
 }
-const armMat = () =>
-  new THREE.ShaderMaterial({
-    side: THREE.DoubleSide,
-    uniforms: { uSunW: { value: SUN }, uSunC: U.uSunC },
-    vertexShader: `attribute float aM;varying vec3 vW;varying float vM;void main(){vM=aM;mat4 M=modelMatrix;
-#ifdef USE_INSTANCING
-M=M*instanceMatrix;
-#endif
-vec4 w=M*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: ARM_F,
-  });
 // 一小發打在地面的火星與煙；r 是彈孔大小
 function spit(w: any, r: number) {
   const s = nearK(w);
@@ -266,7 +256,7 @@ const PILE = armPart((add: any, L: any, cy: any) => {
   }
 });
 export const piles = new Pool(() => {
-  const m = new THREE.Mesh(PILE, armMat());
+  const m = hulls.part(0);
   scene.add(m);
   return m;
 });
@@ -653,6 +643,23 @@ const DRONE = armPart((add: any, L: any, cy: any) => {
   }
   add(cy(0.026, 0.03, 0.03, 8), 4, 0, -0.035, -0.4, H);
 });
+/* 樁與獵機的外殼一次畫完 */
+const hulls = new Crowd(
+  [PILE, DRONE],
+  new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { uSunW: { value: SUN }, uSunC: U.uSunC },
+    vertexShader: `${PICK}attribute float aM;varying vec3 vW;varying float vM;void main(){${SKIP}vM=aM;vec4 w=instanceMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: ARM_F,
+  }),
+  ARMS.drones.max + 12,
+);
+const wing = Array.from({ length: ARMS.drones.max }, () => {
+  const o = hulls.part(1);
+  o.visible = false;
+  scene.add(o);
+  return o;
+});
 const hive = {
   logic: new Sim.Hive(tracers.logic, {
     leave: o => sfx.play('drone', { gain: 0.34, rate: rnd(0.92, 1.12), pan: o.side * 0.4 }),
@@ -676,14 +683,11 @@ const hive = {
   y: new V3(),
   z: new V3(),
   d: new V3(),
-  s: new V3(),
   q: new THREE.Quaternion(),
   snd: 0,
-  mesh: new THREE.InstancedMesh(DRONE, armMat(), ARMS.drones.max),
   run: (dt: any) => hive.step(dt),
   step(dt: number) {
-    const M = this.mesh,
-      C = camera.position,
+    const C = camera.position,
       on = range.by('drones', () => this.logic.step(dt));
     let k = 0;
     if (on)
@@ -702,21 +706,20 @@ const hive = {
         u.crossVectors(z, x);
         this.m.makeBasis(x, u, z);
         this.q.setFromRotationMatrix(this.m).multiply(_q.setFromAxisAngle(_s.set(0, 0, 1), T.bk));
-        this.m.compose(_s.copy(o.p as any), this.q, this.s.setScalar(s));
-        M.setMatrixAt(k++, this.m);
+        const h = wing[k++];
+        h.position.copy(o.p as any);
+        h.quaternion.copy(this.q);
+        h.scale.setScalar(s);
+        h.visible = true;
         if (dt > 0) {
           const b = this.d.copy(o.p as any).addScaledVector(o.fw as any, -0.42 * s);
           parts.emit(K.MOTE, b.x, b.y, b.z, 0, 0, 0, rnd(0.16, 0.34), s * rnd(0.07, 0.11), 0.7, 1.7, 2);
         }
       }
-    M.count = k;
-    M.instanceMatrix.needsUpdate = true;
+    for (; k < wing.length; k++) wing[k].visible = false;
     return on;
   },
 };
-hive.mesh.count = 0;
-hive.mesh.frustumCulled = false;
-scene.add(hive.mesh);
 export function drones(n: any) {
   hive.logic.launch(n);
   ship.kick(0.8);
