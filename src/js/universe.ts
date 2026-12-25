@@ -827,8 +827,8 @@ export const univ: UnivShape = {
       [texB, 1],
       [texC, 2],
     ])
-      for (let s = 0; s < 4; s++) {
-        bake(rt, p, k, s, 4);
+      for (let s = 0, n = GFX.map / 512; s < n; s++) {
+        bake(rt, p, k, s, n);
         yield;
       }
     let sum = 0;

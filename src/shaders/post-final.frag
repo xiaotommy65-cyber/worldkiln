@@ -1,7 +1,13 @@
 precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloom,uExpo,uCA,uAsp,uTime,uDim;uniform float uSharp;uniform vec2 uGrade,uPx;uniform vec3 uFlash,uHush;uniform vec4 uLens[3],uPinch,uRush;uniform sampler2D tE;uniform float uAd,uOut,uMB;uniform mat4 uMV;
    // AgX 色調曲線（Troy Sobotka 的作法、Benjamin Wrensch 的多項式近似）：越亮的顏色越往暖白走，不會卡在螢光色。
    // 輸出已經含螢幕的 gamma，後面不能再做一次 pow(1/2.2)。AGX＝曝光、對比次方、飽和，對著舊曲線的中間調與黑位配出來的；第四個把亮的紅推向金色，否則熔岩、太陽、火焰會變成粉紅
+   
+#if ${GFX.real}
+   const vec4 AGX=vec4(1.5,1.62,1.16,.1); // 極致畫質：像底片，黑得下去、顏色不過頭
+#else
    const vec4 AGX=vec4(1.6,1.5,1.35,.1);
+#endif
+
    vec3 agx(vec3 c){c.g+=AGX.w*max(c.r-max(c.g,c.b),0.)*smoothstep(.2,1.6,c.r);
     c=mat3(.842479,.0423282,.0423757,.0784336,.8784686,.0784336,.0792237,.0791661,.879143)*(c*AGX.x);c=clamp((log2(max(c,1e-10))+12.47393)/16.5,0.,1.);
     vec3 a=c*c,b=a*a;c=15.5*b*a-40.14*b*c+31.96*b-6.868*a*c+.4298*a+.1191*c-.00232;c=pow(max(c,0.),vec3(AGX.y));c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,AGX.z);

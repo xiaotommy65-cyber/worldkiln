@@ -8,15 +8,17 @@ import { BORES, FROST } from '../sim/index';
 import AIR_BAKE_FRAG from '../shaders/air-bake.frag';
 import ATMOSPHERE_FRAG from '../shaders/atmosphere.frag';
 import CLOUDS_FRAG from '../shaders/clouds.frag';
+import CLOUDS_REAL_FRAG from '../shaders/clouds-real.frag';
 import DETAIL_FRAG from '../shaders/detail.frag';
 import PLANET_FRAG from '../shaders/planet.frag';
 import PLANET_VERT from '../shaders/planet.vert';
 import RING_FRAG from '../shaders/ring.frag';
 
 export const vec4s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)); // w 預設是 1，會被當成啟用中
-export const texA = mapRT(2048, 1024),
-  texB = mapRT(2048, 1024),
-  texC = mapRT(2048, 1024);
+const MW = GFX.map;
+export const texA = mapRT(MW, MW / 2),
+  texB = mapRT(MW, MW / 2),
+  texC = mapRT(MW, MW / 2);
 // 近看地表用的細節貼圖：開機時烤四張（丘陵、稜線、街區、晶面），依星球型態擇一；分三種尺度重複貼，越飛越低都還有東西看
 export const detail = {
   rt: [0, 1, 2, 3].map(
@@ -165,7 +167,7 @@ const cloudMat = new THREE.ShaderMaterial({
   depthWrite: false,
   vertexShader: `${UNI}varying vec2 vUv;varying vec3 vP;
 void main(){vUv=uv;vec3 q=position;for(int i=0;i<3;i++){if(uBH[i].w<=0.)continue;vec3 d=uBH[i].xyz-q;float l=length(d);q+=d/l*uBH[i].w*.09*exp(-l*l*9.);}vP=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
-  fragmentShader: CLOUDS_FRAG,
+  fragmentShader: GFX.real ? CLOUDS_REAL_FRAG : CLOUDS_FRAG,
 });
 const atmoMat = new THREE.ShaderMaterial({
   uniforms: U,

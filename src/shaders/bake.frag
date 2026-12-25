@@ -32,6 +32,11 @@ void main(){
    float t=(i%2==0?1.:-1.)*2.6*exp(-d*70.);c=c*cos(t)+cross(a,c)*sin(t)+a*dot(a,c)*(1.-cos(t));}
   vec3 u=vec3(c.x,c.y*1.9,c.z)*2.1+uSeed*2.;vec3 k=vec3(fbm(u,4),fbm(u+5.,4),fbm(u-5.,4))-.5;
   float v=fbr(u*1.4+k*2.2,8),m=fbr(c*1.7+uSeed,3);
+#if ${GFX.real}
+  // 極致畫質：雲系邊緣拉出絲狀的卷雲，洋面上另有一粒一粒的積雲；G 是雲頂的高低起伏
+  vec3 z=c*vec3(8.,19.,8.)+k*7.+uSeed;float f=rdg(z+(fbm(z*.7,4)-.5)*2.4,7),x=v+(m-.5)*.5,cv=smoothstep(.47,.80,x+(f-.42)*.17),cel=fbr(c*46.+k*20.,6),ar=smoothstep(.44,.62,fbm(c*2.7+uSeed+40.,4));
+  float pop2=smoothstep(.54,.74,cel)*ar*smoothstep(.34,.50,x)*.75,vl=smoothstep(.40,.62,x)*smoothstep(.30,.75,f)*.28;gl_FragColor=vec4(max(max(cv*(.72+.5*(cel-.3)),pop2),vl),clamp(fbm(u*7.+k,6)*.55+cel*.5,0.,1.),0.,1.);return;
+#endif
   gl_FragColor=vec4(smoothstep(.49,.8,v+(m-.5)*.5),fbm(u*6.+k,5),0.,1.);return;}
  float c=fbm(q+w*1.5,8)+(uType==0?uVar*.05:0.),ck=crackle(p+uSeed);vec3 al;float h,wat=0.,pop=0.,city=0.;
  float clus=smoothstep(.5,.68,fbr(p*5.5+uSeed*2.,4)),pts=pow(vn(p*170.),5.)*2.4+pow(vn(p*90.+5.),7.)*2.;
