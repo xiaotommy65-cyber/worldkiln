@@ -20,12 +20,12 @@ const hex = (h: string) => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) /
 const DARK = hex('#2a3236'),
   STEEL = hex('#7d888a'),
   WELL = hex('#07090a'),
-  DP = 3;
+  DP = Math.min(3, Math.max(2, devicePixelRatio || 2)); // 照螢幕的細緻度畫，多的看不出來
 
 function paint({ w, h, r, ring, cap }: Face) {
   const cv = document.createElement('canvas'),
-    W = (cv.width = w * DP),
-    H = (cv.height = h * DP),
+    W = (cv.width = Math.round(w * DP)),
+    H = (cv.height = Math.round(h * DP)),
     x = cv.getContext('2d')!,
     im = x.createImageData(W, H),
     D = im.data,
@@ -40,8 +40,9 @@ function paint({ w, h, r, ring, cap }: Face) {
         py = (j + 0.5) / DP - h / 2,
         ax = Math.abs(px) - hx + R,
         ay = Math.abs(py) - hy + R,
-        l = Math.hypot(Math.max(ax, 0), Math.max(ay, 0)),
+        l = Math.sqrt(Math.max(ax, 0) ** 2 + Math.max(ay, 0) ** 2),
         d = R - l - Math.min(Math.max(ax, ay), 0); // 離邊緣多遠，往內為正
+      if (d < -0.35) continue;
       let gx = ax > 0 && l ? (Math.sign(px) * ax) / l : 0,
         gy = ay > 0 && l ? (Math.sign(py) * ay) / l : 0;
       if (ax <= 0 && ay <= 0) ax > ay ? (gx = Math.sign(px)) : (gy = Math.sign(py));
@@ -68,7 +69,7 @@ function paint({ w, h, r, ring, cap }: Face) {
         slope = q < 1.7 ? 1.05 - q * 0.25 : -cap.dish * ss(0, 1, 1 - q / Math.min(hx, hy));
         gloss = cap.gloss * (q < 1.7 ? 1.6 : 1);
       }
-      const n = 1 / Math.hypot(1, slope),
+      const n = 1 / Math.sqrt(1 + slope * slope),
         nx = gx * slope * n,
         ny = gy * slope * n,
         nz = n,
@@ -78,8 +79,7 @@ function paint({ w, h, r, ring, cap }: Face) {
         fz = 2 * nz * nz - 1,
         soft = ss(0.55, 0.99, fx * -0.42 + fy * -0.76 + fz * 0.5) * gloss,
         cold = ss(0.72, 1, fx * 0.5 + fy * 0.72 + fz * 0.48) * gloss * 0.55,
-        t = Math.atan2(py, px),
-        con = brushed * (Math.cos(2 * (t + 2.2)) ** 2) ** 3 * 0.5,
+        con = brushed && (Math.cos(2 * (Math.atan2(py, px) + 2.2)) ** 2) ** 3 * 0.5, // 拉絲金屬的放射狀反光
         sky = 0.82 - (0.36 * py) / hy; // 上亮下暗，平的地方才有體積
       for (let q = 0; q < 3; q++) {
         const v =
@@ -151,5 +151,11 @@ let done = false;
 export function skin() {
   if (done || !FAN.matches) return;
   done = true;
-  for (const k in FACES) document.documentElement.style.setProperty(k, `url(${FACES[k]().toDataURL()})`);
+  // 壓成圖片交給瀏覽器在背景做，開場不會為它停下來
+  for (const k in FACES)
+    FACES[k]().toBlob(b => {
+      const r = new FileReader();
+      r.onload = () => document.documentElement.style.setProperty(k, `url(${r.result})`);
+      r.readAsDataURL(b!);
+    });
 }
