@@ -1,5 +1,5 @@
 // 端對端驗收：真實滑鼠／鍵盤／觸控輸入，逐項斷言 SPEC.md 的驗收條件。
-// 用法：node tests/verify.mjs [分段名稱…]，不給名稱就全部跑。各段開獨立瀏覽器平行執行，調度與輸出在 run.mjs。
+// 用法：node tests/verify.mjs [分段名稱…]，不給名稱就全部跑；加 --repeat 6 每段重複六次，用來找偶發失敗。各段開獨立瀏覽器平行執行，調度與輸出在 run.mjs。
 import { start, singleFile, ROOT, DIST, SEED } from './harness.mjs'; import { keys, passed, run, shards } from './run.mjs'; import { build } from '../tools/build.mjs'; import { makeGlb, SHIP } from './glb.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const SHOTS = path.join(ROOT, '.shots'); fs.mkdirSync(SHOTS, { recursive: true });
@@ -9,12 +9,14 @@ const min = a => Math.min(...a), max = a => Math.max(...a);
 const still = p => p.waitForFunction(() => WORLDKILN.wheel.p === WORLDKILN.wheel.goal, null, { timeout: 15000 });
 // 這些分段只看數字與介面，不看 3D 畫面，所以不畫圖（快約一倍）。畫面由 render、core、exotic 把關：改了外觀一定要跑那三段
 const BLIND = new Set('weapons arsenal collapse ship mecha rack lance motion view foes fort moon music universe save backup tuner menu touch phone fingers flight exodus react feel course pulse latch wards gyro thumbs photo files pwa models seed'.split(' ')); let part = '';
+// 要看畫面，但只在量的時候畫（自己呼叫 draw 或 shot）；地表也一律真的算，不用快取
+const LAZY = new Set(['exotic']);
 async function open(opt = {}) {
-  const t = await start({ width: 1000, height: 620, blind: BLIND.has(part), ...opt }), p = t.page;
+  const t = await start({ width: 1000, height: 620, blind: BLIND.has(part) || LAZY.has(part), real: LAZY.has(part), ...opt }), p = t.page;
   return { t, p, snap: t.snap, ev: (f, a) => p.evaluate(f, a), hold: () => p.evaluate(() => { WORLDKILN.hold = true; }),
     adv: (s, h = 1 / 60) => p.evaluate(([s, h]) => { for (let i = 0; i < s; i += h) WORLDKILN.advance(h); }, [s, h]),
     draw: on => p.evaluate(on => { window.DRAW = on; }, on), // 不畫圖的分段裡，要看畫面的幾項前後各呼叫一次
-    shot: async n => { const was = await p.evaluate(() => { const w = window.DRAW; window.DRAW = 1; return w; }); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.screenshot({ path: path.join(SHOTS, n + '.png') }); await p.evaluate(w => { window.DRAW = w; }, was); },
+    shot: async n => { const was = await p.evaluate(() => { const w = window.DRAW; window.DRAW = 1; return w; }); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.evaluate(() => { window.DRAW = 'still'; }); /* 一直重畫會把顯示卡佔滿，截圖排不進去而逾時 */ await p.screenshot({ path: path.join(SHOTS, n + '.png') }); await p.evaluate(w => { window.DRAW = w; }, was); },
     fire: async (k, x, y) => { if (k) await p.keyboard.press(k); await p.mouse.move(x, y); await p.mouse.down(); await p.evaluate(() => WORLDKILN.advance(1 / 60)); await p.mouse.up(); },
     until: (js, max = 25) => p.evaluate(([js, max]) => { const f = new Function('W', 'return ' + js); let t = 0; while (!f(WORLDKILN) && t < max) { WORLDKILN.advance(1 / 60); t += 1 / 60; } return t; }, [js, max]),
     close: async n => { ok(t.log.errors.length === 0, `${n}：console error 數`, t.log.errors.length + (t.log.errors[0] ? ' ' + t.log.errors[0].slice(0, 300) : '')); await t.stop(); } };
@@ -80,7 +82,7 @@ const PARTS = {
     const g = await open(), { p, ev, adv, shot, until } = g; await g.hold(); await adv(.1);
     const list = await ev(() => WORLDKILN.stars.wonders(WORLDKILN.univ.gal).map(x => ({ k: WORLDKILN.info(x.s).kind, c: WORLDKILN.info(x.s).cls, d: x.d, id: x.s.id }))); ok(list.length === 6 && new Set(list.map(x => x.k)).size === 6 && list.every(x => x.d < 300), '母星附近六種奇特恆星都找得到', list.map(x => `${x.c} ${x.d.toFixed(0)} 光年`).join('、'));
     await p.keyboard.press('g'); const won = await p.locator('#mwon button').allTextContents(), kin = await ev(() => { const W = WORLDKILN, M = W.stars.marks(W.univ.gal), ids = M.map(x => x.s.id); return { marks: M.map(x => W.info(x.s).name), n: M.length + W.stars.wonders(W.univ.gal).filter(x => !ids.includes(x.s.id)).length, kinds: new Set([...M, ...W.stars.wonders(W.univ.gal)].map(x => W.info(x.s).kind)).size }; }); ok(won.length === kin.n && kin.kinds === 6 && kin.marks.every((m, i) => won[i].includes(m)), '星圖列出附近的奇觀：地標星系在前，六種特殊恆星都有', won.join('、')); await p.click('#mflt'); await p.waitForTimeout(300); ok(await ev(() => WORLDKILN.map.hits.filter(h => h[0] !== WORLDKILN.HOME && h[3] !== 9).every(h => WORLDKILN.info(h[0]).kind)), '「只標奇觀」時只點得到奇觀'); await shot('v14_odd_map'); await p.click('#mflt'); await p.click('#mwon li:has-text("黑洞") button'); ok((await p.textContent('#mcard')).includes('黑洞'), '點選後顯示黑洞資料卡'); await p.keyboard.press('Escape');
-    const lum = () => ev(async () => { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const c = document.createElement('canvas'); c.width = 80; c.height = 50; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(WORLDKILN.renderer.domElement, 0, 0, 80, 50); const d = x.getImageData(0, 0, 80, 50).data, at = (i, j) => (d[(j * 80 + i) * 4] + d[(j * 80 + i) * 4 + 1] + d[(j * 80 + i) * 4 + 2]) / 3; let s = 0, m = 0; for (let j = 0; j < 50; j++) for (let i = 0; i < 80; i++) { s += at(i, j); m = Math.max(m, at(i, j)); } return { avg: s / 4000, max: m, mid: at(40, 25) }; });
+    const lum = () => ev(async () => { window.DRAW = 1; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const c = document.createElement('canvas'); c.width = 80; c.height = 50; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(WORLDKILN.renderer.domElement, 0, 0, 80, 50); const d = x.getImageData(0, 0, 80, 50).data, at = (i, j) => (d[(j * 80 + i) * 4] + d[(j * 80 + i) * 4 + 1] + d[(j * 80 + i) * 4 + 2]) / 3; let s = 0, m = 0; for (let j = 0; j < 50; j++) for (let i = 0; i < 80; i++) { s += at(i, j); m = Math.max(m, at(i, j)); } window.DRAW = 0; return { avg: s / 4000, max: m, mid: at(40, 25) }; });
     const go = (k, d, y) => ev(([k, d, y]) => { const W = WORLDKILN, u = W.univ, V = W.rig.pos.constructor; if (u.focus) u.dropFocus(); const x = k === 'sun' ? null : W.stars.wonders(u.gal).find(x => W.info(x.s).kind === k); if (x) u.enter(x.s); if (W.rig.mode !== 'flight') u.undock(); W.rig.pos.copy(new V(.8, y, .6).normalize().multiplyScalar(W.info(u.star).R * d)); W.camera.position.set(0, 0, 0); W.camera.up.set(0, 1, 0); W.camera.lookAt(W.rig.pos.clone().negate()); W.rig.vel.set(0, 0, 0); W.advance(1 / 60); }, [k, d, y]);
     await go('sun', 3, .1); let q = await lum(); await shot('v12_sun'); ok(q.avg > 20 && q.avg < 200 && q.mid > 60 && q.mid < 250, '近看太陽不過曝', JSON.stringify(q));
     const h = []; for (const [d, y] of [[14, .1], [18, -.33], [24, .1], [40, 0]]) { await go('hole', d, y); h.push(await lum()); } await go('hole', 18, .5); q = await lum(); await shot('v13_hole'); ok(h.every(x => x.avg > 4 && x.max > 120), '黑洞從各角度都有畫面（無整片變黑）', h.map(x => x.avg.toFixed(0)).join('/')); ok(q.mid < 40 && q.max > 150, '黑洞中心全黑、吸積盤明亮', JSON.stringify(q));
@@ -952,7 +954,8 @@ const PARTS = {
   }
 };
 
-const want = process.argv.slice(2), me = fileURLToPath(import.meta.url);
+// --repeat 次數：同一段重複跑，找偶發失敗
+const want = process.argv.slice(2), rep = want.indexOf('--repeat'), times = rep < 0 ? 1 : +want.splice(rep, 2)[1], me = fileURLToPath(import.meta.url);
 // 列出全部分段，給每晚的自動測試分工用（.github/workflows/nightly.yml）
 if (want[0] === '--list') { console.log(JSON.stringify(Object.keys(PARTS))); process.exit(0); }
 // 這幾段要不要 ffmpeg：直接看它的程式有沒有用到，不必另外維護名單
@@ -966,4 +969,4 @@ const id = keys(fs.readFileSync(me, 'utf8'), PARTS); if (want[0] === undefined) 
 // npm run check 用：內容沒變、之前通過過的不再跑
 const reuse = process.env.WK_REUSE ? passed(id).filter(n => want.includes(n)) : [], todo = want.filter(n => !reuse.includes(n));
 if (reuse.length) console.log(`沿用 ${reuse.length} 段：內容沒變，之前已經通過（${reuse.join(' ')}）`);
-process.exit((await run(me, todo, id)).length ? 1 : 0);
+process.exit((await run(me, todo, id, times)).length ? 1 : 0);

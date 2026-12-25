@@ -16,16 +16,19 @@ export const DIST = process.env.WK_DIST || path.join(ROOT, '.cache', 'test');
 if (!process.env.WK_DIST) await build(DIST, { raw: !!process.env.RAW }).catch(e => { console.error(e.message); process.exit(1); });
 export const singleFile = async () => { const f = path.join(ROOT, '.cache', 'single.html'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, await single()); return f; };
 
-// 關掉繪圖：遊戲照常計算，只是不把 3D 畫出來，軟體渲染的電腦會快很多。window.DRAW = 1 時恢復。
+// 關掉繪圖：遊戲照常計算，只是不把 3D 畫出來，軟體渲染的電腦會快很多。window.DRAW = 1 時恢復，= 'still' 時停在上一張（拍照用）。
 // 這時去讀畫面只會讀到空白或舊的內容，結論不可信，所以記成錯誤，讓那一段失敗
 const BLIND = () => {
   Object.defineProperty(window, 'WORLDKILN', { configurable: true, set(W) {
     Object.defineProperty(window, 'WORLDKILN', { value: W, writable: true, configurable: true });
     const P = W.post, R = W.renderer, gl = R.getContext(), draw = P.render, rt = R.readRenderTargetPixels, px = gl.readPixels, bad = () => window.DRAW || console.error('關掉繪圖時讀了畫面，這項測試要先開 DRAW');
     // 畫布還是清一次，讓瀏覽器照常更新畫面；完全不更新時，手指放開後的下一個點擊有時會消失
-    P.render = function (...a) { if (window.DRAW) return draw.apply(this, a); R.setRenderTarget(null); R.clear(); };
+    P.render = function (...a) { if (window.DRAW === 'still') return; if (window.DRAW) return draw.apply(this, a); R.setRenderTarget(null); R.clear(); };
     R.readRenderTargetPixels = function (t, ...a) { if (t === P.rt || t === P.ldr || P.mips.includes(t) || P.eye.includes(t)) bad(); return rt.call(this, t, ...a); };
     gl.readPixels = function (...a) { if (!gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)) bad(); return px.apply(this, a); };
+    const D = CanvasRenderingContext2D.prototype, di = D.drawImage, C = HTMLCanvasElement.prototype;
+    D.drawImage = function (s, ...a) { if (s === R.domElement) bad(); return di.call(this, s, ...a); };
+    for (const n of ['toBlob', 'toDataURL']) { const f = C[n]; C[n] = function (...a) { if (this === R.domElement) bad(); return f.apply(this, a); }; }
   } });
 };
 
@@ -33,12 +36,12 @@ const BLIND = () => {
 export const SEED = +process.env.WK_SEED || 1 + Math.floor(Math.random() * 1e6);
 const DICE = seed => { let a = seed; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
-export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = '', root = DIST, sw = false, init = null, blind = false, ...ctxOpt } = {}) {
+export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = '', root = DIST, sw = false, init = null, blind = false, real = false, ...ctxOpt } = {}) {
   if (!query.includes('start=')) query += (query ? '&' : '?') + 'start=0'; // 預設跳過開始畫面與教學
   if (!query.includes('foes=')) query += '&foes=0'; // 預設關掉會反擊的敵人，結果才可重現；測敵人時明寫 foes=1
   // 預設用軟體渲染，每台電腦結果一致；設 GPU=1 會打開看得見的視窗、改用真的顯示卡（桌機量效能、拍圖鑑時用）
   const gpu = !!process.env.GPU, browser = await chromium.launch({ headless: !gpu, args: [...gpu ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const cache = blind && !file && !gpu && !process.env.NOCACHE && store(path.join(ROOT, '.cache', 'bakes'), browser.version());
+  const cache = blind && !real && !file && !gpu && !process.env.NOCACHE && store(path.join(ROOT, '.cache', 'bakes'), browser.version());
   const server = http.createServer((q, r) => {
     if (cache && q.url.startsWith(URL_AT)) return cache(q, r);
     const p = decodeURIComponent(q.url.split('?')[0]);
@@ -57,6 +60,8 @@ export async function start({ query = '?q=low', width = 960, height = 600, sfxDi
   if (blind) await ctx.addInitScript(BLIND); // 掛在 ctx：同一段另外開的分頁也適用
   if (cache) await ctx.addInitScript(BAKES, URL_AT);
   if (init) await page.addInitScript(init); // 需要在遊戲啟動前先動手腳時用（例：固定亂數）
+  // 只防真的卡死，不是效能門檻：三個瀏覽器一起跑、或 GitHub 的機器慢時，Playwright 內建的 30 秒連一張截圖都可能不夠
+  ctx.setDefaultTimeout(120000);
   const log = { errors: [], warnings: [] };
   page.on('console', m => { if (m.type() === 'error') log.errors.push(m.text()); else if (m.type() === 'warning') log.warnings.push(m.text()); });
   page.on('pageerror', e => log.errors.push('pageerror: ' + e.message + '\n' + e.stack));
