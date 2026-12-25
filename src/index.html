@@ -40,14 +40,14 @@
     <button id="bJump" aria-label="躍遷（J）"><svg viewBox="0 0 24 24"><path d="M4 12h9M4 7.500h5M4 16.500h5M12.500 5.500 20 12l-7.500 6.500"/></svg><span id="bJt">躍遷</span><kbd>J</kbd></button>
     <button id="bFly" aria-label="離軌或入軌（F）"><svg viewBox="0 0 24 24"><circle cx="9" cy="14" r="3.600"/><path d="M2.500 17.500c2 4 12 3.500 14.500-3"/><path d="m21.500 2.500-3 9-2.400-3.100-3.600-1.400z" fill="currentColor" stroke-width="1"/></svg><span id="bFt">離軌</span><kbd>F</kbd></button>
     <button id="bMap" aria-label="銀河星圖（G）"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.800" fill="currentColor"/><path d="M12 7.500c4-1.500 7.500 1 7.500 5M12 16.500c-4 1.500-7.500-1-7.500-5M8 9c-1-3 2-6 6-5.500M16 15c1 3-2 6-6 5.500"/></svg><span>星圖</span><kbd>G</kbd></button>
-    <button id="bMech" aria-label="變形：星艦與機甲切換（V）"><span>變形</span><kbd>V</kbd></button>
-    <button id="bView" aria-label="切換第一人稱與第三人稱（C）"><span>視角</span><kbd>C</kbd></button>
-    <button id="bSlash" aria-label="光刃斬擊，可連按三刀（X）"><span>斬擊</span><kbd>X</kbd></button>
+    <button id="bMech" aria-label="變形：星艦與機甲切換（V）" class="pk k2"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M7.500 8h9l2 4-2 2.500h-9L5.500 12zM8.500 14.500 7 21M15.500 14.500 17 21"/></svg><span>變形</span></i><kbd>V</kbd></button>
+    <button id="bView" aria-label="切換第一人稱與第三人稱（C）" class="pk"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12c3-5 6-7 9.500-7s6.500 2 9.500 7c-3 5-6 7-9.500 7s-6.500-2-9.500-7z"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg><span>視角</span></i><kbd>C</kbd></button>
+    <button id="bSlash" aria-label="光刃斬擊，可連按三刀（X）" class="pk k2"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C12 18 18 12 20.500 3.500 20 13 14 20 4 20z" fill="currentColor" stroke-width="1"/><path d="M4 12.500C8 11 11 8 12.500 4"/></svg><span>斬擊</span></i><kbd>X</kbd></button>
   </div>
 </section>
-<div class="hud" id="stick" role="img" aria-label="搖桿：往哪推就往哪移動"><i></i></div><button class="hud" id="bFire" aria-label="朝畫面中央開火">開火</button>
-<div class="hud" id="pad"><button id="pNo" aria-label="煞車或繼續巡航">煞車</button><button id="pFar" aria-label="自動飛往準心旁的星球" aria-pressed="false">飛往</button><button id="pLock" aria-label="鎖定敵人或星球（L）" aria-pressed="false">鎖定</button><button id="pGo" aria-label="衝刺：點一下往搖桿方向噴射，對著亮框的星球按住就直飛">衝刺</button></div>
-<button id="bZero" aria-label="陀螺儀歸零：視角回到拇指上次擺的方向">歸零</button>
+<div class="hud" id="stick" role="img" aria-label="搖桿：往哪推就往哪移動"><i></i></div><button class="hud pk" id="bFire" aria-label="朝畫面中央開火"><i class="cap"><span>開火</span></i><svg class="ring" viewBox="-54 -54 108 108" aria-hidden="true"></svg></button><div class="hud" id="drop" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke-width="2.600"/></svg><span>取消</span></div>
+<div class="hud" id="pad"><button id="pNo" class="pk" aria-label="煞車或繼續巡航"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 5v14M9.500 12h5" stroke-width="2.600"/></svg><span>煞車</span></i></button><button id="pFar" aria-label="自動飛往準心旁的星球" aria-pressed="false" class="pk"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="16.500" cy="8" r="4.500"/><path d="M3 21l7-7M5 14h5v5" stroke-width="2.200"/></svg><span>飛往</span></i></button><button id="pLock" aria-label="鎖定敵人或星球（L）" aria-pressed="false" class="pk"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 8.500v-5h5M15.500 3.500h5v5M20.500 15.500v5h-5M8.500 20.500h-5v-5"/><circle cx="12" cy="12" r="2.600" fill="currentColor" stroke="none"/></svg><span>鎖定</span></i></button><button id="pGo" aria-label="衝刺：點一下往搖桿方向噴射，對著亮框的星球按住就直飛" class="pk k2"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7 7-7 7M12 5l7 7-7 7" stroke-width="2.800"/></svg><span>衝刺</span></i></button></div>
+<button id="bZero" aria-label="陀螺儀歸零：視角回到拇指上次擺的方向" class="pk"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg><span>歸零</span></i></button>
 <svg class="hud" id="sight" viewBox="-30 -30 60 60" aria-hidden="true" style="display:none"><circle r="1.6"/><path d="M-24 0h10M14 0h10M0 -24v10M0 14v10"/></svg>
 <svg class="hud" id="thr" viewBox="-60 -60 120 120" aria-hidden="true" style="display:none"></svg>
 <div class="hud" id="foe" aria-hidden="true"></div>
@@ -56,8 +56,8 @@
   <aside id="mside"><div id="mcard"></div><h3>離本艦最近的恆星</h3><ul id="mlist"></ul><h3>附近的奇觀<button id="mflt" aria-pressed="false">只標奇觀</button></h3><ul id="mwon"></ul></aside>
   <div id="mbtn"><button data-z=".45" aria-label="放大">＋</button><button data-z="2.2" aria-label="縮小">−</button><button id="mhome">回到本艦</button><button id="mfull">整個銀河</button><button id="mx">關閉 <kbd>G</kbd></button></div></div>
 </section>
-<div class="hud" id="end" role="status"><h1 class="split" data-t="核心崩解">核心崩解</h1><p></p><div id="sum"></div><div id="ebtn"><button id="bNext"><span class="key">按 J </span><span>前往下一站</span></button><button id="bAgain">重建星球<span class="key"> R</span></button><button id="bFilm">看重播<span class="key"> Y</span></button></div></div>
-<button class="hud" id="reel" hidden>看重播<span class="key"> Y</span></button>
+<div class="hud" id="end" role="status"><h1 class="split" data-t="核心崩解">核心崩解</h1><p></p><div id="sum"></div><div id="ebtn"><button id="bNext"><span class="pk">按 J </span><span>前往下一站</span></button><button id="bAgain">重建星球<span class="pk"> R</span></button><button id="bFilm">看重播<span class="pk"> Y</span></button></div></div>
+<button class="hud" id="reel" hidden>看重播<span class="pk"> Y</span></button>
 <div id="toasts" role="status" aria-live="polite"></div>
 <div id="guide" role="status" hidden><span id="gn"></span><span id="gt"></span><button id="gskip">略過教學</button></div>
 <section id="title" aria-label="開始畫面" hidden><h1 class="split" data-t="星&#10;窯" aria-label="星窯">星

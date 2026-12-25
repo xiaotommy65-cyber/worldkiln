@@ -23,6 +23,8 @@ import { pace } from './loop';
 import { pwa } from './touch';
 import { back } from './back';
 import { course } from './course';
+import { keys } from './keys';
+import { skin as forge } from './forge';
 
 export const SMALL = matchMedia('(max-width:760px),(max-height:480px)'),
   LOW = matchMedia('(max-height:480px) and (orientation:landscape)'),
@@ -63,7 +65,7 @@ export const chime = {
   t: 0,
   // 有錄音就播錄音，沒有就敲合成音（f 是 0 代表沒錄音時不出聲）。
   // 一個動作只留一聲：按鈕打開選單時，開門聲會蓋過按鍵聲
-  cue(name: string, gain = 0.5, f = 1, g = 0.05) {
+  cue(name: string, gain = 0.5, f = 1, g = 0.05, rate = 1) {
     const b = sfx.source[name] === 'file' && sfx.buffers[name];
     if (!b || !(b instanceof AudioBuffer)) return f && this.play(f, g);
     if (sfx.muted || !sfx.ctx) return;
@@ -77,6 +79,7 @@ export const chime = {
       this.s = s;
       this.last = name;
       s.buffer = b;
+      s.playbackRate.value = rate;
       v.gain.value = gain * Math.min(1, TUNE.vol as any);
       s.connect(v).connect(c.destination);
       s.start();
@@ -337,7 +340,11 @@ export const ui: UiShape = {
       KNOBS.some(k => TUNE[k[1]] !== k[3]),
     );
     this.drag();
-    for (const m of [SMALL, FAN]) m.addEventListener('change', () => hud.bar());
+    for (const m of [SMALL, FAN])
+      m.addEventListener('change', () => {
+        forge();
+        hud.bar();
+      });
     addEventListener('resize', () => {
       if (this.on) this.port();
     });
@@ -345,7 +352,7 @@ export const ui: UiShape = {
       'click',
       e => {
         const b = (e.target as any).closest('button');
-        if (!b) return;
+        if (!b || keys.heard.delete(b)) return; // 遊戲中的按鍵在按下時就響過了
         const k =
           b.id === 'sx' || b.id === 'mx'
             ? 'cancel'
@@ -520,13 +527,7 @@ export const ui: UiShape = {
         (tone: string, state = 'up') =>
         (c: any, o: any) =>
           kit.button(c, { ...o, tone, state });
-    for (const [k, w, t] of [
-      ['--kj', 124, 'base'],
-      ['--ko', 94, 'fire'],
-      ['--kb', 70, 'dark'],
-      ['--kh', 56, 'white'],
-    ])
-      v(k as string, w as number, w as number, (c: any, o: any) => kit.knob(c, { ...o, tone: t, grip: w === 70 }));
+    forge();
     v('--kw', 340, 56, b('white'));
     v('--kf', 340, 56, b('fire'));
     v('--kd', 340, 56, b('dark'));

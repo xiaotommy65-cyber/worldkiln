@@ -509,7 +509,11 @@ export const flight: FlightShape = {
   // 側閃：s=1 往右、−1 往左。閃的那一下打不到你。x、z 是手機衝刺鍵給的實際方向
   dodge(s, x = s, z = 0) {
     if (ship.mech && rig.mode !== 'warp') return this.quick(s, 0);
-    if (!this.ok() || this.scd > 0 || !['orbit', 'flight', 'warp'].includes(rig.mode) || blade.act) return false;
+    if (!this.ok() || !['orbit', 'flight', 'warp'].includes(rig.mode) || blade.act) return false;
+    if (this.scd > 0) {
+      soon.put(() => this.dodge(s, x, z), 0.12);
+      return false;
+    }
     if (rig.mode === 'warp') {
       if (this.lane < 0.4) return false;
       this.sX.v += s * 7;

@@ -1,0 +1,170 @@
+/* ───────────── 按鍵的手感 ─────────────
+   瀏覽器的 :active 在手機上來得太晚，搖桿按著時更是完全不會出現；click 也要等放開。
+   所以遊戲中的按鍵一律在手指碰到的瞬間，由這裡給反應：陷下去（.dn）、一圈光、一聲、一下微震，放開彈回來。
+   開火鍵另外有外圈（trigger）：長槍的三段蓄力、按住連射的下一發還要多久，以及滑到 ✕ 取消蓄力。 */
+import { $, CALM, clamp } from './core';
+import { game } from './state';
+import { bus } from './bus';
+import { buzz } from './haptics';
+import { input, pause } from './input';
+import { blade } from './blade';
+import { lance } from './lance';
+import { sfx } from './sound';
+import { chime } from './ui';
+
+const HUD = '#nb button,#pad button,#time button,#worlds button,#arms button,#bFire,#bZero',
+  // 越大顆的鍵聲音越低沉：[音量, 播放速度]
+  heavy: [number, number] = [0.6, 0.74],
+  mid: [number, number] = [0.5, 0.92],
+  light: [number, number] = [0.36, 1.14],
+  BIG = '#bFire',
+  MID = '#pGo,#bSlash,#bMech';
+
+/** 從按鍵往外擴散的一圈光 */
+export function wave(b: HTMLElement, c = '', s = 1.42) {
+  if (CALM) return;
+  if (c) b.style.setProperty('--wc', c);
+  else b.style.removeProperty('--wc');
+  b.animate(
+    [
+      { opacity: 0.95, transform: 'scale(.9)' },
+      { opacity: 0, transform: `scale(${s})` },
+    ],
+    { duration: 260, easing: 'cubic-bezier(.15,.7,.3,1)', pseudoElement: '::after' },
+  );
+}
+export const keys = {
+  m: new Map<number, { b: HTMLElement; x: number; y: number }>(),
+  heard: new WeakSet<Element>(), // 按下時已經出過聲的，放開時不要再響一次
+  init() {
+    addEventListener('pointerdown', e => this.down(e), true);
+    for (const t of ['pointerup', 'pointercancel'])
+      addEventListener(t, e => this.up((e as PointerEvent).pointerId, t === 'pointercancel'), true);
+    // 滑動武器轉輪或行星列：不算按那一格
+    addEventListener(
+      'pointermove',
+      e => {
+        const o = this.m.get(e.pointerId);
+        if (o && Math.hypot(e.clientX - o.x, e.clientY - o.y) > 12 && o.b.matches('.arm,#bArms,.world'))
+          this.up(e.pointerId);
+      },
+      true,
+    );
+    addEventListener('blur', () => {
+      for (const id of [...this.m.keys()]) this.up(id, true);
+    });
+  },
+  down(e: PointerEvent) {
+    const b = (e.target as Element).closest?.<HTMLButtonElement>(HUD);
+    if (!b || b.disabled || e.button > 0) return;
+    this.up(e.pointerId, true);
+    this.m.set(e.pointerId, { b, x: e.clientX, y: e.clientY });
+    b.classList.add('dn');
+    sfx.unlock();
+    this.heard.add(b);
+    const [g, r] = b.matches(BIG) ? heavy : b.matches(MID) ? mid : light;
+    chime.cue('ui_click', g, r, 0.05, r);
+    buzz(6);
+    if (b.matches('.pk')) wave(b);
+  },
+  up(id: number, lost = false) {
+    const o = this.m.get(id);
+    if (!o) return;
+    this.m.delete(id);
+    if (lost) this.heard.delete(o.b);
+    for (const q of this.m.values()) if (q.b === o.b) return; // 另一根手指還按著
+    o.b.classList.remove('dn');
+  },
+};
+/** 碰到就動作的鍵。click 只留給鍵盤與輔助工具（detail 是 0） */
+export function instant(id: string, fn: () => void) {
+  const b = $(id);
+  b.addEventListener('pointerdown', (e: PointerEvent) => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    input.touch = e.pointerType === 'touch';
+    fn();
+  });
+  b.onclick = (e: MouseEvent) => {
+    if (!e.detail) fn();
+  };
+}
+
+const TINT = ['#46dcff', '#46dcff', '#b478ff', '#ffffff'];
+export const trigger = {
+  f: $('#bFire') as HTMLElement,
+  x: $('#drop') as HTMLElement,
+  seg: [] as SVGPathElement[],
+  cyc: null as unknown as SVGPathElement,
+  was: '',
+  away: false,
+  fight: false,
+  wait: 0,
+  hot: false, // 手指正停在 ✕ 上
+  init() {
+    const at = (a: number) => `${(Math.sin(a) * 48).toFixed(2)} ${(-Math.cos(a) * 48).toFixed(2)}`,
+      arc = (a: number, b: number) => `M${at(a)}A48 48 0 0 1 ${at(b)}`,
+      T = (Math.PI * 2) / 3,
+      d = [0, 1, 2].map(i => arc(i * T + 0.07, (i + 1) * T - 0.07)),
+      s = this.f.querySelector('.ring')!;
+    s.innerHTML =
+      `<g>${d.map(d => `<path class="t" d="${d}"/>`).join('')}${d.map(d => `<path class="v" pathLength="1" d="${d}"/>`).join('')}</g>` +
+      `<path class="c" pathLength="1" d="M0 -48A48 48 0 1 1 -.01 -48"/>`;
+    this.seg = [...s.querySelectorAll<SVGPathElement>('.v')];
+    this.cyc = s.querySelector('.c')!;
+    bus.on('lance.lock', ({ lv }) => wave(this.f, TINT[lv], 1.5 + lv * 0.12));
+  },
+  /** 按住開火的手指移動。停在 ✕ 上放開才算取消，只是滑過去不算 */
+  over(e: PointerEvent) {
+    let on = false;
+    if (lance.on && lance.t > 0.3) {
+      const r = this.x.getBoundingClientRect();
+      on = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width / 2 + 2;
+    }
+    if (on === this.hot) return;
+    this.hot = on;
+    this.x.classList.toggle('on', on);
+    if (on) buzz(14);
+  },
+  /** 放開開火鍵；true＝取消了這次蓄力 */
+  drop() {
+    const no = this.hot && lance.on;
+    if (this.hot) this.x.classList.remove('on');
+    this.hot = false;
+    if (!no) return false;
+    lance.cancel();
+    chime.cue('ui_cancel', 0.5, 0.5);
+    return true;
+  },
+  busy: 0, // 還有幾秒算「正在打」
+  tick(rd: number) {
+    this.busy = input.down || lance.on || blade.act ? 2 : Math.max(0, this.busy - rd);
+    if (this.busy > 0 !== this.fight) document.body.classList.toggle('fight', (this.fight = this.busy > 0));
+    const ch = lance.on && !lance.tap,
+      w = pause(),
+      // 只有按住連射、間隔夠長時才有「下一發還要多久」；點一下本來就立刻射，不必畫
+      cy = !ch && input.aim && input.down && game.weapon > 0 && w >= 0.5 && w < 60 && !lance.out && !lance.on;
+    if (lance.out && !this.away) this.f.classList.toggle('away', (this.away = true));
+    else if (this.away && !lance.out) {
+      this.f.classList.toggle('away', (this.away = false));
+      wave(this.f, TINT[1]);
+    }
+    if (cy && input.cd > this.wait + 0.1) wave(this.f); // 又射出一發
+    this.wait = cy ? input.cd : 1e9;
+    const e = ch ? lance.e : 0,
+      k = cy ? clamp(1 - input.cd / w, 0, 1) : 0,
+      key = ch ? 'c' + e.toFixed(2) : cy ? 'r' + k.toFixed(2) : '';
+    if (key === this.was) return;
+    this.was = key;
+    const F = this.f.classList;
+    F.toggle('charge', ch);
+    F.toggle('full', e >= 3);
+    F.toggle('cycle', cy);
+    document.body.classList.toggle('charge', ch && lance.t > 0.3);
+    if (ch) {
+      this.f.style.setProperty('--tint', TINT[Math.min(3, Math.floor(e) + 1)]);
+      this.seg.forEach((p, i) => (p.style.strokeDasharray = `${clamp(e - i, 0, 1).toFixed(3)} 2`));
+    }
+    if (cy) this.cyc.style.strokeDasharray = `${k.toFixed(3)} 2`;
+  },
+};
