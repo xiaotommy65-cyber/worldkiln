@@ -50,6 +50,20 @@ const toss = () => {
   post.toss = true;
   return () => (post.toss = false);
 };
+// 每個像素的資料量減半（不存透明度、精度較低）。畫面會有些微差別，這裡只量能省多少，還沒採用
+const slim = () => {
+  const L = [post.rt, ...(post.mips as any)] as unknown as THREE.WebGLRenderTarget[],
+    set = (f: any, t: any) => {
+      for (const r of L) {
+        r.dispose();
+        r.texture.format = f;
+        r.texture.type = t;
+      }
+    };
+  if (!renderer.extensions.has('EXT_color_buffer_float')) return () => 0;
+  set(THREE.RGBFormat, THREE.UnsignedInt101111Type);
+  return () => set(THREE.RGBAFormat, THREE.HalfFloatType);
+};
 const CASES: [string, () => () => unknown][] = [
   ['全部', () => () => 0],
   ['像素減半', half],
@@ -59,6 +73,7 @@ const CASES: [string, () => () => unknown][] = [
   ['不畫機體', hide(ship.g)],
   ['不抗鋸齒', msaa(0)],
   ['用完就丟', toss],
+  ['色彩減半', slim],
 ];
 export const probe = {
   i: 0,
