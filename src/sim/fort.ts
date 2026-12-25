@@ -37,6 +37,8 @@ export interface Flagship {
   cut?: boolean;
   shot?: boolean;
   done?: boolean;
+  /** 被重力抓鉤拖著走：位置（戰場座標） */
+  tow?: Vec3;
 }
 export interface FortPort {
   /** 玩家有沒有關掉對手 */
@@ -341,7 +343,8 @@ export class Garrison {
     s.near += (n - s.near) * (t < 0.1 ? 1 : k(3));
     s.size = big * s.near;
     T.multiplyScalar(s.near);
-    if (!s.die) s.p.lerp(T, k(t < 1.6 ? 5 : 0.8));
+    if (s.tow) s.p.copy(s.tow);
+    else if (!s.die) s.p.lerp(T, k(t < 1.6 ? 5 : 0.8));
     else s.p.y -= dt * 0.03 * s.die;
     /* 平時斜著露出側面；主砲蓄力時整艘轉過來，用艦首對準你 */
     const D = this.y;

@@ -20,6 +20,7 @@ import { cockpit } from './cockpit';
 import { flight } from './flight';
 import { blade } from './blade';
 import { fort } from './fort';
+import { grapple } from './grapple';
 import { lance } from './lance';
 import { moon } from './moon';
 import { sfx } from './sound';
@@ -989,7 +990,7 @@ export const foes = new (class extends Sim.Squad {
       m = 1e9;
     let far = null;
     for (const o of this.list) {
-      if (!o.vis || o.st === 'gone' || !this.prey(o)) continue;
+      if (!o.vis || o.st === 'gone' || o.st === 'tow' || !this.prey(o)) continue;
       const d = Math.hypot(o.sx - x, o.sy - y) - o.sr,
         q = o === this.lock ? d - 30 : d;
       if (o.D.moon) {
@@ -1148,6 +1149,7 @@ export const foes = new (class extends Sim.Squad {
       .normalize();
     motion.play('hit', s);
     lance.jolt();
+    grapple.jolt();
   }
   stunned() {
     this.bub = 1.6;

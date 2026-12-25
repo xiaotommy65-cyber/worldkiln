@@ -41,6 +41,7 @@ const js = {
   'replay encode witness': 'replay',
   rack: 'rack arsenal weapons',
   'pike pike-spec lance-model lance plasma pillar': 'lance rack mecha replay lean',
+  'grapple tether': 'grapple weapons rack foes moon lean',
   ink: 'collapse replay render',
   'sway hits': 'grip feel flight foes thumbs latch lean',
   blade: 'foes mecha lance',
@@ -89,6 +90,7 @@ const sim = {
   drone: 'photo',
   link: 'photo',
   melee: 'foes lance mecha',
+  grapple: 'grapple foes fort moon',
   mods: 'arsenal weapons',
   'moon moonskin': 'moon universe save',
   nav: 'course wards',
@@ -103,8 +105,8 @@ const sim = {
   wards: 'wards seed course',
 };
 const data = {
-  arms: 'weapons arsenal rack foes',
-  hits: 'weapons arsenal collapse',
+  arms: 'weapons arsenal rack foes grapple',
+  hits: 'weapons arsenal collapse grapple',
   mods: 'arsenal weapons',
   events: 'react',
   planets: 'react seed render exotic',

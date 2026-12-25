@@ -6,11 +6,10 @@ import { FEATS, store } from './store';
 import { CLS, ODD, info, rig, tint, univ } from './universe';
 import { CLASS_IDS, ODD_IDS } from '../sim/index';
 import { backup } from './backup';
-import { WEAPONS } from './weapons';
+import { WEAPONS, unwind } from './weapons';
 import { foes } from './foes';
 import { sfx } from './sound';
 import { input } from './input';
-import { lance } from './lance';
 import { bus } from './bus';
 import { late, lateFill, lateSrc, openTuner } from './late';
 import { kit } from './kit';
@@ -436,7 +435,7 @@ export const ui: UiShape = {
     this.on = true;
     chime.cue('ui_panel_open', 0.5, 0);
     this.t0 = game.time;
-    if (lance.on) lance.cancel(); // 開選單是中斷，不是放手擲槍
+    unwind(); // 開選單是中斷，不是放手出招
     input.down = false;
     input.keys = {};
     if (!this.title) hud.time(0);

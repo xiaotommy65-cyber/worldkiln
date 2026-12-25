@@ -75,6 +75,8 @@ export interface Foe {
   hide?: boolean;
   tr?: unknown;
   moon?: unknown;
+  /** 被重力抓鉤抓著（st 是 tow）：位置由抓鉤決定（戰場座標） */
+  tow?: Vec3;
 }
 export interface Bolt {
   p: Vec3;
@@ -351,7 +353,7 @@ export class Squad {
     const far = (w: Vec3) => w.distanceTo(last);
     if (!this.live(o.f)) {
       const n = this.list
-        .filter(f => f.vis && f.st !== 'gone' && !f.D.moon && this.prey(f))
+        .filter(f => f.vis && f.st !== 'gone' && f.st !== 'tow' && !f.D.moon && this.prey(f))
         .sort((a, b) => far(a.w) - far(b.w))[0];
       if (n && far(n.w) < this.a * 1.6) o.f = n;
     }
@@ -399,7 +401,7 @@ export class Squad {
   targets(f?: Foe | null) {
     if (f?.D.moon) return [f];
     return this.list
-      .filter(o => o.vis && o.st !== 'gone' && !o.D.moon && this.prey(o))
+      .filter(o => o.vis && o.st !== 'gone' && o.st !== 'tow' && !o.D.moon && this.prey(o))
       .sort((a, b) => Number(b === f) - Number(a === f));
   }
   /** 打在地面的爆炸也會掃到低空的敵人 */
@@ -800,6 +802,16 @@ export class Squad {
     else P.sound('morph', { gain: 0.3, rate: 1.6, at: o.w });
   }
   private move(o: Foe, dt: number) {
+    if (o.tow) {
+      if (o.st === 'tow') {
+        o.v.subVectors(o.tow, o.p).divideScalar(Math.max(dt, 1e-3));
+        if (o.v.length() > 6) o.v.setLength(6);
+        o.p.copy(o.tow);
+        this.field(o.p, o.w);
+        return;
+      }
+      o.tow = undefined;
+    }
     if (o.ice > 0) {
       o.ice -= dt;
       o.chg = 0;

@@ -57,6 +57,7 @@ import { blade, crescent } from './blade';
 import { foes } from './foes';
 import { exodus } from './exodus';
 import { fort } from './fort';
+import { grapple } from './grapple';
 import { lance } from './lance';
 import { moon } from './moon';
 import { react } from './react';
@@ -242,6 +243,7 @@ window.WORLDKILN = {
   mecha,
   blade,
   lance,
+  grapple,
   pike,
 
   crescent,
