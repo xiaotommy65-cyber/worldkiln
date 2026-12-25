@@ -11,6 +11,7 @@ import { rig } from './universe';
 import { flight } from './flight';
 import { foes } from './foes';
 import { lance } from './lance';
+import { mark } from './hits';
 import { oggFirst, sfx } from './sound';
 import { buzz } from './haptics';
 import { fire, hitAt, input, mid, pause, press, setPos } from './input';
@@ -327,7 +328,8 @@ export const stick: StickShape = {
     if (input.aim || this.id !== null || hand.mode === 'look') this.sight = 1.6;
     else this.sight = Math.max(0, this.sight - rd);
     const m = flight.mv,
-      [hx, hy] = hand.take(rd),
+      slow = mark.drag(),
+      [hx, hy] = hand.take(rd).map(v => v * slow),
       [gx, gy] = gyro.orbit(rd, o.length()),
       ax = hx + gx,
       ay = hy + gy,

@@ -563,10 +563,24 @@ function blackhole(n: any) {
   });
 }
 /* 6 動能穿甲棒 */
-export const jetPuff = (w: any, k: number) => {
+// c 給了顏色就用那個（長槍是電漿色），否則是岩漿的橘金
+export const jetPuff = (w: any, k: number, c?: number[]) => {
   const o = w.clone().normalize(),
     d = rvec(0.16 * k).addScaledVector(o, rnd(0.7, 2.2) * (0.4 + k));
-  parts.emit(K.SPARK, o.x, o.y, o.z, d.x, d.y, d.z, rnd(0.5, 1.4), rnd(0.004, 0.009), 4.6, 2.6, 0.95);
+  parts.emit(
+    K.SPARK,
+    o.x,
+    o.y,
+    o.z,
+    d.x,
+    d.y,
+    d.z,
+    rnd(0.5, 1.4),
+    rnd(0.004, 0.009),
+    c ? c[0] * 2 : 4.6,
+    c ? c[1] * 2 : 2.6,
+    c ? c[2] * 2 : 0.95,
+  );
   if (Math.random() < 0.35)
     parts.emit(
       K.FIRE,
@@ -578,19 +592,17 @@ export const jetPuff = (w: any, k: number) => {
       d.z * 0.45,
       rnd(0.3, 0.7),
       rnd(0.03, 0.06) * (0.5 + k),
-      2.8,
-      1.3,
-      0.4,
+      ...((c || [2.8, 1.3, 0.4]) as [number, number, number]),
     );
 };
-export function jet(n: any, life: number, k: number) {
+export function jet(n: any, life: number, k: number, c?: number[]) {
   let t = 0;
   entities.push((dt: number) => {
     t += dt;
     if (t > life || game.mode !== 'play') return false;
     const w = toWorld(n),
       a = 1 - t / life;
-    for (let i = dt * 260 * k * a; i > 0; i--) if (Math.random() < i) jetPuff(w, k * (0.5 + a));
+    for (let i = dt * 260 * k * a; i > 0; i--) if (Math.random() < i) jetPuff(w, k * (0.5 + a), c);
   });
 }
 // 雷射拖過的地方：溝槽先發亮，不到一秒後沿線依序炸開

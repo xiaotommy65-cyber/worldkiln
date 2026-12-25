@@ -2,7 +2,7 @@
 import * as THREE from './three';
 import { CALM, TUNE, V3, lerp, rnd, rvec } from './core';
 import { game } from './state';
-import { NL, NOISE, NW, RAMP } from './glsl';
+import { NL, NOISE, NW, PLASMA, RAMP } from './glsl';
 import { SUN, scene, setStage } from './render';
 import { U, world } from './planet';
 import PARTICLE_FRAG from '../shaders/particle.frag';
@@ -185,7 +185,7 @@ export const rocks = new (class {
       new THREE.ShaderMaterial({
         uniforms: { uSunW: { value: SUN } },
         vertexShader: `attribute float aH;varying float vH;varying vec3 vW,vO;void main(){vH=aH;vO=position;vec4 w=instanceMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-        fragmentShader: `precision highp float;varying float vH;varying vec3 vW,vO;uniform vec3 uSunW;${NOISE}${RAMP}void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));float k=vn(vO*4.);gl_FragColor=vec4(vec3(.11,.09,.08)*(.06+1.7*max(dot(n,uSunW),0.))+hot(vH*.82-k*(1.-vH*.6)*.6),1.);}`,
+        fragmentShader: `precision highp float;varying float vH;varying vec3 vW,vO;uniform vec3 uSunW;${NOISE}${RAMP}${PLASMA}void main(){float H=abs(vH);vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));float k=vn(vO*4.);gl_FragColor=vec4(vec3(.11,.09,.08)*(.06+1.7*max(dot(n,uSunW),0.))+(vH<0.?plasma(H*1.5-k*.8)*smoothstep(.25,.9,H-k*.45)*1.1:hot(H*.82-k*(1.-H*.6)*.6)),1.);}`,
       }),
       max,
     );
@@ -202,6 +202,7 @@ export const rocks = new (class {
       h: 0,
       t: 0,
       land: false,
+      cold: false,
     }));
     this.m = new THREE.Matrix4();
     this.sc = new V3();
@@ -211,7 +212,8 @@ export const rocks = new (class {
     this.free.push(...this.list);
     this.list.length = 0;
   }
-  emit(p: any, v: any, s: number, h = 1, land = false) {
+  // cold：被長槍打碎的，燒的是青紫色的電漿而不是岩漿
+  emit(p: any, v: any, s: number, h = 1, land = false, cold = false) {
     const o = this.free.pop();
     if (!o) return;
     o.p.copy(p);
@@ -220,6 +222,7 @@ export const rocks = new (class {
     o.h = h;
     o.t = 0;
     o.land = land;
+    o.cold = cold;
     o.w.copy(rvec(rnd(2, 9)));
     this.list.push(o);
   }
@@ -256,9 +259,7 @@ export const rocks = new (class {
           o.v.z * 0.35,
           rnd(0.18, 0.4),
           o.s * 1.25,
-          0.8,
-          0.32,
-          0.08,
+          ...((o.cold ? [0.2, 0.42, 0.85] : [0.8, 0.32, 0.08]) as [number, number, number]),
         );
       if (!die && r2 < 0.99 && game.mode === 'play') {
         die = true;
@@ -274,7 +275,7 @@ export const rocks = new (class {
       const o = L[i];
       this.m.compose(o.p, o.q, this.sc.setScalar(o.s));
       this.mesh.setMatrixAt(i, this.m);
-      this.ah.array[i] = o.h;
+      this.ah.array[i] = o.cold ? -o.h : o.h;
     }
     this.mesh.count = L.length;
     this.mesh.instanceMatrix.needsUpdate = true;
@@ -285,6 +286,9 @@ export const rocks = new (class {
 interface FxShape {
   shake: number;
   stop: number;
+  /** 還要幾秒才能再停頓一次、上次停多久 */
+  rest: number;
+  held: number;
   flash: V3;
   expo: number;
   ca: number;
@@ -306,6 +310,8 @@ interface FxShape {
 export const fx: FxShape = {
   shake: 0,
   stop: 0,
+  rest: 0,
+  held: 0,
   pull: 0,
   far: 0,
   jab: 0,
@@ -328,7 +334,12 @@ export const fx: FxShape = {
   },
   punch(shake, stop = 0, flash = 0, c = [1, 0.85, 0.65]) {
     this.shake = Math.min(1.7, this.shake + shake);
-    this.stop = Math.max(this.stop, stop * (TUNE.stop as any));
+    // 連續命中時，0.25 秒內不再重複停頓，除非這一下明顯更重，否則會變成卡頓
+    if (stop && (this.rest <= 0 || stop > this.held * 1.4)) {
+      this.stop = Math.max(this.stop, stop * (TUNE.stop as any));
+      this.held = stop;
+      this.rest = 0.25;
+    }
     const k = flash * (CALM ? 0.25 : 1) * (TUNE.flash as any);
     this.flash.x += c[0] * k;
     this.flash.y += c[1] * k;
@@ -364,6 +375,7 @@ export const fx: FxShape = {
     this.nova = Math.max(0, (this.nova || 0) - rd * 0.55);
     this.flash.multiplyScalar(Math.exp(-rd * lerp(8.5, 2.2, this.nova)));
     this.shake = Math.max(0, this.shake - rd * (1.1 + this.shake * 0.9));
+    this.rest = Math.max(0, this.rest - rd);
     this.ca *= Math.exp(-rd * 7);
     this.jab *= Math.exp(-rd * 15);
     // 很快讓開，慢慢靠回來
@@ -444,7 +456,14 @@ export function burst(
   }
   for (let i = 0; i < debris; i++) {
     const d = o(0.55, 1.35, 0.55);
-    rocks.emit(p, d, Math.pow(Math.random(), 2) * 0.02 * s + 0.004, rnd(0.6, 1), i < land);
+    rocks.emit(
+      p,
+      d,
+      Math.pow(Math.random(), 2) * 0.02 * s + 0.004,
+      rnd(0.6, 1),
+      i < land,
+      col[2] > col[0] * 2 && col[1] > col[0] * 1.2,
+    );
   }
   if (glow)
     parts.emit(
