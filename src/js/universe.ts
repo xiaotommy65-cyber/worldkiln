@@ -8,9 +8,10 @@ import { CALM, GFX, PI, QUALITY, TAU, TUNE, V3, clamp, lerp, prng, sstep, typeOf
 import { game } from './state';
 import { AB, NOISE, STREAK } from './glsl';
 import { GLOW, SUN, bake, blit, camera, mapOpt, mapRT, orbit, pass, post, renderer, scene, setStage } from './render';
-import { U, air, body, detail, ring, ringMat, ringU, scars, surf, texA, texB, texC, vec4s, world } from './planet';
+import { U, air, body, detail, ring, ringMat, ringU, scars, surf, land, vec4s, world } from './planet';
 import { CZ, quadGeo, starU, sunF, sunLight, sunT, viewU } from './space';
 import { fx, parts, phys, rocks } from './fx';
+import { wear } from './wear';
 import { store, unpackScar } from './store';
 import { belt } from './belt';
 import { comet } from './comet';
@@ -784,6 +785,9 @@ interface UnivShape {
   galOf(): V3;
   enter(s: any): void;
   load(p: any): Generator<any, void, unknown>;
+  paint(p: any, L: RT[]): Generator<any, void, unknown>;
+  wash(p: any): Generator<any, void, unknown>;
+  relief(): void;
   census(p: any): Generator<any, void, unknown>;
   small(p: any): Generator<any, void, unknown>;
   hang: number;
@@ -867,18 +871,17 @@ export const univ: UnivShape = {
   },
   // 分時載入：地表烘焙 12 步、CPU 查表 16 步、清傷痕 8 步，每幀一步，避免躍遷途中卡頓
   *load(p) {
+    wear.ask(p);
     while (this.focus && this.focus !== p) yield;
     moon.ahead(p);
     baked = null;
-    for (const [rt, k] of [
-      [texA, 0],
-      [texB, 1],
-      [texC, 2],
-    ])
-      for (let s = 0; s < 4; s++) {
-        bake(rt, p, k, s, 4);
-        yield;
-      }
+    // 沖刷還沒算好就等，但要留時間給後面的步驟；來不及就先畫原本的地形，算好了再由 wash 換上
+    for (let i = 0; i < 300 && !wear.of(p) && wear.due(p) && !scars.rush; i++) {
+      const w = rig.mode === 'warp' && rig.w;
+      if (w && w.t > w.T - (GFX.map > 2048 ? 3.4 : 2.5)) break;
+      yield;
+    }
+    yield* this.paint(p, land.on);
     yield* this.census(p);
     if (p.host) yield* far.close(p.host);
     yield* scars.wipe(8);
@@ -890,6 +893,35 @@ export const univ: UnivShape = {
       }
     }
     baked = p;
+  },
+  // 分幾條畫，每條的像素數固定，貼圖大就多畫幾幀
+  *paint(p, L) {
+    const er = wear.of(p),
+      n = GFX.real ? 32 : GFX.map / 512;
+    washed = er ? p : null;
+    if (er) {
+      renderer.initTexture(er);
+      yield;
+    }
+    for (let k = 0; k < 3; k++) {
+      const c = n * (er ? [2, 1, 4][k] : 1); // 坡度要把高度算三次，切細一點，每一幀的工作量才和以前差不多
+      for (let s = 0; s < c; s++) {
+        bake(L[k], p, k, s, c, 0, er);
+        yield;
+      }
+    }
+  },
+  // 人已經到了，沖刷才算好：畫在備用的一組，畫完一次換上
+  *wash(p) {
+    yield* this.paint(p, land.spare());
+    if (baked === p) {
+      land.flip();
+      this.relief();
+    }
+    land.trim();
+  },
+  relief() {
+    U.uWear.value = washed ? RELIEF : 0;
   },
   // 人口分布：從顯示卡讀回來，再換算成每一格住多少人
   *census(p) {
@@ -935,7 +967,8 @@ export const univ: UnivShape = {
         if (this.wait(this.low[i], [0, 1], now)) return;
         const p = this.low.splice(i, 1)[0];
         if (p.star === this.star) this.job = this.small(p);
-      }
+      } else if (this.focus && baked === this.focus && washed !== baked && wear.of(baked)) this.job = this.wash(baked);
+      else wear.ask(this.want !== baked ? this.want : this.target);
     }
     if (this.job && this.job.next().done) this.job = null;
   },
@@ -948,13 +981,7 @@ export const univ: UnivShape = {
     far.big.p = null;
     const B: any = baked;
     if (B?.host) for (const _ of far.close(B.host));
-    if (baked)
-      for (const [rt, k] of [
-        [texA, 0],
-        [texB, 1],
-        [texC, 2],
-      ])
-        bake(rt, baked, k);
+    if (baked) for (let k = 0; k < 3; k++) bake(land.on[k], baked, k, 0, 1, 0, washed ? wear.of(baked) : null);
     // 讀人口分布時顯示卡剛好不在，讀到的是空的，要重讀
     if (baked && scars.torn) {
       scars.rush = true;
@@ -988,6 +1015,7 @@ export const univ: UnivShape = {
       U.uDet.value = surf.bump;
       detail.pick(surf.tex);
     }
+    this.relief();
     U.uCity.value.set(...(p.city as [number, number, number]));
     U.uLava.value = p.lava;
     U.uCloud.value = p.cloud;
@@ -1126,6 +1154,7 @@ export const univ: UnivShape = {
     orbit.enabled = false;
     input.down = false;
     this.want = p;
+    wear.ask(p);
     gpu.baked(p, [0, 1, 2, 3]); // 目的地的著色器趁飛行途中先編
     this.target = p;
     this.picked = false;
@@ -1542,3 +1571,6 @@ export function niceDir(p: any) {
     .normalize();
 }
 export let baked = null;
+// 眼前這張地表是照誰的沖刷結果畫的；沒有就是 null
+export let washed: any = null;
+const RELIEF = 0.7; // 坡度在光影裡放大多少

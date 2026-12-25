@@ -1,7 +1,7 @@
 /* ───────────── 渲染器與後製 ───────────── */
 import BAKE_FRAG from '../shaders/bake.frag';
 import * as THREE from './three';
-import { $, CALM, GFX, TUNE, V3, typeOf } from './core';
+import { $, CALM, GFX, PI, TUNE, V3, typeOf } from './core';
 import { FSQ_V } from './glsl';
 import METER_FRAG from '../shaders/meter.frag';
 import POST_FINAL_FRAG from '../shaders/post-final.frag';
@@ -37,17 +37,24 @@ const bakeU = {
   uSeed: { value: new V3() },
   uTint: { value: new V3(1, 1, 1) },
   uVar: { value: 0 },
+  tE: { value: null as any },
+  uWear: { value: 0 },
+  uCell: { value: 0.006 },
 };
 // 每型星球的每一層各編一支：全部塞在同一支時，Windows 的驅動要編兩三分鐘，拆開只要一兩秒。
-// 第 2 層（雲）只有海洋星不同，其他型共用
+// 第 2 層（雲）只有海洋星與沒有雲的荒岩星不同，其他型共用
 const bakeMats: Record<string, any> = {};
 export function bakeMat(t: any, k: any) {
-  if (k === 2 && t !== 5) t = 0;
+  if (k === 2 && t !== 5 && t !== 3) t = 0;
   return (bakeMats[t + '.' + k] ||= pass(BAKE_FRAG, bakeU, { defines: { BAKE: 1, uType: t, uPass: k } }));
 }
 // 分條帶烘焙：s/n 指定第幾條，讓一張大貼圖分攤到多個影格
-export function bake(rt: any, p: any, k: any, s = 0, n = 1, layer = 0) {
+// er：沖刷算好的六面圖，沒有就畫原本的地形（遠方小小的行星都是這樣）
+export function bake(rt: any, p: any, k: any, s = 0, n = 1, layer = 0, er: any = null) {
   const u = bakeU;
+  u.tE.value = er;
+  u.uWear.value = er ? 1 : 0;
+  if (er) u.uCell.value = PI / 2 / er.image[0].image.width;
   u.uSeed.value.set(...(p.seed as [number, number, number]));
   u.uTint.value.set(...(p.tint as [number, number, number]));
   u.uVar.value = p.v;
@@ -175,6 +182,8 @@ export const post = new (class {
     this.mark('場景');
     renderer.setRenderTarget(this.rt);
     renderer.clear();
+    // 多重取樣的深度沒有人要讀，不要展開它：UHD 770 在 1080p 每幀省約 6.5 ms，畫面不變。座艙分三次畫、要接著用同一份深度，所以那時照舊
+    (this.rt as any).resolveDepthBuffer = this.over.k > 0;
     if (this.over.k > 0) this.over.prep(cam);
     renderer.render(scene, cam);
     if (this.over.k > 0) this.over.draw(); // 座艙疊在世界前面

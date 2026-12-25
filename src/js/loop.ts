@@ -1,7 +1,7 @@
 /* ───────────── 尺寸、畫質自適應、主迴圈 ───────────── */
 import * as THREE from './three';
 import * as Sim from '../sim/index';
-import { CALM, GFX, PI, QUALITY, TUNE, V3, clamp, gfxPref, lerp, sstep, typeOf } from './core';
+import { Q, CALM, GFX, PI, QUALITY, TUNE, V3, clamp, gfxPref, lerp, sstep, typeOf } from './core';
 import { game } from './state';
 import { NOLOOK, SUN, camera, post, renderer, scene, shakeCam } from './render';
 import { U, air, deck, ring, ringU, scars, surf, world } from './planet';
@@ -37,14 +37,14 @@ import { benching, late } from './late';
 const canvasAt: any = {};
 export let scale = GFX.scale,
   fitD = 3.4;
-const forced = gfxPref !== 'auto';
+const forced = gfxPref !== 'auto' && !(GFX.real && !Q.has('q')); // 極致很吃顯示卡：在選單選了也照樣會自動降解析度；網址指定的（測試用）才固定
 export function resize(refit?: any) {
   ui.fit();
   hud.arc();
   const w = innerWidth,
     h = innerHeight,
     dp = devicePixelRatio || 1,
-    pr = Math.min(dp, 1.75) * scale,
+    pr = Math.min(dp, GFX.real ? 2 : 1.75) * scale, // 極致：螢幕有多細就畫多細，跑不動才降
     op = Math.max(pr, Math.min(dp, GFX === QUALITY.low ? 1.5 : 2));
   if (renderer.getPixelRatio() !== op || w !== canvasAt.w || h !== canvasAt.h) {
     canvasAt.w = w;
