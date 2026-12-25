@@ -102,21 +102,22 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
     instant('#pFar', () => flight.pilot());
     instant('#pLock', () => latch.toggle());
   },
-  // 一行提示，兩秒後消失；同一句不會連續出現
+  // 一行提示，兩秒後消失（長的照字數多留一會兒）；同一句不會連續出現
   tip(s: any, now?: boolean) {
     // now：回應玩家剛按下的操作，蓋過還在顯示的那一句
     if (this.tq && !now) return;
     if (now) document.querySelectorAll('.toast.tip').forEach(e => e.remove());
     clearTimeout(this.tq);
-    const e = document.createElement('div');
+    const e = document.createElement('div'),
+      ms = Math.max(2200, String(s).length * 130);
     e.className = 'toast tip';
     e.textContent = s;
     $('#toasts').append(e);
     this.tq = setTimeout(() => {
       this.tq = 0;
-    }, 4000);
-    setTimeout(() => e.classList.add('off'), 2200);
-    setTimeout(() => e.remove(), 2700);
+    }, ms + 1800);
+    setTimeout(() => e.classList.add('off'), ms);
+    setTimeout(() => e.remove(), ms + 500);
   },
   jump() {
     const t = course.goal();

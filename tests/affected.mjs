@@ -48,6 +48,7 @@ const js = {
   'flagship fort': 'fort foes lean',
   moon: 'moon universe lean save',
   react: 'react feel collapse',
+  omens: 'react render',
   exodus: 'exodus react',
   'damage ruin shutter': 'collapse weapons arsenal foes save replay',
   // 聲音
