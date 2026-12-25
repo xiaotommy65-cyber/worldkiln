@@ -16,3 +16,64 @@ export const SHOTS = {
   /** 從機體一路退到看得見整個銀河。秒、終點在銀河盤面上方幾光年、終點的焦段 */
   pull: { time: 26, end: 64000, lens: 28 },
 };
+
+export interface FilmPose {
+  /** 位置，意思依 anchor 而定 */
+  p: [number, number, number];
+  /** 看向命中點的比例：0 看星球中心，1 看命中點 */
+  hit: number;
+  mm: number;
+}
+interface FilmShot {
+  act: 'strike' | 'brink' | 'blast';
+  /** 這一幕第幾秒切到這個鏡頭、走多久 */
+  from: number;
+  len: number;
+  /** ship：機體旁，[右, 上, 後]，單位是機體大小。ground：命中點的地面，[旁邊, 離地, 退後]。orbit：繞著星球，[左右角, 仰角, 距離] */
+  anchor: 'ship' | 'ground' | 'orbit';
+  a: FilmPose;
+  b: FilmPose;
+}
+/** 毀滅重播。時間都是秒 */
+export const FILM = {
+  /** 最後一擊：等一下才出手；打中後再看多久；最久等多久（有些武器飛很慢） */
+  strike: { wait: 0.35, after: 0.55, max: 3.2 },
+  /** 崩解前的顫抖，要和警報聲一樣長 */
+  brink: 1.8,
+  /** 炸開：閃光照原速，再放慢到幾倍、撐到第幾秒、花多久恢復，整幕多長；title 是片尾字幕出現的時間 */
+  blast: { flash: 0.12, slow: 0.15, hold: 2.4, ramp: 0.9, time: 8, title: 4.6 },
+  shots: [
+    {
+      act: 'strike',
+      from: 0,
+      len: 3,
+      anchor: 'ship',
+      a: { p: [-0.5, 0.2, 1.25], hit: 0.3, mm: 26 },
+      b: { p: [-0.36, 0.12, 0.95], hit: 0.6, mm: 33 },
+    },
+    {
+      act: 'brink',
+      from: 0,
+      len: 1.2,
+      anchor: 'ground',
+      a: { p: [0.2, 0.11, 0.5], hit: 1, mm: 24 },
+      b: { p: [0.08, 0.07, 0.36], hit: 1, mm: 26 },
+    },
+    {
+      act: 'brink',
+      from: 1.1,
+      len: 3.6,
+      anchor: 'orbit',
+      a: { p: [0.1, 0.1, 3.3], hit: 0, mm: 30 },
+      b: { p: [0.75, 0.32, 3.7], hit: 0, mm: 28 },
+    },
+    {
+      act: 'blast',
+      from: 2.7,
+      len: 5.3,
+      anchor: 'ship',
+      a: { p: [-0.7, 0.3, 1.9], hit: 0, mm: 28 },
+      b: { p: [-1.3, 0.75, 4.4], hit: 0, mm: 26 },
+    },
+  ] as FilmShot[],
+};

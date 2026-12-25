@@ -8,6 +8,7 @@ import './tally';
 import './notices';
 import './haptics';
 import './feel';
+import './witness';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { $, GFX, PLANETS, Q, QUALITY, TUNE } from './core';

@@ -18,7 +18,7 @@ import { FAN, guide, ui } from './ui';
 import { bay } from './bay';
 import { hand, pwa, stick, taps, wheel } from './touch';
 import { course } from './course';
-import { openDrone } from './late';
+import { openDrone, openReplay } from './late';
 
 export const fmt = (n: number) =>
   n >= 1e8
@@ -67,6 +67,7 @@ export const hud: HudShape = {
     this.bar();
     ui.init();
     $('#bShot').onclick = () => openDrone();
+    $('#bFilm').onclick = $('#reel').onclick = () => openReplay();
     foes.init();
     taps.init();
     stick.init();

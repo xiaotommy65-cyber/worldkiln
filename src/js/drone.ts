@@ -186,6 +186,8 @@ export const drone = {
   lock: null as any,
   say_: 0,
   file: null as null | { name: string; blob: Blob },
+  /** 正在放毀滅重播（replay.ts）：鏡頭、時間與按鍵都歸它，這裡只幫忙畫 */
+  film: null as null | { aspect: number; tick(rd: number): number; end(): void; shot(): void },
 
   /* ── 開與關 ── */
   open() {
@@ -221,6 +223,7 @@ export const drone = {
   },
   close() {
     if (!this.on) return;
+    if (this.film) return this.film.end();
     this.back();
     this.on = false;
     document.body.classList.remove('shoot');
@@ -284,6 +287,7 @@ export const drone = {
   key(e: KeyboardEvent, on: boolean) {
     const k = e.key.toLowerCase(),
       t = e.target as HTMLElement;
+    if (this.film) return;
     e.stopImmediatePropagation();
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (!on) return void delete this.keys[k];
@@ -477,6 +481,7 @@ export const drone = {
     // 時間：看的是無人機自己的檔位，拍照中敵人打不到你
     game.time = 1;
     pilot.inv = Math.max(pilot.inv, 1);
+    if (this.film) return this.film.tick(rd);
     const S = this.shot,
       e = (r: number) => 1 - Math.exp(-rd * r),
       still = this.out || S?.id === 'pull',
@@ -626,7 +631,7 @@ export const drone = {
     K.r.copy(rig.pos);
     K.fov = camera.fov;
     K.f = f;
-    cam.aspect = innerWidth / innerHeight;
+    cam.aspect = this.film?.aspect || innerWidth / innerHeight;
     cam.fov = camera.fov = Sim.lensFov(this.mm, cam.aspect);
     camera.quaternion.copy(this.q);
     reticle.visible = false;
@@ -675,9 +680,10 @@ export const drone = {
     U.uCam.value.copy(camera.position).applyQuaternion(_r.copy(_q).invert());
     K.e.copy(ember.quaternion);
     if (ember.visible) ember.quaternion.copy(this.q);
-    const C = post.comp.uniforms;
-    C.uFlash.value.copy(fx.flash).multiplyScalar(this.r ? 0.5 : 0);
-    C.uCA.value *= this.r ? 1 : 0;
+    const C = post.comp.uniforms,
+      live = this.film || this.r;
+    C.uFlash.value.copy(fx.flash).multiplyScalar(this.film ? 0.8 : live ? 0.5 : 0);
+    C.uCA.value *= live ? 1 : 0;
     C.uHush.value.z = 0;
     C.uPinch.value.w = 0;
     const L = C.uLens.value as V4[];
@@ -708,6 +714,7 @@ export const drone = {
   },
   done(cam: THREE.PerspectiveCamera) {
     if (this.snap) this.print(cam);
+    this.film?.shot();
     const K = this.keep;
     camera.position.copy(K.p);
     camera.quaternion.copy(K.q);
