@@ -43,7 +43,7 @@ export function resize(refit?: any) {
   const w = innerWidth,
     h = innerHeight,
     dp = devicePixelRatio || 1,
-    pr = Math.min(dp, 1.75) * scale,
+    pr = Math.min(dp, GFX.real ? 2 : 1.75) * scale, // 極致：螢幕有多細就畫多細，跑不動才降
     op = Math.max(pr, Math.min(dp, GFX === QUALITY.low ? 1.5 : 2));
   if (renderer.getPixelRatio() !== op || w !== canvasAt.w || h !== canvasAt.h) {
     canvasAt.w = w;
