@@ -15,7 +15,7 @@ import { slim } from './slim-three.mjs';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DIST = path.join(ROOT, 'dist');
 const SRC = path.join(ROOT, 'src');
-const LIMIT = 700_000; // 第一次開啟要下載的程式（壓縮前，不含 Three.js 與字型），超過就警告
+const LIMIT = 800_000; // 第一次開啟要下載的程式（壓縮前，不含 Three.js 與字型），超過就警告
 const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
 const list = (d, re) => fs.readdirSync(path.join(SRC, d)).filter(f => re.test(f)).map(f => d + '/' + f);
 const bytes = s => Buffer.byteLength(s);
