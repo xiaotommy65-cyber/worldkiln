@@ -1220,9 +1220,12 @@ export const univ: UnivShape = {
       if ((!flight.goal || flight.goal === n.p) && n.d / Math.sqrt(n.p.R) < (0.8 * d) / Math.sqrt(F.R))
         this.dropFocus();
     }
-    if (!this.focus && n && n.d < 900 * n.p.R && R.mode === 'flight') this.want = n.p;
-    const c = R.mode === 'warp' ? R.w.p : n?.p; // 躍遷時只認目的地，路過的不算
-    if (!this.focus && c && baked === c && c.star === this.star && c.pos.distanceTo(R.pos) < 59 * c.R) this.setFocus(c);
+    // 直飛巨行星（或伴星）的路上會先靠近它的家人：只準備真正要去的那顆
+    const T = R.mode === 'warp' ? R.w.p : flight.goal,
+      c = R.mode === 'warp' || (T?.pos && n && T.star === this.star && !T.belt && Sim.kin(T, n.p)) ? T : n?.p,
+      cd = c?.star === this.star ? c.pos.distanceTo(R.pos) / c.R - 1 : 1e9;
+    if (!this.focus && cd < 900 && R.mode === 'flight') this.want = c;
+    if (!this.focus && cd < 58 && baked === c) this.setFocus(c);
     this.hang += rd;
     this.step();
     const f = this.focus;
