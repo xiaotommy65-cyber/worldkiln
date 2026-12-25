@@ -407,6 +407,9 @@ export const lance = new (class extends Sim.Charge {
   }
   // 槍尾到槍尖的方向（世界座標）
   axis(A: any) {
+    // 機甲握著的那支槍：直接用槍身的朝向，光才會貼著槍走
+    if (ship.m > 0.5 && pike.k > 0.5)
+      return new V3(0, 0, -1).transformDirection(pike.M[0]).transformDirection(ship.g.matrixWorld);
     return A.clone()
       .sub(ship.on(ship.m > 0.5 ? 29 : 0, 0, 0, 0))
       .normalize();

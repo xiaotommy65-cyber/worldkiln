@@ -8,7 +8,7 @@ void main(){float k=vR.x,h=vR.w,s=q.x,y=q.y,t=vR.z,L=vK.x,e=max(1.-y*y,0.),a=1.,
  if(k<.5||k>4.5&&k<6.5){ // 離子氣體、能量場、尾跡：同一種流動的細絲，差在多密、往哪流
   float w=k<.5?.022:k<5.5?.05:.03,z=k>5.5?-1.:1.;vec2 u=vec2(s*L*w-uT*z*(k<.5?.4:.6),y*(k<.5?.24:.2))+o;vec3 g=F(u*.55),f=F(u+vec2(0.,(g.g-.5)*.22));
   float v=f.r*(.45+1.1*g.g),m=smoothstep(.12,.75,e*(.42+.85*g.g)+.25*f.r-.12);
-  a=k<.5?smoothstep(0.,.35,s)*smoothstep(1.,.93,s):k<5.5?smoothstep(0.,.35,s)*smoothstep(1.,.8,s):s*s;
+  a=k<.5?smoothstep(0.,.35,s)*smoothstep(1.,.93,s):k<5.5?smoothstep(0.,.35,s)*smoothstep(1.,.93,s)*(.35+.9*s*s):s*s;if(k>4.5&&k<5.5)t*=.55+.6*s;
   c=(tint(t<0.?t:min(t*.4+v*v*1.1,2.))*pow(v,3.)*1.9+tint(t*.2)*(.05+.22*g.g)*e)*m;
   if(k>4.5)c+=tint(t)*exp(-y*y*40.)*(.10+1.1*v*v)*(k>5.5?1.2:.35);}
  else if(k<1.5){ // 光柱：內核死白，外面是高速往上沖的細絲，邊緣被亂流咬得參差
