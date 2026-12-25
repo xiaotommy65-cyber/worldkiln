@@ -17,7 +17,7 @@ void main(){vec3 p=normalize(vP);vec2 vu=vUv;
  float va=0.,vh=0.,lit=1.;vec3 vr=normalize(vP-uCam);if(uVol>0.){vec3 dx=dFdx(vP),dy=dFdy(vP);lc=.25*log2(max(dot(dx,dx)*dot(dy,dy),1e-24));du=vUv-uvAt(p);du.x-=floor(du.x+.5);vec2 dr=du;du.x+=uCloudRot;
   float b=dot(uCam,vr),c=b*b-dot(uCam,uCam),Rt=1.0175+.0145*uVol,Rb=1.0175-.0075*uVol,q=c+Rt*Rt;if(q<=0.)discard;q=sqrt(q);float a=max(-b-q,0.),e=c+Rb*Rb,z=e>0.?-b-sqrt(e):-b+q,ds=(z-a)/float(VOL),s0=deep(uCam+vr*a),T=1.,w=0.,m=0.;
   for(int i=1;i<=VOL;i++){float x=a+ds*float(i),s1=deep(uCam+vr*x),u=max(s0,0.),v=max(s1,0.),g=s0*s1<0.?(u+v)*(u+v)*.5/abs(s0-s1):(u+v)*.5,o=1.-exp(-g*ds*620.);
-   float at=x-ds*(s0<0.&&s1>0.?.5*s1/(s1-s0):.75);m+=T*o*at;w+=T*o;T*=1.-o;s0=s1;if(T<.05)break;}
+   float e0=s0<0.&&s1>0.?s0/(s0-s1):0.,e1=s1<0.&&s0>0.?s0/(s0-s1):1.,at=x-ds+ds*mix(e0,e1,.5-.28*o);m+=T*o*at;w+=T*o;T*=1.-o;s0=s1;if(T<.02)break;}
   va=w;vec3 P=uCam+vr*(w>.001?m/w:a);float R=length(P);vh=clamp((R-Rb)/(Rt-Rb),0.,1.);p=P/R;
   if(w>.01){lit=exp(-4.*max(deep(P+uSun*.005),0.)-3.*max(deep(P+uSun*.014),0.));}
   vu=uvAt(p)+dr;}
@@ -34,7 +34,7 @@ void main(){vec3 p=normalize(vP);vec2 vu=vUv;
 #endif
  for(int i=0;i<8;i++){if(i>=uAny.x)break;vec4 o=uBore[i];if(o.w<=0.)continue;float c=dot(p,o.xyz);if(uBoreD[i].x>=1.)c=abs(c);cov*=smoothstep(o.w*1.4,o.w*4.,acos(clamp(c,-1.,1.))+(t.g-.5)*.03);}cov*=1.-.8*smoothstep(.15,.8,d.b);
  float ash=smoothstep(.45,.75,t.g+.15*vn(p*9.+uTime*.05))*smoothstep(.2,.9,d.b)*.55*(1.-smoothstep(.05,.35,h));
- float push=0.;for(int i=0;i<${NW};i++){if(i>=uAny.z)break;if(uWB[i].w<=0.)continue;float x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/uWB[i].w,I=min(length(uWB[i].rgb),1.);float o=1.-I*smoothstep(1.,-1.,x);cov*=o;
+ float push=0.;for(int i=0;i<${NW};i++){if(i>=uAny.z)break;if(uWB[i].w<=0.)continue;float x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/uWB[i].w,I=min(length(uWB[i].rgb),1.),o=1.-I*smoothstep(1.,-1.,x);cov*=o;
 #ifdef VOL
  if(uVol>0.)cov*=mix(1.,o*o,uVol); // 立體雲比較濃，要吹得更乾淨
 #endif
@@ -45,7 +45,7 @@ void main(){vec3 p=normalize(vP);vec2 vu=vUv;
  vec3 base=mix(mix(vec3(.72,.73,.75),vec3(.30,.22,.2),uLava),vec3(.09,.08,.08),ash/(ash+cov*uCloud+.001));
  dif*=1.+nr*((tx-.45)*1.5-.22);
 #ifdef VOL
- if(uVol>0.){float mu=dot(vr,uSun),hg=.5775*pow(1.4225-1.3*mu,-1.5)*.7+.96*pow(1.04+.4*mu,-1.5)*.3;dif=mix(dif,smoothstep(-.12,.4,sd)*(.13+.85*lit)*(.45+.6*vh)*(.55+.8*tx)+smoothstep(-.1,.2,sd)*hg*.25*lit*(1.25-va),uVol);}
+ if(uVol>0.){float mu=dot(vr,uSun),hg=.5775*pow(1.4225-1.3*mu,-1.5)*.7+.96*pow(1.04+.4*mu,-1.5)*.3;dif=mix(dif,smoothstep(-.12,.4,sd)*(.2+.8*lit)*(.45+.6*vh)*(.55+.8*tx)+smoothstep(-.1,.2,sd)*hg*.25*lit*(1.25-va),uVol);}
 #endif
  vec3 c=base*(sc*max(dif,0.)+vec3(.008,.012,.02)*(1.+nr*2.));
  for(int i=0;i<${NL};i++){if(i>=uAny.w)break;vec3 L=uLA[i].xyz-vP;c+=base*uLB[i]*.2/(1.+dot(L,L)*uLA[i].w*2.2);}
