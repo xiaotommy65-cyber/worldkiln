@@ -10,7 +10,13 @@ const DIR = path.join(ROOT, '.cache', 'merge'), names = process.argv.slice(2).ma
 if (!names.length) { console.error('用法：npm run merge -- 分支一 分支二 …'); process.exit(1); }
 const git = (a, cwd = DIR) => spawnSync('git', a, { cwd, encoding: 'utf8' }), must = (a, cwd) => { const r = git(a, cwd); if (r.status) { console.error(r.stderr || r.stdout); process.exit(1); } return r.stdout.trim(); };
 must(['fetch', 'origin', 'main', ...names], ROOT);
-git(['worktree', 'remove', '--force', DIR], ROOT);
+// 上次的結果裡如果有手動改過、還沒 commit 的東西，不要蓋掉
+if (fs.existsSync(DIR)) {
+  const left = git(['status', '--porcelain']).stdout.split('\n').filter(l => l && !l.endsWith(' node_modules'));
+  if (left.length) { console.error(`${DIR} 裡有還沒 commit 的改動，先處理再跑：\n${left.slice(0, 10).join('\n')}`); process.exit(1); }
+  fs.rmSync(path.join(DIR, 'node_modules'), { force: true, recursive: !fs.lstatSync(path.join(DIR, 'node_modules'), { throwIfNoEntry: false })?.isSymbolicLink() });
+  must(['worktree', 'remove', DIR], ROOT);
+}
 git(['worktree', 'prune'], ROOT);
 must(['worktree', 'add', '--detach', DIR, 'origin/main'], ROOT);
 
