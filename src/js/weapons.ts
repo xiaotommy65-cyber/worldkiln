@@ -895,11 +895,12 @@ function freeze(n: any) {
   });
 }
 
-/* 武器配方表：加新武器只要在這裡加一列。hold＝按住時的連發間隔（模擬秒），ret＝準星大小；kind＝武器庫分類，desc＝說明；圖示皆原創 */
+/* 武器配方表：加新武器只要在這裡加一列。hold＝按住時的連發間隔（模擬秒），ret＝準星大小；kind＝武器庫分類，desc＝說明；gist＝手機武器庫卡片上的一句話，最多 8 個字；圖示皆原創 */
 export const WEAPONS = [
   {
     id: 'laser',
     kind: '光束',
+    gist: '燒溝、打穿地核',
     desc: '按住拖曳燒出溝槽；停在一點會聚焦，打穿地核。',
     name: '軌道雷射',
     hold: 0,
@@ -910,6 +911,7 @@ export const WEAPONS = [
   {
     id: 'missile',
     kind: '投射',
+    gist: '七發連續轟炸',
     desc: '七發飛彈弧線飛入，連續炸出熔岩坑。',
     name: '洲際飛彈齊射',
     hold: 0.34,
@@ -920,6 +922,7 @@ export const WEAPONS = [
   {
     id: 'asteroid',
     kind: '投射',
+    gist: '砸出大片岩漿',
     desc: '斜角撞上地表，留下大片岩漿坑與碎石。',
     name: '小行星撞擊',
     hold: 0.6,
@@ -930,6 +933,7 @@ export const WEAPONS = [
   {
     id: 'antimatter',
     kind: '特裝',
+    gist: '內吸後撕開地表',
     desc: '先向內吸，再撕開一大片地表。',
     name: '反物質炸彈',
     hold: 1.3,
@@ -940,6 +944,7 @@ export const WEAPONS = [
   {
     id: 'blackhole',
     kind: '特裝',
+    gist: '吞噬後引爆',
     desc: '懸浮四秒吞噬地表，最後蒸發引爆。',
     name: '微型黑洞',
     hold: 1.6,
@@ -950,6 +955,7 @@ export const WEAPONS = [
   {
     id: 'rod',
     kind: '投射',
+    gist: '瞬間貫穿星球',
     desc: '不帶炸藥，一瞬間貫穿整顆星球。',
     name: '動能穿甲棒',
     hold: 0.8,
@@ -960,6 +966,7 @@ export const WEAPONS = [
   {
     id: 'cutter',
     kind: '光束',
+    gist: '沿大圓切一圈',
     desc: '光環套住星球，沿大圓切一整圈。',
     name: '行星切割環',
     hold: 3.4,
@@ -970,6 +977,7 @@ export const WEAPONS = [
   {
     id: 'freeze',
     kind: '光束',
+    gist: '結凍後傷害更高',
     desc: '凍結地表並停電，之後的傷害變成 1.7 倍。',
     name: '冰凍射線',
     hold: 1.8,
@@ -980,6 +988,7 @@ export const WEAPONS = [
   {
     id: 'gatling',
     kind: '投射',
+    gist: '掃射越打越準',
     desc: '按住掃射，越轉越準，還夾雜熾熱彈。',
     name: '旋管機砲',
     hold: 0.045,
@@ -990,6 +999,7 @@ export const WEAPONS = [
   {
     id: 'quake',
     kind: '特裝',
+    gist: '裂縫連鎖噴發',
     desc: '釘進地殼錘三下，裂縫自己分岔，再沿線連鎖噴發。',
     name: '地殼震盪樁',
     hold: 2.4,
@@ -1000,6 +1010,7 @@ export const WEAPONS = [
   {
     id: 'flare',
     kind: '光束',
+    gist: '背光面也打得到',
     desc: '從恆星扯下一股電漿甩過地表，背光面也打得到。',
     name: '日冕導流錨',
     hold: 3.6,
@@ -1010,6 +1021,7 @@ export const WEAPONS = [
   {
     id: 'drones',
     kind: '特裝',
+    gist: '自己找敵人打',
     desc: '六架小獵機盤旋十秒，自己找目標，優先打敵人。',
     name: '自律獵機群',
     hold: 2.8,
@@ -1020,6 +1032,7 @@ export const WEAPONS = [
   {
     id: 'lance',
     kind: '特裝',
+    gist: '蓄力後擲出引爆',
     desc: '按住蓄力，最多三段，放開擲出後從星球內部引爆，再飛回手上；蓄滿三段會貫穿整顆星球；輕點是短刺，機甲蓄力中噴射會連人帶槍突刺。',
     name: '蓄力長槍',
     hold: 0,

@@ -824,7 +824,7 @@ export const kit = (() => {
       const a = x0 + (X.length ? 7 : o.horizon ? 28 : 32),
         e = c1 ? xe - 8 : w - (o.horizon ? 8 : low ? 0 : 12),
         ty = o.horizon ? o.head || 104 : low ? 10 : 20,
-        q = tray(c, box(a, ty, e - a, h - ty - (o.horizon ? 10 : ty), 3, c1 ? 20 : 3, 3, 20), {
+        q = tray(c, box(a, ty, e - a, h - ty - (o.horizon ? o.foot || 10 : ty), 3, c1 ? 20 : 3, 3, 20), {
           b: low ? 4 : 6,
           sh: low ? 16 : 26,
           fm: PAINT,
