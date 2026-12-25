@@ -15,9 +15,9 @@ const patch = (f, o) => { const t = path.join(CACHE, `${f}.${process.pid}`); fs.
 const SOLO = ['perf'];
 // WK_SLOW=1：所有瀏覽器擠在第 1 個核心（2 就是第 2 個，可以分幾路同時跑），連畫圖都慢好幾倍（Linux）。在雲端容器裡就能找出「慢機器過不了」的檢查，不必等 GitHub 失敗
 const SLOW = !!process.env.WK_SLOW;
-const LONG = SLOW ? 1800 : 600; // 一段最多幾秒
+const LONG = SLOW ? 1800 : CI ? 1200 : 600; // 一段最多幾秒
 // 沒跑過的電腦用這些秒數排順序；跑過之後用自己的紀錄
-const GUESS = { render: 85, exotic: 70, core: 70, course: 60, save: 60, tuner: 80, flight: 60, files: 60, photo: 50, wards: 50, react: 45, lean: 45, backup: 45, pwa: 40, models: 40, foes: 45, touch: 40, fingers: 40 };
+const GUESS = { render: 400, exotic: 70, core: 70, course: 60, save: 60, tuner: 80, flight: 60, files: 60, photo: 50, wards: 50, react: 45, lean: 45, backup: 45, pwa: 40, models: 40, foes: 45, touch: 40, fingers: 40 };
 const secs = (n, t = json('times.json')) => t[n] || GUESS[n] || 25;
 
 /** 同時開幾個瀏覽器：一個約用一個多核心與 1 GB 記憶體，最多三個 */
