@@ -1,7 +1,7 @@
 /* ───────────── 尺寸、畫質自適應、主迴圈 ───────────── */
 import * as THREE from './three';
 import * as Sim from '../sim/index';
-import { CALM, GFX, PI, QUALITY, TUNE, V3, clamp, gfxPref, lerp, sstep, typeOf } from './core';
+import { Q, CALM, GFX, PI, QUALITY, TUNE, V3, clamp, gfxPref, lerp, sstep, typeOf } from './core';
 import { game } from './state';
 import { NOLOOK, SUN, camera, post, renderer, scene, shakeCam } from './render';
 import { U, air, deck, ring, ringU, scars, surf, world } from './planet';
@@ -35,16 +35,33 @@ import { gpu } from './gpu';
 import { benching, late } from './late';
 
 const canvasAt: any = {};
-export let scale = GFX.scale,
+const forced = gfxPref !== 'auto' && !(GFX.real && !Q.has('q')); // 極致很吃顯示卡：在選單選了也照樣會自動降解析度；網址指定的（測試用）才固定
+/* 上次在這台裝置跑得順的清晰度：開場就從這裡開始，不必每次先卡幾秒再慢慢降。
+   換了螢幕大小、畫質分級或指定畫質就不採用；跑得順的話 perf 會照常升回去。 */
+const FIT = 'worldkiln.fit',
+  fitKey = () => [GFX.name, Math.max(screen.width, screen.height), devicePixelRatio || 1].join();
+export let scale = (() => {
+    try {
+      const [k, s] = JSON.parse(localStorage.getItem(FIT) || '[]');
+      if (!forced && k === fitKey() && s >= 0.4 && s < GFX.scale) return s as number;
+    } catch {}
+    return GFX.scale;
+  })(),
   fitD = 3.4;
-const forced = gfxPref !== 'auto';
+addEventListener('pagehide', () => {
+  if (forced || benching()) return;
+  try {
+    if (scale < GFX.scale) localStorage.setItem(FIT, JSON.stringify([fitKey(), +scale.toFixed(3)]));
+    else localStorage.removeItem(FIT);
+  } catch {}
+});
 export function resize(refit?: any) {
   ui.fit();
   hud.arc();
   const w = innerWidth,
     h = innerHeight,
     dp = devicePixelRatio || 1,
-    pr = Math.min(dp, 1.75) * scale,
+    pr = Math.min(dp, GFX.real ? 2 : 1.75) * scale, // 極致：螢幕有多細就畫多細，跑不動才降
     op = Math.max(pr, Math.min(dp, GFX === QUALITY.low ? 1.5 : 2));
   if (renderer.getPixelRatio() !== op || w !== canvasAt.w || h !== canvasAt.h) {
     canvasAt.w = w;
@@ -207,7 +224,7 @@ export const perf = {
     if (this.calm > 60) this.hold = 5;
     if (this.fps < low && scale > 0.45) {
       this.from ||= { s: scale, f: this.fps };
-      scale *= 0.82;
+      scale *= clamp(Math.sqrt(this.fps / G), 0.65, 0.82); // 成本跟著像素數走，慢越多一次就降越多，少卡幾秒
       this.due = true;
       this.wait = 2;
       if (this.held < 20) this.hold = Math.min(160, this.hold * 2);

@@ -1,4 +1,5 @@
 /* 一種星球＝一筆資料。內容在 src/data/planets.ts，引擎只認這裡的欄位。 */
+import type { Wear } from './erode';
 export type RGB = [number, number, number];
 /** 從 a 起，再加 0 到 b */
 export type Span = [a: number, b: number];
@@ -22,6 +23,8 @@ export interface PlanetType {
   city: RGB;
   cloud: number;
   lava?: number;
+  /** 雨水（或熔岩、冰河）怎麼刻地形，欄位在 sim/erode.ts。沒寫就不沖刷；只有地表畫法 0、1、2、3、5 看得懂 */
+  wear?: Wear;
   /** 半徑（地球＝1）、人口 */
   R: Span;
   pop: Span;

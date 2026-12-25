@@ -1,11 +1,11 @@
 precision highp float;precision highp int;
 // 每一顆的位置都由「編號＋種子＋經過的時間」直接算出來：不存狀態、不上傳資料，時間倒著走就會飛回去
-uniform vec4 uO[SLOTS],uN[SLOTS],uC[SLOTS];uniform float uNum[SLOTS],uSeed,uT,uNova,uCut,uPer,uSolid;uniform vec4 uKa[KS],uKb[KS];uniform mat4 uBody;uniform vec3 uR1,uR2,uSunW,uSunC;uniform vec2 uRes;varying vec2 q;varying vec4 vC;
+uniform vec4 uO[SLOTS],uN[SLOTS],uC[SLOTS];uniform float uNum[SLOTS],uSeed,uT,uNova,uCut,uPer,uSolid;uniform vec3 uKa[KS];uniform vec4 uKb[KS];uniform vec2 uKc[KS];uniform mat4 uBody;uniform vec3 uR1,uR2,uSunW,uSunC;uniform vec2 uRes;varying vec2 q;varying vec4 vC;
 vec3 rnd3(int n,float s){uvec3 v=uvec3(uint(n),uint(s*65535.),uint(n)*7u+3u)*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return vec3(v>>8u)/16777216.;}
 vec3 abc(vec3 p){return vec3(sin(p.z)+cos(p.y),sin(p.x)+cos(p.z),sin(p.y)+cos(p.x));} // 沒有源頭的旋流：把粒子捲成絲，不會擠成一團
 vec3 heat(float h){return mix(mix(vec3(.55,.05,.008),vec3(1.5,.42,.06),smoothstep(.05,.45,h)),vec3(1.7,1.3,.8),smoothstep(.5,1.,h));}
 // 第 i 塊碎塊在 T 秒時的位置，和 ruin.vert 同一條公式
-vec3 chunk(int i,float T){vec3 a=uKa[i].xyz;vec4 r=uKb[i];return a*.82+normalize(a+(r.xyz-.5)*.6)*((1.-exp(-T*(.5+r.x*.8)))*(.22+r.y*1.25+pow(r.z,5.)*1.7)+T*.016*(.5+r.x));}
+vec3 chunk(int i,float T){vec3 a=uKa[i];vec4 r=uKb[i];T=max(0.,T-uKc[i].y*.42);return a*.82+normalize(a+(r.xyz-.5)*.6)*((1.-exp(-T*(.5+r.x*.8)))*(.22+r.y*1.25+pow(r.z,5.)*1.7)+T*.016*(.5+r.x))*uKc[i].x;}
 void main(){int id=gl_InstanceID;float s0=uSeed;vec3 P=vec3(0.),V=P;vec4 c=vec4(0.);float z=0.,t=uT;q=position.xy;gl_Position=vec4(2.,2.,2.,1.);
  if(uNova>.5){vec3 a=rnd3(id,s0),b=rnd3(id+1048576,s0);float cz=a.x*2.-1.,an=a.y*6.2831853,k=.5;vec3 d=vec3(sqrt(max(1.-cz*cz,0.))*vec2(cos(an),sin(an)),cz).xzy,sd=vec3(s0*31.,s0*17.,s0*53.);
   if(b.x<.36){ // 火花：往外的速度跟著方向起伏，噴成一束一束的長指

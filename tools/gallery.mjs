@@ -14,7 +14,7 @@ const SHOT = { // 拍攝時間（模擬秒）：出手、命中、冷卻後（�
 
 async function one(id) {
   const squad = CRAFT.find(x => x[0] === id)?.[2], foe = id === 'foe' || !!squad;
-  const g = await start({ query: '?q=mid' + (foe ? '&foes=1' : ''), width: 960, height: 600 }), p = g.page, adv = s => p.evaluate(s => { for (let i = 0; i < s - 1e-6; i += 1 / 60) WORLDKILN.advance(1 / 60); }, s);
+  const g = await start({ query: `?q=${process.env.Q || 'mid'}&wear=${process.env.WEAR ?? 2}` + (foe ? '&foes=1' : ''), width: 960, height: 600 }), p = g.page, adv = s => p.evaluate(s => { for (let i = 0; i < s - 1e-6; i += 1 / 60) WORLDKILN.advance(1 / 60); }, s);
   const snap = async n => { await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.screenshot({ path: path.join(DIR, `${id}_${n}.png`), timeout: 9e4 }); };
   await p.evaluate(() => { WORLDKILN.hold = true; document.body.classList.add('bare'); WORLDKILN.world.parent.children.find(o => o.renderOrder === 8).material.visible = false; }); await adv(.5);
   const w = await p.evaluate(id => { const i = WORLDKILN.WEAPONS.findIndex(w => w.id === id); return i < 0 ? null : { i, name: WORLDKILN.WEAPONS[i].name }; }, id), out = { id, name: w?.name };

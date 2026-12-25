@@ -13,8 +13,8 @@ import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { $, GFX, PLANETS, Q, QUALITY, TUNE } from './core';
 import { game } from './state';
-import { camera, post, renderer, shakeCam } from './render';
-import { U, air, deck, detail, scars, surf, world } from './planet';
+import { bake, camera, post, renderer, shakeCam } from './render';
+import { U, air, deck, detail, scars, surf, world, land } from './planet';
 import { fx, parts, rocks, toLocal, toWorld } from './fx';
 import { swarm } from './swarm';
 import { damage } from './damage';
@@ -80,12 +80,15 @@ import { course } from './course';
 import { trace } from './trace';
 import { latch } from './latch';
 import { tracks } from './tracks';
+import { wear } from './wear';
 import { gyro } from './gyro';
 
 ship.init();
 cockpit.init();
 fort.join(foes);
 await store.open();
+const testing = sessionTake('bench') || Q.get('bench') === '1';
+if (testing) store.guest();
 FEATS.find(f => f.id === 'arms')!.goal = WEAPONS.length;
 for (const w of WEAPONS) refit(w.id);
 refit('blade');
@@ -102,7 +105,10 @@ if (visit) {
 {
   const m = visit || store.meta?.at,
     L = systemOf(m?.star || HOME);
-  await gpu.first(L, L[m ? m.i : 1] || L[0]);
+  const p = L[m ? m.i : 1] || L[0];
+  wear.ask(p); // 和著色器同時準備
+  await gpu.first(L, p);
+  for (let i = 0; i < 60 && wear.due(p); i++) await new Promise(r => setTimeout(r, 40)); // 最多多等兩秒多，還沒好就先開場
   gpu.boot = false;
 }
 detail.bake();
@@ -125,8 +131,9 @@ cockpit.on = !!store.s.fpv;
   univ.update(0, 0);
   skyJob.update(univ.gal, 0, true);
 }
+await ui.worn; // 介面的材質圖換好了才掀開
 ship.idle();
-if (Q.get('start') !== '0') {
+if (Q.get('start') !== '0' && !testing) {
   if (sessionTake('go')) {
     if (!store.s.guide) guide.begin();
   } else ui.enter();
@@ -141,6 +148,10 @@ document.addEventListener('visibilitychange', () => {
   sfx.hide(document.hidden);
 });
 window.WORLDKILN = {
+  wear,
+  eroder: Sim.eroder,
+  bake,
+  land,
   bus,
   course,
   trace,
@@ -265,7 +276,8 @@ requestAnimationFrame(t => {
   begin(t);
   $('#boot').classList.add('off');
   setTimeout(() => {
-    gpu.warm();
+    const warm = gpu.warm();
+    if (testing) late.tuner.load().then(m => m.bench.auto(warm));
     models.start();
     if (store.slow) emit('save.slow', {});
   }, 30);

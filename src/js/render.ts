@@ -1,14 +1,23 @@
 /* ───────────── 渲染器與後製 ───────────── */
 import BAKE_FRAG from '../shaders/bake.frag';
 import * as THREE from './three';
-import { $, CALM, GFX, TUNE, V3, typeOf } from './core';
+import { $, CALM, GFX, PI, TUNE, V3, typeOf } from './core';
 import { FSQ_V } from './glsl';
 import METER_FRAG from '../shaders/meter.frag';
 import POST_FINAL_FRAG from '../shaders/post-final.frag';
 import UPSCALE_FRAG from '../shaders/upscale.frag';
 
 export const canvas = $('#view');
-export const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+// 畫布只用來貼上最後的成品，不需要自己的深度
+export const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: false,
+  depth: false,
+  stencil: false,
+  powerPreference: 'high-performance',
+});
+// 著色器第一次用到時，檢查編譯紀錄要停下來等顯示卡回話五次。玩家看不到那些紀錄，只在本機與自動測試時檢查
+renderer.debug.checkShaderErrors = navigator.webdriver || /^(localhost|127\.|\[::1\]|$)/.test(location.hostname);
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.autoClear = false;
@@ -37,17 +46,24 @@ const bakeU = {
   uSeed: { value: new V3() },
   uTint: { value: new V3(1, 1, 1) },
   uVar: { value: 0 },
+  tE: { value: null as any },
+  uWear: { value: 0 },
+  uCell: { value: 0.006 },
 };
 // 每型星球的每一層各編一支：全部塞在同一支時，Windows 的驅動要編兩三分鐘，拆開只要一兩秒。
-// 第 2 層（雲）只有海洋星不同，其他型共用
+// 第 2 層（雲）只有海洋星與沒有雲的荒岩星不同，其他型共用
 const bakeMats: Record<string, any> = {};
 export function bakeMat(t: any, k: any) {
-  if (k === 2 && t !== 5) t = 0;
+  if (k === 2 && t !== 5 && t !== 3) t = 0;
   return (bakeMats[t + '.' + k] ||= pass(BAKE_FRAG, bakeU, { defines: { BAKE: 1, uType: t, uPass: k } }));
 }
 // 分條帶烘焙：s/n 指定第幾條，讓一張大貼圖分攤到多個影格
-export function bake(rt: any, p: any, k: any, s = 0, n = 1, layer = 0) {
+// er：沖刷算好的六面圖，沒有就畫原本的地形（遠方小小的行星都是這樣）
+export function bake(rt: any, p: any, k: any, s = 0, n = 1, layer = 0, er: any = null) {
   const u = bakeU;
+  u.tE.value = er;
+  u.uWear.value = er ? 1 : 0;
+  if (er) u.uCell.value = PI / 2 / er.image[0].image.width;
   u.uSeed.value.set(...(p.seed as [number, number, number]));
   u.uTint.value.set(...(p.tint as [number, number, number]));
   u.uVar.value = p.v;
@@ -85,12 +101,24 @@ export const post = new (class {
   declare m3: M4;
   declare fresh: boolean;
   declare big: boolean;
+  /** 理論上能替手機省記憶體頻寬，但還沒有真機數據，平常關著；一鍵測試會順便比較（lab.ts） */
+  toss = false;
   // 上層接進來的：疊在世界前面的一層（座艙），以及記下畫到哪一步、花多少時間
-  over: { k: number; prep(cam: any): void; draw(): void } = { k: 0, prep() {}, draw() {} };
+  over: { k: number; ready: boolean; prep(cam: any): void; draw(): void } = {
+    k: 0,
+    ready: false,
+    prep() {},
+    draw() {},
+  };
   mark: (name?: string) => void = () => {};
   constructor() {
     const hf = { type: THREE.HalfFloatType, depthBuffer: false };
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: GFX.msaa });
+    // 深度只在畫的當下有用，不必每幀把整張抄出來（手機顯示卡搬記憶體最貴）
+    this.rt = new THREE.WebGLRenderTarget(4, 4, {
+      type: THREE.HalfFloatType,
+      samples: GFX.msaa,
+      resolveDepthBuffer: false,
+    });
     this.mips = [0, 1, 2, 3, 4, 5].map(() => new THREE.WebGLRenderTarget(4, 4, hf)) as any;
     this.down = pass(
       `precision highp float;varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float th;
@@ -175,9 +203,20 @@ export const post = new (class {
     this.mark('場景');
     renderer.setRenderTarget(this.rt);
     renderer.clear();
-    if (this.over.k > 0) this.over.prep(cam);
-    renderer.render(scene, cam);
-    if (this.over.k > 0) this.over.draw(); // 座艙疊在世界前面
+    if (this.over.k > 0) {
+      // 座艙疊在世界前面，要畫三趟。Three.js 每畫一趟就把抗鋸齒的大圖整張合併一次，samples 暫時設 0 讓它只在最後一趟做
+      const n = this.rt.samples;
+      this.rt.samples = 0;
+      this.over.prep(cam);
+      if (!this.over.ready) this.rt.samples = n;
+      renderer.render(scene, cam);
+      this.rt.samples = n;
+      this.over.draw();
+    } else renderer.render(scene, cam);
+    if (this.toss && this.rt.samples && !renderer.extensions.has('WEBGL_multisampled_render_to_texture')) {
+      const gl = renderer.getContext() as WebGL2RenderingContext; // 合併完就告訴顯示卡：抗鋸齒的大圖不必寫回記憶體
+      gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    }
     this.mark('光暈');
     let src = this.rt;
     const D = this.down.uniforms,

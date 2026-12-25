@@ -16,6 +16,12 @@ ok(Sim.checkData(Sim.PLANETS, Sim.EVENTS).length === 0, '星球與事件資料�
 const starsNear = S => { const L = []; for (let l = 0; l < 8; l++) for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) for (let k = -1; k <= 1; k++) { const c = S.LV[l].S, H = S.HOME; S.cellStars(l, Math.floor(H.x / c) + i, S.LV[l].flat ? 0 : Math.floor(H.y / c) + k, Math.floor(H.z / c) + j, L); if (S.LV[l].flat) break; } return L; };
 const S0 = starsNear(Sim), before = S0.map(s => Sim.planetsOf(s));
 
+{ // 地形沖刷：用文字版（背景執行緒收到的那份）單獨執行，指紋和記下來的一樣，才代表每次來、每台裝置都是同一個地形。故意改了算法才更新指紋
+  const src = String(Sim.eroder), odd = src.match(/Math\.(?!floor\b|sqrt\b)\w+/g); ok(!odd, '沖刷只用每台裝置結果都相同的運算', odd?.join('、'));
+  const run = vm.runInNewContext(`(${src})()`), old = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/relief.json'), 'utf8')), now = {}; let wet = 0, big = 0;
+  for (const p of Sim.PLANETS) if (p.wear) { const R = run({ id: 'x', surface: p.surface, seed: [12.3, 34.5, 7.8], v: .2, wear: p.wear, size: 128 }); let h = 2166136261; for (const a of R) for (let i = 0; i < a.length; i++) { h = Math.imul(h ^ a[i], 16777619); if (i % 4 === 0 && a[i] > 0x7bff) wet++; if (i % 4 === 1 && a[i] > 0x3266) big++; } now[p.id] = h >>> 0; }
+  if (process.env.UPDATE) fs.writeFileSync(path.join(ROOT, 'tests/relief.json'), JSON.stringify(now) + '\n');
+  ok(Object.keys(now).length === 5 && Object.keys(now).every(k => now[k] === old[k]), '五種星球的河谷山脊和記下來的指紋相同', JSON.stringify(now)); ok(!wet && big > 200, '沒有算壞的高度，也真的長出大河', `${big} 格`); }
 { // 坑洞與傷害：沒有顯示卡，用固定的人口分布就能算
   const F = new Sim.CraterField(), b = new Uint8Array(Sim.DW * Sim.DH * 4).fill(128), total = 8e9; F.popK = total / F.field(b, 0, 1);
   const g = { integrity: 100, alive: total, total }, r = F.stamp({ x: 0, y: 0, z: 1 }, { r: .3 }), o = Sim.settle(g, r, 0, 1);
@@ -28,6 +34,11 @@ const S0 = starsNear(Sim), before = S0.map(s => Sim.planetsOf(s));
     const eq = (x, y) => x.every((v, i) => v === y[i]); ok(R.length === 4 && eq(A.scar.d, B.scar.d) && eq(A.H, B.H) && eq(A.X, B.X) && Math.abs(R[0].kill / R[1].kill - 1) < 1e-9, '坑洞在背景分條算，和當場一次算完逐像素相同');
     B.shape = () => ({ parts: [], late: () => true }); let done = 0; B.blast(n, o, () => done++); for (let k = 0; k < 9; k++) B.cool(0); ok(!done, '背景還沒算完就等'); B.drain(); ok(done === 1, '要存檔時不等背景，當場補完'); }
   const z = Sim.packScar(F.snapshot()), u = Sim.unpackScar(z), a = F.snapshot(); ok(u.data.every((v, i) => v === a.data[i]), '傷痕圖壓縮再解開完全一樣', `${(z.length / 1024).toFixed(0)} KB`); }
+
+{ // 黑洞的光線路徑表：查表內插要和直接積分一樣，臨界要在理論值 1.5√3
+  const { turn, path } = Sim.bendTable(), N = Sim.ROWS - 1, row = B => { const d = B - Sim.EDGE; return .5 + .5 * Math.sign(d) * Math.cbrt(Math.abs(d) / (d < 0 ? Sim.EDGE : Sim.WIDE_B - Sim.EDGE)); }; let worst = 0;
+  for (let B = 2.95; B < 14.6; B += .037) { const k = row(B) * N, i = Math.floor(k), a = turn[i] + (turn[i + 1] - turn[i]) * (k - i); worst = Math.max(worst, Math.abs(a + 2 * Sim.enterT(B) - Sim.sweep(B)) * 180 / Math.PI); }
+  ok(worst < .15, '黑洞彎光：查表和直接積分的方向幾乎一樣', `最多差 ${worst.toFixed(3)}°`); const last = j => path[(j * Sim.COLS + Sim.COLS - 1) * 2]; ok(last(120) > .99 && last(136) < .08 && path.every(Number.isFinite), '瞄得比臨界近的光掉進黑洞，遠的逃得掉'); }
 
 { // 加 100 種星球、100 個事件：只動資料，引擎一行都不改
   const { Sim: X } = load(), base = ['terra', 'lava', 'ice', 'rock', 'gas'], when = ['damage', 'arrive', 'stay'], acts = ['crater', 'wave', 'light', 'shake', 'spark', 'smoke', 'rocks', 'sound'];
@@ -122,6 +133,12 @@ const battle = (p, integrity, on, tick, sec) => { const pilot = new Sim.Pilot(),
   ok(st === 'end' && Math.abs(p.length() - 3.4 * 1.4) < 1e-6 && near > 19 && jump < 3, '躍遷會繞開恆星，停在該停的距離', `${t.toFixed(1)} 秒，離恆星最近 ${near.toFixed(1)}`);
   const g = { mode: 'play', integrity: 0, alive: 0, total: 5, slow: 1 }, log = [], R = new Sim.Ruin(g, { calm: false, slam: () => log.push('slam'), nova: () => log.push('nova'), tell: () => log.push('tell'), fresh: f => log.push('fresh' + f) }), run = s => { for (let i = 0; i < s * 60; i++) R.step(g.slow / 60, 1 / 60); };
   R.collapse(1); run(1); const m1 = g.mode; run(1.5); const m2 = g.mode; run(3); R.rebuild(); const m3 = g.mode; run(1.2); const a = g.mode === 'play' && g.integrity === 100 && g.alive === 5; g.integrity = 40; R.rebuild(); run(.4); const mid = g.integrity; run(1); ok(m1 === 'critical' && m2 === 'dead' && m3 === 'reform' && a && mid > 40 && mid < 100 && g.integrity === 100 && log.join() === 'slam,nova,tell,freshtrue,freshfalse', '崩解與重建照順序走，完整度逐漸補回', log.join(' → ')); }
+{ // 星球照傷勢裂開：傷重的那一面切得碎、先飛、飛得快；同樣的傷裂得一樣；切完要剛好鋪滿整顆球
+  const tri = [], N = 12, at = (i, j) => { const a = i / N * Math.PI, b = j / N / 2 * Math.PI * 2 / 2; return [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)]; };
+  for (let i = 0; i < N; i++) for (let j = 0; j < N * 2; j++) { const A = at(i, j), B = at(i + 1, j), C = at(i + 1, j + 1), D = at(i, j + 1); if (i < N - 1) tri.push(...A, ...B, ...C); if (i) tri.push(...A, ...C, ...D); }
+  const K = new Sim.Cracker(tri, 1, [.5, .76]), w = { at: n => Math.max(0, n.x) ** 2 * 200, last: { x: 1, y: 0, z: 0 } }, a = K.cut(60, Sim.prng(5), w), b = K.cut(60, Sim.prng(5), w), flat = K.cut(60, Sim.prng(5)), front = s => s.seeds.filter(p => p.x > 0).length, near = a.tag.length, tag = []; for (let i = 0; i < near; i += 4) tag.push([a.mid[i] / 32767, a.tag[i + 1], a.tag[i + 2]]);
+  const hot = tag.filter(t => t[0] > .9), cold = tag.filter(t => t[0] < -.5), avg = (L, k) => L.reduce((s, t) => s + t[k], 0) / L.length;
+  ok(a.size.reduce((x, y) => x + y) === tri.length / 9 && a.seeds.length === 60 && a.pos.every((v, i) => v === b.pos[i]) && front(a) > 38 && Math.abs(front(flat) - 30) < 8 && avg(hot, 1) > avg(cold, 1) * 1.8 && avg(hot, 2) < avg(cold, 2), '星球照傷勢裂開：炸過的那面切得碎、先飛、飛得快，同樣的傷裂得一樣', `有傷的半面 ${front(a)}／60 塊，沒傷時 ${front(flat)}`); }
 { // .wkm：寫出去再讀回來要一樣，亂改的檔案要擋下；登記的模型與曲子都有檔案
   const out = esbuild.buildSync({ stdin: { contents: "export * from './src/js/wkm';export * from './src/data/models';export * from './src/data/tracks';", resolveDir: ROOT }, bundle: true, write: false, format: 'cjs', tsconfigRaw: {} }), m = { exports: {} }; new Function('module', 'exports', out.outputFiles[0].text)(m, m.exports); const { encode, decode, MODELS, SLOTS, TRACKS } = m.exports;
   const n = 4, box = { n, index: Uint32Array.from([0, 1, 2, 0, 2, 3]), pos: Float32Array.from([0, 0, 0, .2, 0, 0, .2, .1, 0, 0, .1, -.4]), mats: ['paint', 'glow'], mat: Uint8Array.from([0, 0, 1, 1]), tone: Int8Array.from([-40, -40, 9, 9]), bone: new Uint8Array(n), rigged: true, N: new Int8Array(n * 4).fill(100), G: new Int8Array(n * 4).fill(-100), E: new Uint16Array(n * 4).fill(4000), rgba: new Uint8Array(n * 4).fill(7), uv: new Float32Array(n * 2).fill(.5), image: { type: 'image/png', data: Uint8Array.from([1, 2, 3, 4, 5]) }, marks: { muzzle: [0, 0, -.4] } };

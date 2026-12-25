@@ -4,6 +4,7 @@
    同樣的種子與時間一定得到同樣的畫面：重建時跟著 ruinT 倒帶，重播也不必另外記錄。
    數量由 GFX.swarm 決定，0 就完全不建。 */
 import * as THREE from './three';
+import type { Shards } from '../sim/crack';
 import { GFX, Q, TUNE, V3 } from './core';
 import { SUN, setStage } from './render';
 import { U } from './planet';
@@ -38,8 +39,8 @@ export const swarm = {
   },
   next: 0,
   all: 0, // 這次星球爆炸用幾顆
-  /** gone：爆炸後經過的時間，和碎塊共用同一個；body：碎塊掛在誰底下；chunks：每塊的中心與亂數，照 ruin.vert 的 aC、aR */
-  init(gone: { value: number }, body: any, chunks: { s: V3; r: number[] }[]) {
+  /** gone：爆炸後經過的時間，和碎塊共用同一個；body：碎塊掛在誰底下；bits：外殼的碎塊 */
+  init(gone: { value: number }, body: any, bits: Shards['bits']) {
     if (!this.max) return;
     const e = new THREE.Euler(-1.25, 0.25, 0); // 和 novaRing 同一個平面
     this.u = {
@@ -52,13 +53,9 @@ export const swarm = {
       uNova: { value: 0 },
       uCut: { value: 1 },
       uPer: { value: Math.floor(this.max / SLOTS) },
-      // 挑飛得最遠的幾塊
-      ...((L: any[]) => ({
-        uKa: { value: L.map(o => new THREE.Vector4(o.s.x, o.s.y, o.s.z, 0)) },
-        uKb: { value: L.map(o => new THREE.Vector4(...(o.r as [number, number, number, number]))) },
-      }))(
-        [...chunks].sort((a, b) => b.r[1] * 1.25 + b.r[2] ** 5 * 1.7 - a.r[1] * 1.25 - a.r[2] ** 5 * 1.7).slice(0, KS),
-      ),
+      uKa: { value: Array.from({ length: KS }, () => new V3()) },
+      uKb: { value: four().concat(four(), four(), four()).slice(0, KS) },
+      uKc: { value: Array.from({ length: KS }, () => new THREE.Vector2()) },
       uBody: { value: body.matrixWorld },
       uSolid: { value: 1 },
       uR1: { value: new V3(1, 0, 0).applyEuler(e) },
@@ -82,6 +79,20 @@ export const swarm = {
       }),
     );
     setStage(this.mesh, 5, true); // 在火球與煙之前畫
+    this.follow(bits);
+  },
+  /** 外殼重新切過：改跟著現在這批碎塊，挑飛得最遠的幾塊 */
+  follow(bits: Shards['bits']) {
+    if (!this.max) return;
+    const far = (o: Shards['bits'][0]) => (0.22 + o.r[1] * 1.25 + o.r[2] ** 5 * 1.7) * o.push;
+    [...bits]
+      .sort((a, b) => far(b) - far(a))
+      .slice(0, KS)
+      .forEach((o, i) => {
+        this.u.uKa.value[i].copy(o.s);
+        this.u.uKb.value[i].fromArray(o.r);
+        this.u.uKc.value[i].set(o.push, o.wait);
+      });
   },
   /** 大型命中。w：世界座標的法線；n：原本的火花數，越多代表越大的命中 */
   hit(w: V3, n: number, v: number, s: number, col: number[]) {

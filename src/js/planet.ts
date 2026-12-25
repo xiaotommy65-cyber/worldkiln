@@ -2,24 +2,48 @@
 import { NL, NW, UNI } from './glsl';
 import * as THREE from './three';
 import { GFX, PI, QUALITY, V3, clamp, sstep } from './core';
-import { SUN, blit, camera, mapRT, pass, renderer, scene } from './render';
+import { SUN, blit, camera, mapOpt, pass, renderer, scene } from './render';
 import { ScarField } from './scars';
 import { BORES, FROST } from '../sim/index';
 import AIR_BAKE_FRAG from '../shaders/air-bake.frag';
 import ATMOSPHERE_FRAG from '../shaders/atmosphere.frag';
 import CLOUDS_FRAG from '../shaders/clouds.frag';
+import CLOUDS_REAL_FRAG from '../shaders/clouds-real.frag';
 import DETAIL_FRAG from '../shaders/detail.frag';
 import PLANET_FRAG from '../shaders/planet.frag';
 import PLANET_VERT from '../shaders/planet.vert';
 import PUFF_FRAG from '../shaders/puff.frag';
 import RING_FRAG from '../shaders/ring.frag';
 
-// 低空立體雲只給精緻畫質：VOL 是沿視線分幾段
-const VOL = GFX === QUALITY.high ? 6 : 0;
+// 低空立體雲只給精緻以上的畫質：VOL 是沿視線分幾段
+const VOL = GFX === QUALITY.high ? 6 : GFX.real ? 8 : 0;
 export const vec4s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)); // w 預設是 1，會被當成啟用中
-export const texA = mapRT(2048, 1024),
-  texB = mapRT(2048, 1024),
-  texC = mapRT(2048, 1024);
+// 地表三層：顏色與高度、燈火與水面、雲與坡度
+const maps = () =>
+  [0, 1, 2].map(
+    k =>
+      new THREE.WebGLRenderTarget(GFX.map, GFX.map / 2, {
+        ...mapOpt(),
+        type: GFX.real && !k ? THREE.HalfFloatType : THREE.UnsignedByteType, // 極致：高度要夠細，山影才不會出現一格一格的紋路
+      } as any),
+  ) as RT[];
+export const land = {
+  on: maps(),
+  back: null as RT[] | null,
+  /** 沖刷比較晚算好時，先畫在備用的一組，畫完一次換上，不會看到一條一條的 */
+  spare() {
+    return (this.back ||= maps());
+  },
+  flip() {
+    [this.on, this.back] = [this.back!, this.on];
+    [U.tA.value, U.tB.value, U.tC.value] = this.on.map(r => r.texture);
+  },
+  /** 用不到就還給顯示卡 */
+  trim() {
+    this.back?.forEach(r => r.dispose());
+    this.back = null;
+  },
+};
 // 近看地表用的細節貼圖：開機時烤四張（丘陵、稜線、街區、晶面），依星球型態擇一；分三種尺度重複貼，越飛越低都還有東西看
 const tile = () =>
   new THREE.WebGLRenderTarget(512, 512, {
@@ -49,9 +73,9 @@ export const detail = {
 };
 export const scars = new ScarField();
 export const U = {
-  tA: { value: texA.texture },
-  tB: { value: texB.texture },
-  tC: { value: texC.texture },
+  tA: { value: land.on[0].texture },
+  tB: { value: land.on[1].texture },
+  tC: { value: land.on[2].texture },
   tG: { value: detail.rt[0].texture },
   tAir: { value: null as any },
   tD: { value: scars.scar.t },
@@ -80,6 +104,7 @@ export const U = {
   uAir: { value: 1 },
   uDet: { value: 0.5 },
   uPit: { value: 0 },
+  uWear: { value: 0 },
   uRing: { value: 0 },
   uLook: { value: new THREE.Vector4(1, 1, 1, 0) },
   uAny: { value: new THREE.Vector4() },
@@ -180,7 +205,7 @@ void main(){vUv=uv;vec3 q=position;for(int i=0;i<3;i++){if(uBH[i].w<=0.)continue
 q*=1.+.0148*uVol;
 #endif
 vP=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
-  fragmentShader: CLOUDS_FRAG,
+  fragmentShader: GFX.real ? CLOUDS_REAL_FRAG : CLOUDS_FRAG,
 });
 const atmoMat = new THREE.ShaderMaterial({
   uniforms: U,
@@ -272,6 +297,7 @@ interface RingUShape {
   uAir: any;
   uDet: any;
   uPit: any;
+  uWear: any;
   uRing: any;
   uLook: any;
   uAny: any;
