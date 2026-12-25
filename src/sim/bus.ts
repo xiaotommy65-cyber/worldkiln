@@ -41,6 +41,8 @@ export interface GameEvents {
   'planet.flee': Nothing;
   /** 敵方來了一隊；squad 是空的代表單獨一台機甲 */
   'foe.wave': { first: boolean; squad: SquadPlan | null };
+  /** 打中敵人；hard 是穿甲（穿甲棒、光刃、長槍），或目標正結冰、失去平衡 */
+  'foe.hit': { foe: Foe; hard: boolean };
   /** 擊落一架；chain 是連續擊落數 */
   'foe.down': { foe: Foe; chain: number };
   /** 擊落後掉了東西；目前沒有艦船會掉，登記掉落表之後才會有 */

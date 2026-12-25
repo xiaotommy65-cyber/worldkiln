@@ -35,7 +35,7 @@ export const lanceHit = (k: number, e = 1): HitSpec => {
       col: f.col.map(c => c * (1 - 0.45 * x)), // 火花變多，每一顆就暗一點，中心才不會糊成一片白
     },
     light: { ...l, c: l.c.map(c => c * (1 - 0.35 * x)) },
-    punch: [p[0] * s, p[1] * s, p[2] * k],
+    punch: [p[0] * s, p[1] * s, p[2] * k, p[3]],
   };
 };
 /** 蓄滿三段：貫穿星球，裂痕從插入點沿地表往外爬。each：每爬一步 */

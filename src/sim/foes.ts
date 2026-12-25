@@ -384,6 +384,7 @@ export class Squad {
     o.hp -= d;
     o.hit = Math.max(o.hit, Math.min(1, 0.16 + d / 60));
     o.stung = 0.5;
+    this.port.emit('foe.hit', { foe: o, hard: !!thru || o.ice > 0 || o.stag > 0 });
     if (o.hp <= 0) this.kill(o);
   }
   boom(w: P3, r: number, d: number, vis = 1, thru?: boolean) {

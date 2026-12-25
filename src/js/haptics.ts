@@ -12,8 +12,8 @@ export const buzz = (p: Beat) => {
 };
 let end = 0; // 目前這段震動到什麼時候
 /** 按鍵的輕震。新的震動會蓋掉舊的，所以爆炸還在震時讓給它 */
-export const tap = (ms: number) => {
-  if (performance.now() >= end) buzz(ms);
+export const tap = (p: Beat) => {
+  if (performance.now() >= end) buzz(p);
 };
 // 出手：越重的武器震越久，連發的不震
 const SHOT: Record<string, number> = { missile: 20, freeze: 18, cutter: 22, drones: 20, flare: 26, lance: 0 },

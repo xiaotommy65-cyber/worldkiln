@@ -25,6 +25,9 @@ import { fort } from './fort';
 import { exodus } from './exodus';
 import { Bell, ruin, ruinT, whole } from './ruin';
 import { swarm } from './swarm';
+import { plasma } from './plasma';
+import { pillar } from './pillar';
+import { ink } from './ink';
 import { cockpit } from './cockpit';
 import { heading, sfx } from './sound';
 import { music } from './music';
@@ -143,6 +146,8 @@ export const replay = {
   /** 收掉演出中的東西：飛到一半的武器、碎片、餘光 */
   sweep() {
     this.live = false;
+    ink.stop();
+    plasma.clear();
     this.later.length = 0;
     missiles.list.length = 0;
     missiles.update(0);
@@ -154,7 +159,7 @@ export const replay = {
     beam.visible = false;
     U.uLB.value[0].set(0, 0, 0);
     for (const o of [...fx.waves, ...fx.lights]) o.t = 9;
-    fx.shake = fx.stop = fx.ca = fx.pull = fx.far = fx.nova = 0;
+    fx.shake = fx.stop = fx.rest = fx.ca = fx.pull = fx.far = fx.nova = 0;
     fx.flash.set(0, 0, 0);
     pinch.w = 0;
     post.comp.uniforms.uPinch.value.w = 0;
@@ -265,6 +270,7 @@ export const replay = {
       act = D.act,
       over = D.done,
       dt = D.step(rd);
+    plasma.clear(rd);
     this.t += dt;
     U.uTime.value = this.t;
     U.uCloudRot.value -= dt * 0.0016;
@@ -304,7 +310,10 @@ export const replay = {
     this.fired = true;
     const w = AGAIN.includes(this.arm) && WEAPONS.find(w => w.id === this.arm);
     if (w) range.by(w.id, () => w.fire!(this.n.clone()));
-    else port.hit(this.n, this.w, witness.h!);
+    else {
+      port.hit(this.n, this.w, witness.h!);
+      if (this.arm === 'lance') pillar(this.n, 3);
+    }
   },
   burn(rd: number) {
     const D = this.dir,

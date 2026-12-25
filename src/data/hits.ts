@@ -1,5 +1,5 @@
 /* 每種命中：坑洞 st、固定傷害 base，以及特效的份量（火花、衝擊波、閃光、震動）。調武器威力改這裡就好。
-   st：r 半徑、depth 深度、jag 邊緣多碎、dark 焦黑、rays 噴濺的條數、rayLen 長度、exo 露出地函的比例、k 方向性拉長 */
+   st：heat 剛炸開時多燙（預設 1）、r 半徑、depth 深度、jag 邊緣多碎、dark 焦黑、rays 噴濺的條數、rayLen 長度、exo 露出地函的比例、k 方向性拉長 */
 export interface Wave {
   d: number;
   max: number;
@@ -8,7 +8,7 @@ export interface Wave {
   delay?: number;
 }
 export interface HitSpec {
-  st: Partial<Record<'depth' | 'jag' | 'dark' | 'rays' | 'rayLen' | 'exo' | 'k', number>> & { r: number };
+  st: Partial<Record<'heat' | 'depth' | 'jag' | 'dark' | 'rays' | 'rayLen' | 'exo' | 'k', number>> & { r: number };
   base: number;
   fx?: Record<string, number | number[]>;
   waves?: Wave[];
@@ -131,22 +131,22 @@ export const HITS: Record<string, HitSpec> = {
     punch: [0.75, 0.07, 0.035, [0.6, 1, 0.95]],
   },
   lance: {
-    st: { r: 0.16, depth: 1, jag: 0.62, dark: 2.1, rays: 15, rayLen: 1.3 },
+    st: { r: 0.16, depth: 1, jag: 0.62, dark: 2.1, rays: 15, rayLen: 1.3, heat: 0.38 },
     base: 5.6,
-    fx: { sparks: 210, fire: 42, smoke: 30, debris: 70, land: 18, v: 1.9, s: 1.5, glow: 0.3, col: [2.8, 1.5, 0.6] },
+    fx: { sparks: 210, fire: 30, smoke: 30, debris: 34, land: 18, v: 1.9, s: 1.5, glow: 0.3, col: [0.7, 1.4, 2.7] },
     waves: [
-      { d: 1.5, max: 1.25, w: 0.032, c: [2.2, 1.2, 0.5] },
-      { d: 2.2, max: 1.9, w: 0.05, c: [0.7, 0.4, 0.25], delay: 0.14 },
+      { d: 1.5, max: 1.25, w: 0.018, c: [0.35, 1.3, 2.2] },
+      { d: 2.2, max: 1.9, w: 0.03, c: [0.4, 0.2, 1], delay: 0.14 },
     ],
-    light: { h: 0.22, c: [8, 4, 1.5], d: 0.7, f: 6 },
-    punch: [1.05, 0.1, 0.14],
+    light: { h: 0.22, c: [2.4, 4.6, 9], d: 0.7, f: 6 },
+    punch: [1.05, 0.1, 0.14, [0.55, 0.85, 1.1]],
   },
   stab: {
     st: { r: 0.034, depth: 0.95, jag: 0.45, dark: 2.1 },
     base: 0.85,
-    fx: { sparks: 46, fire: 6, smoke: 5, debris: 10, land: 3, v: 1.1, s: 0.6, glow: 0.2, col: [2.4, 1.7, 1] },
-    waves: [{ d: 0.7, max: 0.26, w: 0.014, c: [1.8, 1.3, 0.8] }],
-    light: { h: 0.12, c: [6, 4, 2], d: 0.25, f: 14 },
+    fx: { sparks: 46, fire: 6, smoke: 5, debris: 10, land: 3, v: 1.1, s: 0.6, glow: 0.2, col: [0.6, 1.5, 2.3] },
+    waves: [{ d: 0.7, max: 0.26, w: 0.014, c: [0.4, 1.2, 1.8] }],
+    light: { h: 0.12, c: [1.8, 4, 6], d: 0.25, f: 14 },
     punch: [0.3, 0.03, 0],
   },
   moon: {

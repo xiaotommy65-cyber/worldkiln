@@ -44,6 +44,7 @@ export const pike = {
   Ai: undefined as any,
   shade: undefined as any,
   eye: undefined as any,
+  glow: { value: new THREE.Vector2() }, // 槍身燒成電漿的程度：x 蓄到第幾段（0–3）、y 整體多亮。手上與第一人稱共用
   hand: undefined as any,
   M: undefined as any,
   o: spring(3.4, 0.42), // 展開程度：硬彈簧，升段時會「鏘」一下衝過頭再卡住
@@ -95,10 +96,15 @@ export const pike = {
     facet.set(g, out);
     // 手上的、第一人稱的
     this.M = this.bones();
-    this.hand = this.mesh(ship.hull, { uB: { value: this.M }, uFk: { value: new THREE.Vector2(1, 1) } });
+    this.hand = this.mesh(ship.hull, {
+      uB: { value: this.M },
+      uPl: this.glow,
+      uFk: { value: new THREE.Vector2(1, 1) },
+    });
     ship.hull.add(this.hand);
     this.eye = this.mesh(cockpit.body, {
       uB: { value: this.M },
+      uPl: this.glow,
       uKeep: { value: new Float32Array(32).fill(1) },
       uFk: { value: new THREE.Vector2(1, 1) },
     });
@@ -111,7 +117,8 @@ export const pike = {
       m = new THREE.Mesh(
         this.build(),
         new THREE.ShaderMaterial({
-          uniforms: { ...a.uniforms, ...u },
+          uniforms: { ...a.uniforms, uPl: { value: new THREE.Vector2() }, ...u },
+          defines: { PIKE: 1 },
           side: a.side,
           transparent: a.transparent,
           vertexShader: a.vertexShader,
@@ -136,6 +143,7 @@ export const pike = {
     m.userData.set = (o: any, hot: any) => {
       this.pose(M, o);
       m.material.uniforms.uCh.value = hot;
+      m.material.uniforms.uPl.value.set(Math.min(3, o), 0.6 + 0.7 * hot);
     };
     scene.add(m);
     return m;
@@ -165,6 +173,10 @@ export const pike = {
     const e = lance.sq ? lance.sq.e : lance.e,
       lv = Math.floor(e + 1e-6);
     sprung(this.o, lance.on || lance.sq ? lv + (lv < 3 ? 0.3 * (e - lv) : 0) : 0, rd);
+    const g = this.glow.value,
+      hot = lance.on || lance.sq ? e : 0;
+    g.x += (hot - g.x) * (1 - Math.exp(-rd * (hot > g.x ? 14 : 5)));
+    g.y = 0.55 + 0.25 * Math.min(1, g.x);
     if (!this.k && !this.geo) return;
     this.build();
     const x = this.k,
