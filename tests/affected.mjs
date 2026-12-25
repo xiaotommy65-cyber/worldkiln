@@ -1,0 +1,173 @@
+// 改了哪些檔案 → 要跑哪些分段。給 npm run check 用；也可以直接問：node tests/affected.mjs src/js/moon.ts …
+// 加新檔案就在下面補一筆。沒登記的檔案不猜，一律跑全部（tests/sim.mjs 會提醒漏登記的）。
+// 只寫「這個檔案壞掉時最可能抓到的分段」；上線前仍要跑一次 npm run check -- --all。
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const ALL = '*';
+const NONE = '';
+const LOOK = 'render core exotic'; // 改到外觀一定要跑的三段
+const js = {
+  // 底層：誰都會用到，壞了到處都壞
+  'core state space three main wire bus glsl range pool spring': ALL,
+  render: LOOK + ' lean photo',
+  'planet scars': LOOK + ' weapons collapse lean mend',
+  crew: 'save weapons collapse mend',
+  gpu: 'core render lean mend',
+  loop: 'core render photo flight tuner',
+  fx: 'weapons feel lean render',
+  // 宇宙與導航
+  universe: 'universe seed course exotic wards lean save flight pulse',
+  'course nav': 'course wards pulse universe',
+  'map trace': 'universe course phone touch',
+  belt: 'exotic lean',
+  comet: 'exotic lean photo course',
+  tracks: 'wards lean render',
+  // 機體
+  'ship solid facet': 'ship mecha rack lean render models',
+  'mecha armor': 'mecha rack motion render lean',
+  'motion moves': 'motion mecha rack foes lance',
+  cockpit: 'flight mecha view lean',
+  flight: 'flight pulse latch thumbs view gyro',
+  latch: 'latch thumbs gyro',
+  // 武器與敵人
+  weapons: 'weapons arsenal rack lean foes',
+  arms: 'weapons arsenal rack foes lean',
+  crowd: 'weapons arsenal lean',
+  swarm: 'collapse lean replay',
+  'replay encode witness': 'replay',
+  rack: 'rack arsenal weapons',
+  'pike pike-spec lance-model lance': 'lance rack mecha',
+  blade: 'foes mecha lance',
+  foes: 'foes fort latch lean moon',
+  'flagship fort': 'fort foes lean',
+  moon: 'moon universe lean save',
+  react: 'react feel collapse',
+  exodus: 'exodus react',
+  'damage ruin shutter': 'collapse weapons arsenal foes save replay',
+  // 聲音
+  sound: 'files collapse music feel models',
+  'music stream': 'music models files',
+  'feel radio haptics': 'feel react fingers',
+  // 操作與介面
+  input: 'view flight latch weapons thumbs fingers rack',
+  touch: 'touch thumbs fingers phone latch',
+  gyro: 'gyro photo',
+  'hud gauge notices': 'touch phone menu weapons course',
+  'ui bay kit armory back': 'menu touch phone arsenal course',
+  patches: 'menu',
+  'tuner late': 'tuner photo menu mend',
+  drone: 'photo gyro replay',
+  // 存檔與素材
+  store: 'save backup mend universe course menu',
+  tally: 'save menu exodus foes',
+  backup: 'backup save',
+  'assets models gltf wkm files': 'models files pwa',
+};
+const sim = {
+  'index math vec range bus units': ALL,
+  arms: 'weapons arsenal rack foes',
+  shots: 'weapons arsenal rack foes',
+  'crater carve damage pack': 'weapons collapse arsenal save render',
+  'planet-type events check': 'react seed collapse',
+  foes: 'foes fort latch',
+  fort: 'fort foes',
+  galaxy: 'seed universe exotic wards course',
+  landmark: 'seed exotic universe',
+  'glide pilot': 'flight pulse latch foes',
+  gyro: 'gyro',
+  drone: 'photo',
+  link: 'photo',
+  melee: 'foes lance mecha',
+  mods: 'arsenal weapons',
+  'moon moonskin': 'moon universe save',
+  nav: 'course wards',
+  comet: 'exotic course seed',
+  nebula: 'exotic seed universe',
+  'replay mp4': 'replay',
+  radio: 'feel',
+  ruin: 'collapse',
+  save: 'save backup mend',
+  voyage: 'universe course wards',
+  wards: 'wards seed course',
+};
+const data = {
+  arms: 'weapons arsenal rack foes',
+  hits: 'weapons arsenal collapse',
+  mods: 'arsenal weapons',
+  events: 'react',
+  planets: 'react seed render exotic',
+  landmarks: 'seed exotic universe',
+  nebulae: 'seed exotic universe',
+  factions: 'foes fort',
+  foes: 'foes fort latch',
+  flagship: 'fort',
+  models: 'models',
+  tracks: 'music models',
+  radio: 'feel',
+  shots: 'photo replay',
+};
+const shaders = {
+  'lib-air lib-noise lib-ramp': LOOK + ' photo wards',
+  'swarm': LOOK + ' collapse lean',
+  'comet lib-nebula': LOOK + ' photo',
+  'lib-metal ship prop': LOOK + ' ship mecha models lean',
+  foe: LOOK + ' foes fort models',
+  'moon': LOOK + ' moon',
+  'tracks far-planet': LOOK + ' wards',
+  exodus: LOOK + ' exodus',
+  ruin: LOOK + ' collapse',
+  cockpit: LOOK + ' flight',
+  'accretion air-bake atmosphere bake blackhole clouds detail dwarf gate magnetar meter particle planet post-final puff pulsar ring sky-bake sky stars sun-glow sun upscale': LOOK,
+};
+const table = new Map();
+const add = (o, name) => { for (const [k, v] of Object.entries(o)) for (const f of k.split(' ')) for (const p of name(f)) table.set(p, v); };
+add(js, f => [`src/js/${f}.ts`]);
+add(sim, f => [`src/sim/${f}.ts`]);
+add(data, f => [`src/data/${f}.ts`]);
+add(shaders, f => ['frag', 'vert', 'glsl'].map(e => `src/shaders/${f}.${e}`));
+// 其餘檔案：由上往下，先符合的算數
+const RULES = [
+  [/^src\/.*\.d\.ts$|^src\/sim\/tsconfig\.json$|^tsconfig\.json$/, NONE], // 只影響型別檢查
+  [/^src\/[\w-]*phone[\w-]*\.css$/, 'phone touch thumbs menu'],
+  [/^src\/.*\.css$/, 'touch phone menu weapons photo'],
+  [/^src\/index\.html$/, 'touch phone menu weapons photo pwa files'],
+  [/^src\/pwa\//, 'pwa'],
+  [/^src\/fonts\//, 'pwa files menu'],
+  [/^sfx\//, 'files pwa'],
+  [/^(models|music)\//, 'models pwa'],
+  [/^tests\/universe\.json$/, 'seed'],
+  [/^tests\/glb\.mjs$|^tools\/model\.mjs$/, 'models'],
+  [/^tests\/(affected|sim|run)\.mjs$/, NONE],
+  [/^tools\/(build|slim-three)\.mjs$|^package(-lock)?\.json$|^tests\/(harness|bakes)\.mjs$/, ALL],
+  [/^tools\/|\.md$|^\.|^start\./, NONE],
+];
+
+/** 一個檔案對應的分段名稱；沒登記回傳 null */
+export function partsOf(file) {
+  const v = table.get(file) ?? RULES.find(([re]) => re.test(file))?.[1];
+  return v === undefined ? null : v.split(' ').filter(Boolean);
+}
+/** 一批檔案要跑的分段，照 all 的順序。verify.mjs 自己的改動由呼叫的人比對內容，這裡不管 */
+export function affected(files, all) {
+  const want = new Set(), unknown = [];
+  for (const f of files) {
+    if (f === 'tests/verify.mjs') continue;
+    const p = partsOf(f);
+    if (!p) unknown.push(f);
+    for (const n of p || [ALL]) n === ALL ? all.forEach(x => want.add(x)) : want.add(n);
+  }
+  return { parts: all.filter(n => want.has(n)), unknown };
+}
+/** 對照表自己有沒有寫錯：每個原始檔都有登記、沒有多餘的檔案與打錯的分段。回傳問題清單 */
+export function audit(all) {
+  const bad = [], real = fs.readdirSync(path.join(ROOT, 'src'), { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => path.relative(ROOT, path.join(e.parentPath, e.name)).replaceAll('\\', '/')), have = new Set(real);
+  for (const f of real) if (!partsOf(f)) bad.push(f + ' 沒登記');
+  for (const f of table.keys()) if (f.startsWith('src/shaders/') ? !['frag', 'vert', 'glsl'].some(e => have.has(f.replace(/\w+$/, e))) : !have.has(f)) bad.push(f + ' 已經不在了');
+  for (const v of [...table.values(), ...RULES.map(r => r[1])]) for (const n of v.split(' ')) if (n && n !== ALL && !all.includes(n)) bad.push('沒有這個分段：' + n);
+  return [...new Set(bad)];
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) for (const f of process.argv.slice(2)) console.log(f, '→', partsOf(f)?.join(' ') ?? '沒登記，跑全部');

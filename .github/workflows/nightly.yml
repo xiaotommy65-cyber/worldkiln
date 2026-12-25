@@ -1,4 +1,5 @@
-# 每天台北時間清晨 3:17 跑完整測試。過去一天沒有新的提交就不跑；要馬上跑就到 Actions 頁面按 Run workflow
+# 每天台北時間清晨 3:17 跑完整驗收。過去一天沒有新的提交就不跑；要馬上跑就到 Actions 頁面按 Run workflow
+# 沒過就是紅燈，不自動重跑：每次用的亂數都不同，偶爾才沒過也是線索。紀錄裡有種子，照著就能重來一次
 name: 每晚完整測試
 on:
   schedule: [{ cron: '17 19 * * *' }]
@@ -9,7 +10,7 @@ jobs:
   plan:
     name: 看今天要不要跑
     runs-on: ubuntu-latest
-    outputs: { parts: '${{ steps.list.outputs.parts }}', go: '${{ steps.new.outputs.go }}' }
+    outputs: { go: '${{ steps.new.outputs.go }}' }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 50 }
@@ -18,37 +19,7 @@ jobs:
         env: { EVENT: '${{ github.event_name }}' }
         run: |
           if [ "$EVENT" != schedule ] || [ -n "$(git log -1 --since='26 hours ago' --format=%h)" ]; then echo go=yes; else echo go=no; fi >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
-        if: steps.new.outputs.go == 'yes'
-        with: { node-version: 22, cache: npm }
-      - if: steps.new.outputs.go == 'yes'
-        run: npm ci && npm run types && npm run test:sim
-      - id: list
-        if: steps.new.outputs.go == 'yes'
-        run: echo "parts=$(node tests/verify.mjs --list)" >> "$GITHUB_OUTPUT"
   test:
-    name: ${{ matrix.part }}
     needs: plan
     if: needs.plan.outputs.go == 'yes'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      max-parallel: 10
-      matrix: { part: '${{ fromJson(needs.plan.outputs.parts) }}' }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - id: need
-        env: { PART: '${{ matrix.part }}' }
-        run: echo "ffmpeg=$(node tests/verify.mjs --ffmpeg "$PART")" >> "$GITHUB_OUTPUT"
-      - if: steps.need.outputs.ffmpeg == 'yes'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      # 失敗就重跑一次：第二次才過的是「不穩」，會留下黃色警告但不算失敗；兩次都沒過才亮紅燈
-      - env: { PART: '${{ matrix.part }}' }
-        run: |
-          node tests/verify.mjs "$PART" && exit 0
-          node tests/verify.mjs "$PART" && echo "::warning title=不穩的測試::$PART 第一次沒過，重跑才過"
+    uses: ./.github/workflows/test.yml

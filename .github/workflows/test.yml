@@ -1,0 +1,44 @@
+# 完整驗收：型別與純邏輯先擋，再把全部分段平均分成 14 組同時跑。上線（pages.yml）與每晚測試（nightly.yml）都用這一份
+name: 完整驗收
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  quick:
+    name: 型別與純邏輯
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs: { shards: '${{ steps.list.outputs.shards }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx prettier --check "src/{js,sim,data}/*.ts" && npm run types && npm run test:sim
+      - id: list
+        run: echo "shards=$(node tests/verify.mjs --shards 14 | tail -1)" >> "$GITHUB_OUTPUT"
+  test:
+    name: ${{ matrix.parts }}
+    needs: quick
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { parts: '${{ fromJson(needs.quick.outputs.shards) }}' }
+    # GitHub 的機器比較慢，三個瀏覽器一起跑會互相拖到逾時
+    env: { PARTS: '${{ matrix.parts }}', WK_JOBS: 2 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - id: need
+        run: echo "ffmpeg=$(node tests/verify.mjs --ffmpeg $PARTS | tail -1)" >> "$GITHUB_OUTPUT"
+      - if: steps.need.outputs.ffmpeg == 'yes'
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      # 地表烘焙的結果（tests/bakes.mjs）：著色器與星球資料沒變就沿用上次的，不必每台都重算
+      - uses: actions/cache@v4
+        with: { path: .cache/bakes, key: "bakes-${{ strategy.job-index }}-${{ hashFiles('src/shaders/bake.frag', 'src/shaders/lib-*.glsl', 'src/js/glsl.ts', 'src/data/planets.ts', 'src/sim/galaxy.ts', 'src/sim/wards.ts', 'package-lock.json') }}", restore-keys: 'bakes-${{ strategy.job-index }}-' }
+      - run: node tests/verify.mjs $PARTS

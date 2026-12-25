@@ -1,5 +1,5 @@
 // 純邏輯的測試：在 Node 裡直接跑，沒有瀏覽器、沒有顯示卡，幾秒就好。用法：node tests/sim.mjs
-import vm from 'node:vm'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
+import { audit } from './affected.mjs'; import vm from 'node:vm'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), esbuild = createRequire(import.meta.url)('esbuild');
 let pass = 0, fail = 0; const ok = (c, name, info = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  → ' + info : ''}`); };
 // 只給 JavaScript 本身的東西：程式一碰到 window、document、THREE 就會當場出錯
@@ -169,4 +169,6 @@ const battle = (p, integrity, on, tick, sec) => { const pilot = new Sim.Pilot(),
   const f = Sim.pickMeta, A = { v: 2, w: 5 }, B = { v: 2, w: 9 }, old = { v: 2 };
   ok(f(A, B) === B && f(B, A) === B && f(A, undefined) === A && f(null, A) === A && f({ v: 2, w: 5 }, A) !== A && f(old, B) === old && f(null, null) === null, '兩份統計挑新的；讀不懂就用另一份；沒有時間的舊存檔以主要那份為準'); }
 
+{ // 每個原始檔都登記了要跑哪些測試分段，npm run check 才不會漏跑或白跑
+  const all = [...fs.readFileSync(path.join(ROOT, 'tests/verify.mjs'), 'utf8').matchAll(/^  async (\w+)\(\)/gm)].map(m => m[1]), bad = audit(all); ok(!bad.length, '每個檔案都登記了受影響的測試分段（tests/affected.mjs）', bad.join('、')); }
 console.log(`結果：${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
