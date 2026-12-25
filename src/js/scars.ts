@@ -1,9 +1,11 @@
 /* ───────────── 破壞場的畫面端 ─────────────
-   計算全在 src/sim/crater.ts；這裡只做兩件事：把變動的矩形送進顯示卡、把顯示卡烘焙的人口分布交給它。 */
+   計算全在 src/sim/crater.ts；這裡只做三件事：把變動的矩形送進顯示卡、把顯示卡烘焙的人口分布交給它、
+   把大坑的形狀交給背景執行緒算（算好的陣列直接移交，不複製）。 */
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { V3 } from './core';
 import { bake, mapRT, renderer } from './render';
+import { crew, patience } from './crew';
 import { DW, DH, HW, HH } from '../sim/index';
 export { DW, DH, HW, HH }; // 純邏輯在 src/sim，不碰畫面
 
@@ -15,6 +17,11 @@ export class ScarField extends Sim.CraterField {
   declare buf: Uint8Array;
   box = new THREE.Box2();
   sent = 0;
+  // 背景執行緒：null 是還沒開，false 是不能用。它自己留一份這顆星球的雜訊圖
+  hand = null as Worker | false | null;
+  told = 0; // 這顆星球的雜訊圖交給它幾條了，十六條都到齊才能派工
+  n = 0;
+  out = new Map<number, Sim.Shape>();
   rush = false; // 馬上要用：不等顯示卡慢慢送回來
   torn = false; // 讀人口分布時顯示卡已經中斷，結果不能用
   constructor() {
@@ -56,7 +63,44 @@ export class ScarField extends Sim.CraterField {
     if (!r.ok)
       renderer.readRenderTargetPixels(this.rb, 0, r.s * h, DW, h, (r.b = this.buf = new Uint8Array(DW * h * 4)));
     if (renderer.getContext().isContextLost()) this.torn = true;
-    return this.field(r.b, r.s, r.n);
+    const sum = this.field(r.b, r.s, r.n);
+    this.tell(r.s, r.n);
+    return sum;
+  }
+  // 把第 s 條雜訊圖交給背景執行緒。field 填的是從下往上數的第 s 條
+  tell(s: number, n: number) {
+    if (this.hand === null) this.hand = this.hire() || false;
+    if (!this.hand) return;
+    const a = (DW * DH * (n - 1 - s)) / n,
+      b = a + (DW * DH) / n,
+      L = [this.nA.slice(a, b), this.nB.slice(a, b)];
+    this.told = s ? this.told + 1 / n : 1 / n;
+    this.hand.postMessage([0, a, ...L], [L[0].buffer, L[1].buffer]);
+  }
+  hire() {
+    return crew(
+      `const K=(${Sim.carver})(${[DW, DH, HW, HH]}),A=new Uint8Array(${DW * DH}),B=new Uint8Array(${DW * DH});
+onmessage=({data:[id,a,b,c]})=>{if(!id){A.set(b,a);B.set(c,a);return}
+const put=(i,x)=>postMessage([id,i,x],[x.buffer]);if(a.heat>0)put(-1,K.warm(a,A));for(let i=0;i<b;i++)put(i,K.dig(a,A,B,i,b))}`,
+      ([id, i, x]) => {
+        const s = this.out.get(id);
+        if (!s) return;
+        if (i < 0) s.heat = x;
+        else s.parts[i] = x;
+        if (i === s.parts.length - 1) this.out.delete(id);
+      },
+      () => {
+        this.hand = false;
+        this.out.clear();
+      },
+    );
+  }
+  shape(c: Sim.Cut, parts: number): Sim.Shape | null {
+    if (!this.hand || this.told < 1) return null;
+    const s: Sim.Shape = { parts: Array(parts).fill(undefined), late: patience(3) };
+    this.out.set(++this.n, s);
+    this.hand.postMessage([this.n, c, parts]);
+    return s;
   }
   changed(L: any) {
     L.t.needsUpdate = true;

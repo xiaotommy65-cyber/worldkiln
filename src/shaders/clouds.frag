@@ -24,6 +24,12 @@ void main(){vec3 p=normalize(vP);vec2 vu=vUv;
 #endif
  vec2 cu=vu+vec2(uCloudRot,0.);vec4 t=tx2(tC,cu);float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);
  vec3 d=tx2(tD,fy(vu)).rgb*keep;float h=tx2(tH,fy(vu)).r*keep;
+ // 沒有雲也沒有落塵的地方（通常是半顆星球）完全透明，不必算。以 2×2 像素為單位一起跳，後面自動算模糊層級才不會出錯
+ float on=t.r*uCloud>0.||d.b>.2?1.:0.;
+#ifdef VOL
+ if(va>0.)on=1.; // 立體雲是沿視線累積的，腳下這一點沒有雲也可能看得到雲
+#endif
+ on+=abs(dFdx(on));on+=abs(dFdy(on));if(on<=0.){gl_FragColor=vec4(0.);return;}
  float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);float cov=t.r*(.62+.6*t.g),nr=uLook.z*smoothstep(2.7,1.5,length(uCam));float tx=.5;if(nr>.01){
 #ifdef VOL
  if(uVol>0.){if(va>.01)tx=puff(p,7.).r*.5+puff(p.zxy,31.).r*.5;}else

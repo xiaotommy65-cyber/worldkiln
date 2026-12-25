@@ -14,6 +14,7 @@ import { input } from './input';
 import { bus } from './bus';
 import { late, lateFill, lateSrc, openTuner } from './late';
 import { kit } from './kit';
+import { crew } from './crew';
 import { buzz } from './haptics';
 import { fmt, hud } from './hud';
 import { bay } from './bay';
@@ -107,27 +108,45 @@ export const chime = {
     this.cue('ui_feat', 0.6, 0.5, 0.16);
   },
 };
-// 臂章轉成圖片並快取：瀏覽器只需描繪一次，捲動時不必重算上千條繡線
+// 臂章轉成圖片並快取：瀏覽器只需描繪一次，捲動時不必重算上千條繡線。
+// 在背景執行緒繡，繡好才補上圖片；戰鬥中跳出成就時畫面才不會頓。背景不能用就一格畫面繡一枚
 const seals: Record<string, string> = {},
-  // k 是成就的 id 加上 1（達成）或 0
-  sealArt = (k: string) => {
-    const { patch } = late.patches.now!;
-    return (seals[k] ||= `data:image/svg+xml,${encodeURIComponent(
-      patch
-        .draw(k.slice(0, -1), k.endsWith('1'))
-        .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="208" height="208" ')
-        .replace('>', '>' + patch.defs),
-    )}`);
+  stitch = {
+    w: null as Worker | false | null,
+    n: 0,
+    draw: null as ReturnType<typeof import('./patches').sewing> | null,
+    make: (k: string) => (seals[k] ||= (stitch.draw ||= late.patches.now!.sewing())(k.slice(0, -1), k.endsWith('1'))),
+    async ask(k: string) {
+      const m = await late.patches.load().catch(() => null);
+      if (!m) return;
+      this.w ??=
+        crew(
+          `const draw=(${m.sewing})();onmessage=e=>postMessage([e.data,draw(e.data.slice(0,-1),e.data.endsWith('1'))])`,
+          ([k, src]) => {
+            seals[k] = src;
+            document.querySelectorAll<HTMLImageElement>(`img[data-late="seal:${k}"]`).forEach(e => {
+              e.src = src;
+              delete e.dataset.late;
+            });
+            // 都繡完就收掉，不佔記憶體
+            if (--this.n || !this.w) return;
+            this.w.terminate();
+            this.w = null;
+          },
+          () => {
+            this.w = false;
+            lateFill('seal', this.make);
+          },
+        ) || false;
+      if (!this.w) return lateFill('seal', this.make);
+      this.n++;
+      this.w.postMessage(k);
+    },
   },
   sealOf = (f: { id: string }, on: number) => {
-    const k = f.id + (on ? 1 : 0),
-      m = late.patches;
-    if (!m.now)
-      m.load().then(
-        () => lateFill('seal', sealArt),
-        () => {},
-      );
-    return `<img class="patch" alt="" ${lateSrc('seal', k, m.now && sealArt(k))}>`;
+    const k = f.id + (on ? 1 : 0);
+    if (!seals[k]) stitch.ask(k);
+    return `<img class="patch" alt="" ${lateSrc('seal', k, seals[k])}>`;
   },
   big = (v: string, u: string) => `${v}<em>${u}</em>`;
 interface UiShape {
