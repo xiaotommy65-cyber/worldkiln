@@ -137,6 +137,10 @@ export const air = {
     blit(this.v, this.view);
     renderer.setRenderTarget(null);
     U.tSky.value = this.view.texture;
+    // 離遠了改用粗一點的球：三角形只剩幾個像素大時，抗鋸齒會把每條邊重複著色，UHD 770 上貴 1.4 毫秒
+    const d = U.uCam.value.length();
+    if (d > 2.9) globe.geometry = ball[1];
+    else if (d < 2.7) globe.geometry = ball[0];
   },
 }; // fy：破壞場貼圖的第 0 列是北極，取樣時上下對調
 // 每顆星球的貫穿孔與冰霜（存在 planet.st，離開再回來仍在）
@@ -231,7 +235,8 @@ export const world = new THREE.Group(),
 scene.add(world);
 world.add(body);
 world.rotation.order = 'ZYX';
-export const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 288, 144), planetMat);
+const ball = [new THREE.SphereGeometry(1, 288, 144), new THREE.SphereGeometry(1, 192, 96)];
+export const globe = new THREE.Mesh(ball[0], planetMat);
 globe.frustumCulled = false;
 // 貫穿孔、冰霜、震波、光源各用到第幾格：平常全是 0，著色器就整段跳過
 globe.onBeforeRender = () => {
