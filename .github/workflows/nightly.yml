@@ -42,7 +42,10 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - if: matrix.part == 'files' || matrix.part == 'pwa'
+      - id: need
+        env: { PART: '${{ matrix.part }}' }
+        run: echo "ffmpeg=$(node tests/verify.mjs --ffmpeg "$PART")" >> "$GITHUB_OUTPUT"
+      - if: steps.need.outputs.ffmpeg == 'yes'
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       # 失敗就重跑一次：第二次才過的是「不穩」，會留下黃色警告但不算失敗；兩次都沒過才亮紅燈
       - env: { PART: '${{ matrix.part }}' }

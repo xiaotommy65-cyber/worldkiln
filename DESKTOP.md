@@ -49,7 +49,7 @@
 ## 給 Claude 的桌機備註
 - 開發時讓使用者開著 `start.bat`：它監看 `src/`，自動重組並重新整理網頁，不必另外跑組裝。
 - 給使用者看成果時，請他開展示間或遊戲，**不要貼一整排截圖**。直接給網址，例如 `http://localhost:5210/show#w:quake`：`w:` 武器、`p:` 星球、`s:` 恆星、`c:` 機體，代號在 `tools/scenes.mjs` 與 `WEAPONS`。新增內容會自動出現在展示間（武器），星球與恆星要在 `scenes.mjs` 加一列。
-- 跑測試前安裝一次：`npm ci`，再 `npm run setup:test`。只有 `files` 分段另外需要 ffmpeg。`start.bat` 第一次開啟會自己安裝組裝工具。
+- 跑測試前安裝一次：`npm ci`，再 `npm run setup:test`。`files`、`models`、`pwa` 三段另外需要 ffmpeg。`start.bat` 第一次開啟會自己安裝組裝工具。
 - 記憶體 8 GB 的電腦，測試要一段一段跑；`core` 和 `render` 同時跑曾讓瀏覽器當掉。
 - 測試預設用軟體渲染，結果每台電腦一致。設環境變數 `GPU=1` 會打開視窗、改用真的顯示卡，拍圖鑑和量 `cost.mjs` 時用。PowerShell 寫法：`$env:GPU=1; node tools/cost.mjs low`。這個模式只在雲端的虛擬螢幕確認過能啟動，還沒在有顯示卡的電腦上跑過。
 - Windows 的 Python 指令是 `python` 或 `py`，不是 `python3`；重做字型前先 `python -m pip install fonttools brotli`。
