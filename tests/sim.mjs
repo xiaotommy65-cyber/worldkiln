@@ -21,6 +21,12 @@ const S0 = starsNear(Sim), before = S0.map(s => Sim.planetsOf(s));
   const g = { integrity: 100, alive: total, total }, r = F.stamp({ x: 0, y: 0, z: 1 }, { r: .3 }), o = Sim.settle(g, r, 0, 1);
   ok(r.kill > 0 && r.area > 0 && r.deep > 0, '沒有畫面也能算出坑洞面積、深度與死亡人數', `${(r.kill / 1e6).toFixed(0)} 百萬人`); ok(g.integrity < 100 && g.alive === total - r.kill && Math.abs(o.killed - r.kill) < 1, '傷害結算扣掉完整度與人口', g.integrity.toFixed(1) + '%');
   Sim.settle(g, r, 1e4, 1); ok(g.integrity === 0 && g.alive === 0, '完整度歸零時沒有人生還'); ok(F.scarAt({ x: 0, y: 0, z: 1 })[1] > 0 && F.scarAt({ x: 0, y: 0, z: -1 })[1] === 0, '坑只在被打中的那一面');
+  { // 背景執行緒收到的是文字：單獨執行、分條算，再疊上去，要和當場一次算完相同
+    const mk = () => { const f = new Sim.CraterField(); f.field(b, 0, 1); f.popK = 1; return f; }, A = mk(), B = mk(), K = vm.runInNewContext(`(${Sim.carver})(${[Sim.DW, Sim.DH, Sim.HW, Sim.HH]})`), o = { r: .3, exo: 1, axis: { x: 1, y: 0, z: 0 }, k: 1.6 }, n = { x: 0, y: .6, z: .8 }, R = [];
+    B.shape = (c, N) => ({ heat: K.warm(c, B.nA), parts: Array.from({ length: N }, (_, i) => K.dig(c, B.nA, B.nB, i, N)), late: () => true });
+    for (let i = 0; i < 2; i++) { R.push(A.stamp(n, o)); B.blast(n, o, h => R.push(h)); for (let k = 0; k < 9; k++) B.cool(0); }
+    const eq = (x, y) => x.every((v, i) => v === y[i]); ok(R.length === 4 && eq(A.scar.d, B.scar.d) && eq(A.H, B.H) && eq(A.X, B.X) && Math.abs(R[0].kill / R[1].kill - 1) < 1e-9, '坑洞在背景分條算，和當場一次算完逐像素相同');
+    B.shape = () => ({ parts: [], late: () => true }); let done = 0; B.blast(n, o, () => done++); for (let k = 0; k < 9; k++) B.cool(0); ok(!done, '背景還沒算完就等'); B.drain(); ok(done === 1, '要存檔時不等背景，當場補完'); }
   const z = Sim.packScar(F.snapshot()), u = Sim.unpackScar(z), a = F.snapshot(); ok(u.data.every((v, i) => v === a.data[i]), '傷痕圖壓縮再解開完全一樣', `${(z.length / 1024).toFixed(0)} KB`); }
 
 { // 加 100 種星球、100 個事件：只動資料，引擎一行都不改
@@ -149,4 +155,12 @@ const battle = (p, integrity, on, tick, sec) => { const pilot = new Sim.Pilot(),
   ok(top?.map(x => x.n).join() === 'ftyp,moov,mdat', '影片檔的結構正確，時間表在前面', `${b.length} 位元組`);
   const traks = list(top[1].a, top[1].z).filter(x => x.n === 'trak'), right = traks.every((t, k) => { const st = dig(t, 'mdia', 'minf', 'stbl'), at = dig(st, 'stco').a + 8, sc = dig(st, 'stsc'), sz = dig(st, 'stsz').a + 12, n = b.readUInt32BE(at - 4), runs = Array.from({ length: b.readUInt32BE(sc.a + 4) }, (_, i) => [b.readUInt32BE(sc.a + 8 + i * 12), b.readUInt32BE(sc.a + 12 + i * 12)]); let i = 0; for (let c = 1; c <= n; c++) { let o = b.readUInt32BE(at + (c - 1) * 4); for (let q = runs.filter(r => r[0] <= c).at(-1)[1]; q > 0; q--, i++) { const z = b.readUInt32BE(sz + i * 4), d = film[k].samples[i]?.data; if (!d || z !== d.length || b[o] !== d[0] || b[o + z - 1] !== d[0]) return false; o += z; } } return i === film[k].samples.length; });
   ok(traks.length === 2 && right, '影像與聲音的每一格都在時間表說的位置上'); }
+{ // 銀河足跡：紀錄反推恆星、靠得近的連成一片、拉遠併成一堆
+  const f = Sim.footprints({ home: 1, '0:1:0:2:3': 1 }, ['home/0', 'home/6', '2:-4:0:9:1/2']), at = (x, z = 0) => ({ x, y: 0, z }), r = Sim.realm([at(0), at(10), at(100)]), h = Sim.heaps([at(0), at(10), at(100)], 30);
+  ok([...f].join() === 'home,0:1:0:2:3,2:-4:0:9:1' && r.links.join() === '0,1' && r.wide === 100 && h.length === 2 && h[0].n === 2 && h[0].x === 5 && h[1].n === 1 && !Sim.realm([]).wide, '銀河足跡：代號、連線、最遠距離與分堆都對', `${h.length} 堆`);
+}
+{ // 統計存兩份：挑哪一份
+  const f = Sim.pickMeta, A = { v: 2, w: 5 }, B = { v: 2, w: 9 }, old = { v: 2 };
+  ok(f(A, B) === B && f(B, A) === B && f(A, undefined) === A && f(null, A) === A && f({ v: 2, w: 5 }, A) !== A && f(old, B) === old && f(null, null) === null, '兩份統計挑新的；讀不懂就用另一份；沒有時間的舊存檔以主要那份為準'); }
+
 console.log(`結果：${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);

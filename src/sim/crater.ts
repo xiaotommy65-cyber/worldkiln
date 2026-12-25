@@ -1,7 +1,9 @@
 /* 破壞場的計算：坑洞、熱度、停電寫在哪些像素，順便算出損傷與死亡人數。
    scar（2048×1024）R=焦化 G=深度 B=停電；heat（1024×512）R=熱度 G=反物質熱度
-   以球面角距離寫入像素，極區不變形；第 0 列是北極。這裡只改陣列，送進顯示卡由繼承它的類別負責（send、changed）。 */
-import { type P3, PI, TAU, clamp, cross, lerp, rnd, side, sstep } from './math';
+   以球面角距離寫入像素，極區不變形；第 0 列是北極。這裡只改陣列，送進顯示卡由繼承它的類別負責（send、changed）。
+   一個坑分兩步：carve.ts 算出形狀（可以在背景執行緒），這裡的 merge 把形狀疊上去、算出損傷。 */
+import { type P3, PI, TAU, clamp, cross, rnd, side } from './math';
+import { type Cut, carver } from './carve';
 import type { Hit } from './damage';
 
 /** 一顆星球最多幾個貫穿孔、幾片冰霜，和 planet.frag 的陣列一樣長 */
@@ -36,30 +38,26 @@ export interface Layer {
   d: Uint8ClampedArray;
   u: Uint32Array;
 }
-interface Grid {
-  w: number;
-  h: number;
-  r: Float32Array[];
-  c: Float32Array[];
+/** 背景執行緒算好的形狀：parts[i] 是坑洞的第 i 條。沒回來的是 undefined */
+export interface Shape {
+  heat?: Float32Array;
+  parts: (Uint8ClampedArray | undefined)[];
+  /** 還值得再等一幀嗎 */
+  late(): boolean;
 }
 interface Job {
-  g: Generator<void, Hit>;
+  c: Cut;
+  parts: number;
+  i: number;
+  hit: Hit;
+  shape: Shape | null;
   done: (r: Hit) => void;
   wait: boolean;
 }
-type Run = (o: number, j: number, s: number, y: number, i: number, e: number) => void;
-const NONE: P3 = { x: 0, y: 0, z: 0 },
-  FLAT = new Float32Array(128);
+const NONE: P3 = { x: 0, y: 0, z: 0 };
 const layer = (w: number, h: number): Layer => {
   const d = new Uint8ClampedArray(w * h * 4);
   return { d, u: new Uint32Array(d.buffer).fill(0xff000000) };
-};
-const grid = (w: number, h: number): Grid => {
-  const trig = (n: number, f: number) => [
-    Float32Array.from({ length: n }, (_, i) => Math.cos(((i + 0.5) / n) * f)),
-    Float32Array.from({ length: n }, (_, i) => Math.sin(((i + 0.5) / n) * f)),
-  ];
-  return { w, h, r: trig(h, PI), c: trig(w, TAU) };
 };
 
 export class CraterField {
@@ -72,8 +70,9 @@ export class CraterField {
   /* 每一列還熱著的範圍，冷卻時只走這一段 */
   hL = new Int32Array(HH);
   hR = new Int32Array(HH).fill(HW);
-  gD = grid(DW, DH);
-  gH = grid(HW, HH);
+  K = carver(DW, DH, HW, HH);
+  gD = this.K.gD;
+  gH = this.K.gH;
   wSum = 0;
   /* 星球的人口分布與兩張雜訊，由 field() 填入 */
   pop = new Float32Array(DW * DH);
@@ -89,7 +88,9 @@ export class CraterField {
   d1 = -1;
   x0 = DW;
   x1 = -1;
-  private J = new Float64Array(256);
+  /* 在主執行緒算形狀時重複使用的空間，不夠大才換 */
+  private pad = new Uint8ClampedArray(0);
+  private hot = new Float32Array(0);
   private acc = 0;
   private odd = false;
 
@@ -216,91 +217,59 @@ export class CraterField {
     this.x0 = DW;
     this.x1 = -1;
   }
-  private _each(g: Grid, n: P3, R: number, fn: Run, part = 0, parts = 1): [number, number, number, number] {
-    // 走訪球冠，一次交出一段連續的像素：fn(列的起點, 第幾列, 該列的 sinθ, y 差, 從第幾行, 到第幾行之前)
-    const th = Math.acos(clamp(n.y, -1, 1)),
-      u = (Math.atan2(n.z, -n.x) / TAU + 1) % 1,
-      ci = Math.round(u * g.w),
-      s0 = Math.sin(th),
-      cR = Math.cos(Math.min(R, PI));
-    let j0 = Math.max(0, Math.floor(((th - R) / PI) * g.h));
-    const j1 = Math.min(g.h - 1, Math.ceil(((th + R) / PI) * g.h)),
-      [ct, st] = g.r;
-    let m = 0;
-    const N = j1 - j0 + 1,
-      jb = j0 + (((N * (part + 1)) / parts) | 0) - 1;
-    j0 += ((N * part) / parts) | 0;
-    for (let j = j0; j <= jb; j++) {
-      const y = ct[j],
-        s = st[j],
-        den = s * s0;
-      let c = den < 1e-6 ? -1 : (cR - y * n.y) / den;
-      if (c >= 1) continue;
-      const hw = c <= -1 ? g.w / 2 : Math.min(g.w / 2, (Math.acos(c) / TAU) * g.w + 1) | 0,
-        full = hw >= g.w / 2;
-      if (hw > m) m = hw;
-      const n0 = full ? 2 * hw : 2 * hw + 1,
-        b = (((ci - hw) % g.w) + g.w) % g.w,
-        e = b + n0,
-        o = j * g.w;
-      fn(o, j, s, y - n.y, b, Math.min(e, g.w));
-      if (e > g.w) fn(o, j, s, y - n.y, 0, e - g.w);
-    }
-    return ci - m < 0 || ci + m >= g.w ? [j0, jb, 0, g.w - 1] : [j0, jb, ci - m, ci + m];
-  } // 跨過經度接縫就整列上傳
-  stamp(n: P3, o: Crater): Hit {
-    const g = this._work(n, o, 1);
-    let x;
-    do x = g.next();
-    while (!x.done);
-    return x.value;
+  /** 把形狀送去背景算；不能的時候回傳 null，由這裡自己算 */
+  shape(_c: Cut, _parts: number): Shape | null {
+    return null;
   }
-  // 大爆炸用：熱度當場寫好，坑洞分幾幀寫完（藏在閃光底下），最後才用 done 回報損傷。小坑還是一次寫完
+  stamp(n: P3, o: Crater): Hit {
+    const c = this._plan(n, o),
+      hit = { area: 0, deep: 0, kill: 0 };
+    this._heat(c);
+    this._merge(c, 0, 1, hit);
+    return hit;
+  }
+  // 大爆炸用：坑洞分幾幀寫完（藏在閃光底下），最後才用 done 回報損傷。小坑還是一次寫完。
+  // 形狀在背景算，這裡每幀只疊一條；背景不能用時，熱度當場寫好，其餘照樣分幀算
   blast(n: P3, o: Crater, done: (r: Hit) => void) {
     const R = o.r * Math.max(o.dark ?? 1.8, 1.4 * (1 + (o.rayLen || 0))) * (o.k || 1),
       N = R > 0.26 ? 4 : R > 0.15 ? 2 : 1;
     if (N < 2) return done(this.stamp(n, o));
-    const g = this._work({ x: n.x, y: n.y, z: n.z }, o, N);
-    g.next();
-    this.jobs.push({ g, done, wait: true });
+    const c = this._plan(n, o),
+      shape = this.shape(c, N);
+    if (!shape) this._heat(c);
+    this.jobs.push({ c, parts: N, i: 0, hit: { area: 0, deep: 0, kill: 0 }, shape, done, wait: true });
   }
-  private _step(j: Job) {
-    const x = j.g.next();
-    if (x.done) {
-      this.jobs.splice(this.jobs.indexOf(j), 1);
-      j.done(x.value);
+  private _step(j: Job, now?: boolean) {
+    const s = j.shape;
+    if (s) {
+      if (!now && !(s.parts[j.i] && (s.heat || j.i || !j.c.heat)) && s.late()) return;
+      if (!j.i) this._heat(j.c, s.heat);
     }
+    this._merge(j.c, j.i, j.parts, j.hit, s?.parts[j.i]);
+    if (s) s.parts[j.i] = undefined;
+    if (++j.i < j.parts) return;
+    this.jobs.splice(this.jobs.indexOf(j), 1);
+    j.done(j.hit);
   }
   // 存檔、離開星球之前要先把沒寫完的寫完；整顆重來（clear）則直接丟掉
   drain() {
-    while (this.jobs.length) this._step(this.jobs[0]);
+    while (this.jobs.length) this._step(this.jobs[0], true);
   }
-  private *_work(n: P3, o: Crater, parts: number): Generator<void, Hit> {
+  /** 決定這個坑的樣子：亂數都在這裡用掉，之後怎麼算結果都一樣 */
+  private _plan(n: P3, o: Crater): Cut {
     this.used = true;
-    if (!o.drop) Object.assign(this.last, { x: n.x, y: n.y, z: n.z }); // 剛被打中的地方，撤離船會從附近起飛；濺出去的碎石落地（drop）不算
-    const {
-        r,
-        depth = 0.6,
-        scorch = 1,
-        heat = 1,
-        exo = 0,
-        jag = 0.5,
-        rays = 0,
-        rayLen = 0,
-        dark = 1.8,
-        axis = null,
-        k = 1,
-      } = o,
-      { nA, nB, pop, popK } = this,
-      S = this.scar.d,
-      wt = this.gD.r[1];
-    let e1: P3 = NONE,
-      e2: P3 = NONE,
-      tab = FLAT;
+    n = { x: n.x, y: n.y, z: n.z };
+    if (!o.drop) Object.assign(this.last, n); // 剛被打中的地方，撤離船會從附近起飛；濺出去的碎石落地（drop）不算
+    const { r, depth = 0.6, scorch = 1, heat = 1, exo = 0, jag = 0.5, rays = 0, rayLen = 0, dark = 1.8, k = 1 } = o,
+      axis = o.axis ? { x: o.axis.x, y: o.axis.y, z: o.axis.z } : null;
+    let e1 = NONE,
+      e2 = NONE,
+      tab = null,
+      top = 0;
     if (rays) {
       e1 = axis || side(n);
       e2 = cross(n, e1);
-      tab = Float32Array.from({ length: 128 }, () => 0);
+      tab = new Float32Array(128);
       for (let i = 0; i < rays; i++) {
         const c = ((i + rnd(-0.35, 0.35)) / rays) * 128,
           w = rnd(1.2, 3.4),
@@ -310,133 +279,97 @@ export class CraterField {
           tab[z] = Math.max(tab[z], a * Math.exp((-q * q) / (w * w)));
         }
       }
+      for (const v of tab) if (v > top) top = v;
     }
-    // 這兩圈每次大爆炸要跑十幾萬個像素，是整個遊戲最重的一段程式：先用最便宜的條件淘汰碰不到的像素，亂度先查表，計算式全部攤平
-    let top = 0;
-    if (rays) for (const v of tab) if (v > top) top = v;
-    const J = parts > 1 ? new Float64Array(256) : this.J;
-    for (let i = 0; i < 256; i++) J[i] = 1 + jag * (i / 255 - 0.5) * 1.7;
-    const nx = n.x,
-      nz = n.z,
-      { x: ax, y: ay, z: az } = axis || NONE,
-      kk = k * k,
-      { x: e1x, y: e1y, z: e1z } = e1,
-      { x: e2x, y: e2y, z: e2z } = e2;
-    const ray = (x: number, y: number, z: number, d: number) => {
-      const u = x * e1x + y * e1y + z * e1z,
-        v = x * e2x + y * e2y + z * e2z,
-        p = u / (Math.abs(u) + Math.abs(v) + 1e-9),
-        a = (v < 0 ? 3 + p : 1 - p) * 32,
-        i = a | 0,
-        f = a - i;
-      return d > 0.35 ? d / (1 + lerp(tab[i & 127], tab[(i + 1) & 127], f) * (d > 1 ? 1 : sstep(0.35, 1, d))) : d;
-    };
+    return { n, r, depth, scorch, heat, exo, jag, rayLen, dark, axis, k, tab, top, e1, e2 };
+  }
+  private _heat(c: Cut, a?: Float32Array) {
+    if (!(c.heat > 0)) return;
+    const { H, X, hotRow, K } = this,
+      R = K.glow(c),
+      n = K.size(this.gH, c.n, R);
+    if (!a) {
+      if (this.hot.length < n * 2) this.hot = new Float32Array(n * 2);
+      a = K.warm(c, this.nA, this.hot);
+    }
+    const h = a;
+    let p = 0;
+    K.each(this.gH, c.n, R, (o, j, _s, _y, i, e) => {
+      let on = false;
+      for (; i < e; i++, p++) {
+        const v = h[p];
+        if (!v) continue;
+        on = true;
+        if (v > H[o + i]) H[o + i] = v;
+        if (c.exo && h[n + p] > X[o + i]) X[o + i] = h[n + p];
+      }
+      if (on) {
+        hotRow[j] = 1;
+        this.hL[j] = 0;
+        this.hR[j] = HW;
+      }
+    });
+  }
+  /** 把第 part 條的形狀疊到傷痕上，損傷加進 hit */
+  private _merge(c: Cut, part: number, parts: number, hit: Hit, a?: Uint8ClampedArray) {
+    const { K, pop, popK } = this,
+      S = this.scar.d,
+      wt = this.gD.r[1],
+      R = K.reach(c);
+    if (!a) {
+      const n = K.size(this.gD, c.n, R, part, parts) * 4;
+      if (this.pad.length < n) this.pad = new Uint8ClampedArray(n);
+      a = K.dig(c, this.nA, this.nB, part, parts, this.pad);
+    }
+    const A = a,
+      A4 = new Uint32Array(A.buffer);
     let sS = 0,
       sD = 0,
-      kill = 0;
-    const reach = Math.min(PI * 0.98, r * Math.max(dark, 1.4 * (1 + rayLen)) * k * (1 + jag * 0.22)),
-      far = Math.max(dark, 1.45),
-      out = far * (1 + top) * 1.000001,
-      inner = dark * 0.62;
-    if (heat > 0) {
-      const { H, X, hotRow } = this,
-        hot = 1.12 * (1 + top) * 1.000001;
-      this._each(this.gH, n, Math.min(reach, r * 1.3 * (1 + rayLen) * k * (1 + jag * 0.5)), (o, j, s, y, i, e) => {
-        const [cp, sp] = this.gH.c,
-          yy = y * y,
-          row = j * 2 * DW;
-        let on = false;
-        for (; i < e; i++) {
-          const x = -cp[i] * s - nx,
-            z = sp[i] * s - nz,
-            m = o + i;
-          let d = x * x + yy + z * z;
-          if (axis) {
-            const a = x * ax + y * ay + z * az;
-            d = d - a * a + (a * a) / kk;
+      kill = 0,
+      p = 0;
+    const [j0, j1, x0, x1] = K.each(
+      this.gD,
+      c.n,
+      R,
+      (o, j, _s, _y, i, e) => {
+        let s = 0,
+          g = 0;
+        for (; i < e; i++, p++) {
+          if (!A4[p]) continue;
+          const q = (o + i) * 4,
+            b = p * 4,
+            s0 = S[q],
+            b0 = S[q + 2],
+            d = A[b + 1];
+          if (A[b] > s0) {
+            S[q] = A[b];
+            s += A[b] - s0;
           }
-          d = (Math.sqrt(d) / r) * J[nA[row + i * 2]];
-          if (d > hot) continue;
-          if (rays) d = ray(x, y, z, d);
-          if (d > 1.12) continue;
-          const h = heat * sstep(1.12, 0.5, d);
-          if (h > H[m]) H[m] = h;
-          if (exo) {
-            const e = exo * sstep(1.12, 0.4, d);
-            if (e > X[m]) X[m] = e;
+          if (d || A[b + 3]) {
+            const g0 = S[q + 1];
+            S[q + 1] = g0 + d + A[b + 3] * 0.5;
+            g += S[q + 1] - g0;
           }
-          on = true;
+          if (A[b + 2] > b0) {
+            S[q + 2] = A[b + 2];
+            kill += (A[b + 2] - b0) * pop[o + i];
+          }
         }
-        if (on) {
-          hotRow[j] = 1;
-          this.hL[j] = 0;
-          this.hR[j] = HW;
-        }
-      });
-    }
-    for (let part = 0; part < parts; part++) {
-      if (parts > 1) yield;
-      const [a, b, x0, x1] = this._each(
-        this.gD,
-        n,
-        reach,
-        (o, j, s, y, i, e) => {
-          const [cp, sp] = this.gD.c,
-            w = wt[j],
-            yy = y * y;
-          for (; i < e; i++) {
-            const x = -cp[i] * s - nx,
-              z = sp[i] * s - nz,
-              m = o + i;
-            let d = x * x + yy + z * z;
-            if (axis) {
-              const a = x * ax + y * ay + z * az;
-              d = d - a * a + (a * a) / kk;
-            }
-            d = (Math.sqrt(d) / r) * J[nA[m]];
-            if (d > out) continue;
-            if (rays) d = ray(x, y, z, d);
-            if (d > far) continue;
-            const q = m * 4;
-            if (d < 1.66) {
-              const o0 = S[q];
-              if (o0 < 255) {
-                const s = scorch * sstep(1.42, 0.8, d + (nB[m] / 255 - 0.4) * 0.35) * 255;
-                if (s > o0) {
-                  S[q] = s;
-                  sS += (S[q] - o0) * w;
-                }
-              }
-            }
-            if (d < 1.02) {
-              const g = depth * sstep(1.02, 0.25, d) * 255;
-              if (g > 0) {
-                const g0 = S[q + 1];
-                S[q + 1] = Math.min(255, g0 + g);
-                sD += (S[q + 1] - g0) * w;
-              }
-            }
-            const b0 = S[q + 2];
-            if (b0 < 255) {
-              const l = d <= inner ? 255 : sstep(dark, inner, d) * 255;
-              if (l > b0) {
-                S[q + 2] = l;
-                kill += ((S[q + 2] - b0) / 255) * pop[m] * popK;
-              }
-            }
-          }
-        },
-        part,
-        parts,
-      );
-      this.d0 = Math.min(this.d0, a);
-      this.d1 = Math.max(this.d1, b);
-      this.x0 = Math.min(this.x0, x0);
-      this.x1 = Math.max(this.x1, x1);
-    }
-    this.stamps++;
+        sS += s * wt[j];
+        sD += g * wt[j];
+      },
+      part,
+      parts,
+    );
+    this.d0 = Math.min(this.d0, j0);
+    this.d1 = Math.max(this.d1, j1);
+    this.x0 = Math.min(this.x0, x0);
+    this.x1 = Math.max(this.x1, x1);
+    if (part === parts - 1) this.stamps++;
     const N = this.wSum * 255;
-    return { area: sS / N, deep: sD / N, kill };
+    hit.area += sS / N;
+    hit.deep += sD / N;
+    hit.kill += (kill / 255) * popK;
   }
   // 冷卻：指數衰減 + 線性收尾；30 Hz 更新，只處理還有熱度的列
   cool(dt: number) {

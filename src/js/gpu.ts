@@ -186,11 +186,15 @@ export const gpu = {
       sfx.hide(true);
       store.save();
       this.say('畫面停住，正在重新載入…');
-      this.t = setTimeout(() => this.say('畫面沒有回來，請重新整理。進度已保存。'), 8000);
+      this.t = setTimeout(() => {
+        this.say('畫面沒有回來。點一下重新載入，會從剛才的地方繼續。'); // 裝成 App 時沒有重新整理鈕，所以點畫面就好
+        $('#boot').onclick = () => location.reload();
+      }, 8000);
     });
     // 比 Three.js 晚註冊，所以輪到這裡時它已經重建完成
     canvas.addEventListener('webglcontextrestored', () => {
       clearTimeout(this.t);
+      $('#boot').onclick = null;
       univ.regen();
       this.warm();
       this.lost = false;

@@ -11,7 +11,7 @@ import { FOV } from './universe';
 import { buzz } from './haptics';
 import { late } from './late';
 import { map } from './map';
-import { ui } from './ui';
+import { flip, ui } from './ui';
 
 type State = '' | 'wait' | 'live' | 'no' | 'none';
 const NOTE: Record<State, string> = {
@@ -138,10 +138,8 @@ export const gyro = {
     this.show();
   },
   show() {
-    const on = !!store.s.gyro,
-      b = $('#bGyro');
-    b.setAttribute('aria-pressed', on);
-    b.textContent = '陀螺儀微調' + (on ? '：開' : '：關');
+    flip('#bGyro', '陀螺儀微調', store.s.gyro);
+    $('#hands [data-k=gyro]').hidden = !store.s.gyro;
     $('#gmsg').textContent = NOTE[this.state];
     document.body.classList.toggle('gyro', this.state === 'live');
   },

@@ -1,5 +1,5 @@
 /* ───────────── HUD ───────────── */
-import { $, PI, TAU, clamp } from './core';
+import { $, CALM, PI, TAU, clamp } from './core';
 import { game } from './state';
 import { renderer } from './render';
 import { store } from './store';
@@ -19,6 +19,7 @@ import { bay } from './bay';
 import { hand, pwa, stick, taps, wheel } from './touch';
 import { course } from './course';
 import { openDrone, openReplay } from './late';
+import { trace } from './trace';
 
 export const fmt = (n: number) =>
   n >= 1e8
@@ -370,10 +371,8 @@ export const hud: HudShape = {
     this.nav(true);
   },
   hit() {
-    const r = $('#rDead');
-    r.classList.remove('hit');
-    void r.offsetWidth;
-    r.classList.add('hit');
+    // 不用重掛 class 的方式：那要逼瀏覽器當場重排，正好卡在爆炸那一幀
+    if (!CALM) $('#dead').animate([{ transform: 'scale(1.12)', color: '#fff' }, {}], 250);
   },
   quiet() {
     const h = $('#hint');
@@ -393,7 +392,9 @@ export const hud: HudShape = {
         n = course.left(univ.star);
       $('#end p').textContent =
         `${game.planet.name}已化為碎片，${fmt(game.total)}人無一倖存。` +
-        (n ? `${info(univ.star).name}還剩 ${n} 顆。` : `${info(univ.star).name}已經全部清空。`);
+        (n
+          ? `${info(univ.star).name}還剩 ${n} 顆。`
+          : `${info(univ.star).name}已經全部清空，你的版圖有 ${trace.scan().clear.length} 個星系。`);
       $('#bNext span:last-child').textContent = t ? '前往' + course.name(t) : '前往下一站';
     }
     if (on) ui.result();

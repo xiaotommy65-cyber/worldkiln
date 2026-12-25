@@ -1,6 +1,7 @@
 /* ───────────── 用到才載 ─────────────
    第一個畫面用不到的大塊程式放在這裡，組裝時各自成檔。load() 可以重複呼叫，只會下載一次；沒網路而失敗時，下次呼叫會再試。
    now 是已經載好的內容，還沒好是 undefined。第一次連線的裝置由 sw.js 在背景把它們都存起來，之後離線也拿得到。 */
+import { emit } from './bus';
 const part = <T>(get: () => Promise<T>) => {
   let job: Promise<T> | undefined;
   const p = {
@@ -37,13 +38,13 @@ export const benching = () => !!late.tuner.now?.bench.on;
 export const openTuner = () =>
   late.tuner.load().then(
     m => m.tuner.open(),
-    () => {},
+    () => emit('part.miss', {}),
   );
 /** 放出攝影無人機（K 或拍照鈕） */
 export const openDrone = () =>
   late.drone.load().then(
     m => m.drone.open(),
-    () => {},
+    () => emit('part.miss', {}),
   );
 /** 重播剛才的毀滅（Y 或「看重播」）。主迴圈從 late.drone 找鏡頭，所以兩塊都要載好 */
 export const openReplay = () =>
