@@ -3,12 +3,12 @@ precision highp float;${UNI}varying vec2 vUv;${AIR}
 // 左半是看得到地面的方向、右半是地平線外，越靠地平線越密；直的是繞一圈的角度（左右對稱，只存半圈）。
 // 地表、雲、天邊那一圈（limb.frag）畫的時候各查一次（lib-sky.glsl），不必再疊一整層半透明的大氣
 void main(){vec2 u=clamp((vUv*vec2(SKW,SKH)-.5)/vec2(SKW*.5-1.,SKH-1.),0.,2.);bool hit=vUv.x<.5;if(!hit)u.x=clamp((vUv.x*SKW-SKW*.5-.5)/(SKW*.5-1.),0.,1.);
- float d=max(length(uCam),1.0001),x=u.x*u.x,th=asin(1./d),A=hit?asin((1.-x)/d):d>RT?asin((1.+(RT-1.)*x)/d):mix(th,3.14159265,x),rr=hit?1.-x:d*sin(A);
+ float d=max(length(uCam),1.0001),x=u.x*u.x,th=asin(min(RG/d,1.)),A=hit?asin(min(RG*(1.-x)/d,1.)):d>RT?asin(mix(RG,RT,x)/d):mix(th,3.14159265,x),rr=hit?RG*(1.-x):d*sin(A);
  vec3 na,sa;skyAxis(na,sa);vec3 r=na*cos(A)+(sa*cos(u.y*3.14159265)+cross(na,sa)*sin(u.y*3.14159265))*sin(A);
- float b=-d*cos(A),c=d*d,g=hit?max(1.-rr*rr,1e-6):min(1.-rr*rr,-1e-6),q=sqrt(max(RT*RT-rr*rr,0.)),t0=max(-b-q,0.),t1=max(-b+q,t0+1e-6);
+ float b=-d*cos(A),c=d*d,g=hit?max(RG*RG-rr*rr,1e-6):-1e-6,q=sqrt(max(RT*RT-rr*rr,0.)),t0=max(-b-q,0.),t1=max(-b+q,t0+1e-6);
 #if REAL
 // 極致畫質：空氣分子與靠近地面的塵埃分開算，濃度往上遞減的速度不同，邊緣才會由白、藍一路退到黑；逆光時塵埃把日出染成金色
- g+=.004;if(hit)t1=max(min(t1,-b-sqrt(g)),t0+1e-6);
+ if(hit)t1=max(min(t1,-b-sqrt(g)),t0+1e-6);
  vec3 B=airB(),S=vec3(0.),M=vec3(0.),W=vec3(0.),O=vec3(0.);float Bm=.016*uAir/H,mu=dot(r,uSun),od=0.,jt=.5;
  float tm=hit?t1:clamp(-b,t0,t1),w0=tm-t0,w1=t1-tm; // 取樣往最貼近地面的那一點集中；看得到地面的地方路短又平滑，取樣減到三分之一（UHD 770 量過，這裡最貴）
  int n=hit?${GFX.air}/3:${GFX.air};float dn=1./float(n);for(int i=0;i<n;i++){float f0=float(i)*dn,f1=f0+dn,f=f0+jt*dn;vec3 F=vec3(f0,f,f1);if(hit)F=1.-(1.-F)*(1.-F);else{F=F*2.-1.;F=F*abs(F);}
