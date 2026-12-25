@@ -10,6 +10,8 @@ import { kit } from './kit';
 import { hud } from './hud';
 import { chime, ui } from './ui';
 import { TRAIL, course } from './course';
+import { bus } from './bus';
+import { trace } from './trace';
 
 /* 奇觀的圖示：星圖與清單共用，畫在 24×24 裡 */
 const ODDI: Record<string, string> = {
@@ -38,6 +40,11 @@ export const map = new (class {
   declare sel: any;
   declare odd: boolean;
   declare k: number;
+  /** 版圖的暫存畫布；新清空的那幾塊長到幾成（0–1） */
+  ink = document.createElement('canvas');
+  grow = 1;
+  nums: number[][] = [];
+  bgKey = '';
   constructor() {
     this.el = $('#map');
     this.c = this.el.querySelector('canvas');
@@ -111,6 +118,14 @@ export const map = new (class {
       this.span = 90;
       this.center(univ.gal);
     };
+    $('#mreach').onclick = () => this.reach();
+    const again = () => {
+      if (!this.on) return;
+      this.tally();
+      this.draw();
+    };
+    bus.on('planet.dead', again);
+    bus.on('planet.reborn', again);
     $('#mfull').onclick = () => {
       this.span = 1.1e5;
       this.cx = this.cz = 0;
@@ -133,6 +148,8 @@ export const map = new (class {
       this.span = clamp(Math.hypot(s.x - univ.gal.x, s.z - univ.gal.z) * 3, 40, 1.6e5);
       this.cx = univ.gal.x;
       this.cz = univ.gal.z;
+      this.tally();
+      this.spread();
       this.select(s);
       $('#mlist').innerHTML = '';
       const near = stars.near(univ.gal, 12).map((n: any) => ({ ...n, trail: course.of(n.s) })),
@@ -305,11 +322,134 @@ export const map = new (class {
     if (this.sel && this.sel.id !== univ.star.id) this.go(this.sel);
     else hud.jump();
   }
+  // 銀河足跡的數字：清空幾個、橫跨多遠
+  tally() {
+    const { clear, part, wide } = trace.scan(),
+      n = clear.length;
+    $('#mfoot p').innerHTML = n
+      ? `<b>${n}</b> 個星系已清空<small>${[n > 1 && '最遠相隔 ' + hud.dist(wide * LY), part && `${part} 個打到一半`].filter(Boolean).join('<br>')}</small>`
+      : `還沒有清空的星系<small>清空一個，這裡就會留下你的版圖${part ? `<br>${part} 個打到一半` : ''}</small>`;
+    $('#mreach').hidden = !n;
+  }
+  // 把整片版圖放進畫面
+  reach() {
+    const L = trace.clear,
+      b = (k: 'x' | 'z') => {
+        const v = L.map(s => s[k]);
+        return [Math.min(...v), Math.max(...v)];
+      },
+      [x0, x1] = b('x'),
+      [z0, z1] = b('z');
+    this.span = clamp(Math.max(x1 - x0, z1 - z0) * (this.g.r ? 1.3 : 1.6) + Sim.REACH * 5, 40, 1.6e5);
+    this.cx = (x0 + x1) / 2;
+    this.cz = (z0 + z1) / 2 - (this.g.r ? 0 : (this.span / innerWidth) * 28); // 直向時上緣有字，往下讓一點
+    chime.cue('ui_map_select', 0.5, 0);
+    this.draw();
+  }
+  // 剛清空的星系第一次出現在星圖上：版圖花一秒長到定位
+  spread() {
+    this.grow = 1;
+    if (!trace.clear.some(s => trace.fresh.has(s.id))) return trace.fresh.clear();
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return trace.fresh.clear();
+    const t0 = performance.now() + 250,
+      step = (t: number) => {
+        const v = clamp((t - t0) / 1000, 0, 1);
+        this.grow = this.on ? 1 - (1 - v) ** 3 : 1;
+        if (this.grow === 1) trace.fresh.clear();
+        this.draw();
+        if (this.grow < 1) requestAnimationFrame(step);
+      };
+    this.grow = 0;
+    requestAnimationFrame(step);
+  }
+  // 版圖：清空的恆星各占一圈，靠得近的連成一片，填窯綠斜線、描一道骨白邊。拉遠後一圈剩不到幾像素，改成一堆一個圓章，越多越大
+  realm(x: CanvasRenderingContext2D, X: (v: number) => number, Z: (v: number) => number, dp: number) {
+    const L = trace.clear;
+    this.nums = [];
+    if (!L.length) return;
+    const W = innerWidth,
+      H = innerHeight,
+      full = Sim.REACH / this.k,
+      near = full > 9,
+      g = (s: Sim.Star) => (trace.fresh.has(s.id) ? this.grow : 1),
+      dots = near
+        ? L.map(s => [X(s.x), Z(s.z), full * g(s)])
+        : Sim.heaps(L, 20 * this.k).map(h => [X(h.x), Z(h.z), Math.min(22, 5.5 + 1.7 * Math.sqrt(h.n)), h.n]),
+      c = this.ink,
+      y = c.getContext('2d')!;
+    c.width = W * dp;
+    c.height = H * dp;
+    y.setTransform(dp, 0, 0, dp, 0, 0);
+    y.lineCap = 'round';
+    const lay = (e: number) => {
+      y.beginPath();
+      for (const [a, b, r] of dots) {
+        if (r < 0.5 || a < -r - 9 || b < -r - 9 || a > W + r + 9 || b > H + r + 9) continue;
+        y.moveTo(a + r + e, b);
+        y.arc(a, b, r + e, 0, TAU);
+      }
+      y.fill();
+      if (near)
+        for (const [i, j] of trace.links) {
+          const [p, q] = [dots[i], dots[j]],
+            r = Math.min(p[2], q[2]);
+          if (r < 0.5 || Math.max(p[0], q[0]) < -r || Math.min(p[0], q[0]) > W + r) continue;
+          if (Math.max(p[1], q[1]) < -r || Math.min(p[1], q[1]) > H + r) continue;
+          y.lineWidth = r * 1.7 + e * 2;
+          y.beginPath();
+          y.moveTo(p[0], p[1]);
+          y.lineTo(q[0], q[1]);
+          y.stroke();
+        }
+    };
+    const put = () => x.drawImage(c, 0, 0, W, H);
+    // 邊線：先畫大一點的，再挖掉中間
+    y.fillStyle = y.strokeStyle = '#cfe0d6';
+    lay(1.6);
+    y.globalCompositeOperation = 'destination-out';
+    lay(0);
+    put();
+    y.globalCompositeOperation = 'source-over';
+    y.clearRect(0, 0, W, H);
+    lay(0);
+    y.globalCompositeOperation = 'source-in';
+    y.fillStyle = near ? 'rgba(66,142,130,.42)' : 'rgba(52,118,108,.92)';
+    y.fillRect(0, 0, W, H);
+    if (near) {
+      // 斜線跟著星圖一起移動
+      y.globalCompositeOperation = 'source-atop';
+      y.strokeStyle = 'rgba(150,206,190,.34)';
+      y.lineWidth = 1.2;
+      y.beginPath();
+      const w = 8,
+        o = (((X(0) + Z(0)) % w) + w) % w;
+      for (let i = o; i < W + H; i += w) {
+        y.moveTo(i, 0);
+        y.lineTo(i - H, H);
+      }
+      y.stroke();
+    }
+    put();
+    this.nums = near ? [] : dots.filter(d => d[3] > 1);
+  }
+  // 圓章的顆數：最後才寫，才不會被星點蓋住
+  counts(x: CanvasRenderingContext2D) {
+    x.font = '15px "WK Num","WK Head",sans-serif';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillStyle = '#f1f5f4';
+    x.shadowColor = '#000';
+    x.shadowBlur = 6;
+    // 顆數寫在圓章下面，本艦停在上面時才不會疊在一起
+    for (const [a, b, r, n] of this.nums) x.fillText(String(n), a, b + r + 11);
+    x.shadowBlur = 0;
+    x.textAlign = 'start';
+  }
   // 去過的恆星系：去過是一圈細線，打到一半是半圈粗線，清空了是打叉
   stamp(x: CanvasRenderingContext2D, a: number, b: number, t: Sim.Trail) {
     if (t === 'new') return;
     const r = 10;
-    x.strokeStyle = t === 'clear' ? '#a9bdb6' : '#e9e2d2';
+    x.strokeStyle = t === 'clear' ? '#cfe0d6' : '#e9e2d2';
     x.lineWidth = t === 'been' ? 1 : 2.2;
     x.beginPath();
     if (t === 'clear') {
@@ -388,33 +528,40 @@ export const map = new (class {
       bh = Math.max(1, Math.round((bw * H) / W)),
       bg = this.bg,
       q = bw / W;
-    bg.width = bw;
-    bg.height = bh;
     const y = bg.getContext('2d')!,
-      im = y.createImageData(bw, bh),
+      key = [this.cx, this.cz, k, W, H, ox, oz].join(),
       dim = 0.35 + 0.65 * sstep(300, 9000, this.span);
-    for (let j = 0; j < bh; j++)
-      for (let i = 0; i < bw; i++) {
-        const gx = this.cx + (i / q - ox) * k,
-          gz = this.cz + (j / q - oz) * k,
-          g = galaxy(gx, 0, gz),
-          r = Math.hypot(gx, gz) / 1e3,
-          v = Math.pow(1 - Math.exp(-g * 0.42), 0.72) * dim,
-          w = Math.exp(-r / 5),
-          o = (j * bw + i) * 4;
-        im.data[o] = v * lerp(118, 255, w) + 4;
-        im.data[o + 1] = v * lerp(150, 206, w) + 7;
-        im.data[o + 2] = v * lerp(205, 150, w) + 10;
-        im.data[o + 3] = 255;
-      }
-    y.putImageData(im, 0, 0);
+    // 視野沒變就沿用上一張底圖
+    if (key !== this.bgKey) {
+      this.bgKey = key;
+      bg.width = bw;
+      bg.height = bh;
+      const im = y.createImageData(bw, bh);
+      for (let j = 0; j < bh; j++)
+        for (let i = 0; i < bw; i++) {
+          const gx = this.cx + (i / q - ox) * k,
+            gz = this.cz + (j / q - oz) * k,
+            g = galaxy(gx, 0, gz),
+            r = Math.hypot(gx, gz) / 1e3,
+            v = Math.pow(1 - Math.exp(-g * 0.42), 0.72) * dim,
+            w = Math.exp(-r / 5),
+            o = (j * bw + i) * 4;
+          im.data[o] = v * lerp(118, 255, w) + 4;
+          im.data[o + 1] = v * lerp(150, 206, w) + 7;
+          im.data[o + 2] = v * lerp(205, 150, w) + 10;
+          im.data[o + 3] = 255;
+        }
+      y.putImageData(im, 0, 0);
+    }
     x.setTransform(dp, 0, 0, dp, 0, 0);
     x.imageSmoothingQuality = 'high';
     x.drawImage(bg, 0, 0, W, H);
+    this.realm(x, X, Z, dp);
     this.hits = [];
     this.names = [];
     if (this.span < 9000) this.haze(X, Z, k);
-    const L: any = [];
+    const L: any = [],
+      close = this.span < 260;
     for (const v of LV) {
       const cell = v.S / k,
         l = LV.indexOf(v);
@@ -431,12 +578,19 @@ export const map = new (class {
           for (let h = v.flat ? 0 : -1; h <= (v.flat ? 0 : 1); h++) cellStars(l, i, iy + h, j, L);
     }
     L.push(HOME);
+    // 有足跡的恆星一定畫得出來，不管多暗、多高；拉遠時點圓章會選到其中一顆
+    const has = new Set(L.map((s: any) => s.id));
+    for (const { s, t } of trace.all) {
+      if (close && !has.has(s.id)) L.push(s);
+      if (s.id === univ.star.id) continue;
+      if (close) this.stamp(x, X(s.x), Z(s.z), t);
+      else if (t === 'clear') this.hits.push([s, X(s.x), Z(s.z), 6]);
+    }
     const O: any[] = [];
     for (const s of L) {
       const px = X(s.x),
         pz = Z(s.z);
       if (px < -9 || pz < -9 || px > W + 9 || pz > H + 9) continue;
-      if (this.span < 260 && s.id !== univ.star.id) this.stamp(x, px, pz, course.of(s));
       const S = info(s),
         K = s.l < 6 && S.kind,
         dim = this.odd && !K,
@@ -465,6 +619,7 @@ export const map = new (class {
       x.globalAlpha = 1;
       if (!dim) this.hits.push([s, px, pz, r]);
     }
+    this.counts(x);
     x.font = '15px "WK Head","Microsoft JhengHei",sans-serif';
     x.textBaseline = 'middle';
     this.label();

@@ -1276,6 +1276,7 @@ export const foes = new (class extends Sim.Squad {
       strafe: R.ns || 0,
       dive: R.nf || 0,
       sweep: latch.o ? latch.sweep() : null,
+      held: latch.o,
       tan: tV,
       aspect: c.aspect,
       tall: TALL.matches,

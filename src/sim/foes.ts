@@ -57,6 +57,8 @@ export interface Foe {
   sw: number;
   lg: number;
   flock?: Flock;
+  /** 被軟鎖定時，衝鋒要砍的位置（戰場座標） */
+  mark?: Vec3;
   /** 旗艦零件：部位編號、在船身上的位置、最近一秒吃到的傷害 */
   j?: number;
   at?: Vec3;
@@ -103,6 +105,8 @@ export interface View {
   dive: number;
   /** 軟鎖定中：戰場不再跟著視線轉，改由滑步帶著繞（弧度／秒）；沒鎖定是 null */
   sweep?: number | null;
+  /** 被軟鎖定咬住的那一個 */
+  held?: Foe | null;
   /** 視角一半的正切與畫面長寬比 */
   tan: number;
   aspect: number;
@@ -158,6 +162,7 @@ FACTIONS.forEach(f => UNITS.faction(f));
 export class Squad {
   list: Foe[] = [];
   bolts: Bolt[] = [];
+  held: Foe | null = null;
   lock: Foe | null = null;
   /** 戰場：縮放、方向與反方向、原點 */
   a = 1;
@@ -587,6 +592,10 @@ export class Squad {
         }
         break;
       case 'pass':
+        if (o === this.held) {
+          this.peel(o, dt);
+          break;
+        }
         T.set(o.side * (0.34 + W * 0.25), 0.24, 1.1);
         this.go(o, T, 3.6, 8, dt);
         if (o.p.z > 0.35 || t > 2) this.to(o, 'loop');
@@ -607,6 +616,10 @@ export class Squad {
           if (!o.n) {
             o.n = 1;
             this.shoot(o);
+          }
+          if (o === this.held) {
+            this.to(o, 'pass');
+            break;
           }
           T.set(o.side * (0.36 + W * 0.2) + (o.slot - 2) * 0.03, 0.2 + (o.slot % 3) * 0.06, 1.1);
           this.go(o, T, 3.9, 11, dt);
@@ -664,12 +677,15 @@ export class Squad {
       // 機甲：往後一沉、亮刃，再衝上來砍。這一刀被閃掉就會露出破綻
       case 'rush':
         if (t < 0.75) {
+          o.mark = undefined;
           T.copy(o.p).z = -Z - 0.6;
           this.go(o, T, 1, 4, dt);
           o.chg = sstep(0, 0.7, t);
         } else {
-          this.go(o, this.ship, 5, 17, dt);
-          if (o.p.distanceTo(this.ship) < 0.3) {
+          // 被咬住的那架衝向出手當下機體所在的地方，不能一路追：鏡頭盯著它、機體跟著鏡頭移開、它再追，畫面會轉個不停
+          const to = o === this.held ? (o.mark ||= this.ship.clone()) : this.ship;
+          this.go(o, to, 5, 17, dt);
+          if (o.p.distanceTo(to) < 0.3) {
             if (P.pilot.inv > 0 || P.blade) {
               o.stag = 1.7;
               P.sound('blade', { gain: 0.4, rate: 1.3, at: o.w });
@@ -695,6 +711,12 @@ export class Squad {
         this.go(o, T, 6, 6, dt);
         if (t > 2.2) o.hp = 0;
     }
+  }
+  /** 被咬住的那架開完火不從玩家身邊掠過，改在前方往外拉開再回來：貼身掠過時鏡頭得每秒甩三百多度，跟不上也會暈 */
+  private peel(o: Foe, dt: number) {
+    this.z.set(o.side * (this.hw + 0.55), 0.5, -1.7);
+    this.go(o, this.z, 2, 6, dt);
+    if (o.t > 0.9) this.to(o, 'hold', rnd(2.4, 4.6) / this.rate);
   }
   /** 待命：在前方遊走、被打痛就閃，輪到自己就出手 */
   private hold(o: Foe, dt: number, mech: boolean, swarm: boolean, heavy: boolean) {
@@ -940,9 +962,24 @@ export class Squad {
       ? 1
       : Math.max(0, this.warn - rd * 4);
   }
+  /** 咬住新目標：戰場的正前方改朝向它，每架敵機在世界裡的位置不變。
+      不這麼做的話，鎖定側面或背後的敵機時，敵機仍以為原來那邊才是玩家前方，進出都從鏡頭旁邊擦過，鏡頭就得猛甩 */
+  private face(p: Vec3, cam: P3) {
+    const was = new Quat().copy(this.q),
+      z = this.x.copy(p).applyQuaternion(was).normalize().multiplyScalar(-1),
+      x = this.y.copy(cam).cross(z);
+    if (x.length() < 0.2 * Math.hypot(cam.x, cam.y, cam.z)) return; // 幾乎在正上方或正下方，分不出左右
+    this.q.setFromBasis(x.normalize(), this.z.crossVectors(z, x), z);
+    const u = this.r.copy(this.q).invert().multiply(was);
+    for (const o of this.list) if (!o.D.part) for (const v of [o.p, o.v, o.fw, o.mark]) v?.applyQuaternion(u);
+    for (const b of this.bolts) for (const v of [b.p, b.v]) v.applyQuaternion(u);
+  }
   /** 戰場跟著鏡頭走，方向慢半拍 */
   private frame(rd: number, V: View) {
     this.a = V.a;
+    const h = V.held || null;
+    if (h !== this.held && h && !h.D.part && !h.D.moon && !this.fort.s) this.face(h.p, V.cam);
+    this.held = h;
     if (V.flight && V.focus && this.pc.lengthSq() > 0.5)
       this.q.premultiply(this.r.setFromUnitVectors(this.y.copy(this.pc).normalize(), this.z.copy(V.cam).normalize())); // 貼地飛時跟著星球弧度一起轉，敵人才不會越落越高
     if (V.sweep != null)

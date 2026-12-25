@@ -20,6 +20,8 @@ import { store } from './store';
 import { foes } from './foes';
 import { clock } from './loop';
 
+let listed: any[] = []; // 列在畫面上的行星
+
 const HINT = {
   orbit:
     '完整度打到 <b>0%</b> 就能毀掉星球　<b>左鍵</b> 開火　<b>右鍵</b> 環繞　<b>按住 Shift</b> 直飛亮框的星球　<b>J</b> 躍遷　<b>F</b> 離軌　<b>G</b> 星圖',
@@ -126,7 +128,10 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
   system() {
     const set = $('#worlds .set');
     set.innerHTML = '';
-    for (const p of Sim.tourOf(univ.planets as any[])) {
+    // 離開的恆星系把按鈕放掉：受過傷的星球會一直留在記憶體，不放的話每顆都拖著一張縮圖
+    for (const p of listed) p.btn = null;
+    listed = Sim.tourOf(univ.planets as any[]);
+    for (const p of listed) {
       const b = document.createElement('button');
       b.className = 'world' + (p.host ? ' ward' : '');
       b.setAttribute('aria-label', `躍遷到${p.name}，${p.kind}`);

@@ -13,6 +13,7 @@ export * from './nebula';
 export * from './comet';
 export { landmarkOf } from './landmark';
 export { LANDMARKS } from '../data/landmarks';
+export * from './carve';
 export * from './crater';
 export * from './pack';
 export * from './save';

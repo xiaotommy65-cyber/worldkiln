@@ -29,6 +29,9 @@ const TEXT: { [K in keyof GameEvents]?: string | ((e: GameEvents[K]) => string |
   'auto.go': e => `自動飛往${e.name}，推搖桿就取消`,
   'auto.end': e => (input.touch || e.belt ? `抵達${e.name}` : `抵達${e.name}，按 F 入軌`),
   'auto.off': '改為手動飛行',
+  'save.fail': '進度沒有存進去，多半是這台裝置空間不足，會自動再試',
+  'save.slow': '這次沒有讀到星球的損傷，重新整理就會再讀一次',
+  'part.miss': '這個功能還沒下載好，請確認網路後再按一次',
 };
 for (const k in TEXT) {
   const t = TEXT[k as keyof GameEvents] as string | ((e: unknown) => string | undefined);
