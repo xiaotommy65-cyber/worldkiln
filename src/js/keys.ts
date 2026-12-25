@@ -9,6 +9,7 @@ import { buzz, tap } from './haptics';
 import { input, pause } from './input';
 import { blade } from './blade';
 import { lance } from './lance';
+import { WEAPONS } from './weapons';
 import { sfx } from './sound';
 import { chime } from './ui';
 
@@ -106,6 +107,7 @@ export const trigger = {
   cyc: null as unknown as SVGPathElement,
   was: '',
   away: false,
+  gun: -1, // 鍵面上畫的是哪一把
   fight: false,
   wait: 0,
   hot: false, // 手指正停在 ✕ 上
@@ -120,6 +122,13 @@ export const trigger = {
       `<path class="c" pathLength="1" d="M0 -48A48 48 0 1 1 -.01 -48"/>`;
     this.seg = [...s.querySelectorAll<SVGPathElement>('.v')];
     this.cyc = s.querySelector('.c')!;
+    // 每射出一發，按著的鍵跟著頂一下
+    bus.on('weapon.fire', ({ id }) => {
+      if (CALM || !input.aim || id === 'laser' || id === 'blade' || id === 'gatling') return;
+      this.f
+        .querySelector('.cap')!
+        .animate([{ transform: 'scale(.86)' }, { transform: 'scale(.95)', offset: 0.6 }, {}], 130);
+    });
     bus.on('lance.lock', ({ lv }) => wave(this.f, TINT[lv], 1.5 + lv * 0.12));
   },
   /** 按住開火的手指移動。停在 ✕ 上放開才算取消，只是滑過去不算 */
@@ -144,10 +153,19 @@ export const trigger = {
     chime.cue('ui_cancel', 0.5, 0.5);
     return true;
   },
+  /** 鍵面換成目前的武器 */
+  face() {
+    const w = WEAPONS[(this.gun = game.weapon)];
+    const cap = this.f.querySelector('.cap')!;
+    cap.classList.toggle('w3', w.short.length > 2);
+    cap.innerHTML = `<svg viewBox="0 0 32 32">${w.icon}</svg><span>${w.short}</span>`;
+    this.f.setAttribute('aria-label', `用${w.name}朝畫面中央開火`);
+  },
   busy: 0, // 還有幾秒算「正在打」
   tick(rd: number) {
     this.busy = input.down || lance.on || blade.act ? 2 : Math.max(0, this.busy - rd);
     if (this.busy > 0 !== this.fight) document.body.classList.toggle('fight', (this.fight = this.busy > 0));
+    if (this.gun !== game.weapon) this.face();
     const ch = lance.on && !lance.tap,
       w = pause(),
       // 只有按住連射、間隔夠長時才有「下一發還要多久」；點一下本來就立刻射，不必畫

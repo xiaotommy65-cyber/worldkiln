@@ -15,9 +15,13 @@ let end = 0; // 目前這段震動到什麼時候
 export const tap = (ms: number) => {
   if (performance.now() >= end) buzz(ms);
 };
+// 出手：越重的武器震越久，連發的不震
+const SHOT: Record<string, number> = { missile: 20, freeze: 18, cutter: 22, drones: 20, flare: 26, lance: 0 },
+  LIGHT = ['laser', 'gatling', 'blade'];
 const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = {
   // 命中：越重的震越久，飛彈那種小爆炸輕輕一下；連續的小傷不震
   'planet.hit': e => (e.h.punch && e.h.punch[0] >= 0.15 ? Math.round(6 + e.h.punch[0] * 45) : 0),
+  'weapon.fire': e => (LIGHT.includes(e.id) ? 0 : (SHOT[e.id] ?? 32)),
   'planet.dead': [80, 40, 60, 40, 240],
   'weapon.swap': [6, 40, 6, 40, 16],
   'blade.hit': e => (e.step === 2 ? [10, 20, 45] : 18),

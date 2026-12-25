@@ -337,6 +337,12 @@ function frame(now: number) {
         (univ.focus ? Math.min(2.4, camera.position.length() - 1) : ship.rs * 0.6) *
         (1 - 0.7 * cockpit.k),
     );
+  // 出手的後座：鏡頭往後頂、往上抬一點。只動畫面不動瞄準，準心不會跑
+  if (fx.jab > 1e-3 && !CALM) {
+    const k = fx.jab * (TUNE.shake as any);
+    shakeCam.translateZ(k * 0.05 * Math.min(1, ship.rs));
+    shakeCam.rotateX(k * 0.014);
+  }
   const a = fx.shake * fx.shake * (CALM ? 0.008 : 0.034) * (TUNE.shake as any),
     t = clock * 38;
   if (a > 1e-5) {
