@@ -182,27 +182,11 @@ export const kit = (() => {
             d[p + 3] = ss(0.4, 0.66, s[i]) * 255;
           }
         });
-      // 拉絲
-      const br = new Float32Array(n * n);
-      for (let y = 0; y < n; y++) {
-        let v = R();
-        for (let x = 0; x < n; x++) {
-          if (R() < 0.03) v = R();
-          br[y * n + x] = v;
-        }
-      }
-      const brush = tile(n, (d: number[]) => {
-        for (let i = 0, p = 0; i < br.length; i++, p += 4) {
-          const v = br[i] - 0.5;
-          d[p] = d[p + 1] = d[p + 2] = v > 0 ? 255 : 0;
-          d[p + 3] = Math.abs(v) * 46;
-        }
-      });
       return {
         grain,
         cloud,
-        brush,
         soot,
+        // 掉漆的三種門檻（c 一般、e 琺瑯）：由 wear() 用「字母＋數字」取用
         c1: chip(0.545),
         c2: chip(0.615),
         c3: chip(0.675),
@@ -855,7 +839,7 @@ export const kit = (() => {
         band(c, wx, wy, Rc + 8 * u, 5.5 * u, a, b, BONE);
       c.restore();
       plate(c, box(l, ys + 1, w - l + 20, h - ys + 20), { tx: 0.03, ty: 0.04, b: 2.2, wear: 0.9, o: 6 });
-      corner(c, l, ys, w, h, wx, wy, Rc, u);
+      corner(c, l, ys, w, h, u);
     }
     if (en)
       o.horizon ? calm(c, w * 0.45, 82, w * 0.62, 64) : calm(c, c0 * 0.52, low ? 92 : 128, c0 * 0.6, low ? 118 : 138);
@@ -868,7 +852,7 @@ export const kit = (() => {
     }
     c.restore();
     if (o.horizon) lip(c, w, h);
-    finish(c, w, h, wx, wy, wr, u);
+    finish(c, w, h);
     if (wr && !en) spill(c, wx, wy, wr, u);
     if (wr) glass(c, wx, wy, wr, u);
     return { gaugeR: Rg, gaugeW: Wg, outerR: Rc };
@@ -998,7 +982,7 @@ export const kit = (() => {
     }
   };
   /* 舷窗板四角 */
-  function corner(c: any, l: number, ys: number, w: number, h: number, wx: any, wy: any, Rc: any, u: number) {
+  function corner(c: any, l: number, ys: number, w: number, h: number, u: number) {
     for (const [a, b] of [
       [w - 15, h - 14],
       [l + 13, ys + 15],
@@ -1239,7 +1223,7 @@ export const kit = (() => {
     c.restore();
   }
   /* 整面一次處理：燈帶、深淺、顆粒 */
-  function finish(c: any, w: number, h: number, wx: any, wy: any, wr: any, u: number) {
+  function finish(c: any, w: number, h: number) {
     c.save();
     c.globalCompositeOperation = 'source-atop';
     {
@@ -1634,65 +1618,6 @@ export const kit = (() => {
     return { size: S };
   }
   /* 圓形旋鈕：base＝搖桿座（凹盤）、fire／dark／white＝按鈕帽 */
-  function knob(cv: any, o: any) {
-    const S = o.w,
-      [c, dp] = open(cv, S, S, o.dp),
-      x = S / 2,
-      r = S * 0.43,
-      m = o.tone == 'fire' ? FIRE : o.tone == 'white' ? BONE : KEY;
-    flat(S, S, dp);
-    tiles(dp);
-    seed(S);
-    if (o.tone == 'base') {
-      disc(c, x + 1, x + 2, r * 1.12, 'rgba(0,0,0,.35)');
-      ring(c, x, x, r * 0.95, r * 1.12, KEY, 0.45);
-      ring(c, x, x, r * 0.86, r * 0.95, IRON, -0.7);
-      const g = c.createRadialGradient(x, x * 1.1, 0, x, x, r * 0.88);
-      g.addColorStop(0, 'rgba(38,46,49,.82)');
-      g.addColorStop(0.7, 'rgba(16,21,23,.85)');
-      g.addColorStop(1, 'rgba(4,6,7,.92)');
-      disc(c, x, x, r * 0.87, g);
-      c.save();
-      c.strokeStyle = 'rgba(214,224,221,.5)';
-      c.lineWidth = 1.6;
-      for (let i = 0; i < 4; i++) {
-        c.save();
-        c.translate(x, x);
-        c.rotate((i * Math.PI) / 2);
-        c.beginPath();
-        c.moveTo(-4, -r * 0.7);
-        c.lineTo(0, -r * 0.78);
-        c.lineTo(4, -r * 0.7);
-        c.stroke();
-        c.restore();
-      }
-      c.restore();
-      for (let i = 0; i < 8; i++) {
-        const a = ((i + 0.5) * Math.PI) / 4;
-        screw(c, x + Math.cos(a) * r * 1.035, x + Math.sin(a) * r * 1.035, 2.1);
-      }
-      return;
-    }
-    disc(c, x + 1.5, x + 3, r * 1.1, 'rgba(0,0,0,.45)');
-    ring(c, x, x, r * 0.93, r * 1.09, IRON, 0.5);
-    disc(c, x, x, r * 0.95, '#050708');
-    const p: any[] = [],
-      q = circ(x, x, r * 0.92);
-    for (let i = 0; i < 32; i++) {
-      const a = (i / 32) * PI2;
-      p.push([x + Math.cos(a) * r * 0.92, x + Math.sin(a) * r * 0.92]);
-    }
-    c.fillStyle = face(c, p, m);
-    c.fill(q);
-    wear(c, q, 1.1, 3);
-    ring(c, x, x, r * 0.8, r * 0.92, m, 0.62);
-    if (o.tone == 'dark' && o.grip) {
-      c.save();
-      c.clip(circ(x, x, r * 0.72));
-      for (let i = 0; i < 4; i++) ring(c, x, x, r * (0.18 + i * 0.15), r * (0.24 + i * 0.15), m, 0.6);
-      c.restore();
-    }
-  }
   /* 防爆葉片：尖端在左上角、夾角 45° 的厚鋼板。斜邊是咬合的前緣，漆一條火控橘 */
   function blade(cv: any, o: any) {
     const L = o.len,
@@ -1755,5 +1680,5 @@ export const kit = (() => {
     }
     c.restore();
   }
-  return { wall, button, slot, fader, rail, lamp, knob, blade };
+  return { wall, button, slot, fader, rail, lamp, blade };
 })();

@@ -459,7 +459,7 @@ export const foes = new (class extends Sim.Squad {
   clinked = 0;
   dt = 1 / 60;
   /* 打中敵人要聽得到：子彈是一聲聲金屬脆響，光束是持續的熔切聲；大威力的本來就有爆炸聲 */
-  hurt(o: any, d: number, thru?: boolean) {
+  override hurt(o: any, d: number, thru?: boolean) {
     super.hurt(o, d, thru);
     if (d >= 40) return;
     if (d >= 8) {
@@ -542,7 +542,7 @@ export const foes = new (class extends Sim.Squad {
         fragmentShader: FOE_FRAG,
       });
     })();
-    this.jet = this.make(KINDS.jet.max, mat, (add: any, L: any, on: any) => {
+    this.jet = this.make(KINDS.jet.max, mat, (add: any, L: any) => {
       const H = PI / 2; // 攔截機：前掠的鉤爪翼夾著一根尖喙
       L(
         0,

@@ -138,6 +138,8 @@ export const mid = () => [innerWidth / 2, innerHeight / 2 - ui.lift],
 export function press() {
   input.down = true;
   input.cd = 0;
+  // 長槍還沒回到手上就先點了：記住 0.12 秒，一回來就出手
+  if (WEAPONS[game.weapon].id === 'lance' && lance.busy) soon.put(() => !input.down && fire() !== false, 0.12);
   hud.quiet();
 }
 canvas.addEventListener('pointerdown', (e: any) => {
@@ -194,6 +196,10 @@ canvas.addEventListener(
   },
   { passive: false },
 );
+/** 斬擊；早按 0.12 秒內會記住 */
+export const slash = () => {
+  if (!blade.go()) soon.put(() => blade.go(), 0.12);
+};
 /* 開火。回傳 false＝現在還不能開（換裝或揮刀到一半），呼叫的人不要開始算冷卻，按鍵也會先記住 */
 /** 兩次出手之間隔幾秒 */
 export const pause = () => {
@@ -306,7 +312,7 @@ addEventListener('keydown', e => {
   else if (k === 'y') game.mode === 'dead' ? openReplay() : hud.tip('炸毀一顆星球之後，就能看重播');
   else if (k === 'v') ship.morph();
   else if (k === 'c') cockpit.toggle();
-  else if (k === 'x') blade.go();
+  else if (k === 'x') slash();
   else if (k === 'b') ui.open('arms');
   else if (k === 'escape') {
     e.preventDefault();

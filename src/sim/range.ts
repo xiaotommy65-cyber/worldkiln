@@ -151,7 +151,8 @@ export class Range {
       w = this.world(n),
       ice = P.iced(n),
       M = this.mods.of(this.arm),
-      { crater, damage } = this.mods.scale(this.arm);
+      arm = this.arm,
+      { crater, damage } = this.mods.scale(arm);
     for (const m of M) if (m.hit) h = m.hit(h);
     let a: Vec3 | null = null;
     if (axis) {
@@ -159,7 +160,7 @@ export class Range {
       a.addScaledVector(n, -a.dot(n)).normalize();
     }
     P.blast(n, { heat: 1, ...h.st, r: h.st.r * P.size * crater, axis: a, k: a ? h.st.k : 1 }, r =>
-      P.damage(r, h.base, ice, damage),
+      this.by(arm, () => P.damage(r, h.base, ice, damage)),
     );
     P.hit(n, w, h, axis);
     this.foes.blast(w, h);

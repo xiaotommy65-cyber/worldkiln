@@ -43,7 +43,7 @@ bus.table({
       fresh = !beam && game.t - last.t < 1.5;
     W.planet = planet;
     W.h = fresh ? last.h : null;
-    W.arm = beam ? 'laser' : fresh ? last.arm : '';
+    W.arm = range.arm || (fresh ? last.arm : '');
     W.n.copy(beam ? toLocal(laser.end) : fresh ? last.n : toLocal(camera.position));
     W.eye.copy(camera.position);
     W.rot = univ.focus?.rot || 0;

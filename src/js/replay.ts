@@ -23,7 +23,7 @@ import { strike } from './wire';
 import { foes } from './foes';
 import { fort } from './fort';
 import { exodus } from './exodus';
-import { ruin, ruinT, whole } from './ruin';
+import { Bell, ruin, ruinT, whole } from './ruin';
 import { swarm } from './swarm';
 import { cockpit } from './cockpit';
 import { heading, sfx } from './sound';
@@ -62,6 +62,7 @@ export const replay = {
   t: 0, // 故事時間
   fired: false,
   later: [] as [number, () => void][],
+  bell: new Bell(),
   rec: null as Recorder | null,
   cues: [] as Cue[],
   wait: false, // 這一格不用畫進影片
@@ -269,7 +270,10 @@ export const replay = {
     U.uCloudRot.value -= dt * 0.0016;
     if (act === 'strike') this.shoot(rd);
     if (act !== D.act) D.act === 'brink' ? this.alarm() : this.bang();
-    if (D.act === 'brink') ruin.tremble(D.x, D.p, rd);
+    if (D.act === 'brink') {
+      this.bell.update(FILM.brink - D.p);
+      ruin.tremble(D.x, D.p, rd);
+    }
     if (D.act === 'blast') {
       ruin.drift(D.gone, dt);
       const B = FILM.blast;
@@ -325,7 +329,7 @@ export const replay = {
     if (D.p > 1.4) D.hit();
   },
   alarm() {
-    sfx.play('collapse', { gain: 1.25, prio: true, exact: true });
+    this.bell.ring(this.arm);
   },
   bang() {
     beam.visible = false;

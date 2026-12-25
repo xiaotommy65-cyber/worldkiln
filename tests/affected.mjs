@@ -56,6 +56,7 @@ const js = {
   input: 'view flight latch weapons thumbs fingers rack',
   touch: 'touch thumbs fingers phone latch',
   gyro: 'gyro photo',
+  'keys forge': 'touch phone thumbs fingers lance menu',
   'hud gauge notices': 'touch phone menu weapons course',
   'ui bay kit armory back': 'menu touch phone arsenal course',
   patches: 'menu',
