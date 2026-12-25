@@ -55,6 +55,7 @@ try {
 } catch {}
 /* 畫質分級：scale 解析度、msaa 抗鋸齒、sky 天空貼圖寬、steps 黑洞光線步數、air 大氣取樣數、detail 近看地表細節、
    map 地表貼圖寬、wear 地形沖刷一面幾格（粗的那層決定大河走向，所以每一檔的河都在同樣的地方）。
+   real 實景畫法（薄大氣、立體雲、山影、海面反光、底片色調；著色器裡用 #if 隔開，其他檔位編出來的程式不變）。
    auto＝桌機用 high、手機用 mid，並依流暢度自動調整解析度；網址 ?q=low|mid|high 優先。 */
 export const QUALITY = {
   low: {
@@ -71,6 +72,7 @@ export const QUALITY = {
     aniso: 2,
     map: 2048,
     wear: 256,
+    real: 0,
   },
   mid: {
     name: '標準',
@@ -86,6 +88,7 @@ export const QUALITY = {
     aniso: 4,
     map: 2048,
     wear: 256,
+    real: 0,
   },
   high: {
     name: '精緻',
@@ -101,6 +104,25 @@ export const QUALITY = {
     aniso: 8,
     map: 4096,
     wear: 512,
+    real: 0,
+  },
+  // 只給手動選：自動模式不會用到
+  ultra: {
+    name: '極致',
+    scale: 1,
+    msaa: 4,
+    blur: 10,
+    shadow: 2048,
+    sky: 2048,
+    steps: 160,
+    air: 20,
+    detail: 1,
+    pit: 1,
+    aniso: 16,
+    map: 4096,
+    wear: 512,
+    real: 1,
+    swarm: 65536, // 爆炸碎屑（顯示卡粒子那條分支合併後才會用到）
   },
 };
 export const Q = new URLSearchParams(location.search),

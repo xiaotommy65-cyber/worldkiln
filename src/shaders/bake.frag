@@ -19,7 +19,11 @@ float crat(vec3 p,float s,float dn){vec3 x=p*s,i=floor(x),f=x-i;float h=0.; // �
  for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)for(int c=-1;c<=1;c++){vec3 g=vec3(a,b,c),k=h33(i+g+uSeed*1.7);if(fract(k.x*91.7)>dn)continue;float R=.16+.34*k.y*k.y,d=length(g+.2+.6*k-f)/R;if(d>1.9)continue;
   h+=d<1.?(d*d-1.)*.75*R+.3*R*smoothstep(.6,1.,d):.3*R*exp((1.-d)*5.);}return h;}
 // 荒岩星的坑
-float pits(vec3 p){return crat(p,3.,.55)+crat(p,7.,.6)*.5+crat(p,16.,.7)*.25+crat(p,34.,.7)*.12;}
+float pits(vec3 p){float k=crat(p,3.,.55)+crat(p,7.,.6)*.5+crat(p,16.,.7)*.25+crat(p,34.,.7)*.12;
+#if ${GFX.real}
+ k+=crat(p,58.,.55)*.075+crat(p,104.,.6)*.045+crat(p,190.,.6)*.026; // 極致畫質：再補三種更小的坑
+#endif
+ return k;}
 // ── 沖刷（uWear=1 時）。tE 是背景執行緒算好的六面圖：R 高度、G 河有多大、B 離谷底多高、A 離水面多遠；uCell 是它一格的弧度
 uniform samplerCube tE;uniform float uWear,uCell;
 vec4 er(vec3 p){vec3 a=abs(p);return textureCube(tE,atan(p/max(a.x,max(a.y,a.z)))*1.2732395);}
@@ -52,6 +56,11 @@ void main(){
    float t=(i%2==0?1.:-1.)*2.6*exp(-d*70.);c=c*cos(t)+cross(a,c)*sin(t)+a*dot(a,c)*(1.-cos(t));}
   vec3 u=vec3(c.x,c.y*1.9,c.z)*2.1+uSeed*2.;vec3 k=vec3(fbm(u,4),fbm(u+5.,4),fbm(u-5.,4))-.5;
   float v=fbr(u*1.4+k*2.2,8),m=fbr(c*1.7+uSeed,3);
+#if ${GFX.real}
+  // 極致畫質：雲系邊緣拉出絲狀的卷雲，洋面上另有一粒一粒的積雲；G 是雲頂的高低起伏
+  vec3 z=c*vec3(8.,19.,8.)+k*7.+uSeed;float f=rdg(z+(fbm(z*.7,4)-.5)*2.4,7),x=v+(m-.5)*.5,cv=smoothstep(.47,.80,x+(f-.42)*.17),cel=fbr(c*46.+k*20.,6),ar=smoothstep(.44,.62,fbm(c*2.7+uSeed+40.,4));
+  float pop2=smoothstep(.54,.74,cel)*ar*smoothstep(.34,.50,x)*.75,vl=smoothstep(.40,.62,x)*smoothstep(.30,.75,f)*.28;gl_FragColor=vec4(max(max(cv*(.72+.5*(cel-.3)),pop2),vl),clamp(fbm(u*7.+k,6)*.55+cel*.5,0.,1.),tilt(p));return;
+#endif
   gl_FragColor=vec4(smoothstep(.49,.8,v+(m-.5)*.5),fbm(u*6.+k,5),tilt(p));return;}
  float c=fbm(q+w*1.5,8)+(uType==0?uVar*.05:0.),ck=crackle(p+uSeed);vec3 al;float h,wat=0.,pop=0.,city=0.;
  float clus=smoothstep(.5,.68,fbr(p*5.5+uSeed*2.,4)),pts=pow(vn(p*170.),5.)*2.4+pow(vn(p*90.+5.),7.)*2.;
@@ -86,6 +95,9 @@ void main(){
   float liv=smoothstep(.75,.35,lat)*smoothstep(.42,.55,f);pop=liv*(.05+clus);city=liv*clus*(pts*1.3+road*.45);
  }else if(uType==3){ // 荒岩：熔岩平原、多尺度隕石坑
   float f=fbm(q*1.7+w*2.,7),m=smoothstep(.5,.62,fbm(q*.9+11.,4)),k=pits(p);
+#if ${GFX.real}
+  for(int i=0;i<4;i++){vec3 a=normalize(h33(uSeed+float(i)*7.3+2.)-.5),X=normalize(cross(a,vec3(.3,1.,.2)));float r=acos(clamp(dot(p,a),-1.,1.)),th=atan(dot(p,cross(X,a)),dot(p,X)),ry=pow(vn(vec3(cos(th)*9.,sin(th)*9.,float(i)*5.)),3.)*2.2;f+=ry*exp(-r*3.6)*smoothstep(.035,.06,r)*.42*(1.-.4*m);} // 年輕隕石坑拋出的亮紋
+#endif
   al=mix(vec3(.21,.175,.15),vec3(.07,.065,.068),m)*(.55+.8*f);al*=1.+clamp(k*2.2,-.55,.8);al=mix(al,vec3(.34,.29,.24),smoothstep(.62,.85,rdg(q*2.+w,6))*.4);al*=.72+.45*fbm(p*50.,4);
   h=clamp(.42+f*.2+k*.75,0.,1.);if(wr){al=mix(al,vec3(.30,.235,.175)*(.6+.8*f),vl*.45);al*=ao*mix(1.,.82,st);h=clamp(.36+rl+k*.75,0.,1.);}float liv=(1.-m*.6)*smoothstep(.55,.7,fbm(q*2.+3.,4));pop=liv*(.02+clus);city=liv*clus*pts*.5;
  }else if(uType==5){ // 海洋星：深海、洋流、火山列島與環礁、兩極碎冰、海上城市
@@ -115,7 +127,7 @@ void main(){
   for(int i=0;i<5;i++){vec3 k=h33(uSeed+float(i)*5.1),a=k-.5;a.y*=.7;a=normalize(a);vec3 d=p-a;float r=length(vec3(d.x,d.y*2.1,d.z))/(.05+.13*k.z*k.z);al=mix(al,mix(vec3(.66,.31,.17),vec3(.8,.74,.64),step(.6,k.x))*(.7+.45*sin(r*14.+sw*9.)),smoothstep(1.,.55,r)*.75);al*=1.-.3*exp(-pow((r-1.05)*6.,2.));}
   h=.3;pop=.02+clus*smoothstep(.45,.6,b1);city=pop*pts*.35;
  }
- if(uPass==0)gl_FragColor=vec4(sqrt(clamp(al*uTint,0.,1.)),clamp(h+(h31(vec3(gl_FragCoord.xy,7.))-.5)/255.,0.,1.));
+ if(uPass==0)gl_FragColor=vec4(sqrt(clamp(al*uTint,0.,1.)),clamp(h+(h31(vec3(gl_FragCoord.xy,7.))-.5)/${GFX.real ? '4096.' : '255.'},0.,1.));
  else if(uPass==1)gl_FragColor=vec4(min(city,1.),wat,min(pop,1.),ck);
  else gl_FragColor=vec4(clamp((fbm(p*15.,4)-.5)*1.7+.5,0.,1.),rdg(p*18.,3),min(pop,1.),1.);
 }

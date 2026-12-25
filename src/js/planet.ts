@@ -2,23 +2,31 @@
 import { NL, NW, UNI } from './glsl';
 import * as THREE from './three';
 import { GFX, PI, QUALITY, V3, clamp, sstep } from './core';
-import { SUN, blit, camera, mapRT, pass, renderer, scene } from './render';
+import { SUN, blit, camera, mapOpt, pass, renderer, scene } from './render';
 import { ScarField } from './scars';
 import { BORES, FROST } from '../sim/index';
 import AIR_BAKE_FRAG from '../shaders/air-bake.frag';
 import ATMOSPHERE_FRAG from '../shaders/atmosphere.frag';
 import CLOUDS_FRAG from '../shaders/clouds.frag';
+import CLOUDS_REAL_FRAG from '../shaders/clouds-real.frag';
 import DETAIL_FRAG from '../shaders/detail.frag';
 import PLANET_FRAG from '../shaders/planet.frag';
 import PLANET_VERT from '../shaders/planet.vert';
 import PUFF_FRAG from '../shaders/puff.frag';
 import RING_FRAG from '../shaders/ring.frag';
 
-// 低空立體雲只給精緻畫質：VOL 是沿視線分幾段
-const VOL = GFX === QUALITY.high ? 6 : 0;
+// 低空立體雲只給精緻以上的畫質：VOL 是沿視線分幾段
+const VOL = GFX === QUALITY.high ? 6 : GFX.real ? 8 : 0;
 export const vec4s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)); // w 預設是 1，會被當成啟用中
 // 地表三層：顏色與高度、燈火與水面、雲與坡度
-const maps = () => [0, 1, 2].map(() => mapRT(GFX.map, GFX.map / 2)) as RT[];
+const maps = () =>
+  [0, 1, 2].map(
+    k =>
+      new THREE.WebGLRenderTarget(GFX.map, GFX.map / 2, {
+        ...mapOpt(),
+        type: GFX.real && !k ? THREE.HalfFloatType : THREE.UnsignedByteType, // 極致：高度要夠細，山影才不會出現一格一格的紋路
+      } as any),
+  ) as RT[];
 export const land = {
   on: maps(),
   back: null as RT[] | null,
@@ -197,7 +205,7 @@ void main(){vUv=uv;vec3 q=position;for(int i=0;i<3;i++){if(uBH[i].w<=0.)continue
 q*=1.+.0148*uVol;
 #endif
 vP=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
-  fragmentShader: CLOUDS_FRAG,
+  fragmentShader: GFX.real ? CLOUDS_REAL_FRAG : CLOUDS_FRAG,
 });
 const atmoMat = new THREE.ShaderMaterial({
   uniforms: U,

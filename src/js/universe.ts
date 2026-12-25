@@ -850,7 +850,7 @@ export const univ: UnivShape = {
   // 分幾條畫，每條的像素數固定，貼圖大就多畫幾幀
   *paint(p, L) {
     const er = wear.of(p),
-      n = GFX.map / 512;
+      n = GFX.real ? 32 : GFX.map / 512;
     washed = er ? p : null;
     if (er) {
       renderer.initTexture(er);
