@@ -1,0 +1,36 @@
+/* 開場引導（guide.ts）：字直接寫在太空裡，像片頭字幕；不加底框、不發光。
+   body.learn＝正在教，還沒學到的鍵先不出現；body.l-步驟＝學到了 */
+#guide{position:fixed;z-index:5;left:0;right:0;top:66px;width:fit-content;max-width:100vw;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 20px;text-align:center;text-shadow:var(--sh);pointer-events:none;transition:opacity .3s}#guide[hidden],#cue[hidden]{display:none}
+#guide::before{content:'';position:absolute;inset:-26px -90px;z-index:-1;background:radial-gradient(closest-side,rgba(2,5,7,.62),transparent)}
+#gn{font:42px/1.1 var(--head);letter-spacing:.06em}#gt{font-size:19px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}#gt b{font:22px/1 var(--head)}
+#gs{display:flex;gap:5px;margin-top:6px}#gs i{position:relative;width:34px;height:2px;background:rgba(241,245,244,.28);box-shadow:0 0 3px rgba(0,0,0,.6);overflow:hidden}#gs i::after{content:'';position:absolute;inset:0;background:var(--bone);transform:scaleX(var(--k,0));transform-origin:0 0;transition:transform .12s linear}
+#guide.ok :is(#gn,#gt){opacity:.35;transition:opacity .25s}
+#gskip{pointer-events:auto;height:44px;padding:0 18px;font-size:15px;color:var(--dim);text-shadow:inherit}#gskip:hover{color:var(--bone)}
+body.l-end :is(#gskip,#gs){display:none}body.l-end #guide::before{background:radial-gradient(closest-side,rgba(2,5,7,.85),rgba(2,5,7,.6) 45%,transparent)}
+
+/* 圈在鍵上的細環，與示範用的拇指 */
+#cue{position:fixed;z-index:6;left:0;top:0;width:0;height:0;pointer-events:none;--e:cubic-bezier(.3,0,.2,1)}
+#cue i,#cue b{position:absolute;border-radius:50%;left:calc(var(--s)/-2);top:calc(var(--s)/-2);width:var(--s);height:var(--s)}
+#cue i{--s:calc(var(--d) + 14px);border:2px solid var(--bone);box-shadow:0 0 0 1px rgba(5,8,10,.55),inset 0 0 0 1px rgba(5,8,10,.55);animation:cue 1.5s var(--e) infinite}
+@keyframes cue{0%{transform:scale(1.55);opacity:0}45%,70%{transform:none;opacity:1}100%{transform:none;opacity:0}}
+#cue b{--s:46px;display:none;background:rgba(241,245,244,.34);border:2px solid var(--bone);box-shadow:0 1px 8px rgba(0,0,0,.6)}
+#cue:is([data-how=push],[data-how=drag]) i{display:none}#cue:is([data-how=push],[data-how=drag]) b{display:block}
+#cue[data-how=push] b{animation:push 2.4s var(--e) infinite}@keyframes push{0%,10%{transform:none;opacity:0}20%{transform:none;opacity:1}42%,58%{transform:translate(28px,-12px);opacity:1}80%{transform:translate(-28px,-12px);opacity:1}100%{transform:translate(-28px,-12px);opacity:0}}
+#cue[data-how=drag] b{animation:drag 2s var(--e) infinite}@keyframes drag{0%{transform:translateX(80px);opacity:0}18%{transform:translateX(80px);opacity:1}75%{transform:translateX(-80px);opacity:1}100%{transform:translateX(-80px);opacity:0}}
+@media(prefers-reduced-motion:reduce){#cue i,#cue b{opacity:1}}
+
+/* 還沒學到的先不出現 */
+body.learn :is(#worlds,#arms,#rail,#hint,#nt,#nb>*,#pad>*,#time>:where(:not(#bMenu)),#marks),body.learn:not(.l-fire) #bFire,body.learn:not(.l-move) #stick{opacity:0;visibility:hidden}
+body.learn #time{border-image:none;background:none}
+body.learn.l-lock #pLock,body.learn.l-fly :is(#pad #pFar,#pGo,#marks),body.learn.l-away #bJump{opacity:1;visibility:visible}
+body.learn #pad>*,body.learn #stick{transition:opacity .4s}
+/* 平板沒有「飛往」鍵，改用躍遷 */
+@media(pointer:coarse) and (min-width:761px) and (min-height:481px){body.learn.l-fly #bJump{opacity:1;visibility:visible}}
+:is(body.title,body.menu,body.over,body.warp,body.shoot) :is(#guide,#cue){opacity:0;visibility:hidden}
+
+/* 手機：字放在最上面的天空，兩手的鍵與星球都不擋；略過在選單鍵旁邊 */
+@media(max-width:760px) and (orientation:portrait){#guide{top:calc(112px + var(--st));gap:3px}#guide::before{inset:-18px -40px}#gn{font-size:34px}#gt{font-size:17px}#gt b{font-size:19px}#gskip{position:fixed;top:calc(6px + var(--st));right:calc(54px + var(--sr))}
+ body.l-end #guide{top:calc(196px + var(--st))}}
+@media(max-height:480px) and (orientation:landscape){#guide{top:calc(12px + var(--st));gap:2px;padding:0}#guide::before{inset:-12px -40px}#gn{font-size:28px}#gt{font-size:16px}#gt b{font-size:18px}#gs{margin-top:4px}#gskip{position:fixed;top:calc(6px + var(--st));right:calc(58px + var(--sr))}
+ body.learn:not(.l-away) #time{left:auto;right:calc(10px + var(--sr));transform:none}
+ body.l-end #guide{top:calc(76px + var(--st))}}

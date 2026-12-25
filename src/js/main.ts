@@ -66,7 +66,8 @@ import { music } from './music';
 import { ruin } from './ruin';
 import { input, pick, mid } from './input';
 import { hud } from './hud';
-import { chime, guide, sessionTake, ui } from './ui';
+import { chime, sessionTake, ui } from './ui';
+import { guide } from './guide';
 import { trigger } from './keys';
 import { bay } from './bay';
 import { map } from './map';
@@ -138,7 +139,7 @@ await ui.worn; // 介面的材質圖換好了才掀開
 ship.idle();
 if (Q.get('start') !== '0' && !testing) {
   if (sessionTake('go')) {
-    if (!store.s.guide) guide.begin();
+    guide.meet();
   } else ui.enter();
 }
 if (!ui.title) back.arm();

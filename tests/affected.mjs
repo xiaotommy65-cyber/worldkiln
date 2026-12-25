@@ -32,7 +32,7 @@ const js = {
   'motion moves': 'motion mecha rack foes lance',
   cockpit: 'flight mecha view lean',
   flight: 'flight pulse latch thumbs view gyro',
-  latch: 'latch thumbs gyro',
+  latch: 'guide latch thumbs gyro',
   // 武器與敵人
   weapons: 'weapons arsenal rack lean foes',
   arms: 'weapons arsenal rack foes lean',
@@ -59,9 +59,10 @@ const js = {
   touch: 'touch thumbs fingers phone latch',
   gyro: 'gyro photo',
   'keys forge': 'touch phone thumbs fingers lance menu',
-  'hud gauge notices': 'touch phone menu weapons course',
+  'hud gauge notices': 'guide touch phone menu weapons course',
   'ui bay kit armory back': 'menu touch phone arsenal course',
   patches: 'menu',
+  guide: 'guide menu',
   lab: 'tuner menu',
   'tuner late': 'tuner photo menu mend',
   drone: 'photo gyro replay',
@@ -141,6 +142,7 @@ add(shaders, f => ['frag', 'vert', 'glsl'].map(e => `src/shaders/${f}.${e}`));
 const RULES = [
   [/^src\/.*\.d\.ts$|^src\/sim\/tsconfig\.json$|^tsconfig\.json$/, NONE], // 只影響型別檢查
   [/^src\/[\w-]*phone[\w-]*\.css$/, 'phone touch thumbs menu'],
+  [/^src\/guide\.css$/, 'guide feel'],
   [/^src\/.*\.css$/, 'touch phone menu weapons photo'],
   [/^src\/index\.html$/, 'touch phone menu weapons photo pwa files'],
   [/^src\/pwa\//, 'pwa'],

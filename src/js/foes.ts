@@ -28,7 +28,8 @@ import { dirt } from './weapons';
 import { aimAt, input, mid } from './input';
 import { latch } from './latch';
 import { hud } from './hud';
-import { TALL, guide, ui } from './ui';
+import { TALL, ui } from './ui';
+import { guide } from './guide';
 import { map } from './map';
 import { emit } from './bus';
 import { benching } from './late';
@@ -501,7 +502,7 @@ export const foes = new (class extends Sim.Squad {
         return game.integrity;
       },
       get downs() {
-        return store.s.down;
+        return Math.max(0, store.s.down - 2); // 開場引導的兩架不算，之後第一批正式的敵人才會照樣是好打的
       },
       get blade() {
         return !!blade.act;
@@ -945,7 +946,7 @@ export const foes = new (class extends Sim.Squad {
   vt = new Sim.Vec3();
 
   get on() {
-    return !!store.s.foes && Q.get('foes') !== '0';
+    return guide.foe || (!!store.s.foes && Q.get('foes') !== '0');
   }
   allow() {
     return (
@@ -954,7 +955,7 @@ export const foes = new (class extends Sim.Squad {
       game.mode === 'play' &&
       (rig.mode === 'orbit' || rig.mode === 'flight' || rig.mode === 'dock') &&
       !benching() &&
-      guide.i < 0 &&
+      (guide.i < 0 || guide.foe) &&
       !ui.title
     );
   }
