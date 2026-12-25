@@ -91,9 +91,7 @@ export const swoosh = new (class {
     while (L.length && L[0].t > T) L.shift();
     if (
       rd > 0 &&
-      c?.id === 'cut' &&
-      moves.t > c.i * 0.9 &&
-      moves.t < c.i + c.w + 0.1 &&
+      (moves.flow() > 0.3 || (c?.id === 'cut' && moves.t > c.i * 0.9 && moves.t < c.i + c.w + 0.1)) &&
       ship.m >= 1 &&
       cockpit.k < 0.5
     ) {

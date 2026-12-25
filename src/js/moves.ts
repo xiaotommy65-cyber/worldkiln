@@ -382,7 +382,8 @@ export const moves = {
       };
     },
     // d＝方向（右、上、前）
-    boost(d: number[]) {
+    // from：揮刀揮到一半就噴射時的那一刀，手臂會把刀勢甩完再收回來
+    boost(d: number[], from?: any) {
       const P = moves.sum([
         [lateral(Math.sign(d[0]) || 1), Math.abs(d[0])],
         [d[1] > 0 ? THRUST.up : THRUST.down, Math.abs(d[1])],
@@ -392,7 +393,8 @@ export const moves = {
         T: 0.62,
         k: 3.3,
         hot: 0.27,
-        free: { L: 0.85, R: 0.12 },
+        tail: from ? SLASH[from.c].dn : null,
+        free: { L: from ? 1 : 0.85, R: 0.12 },
         keys: [
           [0, 0],
           [0.025, P, -0.1, 1],
@@ -533,8 +535,10 @@ export const moves = {
       const { up, dn } = SLASH[c];
       return {
         T: i + w + 0.5,
+        c,
         i,
         w,
+        snap: [i * 0.8, i + w], // 蓄力之後這一段追得特別緊，刀才像閃出去
         k: 3.4,
         hot: i + w + 0.1,
         free: { L: 1, R: 0.55 },
@@ -567,8 +571,8 @@ export const moves = {
         }
     return { A, B };
   },
-  play(id: string, a?: any) {
-    const m = (this.LIST as any)[id](a);
+  play(id: string, a?: any, b?: any) {
+    const m = (this.LIST as any)[id](a, b);
     m.id = id;
     this.cur = m;
     this.t = 0;
@@ -583,7 +587,12 @@ export const moves = {
   // 關節要追多緊：出力時緊，收勢時放鬆
   tight() {
     const m = this.cur;
+    if (m?.snap && this.t > m.snap[0] && this.t < m.snap[1]) return m.k * 1.6;
     return m ? lerp(m.k, 1.15, sstep(m.hot, m.hot + 0.22, this.t)) : 1;
+  },
+  // 噴射接住的刀勢還剩多少
+  flow() {
+    return this.cur?.tail ? 1 - sstep(0.13, 0.32, this.t) : 0;
   },
   // 這隻手現在有多少不扶武器
   free(h: string) {
@@ -632,6 +641,8 @@ export const moves = {
         e = n[3] ? 1 - (1 - u) * (1 - u) * (1 - u) : u * u * (3 - 2 * u);
       o[k] = lerp(val(p, k, b), val(n, k, b), e);
     }
+    const w = this.flow();
+    if (w) for (const k of ['lx', 'ly', 'lz', 'le', 'lw', 'tw', 'wy']) if (k in m.tail) o[k] = lerp(o[k], m.tail[k], w);
   },
   seen: new Set<string>(),
 };

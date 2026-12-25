@@ -240,6 +240,7 @@ export const ship = new (class {
       uB: { value: mecha.M },
       uEdge: { value: 0 },
       uFt: { value: 0 },
+      uVn: { value: new V3() },
       uFk: { value: new THREE.Vector2(1, 1) },
       tSh: { value: null as any },
       uShOn: { value: 0 },
@@ -254,9 +255,18 @@ export const ship = new (class {
         fragmentShader: SHIP_FRAG,
       }),
     );
-    // 尾焰：每片記住自己從哪個噴口、往哪個方向噴；aJ 0 主噴口 1 機甲小腿噴口
+    // 尾焰：每片記住自己從哪個噴口、往哪個方向噴；aJ 0 主噴口 1 機甲小腿噴口 2 肩與腰的姿態小噴口（只有方向對的那幾個會噴，方向與強度是 uVn）
     const f = { o: [] as any[], d: [] as any[], t: [] as any[], b: [] as any[], j: [] as any[] };
+    const vents: number[][] = [];
+    for (const s of [-1, 1]) {
+      const b = s > 0 ? 27 : 26;
+      vents.push([s * 0.03, 0.002, 0, s, 0, 0, 0.42, b, 2], [s * 0.016, 0.004, -0.024, 0, 0, -1, 0.42, b, 2]);
+      vents.push([s * 0.016, 0.004, 0.026, 0, 0, 1, 0.42, b, 2], [s * 0.016, 0.026, 0, 0, 1, 0, 0.42, b, 2]);
+      vents.push([s * 0.034, 0, 0, s, 0, 0, 0.36, 8, 2], [s * 0.02, 0, -0.024, 0, 0, -1, 0.36, 8, 2]);
+      vents.push([s * 0.024, -0.016, 0.012, 0, -1, 0, 0.36, 8, 2]);
+    }
     for (const [x, y, z, dx, dy, dz, k, b, j] of [
+      ...vents,
       [0, 0.017, 0.186, 0, 0, 1, 1, 20, 0],
       [-0.019, -0.011, 0.186, 0, 0, 1, 1, 21, 0],
       [0.019, -0.011, 0.186, 0, 0, 1, 1, 22, 0],
@@ -264,9 +274,9 @@ export const ship = new (class {
       [0, -0.0655, 0.026, 0, -0.94, 0.34, 0.62, 18, 1],
     ]) {
       const D = new V3(dx, dy, dz),
-        X = new V3(1, 0, 0),
+        X = Math.abs(dx) > 0.9 ? new V3(0, 0, 1) : new V3(1, 0, 0),
         Y = new V3().crossVectors(D, X),
-        c = new THREE.CylinderGeometry(0.0125 * k, 0.0008, 1, 14, 10, true).toNonIndexed(),
+        c = new THREE.CylinderGeometry(0.0125 * k, 0.0008, 1, j > 1 ? 7 : 14, j > 1 ? 3 : 10, true).toNonIndexed(),
         a = c.attributes.position;
       for (let i = 0; i < a.count; i++) {
         const u = a.getX(i),
@@ -293,8 +303,8 @@ export const ship = new (class {
         uniforms: this.u,
         ...GLOW,
         side: THREE.DoubleSide,
-        vertexShader: `attribute vec3 aD;attribute float aT,aB,aJ;uniform float uTh,uFt;uniform mat4 uB[32];varying vec3 vO;varying float vT;void main(){vO=position;vT=aT;float h=mix(uTh,uFt,aJ);gl_Position=projectionMatrix*modelViewMatrix*uB[int(aB+.5)]*vec4(position+aD*aT*(.012+h*mix(.17,.12,aJ)),1.);if(h<.02&&aJ>.5)gl_Position=vec4(2.,2.,2.,1.);}`,
-        fragmentShader: `precision highp float;varying vec3 vO;varying float vT;uniform float uTh,uTime;${NOISE}void main(){float t=clamp(vT,0.,1.),n=vn(vec3(vO.xy*160.,t*7.-uTime*22.));gl_FragColor=vec4(mix(vec3(.9,1.5,1.7),vec3(.15,.42,.8),t)*(1.-t)*(1.-t)*(.35+n*.9)*(.05+uTh*(.5+uTh*.8)),1.);}`,
+        vertexShader: `attribute vec3 aD;attribute float aT,aB,aJ;uniform float uTh,uFt;uniform vec3 uVn;uniform mat4 uB[32];varying vec3 vO;varying float vT,vH;void main(){vO=position;vT=aT;float h=mix(uTh,uFt,min(aJ,1.));vH=uTh;if(aJ>1.5){h=max(0.,dot(normalize(mat3(uB[int(aB+.5)])*aD+1e-6),uVn)-.12);vH=min(h*1.6,1.4);}gl_Position=projectionMatrix*modelViewMatrix*uB[int(aB+.5)]*vec4(position+aD*aT*(.012+h*mix(.17,.12,min(aJ,1.))),1.);if(h<.02&&aJ>.5)gl_Position=vec4(2.,2.,2.,1.);}`,
+        fragmentShader: `precision highp float;varying vec3 vO;varying float vT,vH;uniform float uTime;${NOISE}void main(){float t=clamp(vT,0.,1.),n=vn(vec3(vO.xy*160.,t*7.-uTime*22.));gl_FragColor=vec4(mix(vec3(.9,1.5,1.7),vec3(.15,.42,.8),t)*(1.-t)*(1.-t)*(.35+n*.9)*(.05+vH*(.5+vH*.8)),1.);}`,
       }),
     );
     this.flame.renderOrder = 7;
@@ -623,7 +633,7 @@ export const ship = new (class {
       tgt: this.tgt,
       aim: this.hot > 0 ? 1 : 0,
       kick: Math.max(this.ch, laser.pow * 0.3),
-      cut: blade.cut,
+      cut: blade.cut || (moves.flow() > 0.02 ? 1 : 0),
     });
     this.g.updateMatrixWorld(true);
     swoosh.update(rd);
@@ -632,6 +642,7 @@ export const ship = new (class {
     this.u.uCh.value = Math.max(this.ch, laser.pow, lance.k * 0.8);
     this.u.uFk.value.set(lerp(1, rack.R.hot[0], this.m), lerp(1, rack.R.hot[1], this.m));
     this.u.uTh.value = this.th * (1 + W.dash * 0.5);
+    this.u.uVn.value.copy(X.vent).multiplyScalar(this.m >= 1 ? 1 : 0);
     this.u.uFt.value =
       this.m >= 1
         ? Math.max(

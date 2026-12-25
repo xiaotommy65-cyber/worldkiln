@@ -680,6 +680,17 @@ export const rack = {
     if (R.f && !['boost', 'cut'].includes(moves.cur?.id)) moves.play('fire', R.f);
     if (R.away) this.gone = 1e-4;
   },
+  // 背翼與光環最晚轉到：繞著自己掛在胸口的那一點偏回去
+  sway(p: number[]) {
+    const L = motion.late,
+      [x, y, z] = p,
+      v = this._o.set(x, y, z);
+    this._m.makeRotationFromEuler(
+      this._e.set((L.chest[1] - L.wing[1]) * mecha.loose, (L.chest[0] - L.wing[0]) * 1.6 * mecha.loose, 0),
+    );
+    v.applyMatrix4(this._m);
+    return this._m.setPosition(x - v.x, y - v.y, z - v.z);
+  },
   /* 算出零件 i 這一幀在哪。F 是各個座標的矩陣，結果寫進 now[i] */
   put(i: number, F: any, tgt: any) {
     const [at, p, r, s] = this.R.p[i],
@@ -691,6 +702,7 @@ export const rack = {
       this._q.setFromEuler(this._e.set(...(r as [number, number, number]))),
       this._s.setScalar(s),
     );
+    if (at === 'C' && (i === 1 || i > 5)) M.multiplyMatrices(this.sway(p as number[]), M);
     M.premultiply(F[at]);
     if (i === 1 && this.gone) this.fly(M, tgt);
     if (this.hide && this.R.out?.includes(i)) M.scale(this._s.setScalar(Math.max(1e-3, 1 - this.hide)));

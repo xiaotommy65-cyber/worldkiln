@@ -31,6 +31,8 @@ export const mecha = new (class {
   declare L: M4;
   declare aimQ: Quat;
   declare aim: number;
+  loose = 1; // 錯拍跟隨的份量
+  wind = 0; // 舉槍前收臂還剩幾秒
   declare muz: V3;
   declare F: any;
   declare w0: M4;
@@ -935,7 +937,11 @@ export const mecha = new (class {
     rack.step(rd);
     moves.step(rd);
     const R = rack.R;
-    this.aim += (aim * (1 - W.stun) * (cut ? 0 : 1) - this.aim) * sm(aim && !cut ? 20 : 5);
+    // 舉槍：先往回收一下（0.05 秒），再一口氣推出去
+    if (!aim || cut) this.wind = 0.05;
+    else this.wind = Math.max(0, this.wind - rd);
+    const pull = aim && !cut && this.wind > 0 && this.aim < 0.5;
+    this.aim += (aim * (1 - W.stun) * (cut ? 0 : 1) - this.aim) * sm(aim && !cut ? (pull ? 6 : 30) : 5);
     const A = this.aim;
     // 基本：懸浮站姿（呼吸、重心慢慢換腳、膝蓋微彎）與巡航俯衝；舉槍時就算在飛也會把上身撐起來
     const lay = F * (1 - A * 0.5);
@@ -1045,6 +1051,11 @@ export const mecha = new (class {
     o.lt += y * 0.2;
     o.pl = o.lz * 0.42 + Math.max(0, o.lx) * 0.1;
     o.pr = o.rz_ * 0.42 + Math.max(0, o.rX) * 0.1;
+    if (pull) {
+      o.gz += 0.03;
+      o.tp += 0.14;
+      o.re += 0.4;
+    }
     if (kick) o.gz += kick * 0.006 + Math.sin(t * 61) * 0.0012 * kick;
     if (W.stun) {
       o.hy += Math.sin(t * 7) * 0.25 * W.stun;
@@ -1053,11 +1064,16 @@ export const mecha = new (class {
     const f = moves.tight(),
       r: any = {};
     for (const k in q) r[k] = sprung(q[k], o[k] || 0, rd, f);
+    // 錯拍跟隨：每個部位各自慢半拍，寫成相對上一節的角度。舉槍時收小，槍口才穩；第一人稱幾乎不動
+    const lk = (this.loose = (fp ? 0.2 : 1) * (1 - A * 0.55) * (CALM ? 0.4 : 1)),
+      { head: lh, chest: lc, hip: lp } = X.late,
+      ly = (lp[0] - lc[0]) * lk * 0.5,
+      lx = (lp[1] - lc[1]) * lk * 0.5;
     J.root.position.y = r.py;
-    J.root.rotation.set(r.rx, r.ry + (CALM ? 0 : moves.turn()), r.rz);
-    J.waist.rotation.set(r.wx, r.wy, r.wz);
-    J.chest.rotation.set(r.tp, r.tw, r.tr);
-    J.head.rotation.set(r.hx, r.hy - (r.tw + r.wy) * 0.7, r.hz, 'YXZ');
+    J.root.rotation.set(r.rx - lp[1] * lk, r.ry - lp[0] * lk + (CALM ? 0 : moves.turn()), r.rz);
+    J.waist.rotation.set(r.wx + lx, r.wy + ly, r.wz);
+    J.chest.rotation.set(r.tp + lx, r.tw + ly, r.tr);
+    J.head.rotation.set(r.hx + (lc[1] - lh[1]) * lk, r.hy - (r.tw + r.wy) * 0.7 + (lc[0] - lh[0]) * lk, r.hz, 'YXZ');
     J.upL.rotation.set(r.lx, r.ly, -r.lz);
     J.foL.rotation.set(r.le, 0, 0);
     J.haL.rotation.set(r.lw, r.lt, 0);

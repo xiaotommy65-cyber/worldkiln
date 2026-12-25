@@ -455,6 +455,7 @@ export const flight: FlightShape = {
       orb = rig.mode === 'orbit';
     x /= l;
     z /= l;
+    const cut = blade.act && moves.cur?.id === 'cut' ? moves.cur : null; // 揮到一半的刀，噴射時把它甩完
     if (blade.act) blade.break();
     this.qn -= 1;
     if (lance.on && ship.m >= 1) {
@@ -474,7 +475,7 @@ export const flight: FlightShape = {
     this.slipV.set(x, orb ? z : 0, orb ? 0 : z);
     motion.play('dodge', this.sd);
     motion.act.dir = [x, orb ? z : 0, orb ? 0 : z];
-    moves.play('boost', motion.act.dir);
+    moves.play('boost', motion.act.dir, cut);
     motion.leap(x, orb ? z : 0, orb ? 0 : z);
     if (!orb && z > 0.5) {
       this.dash = 0.62;

@@ -2,7 +2,7 @@
    每個關節都是一根二階彈簧（頻率 f＝跟得多快，阻尼 z＝會不會晃過頭）。身體用快而穩的彈簧，手腳、光環、翼片依序放慢、放鬆，
    所以動作會從軀幹一路傳到末端，急停時先往前晃再穩住。
    用解析解推進，不是逐步累加：一幀隔再久都不會發散，幀率不同結果也一樣。 */
-import { CALM, PI, TAU, clamp, sstep } from './core';
+import { CALM, PI, TAU, V3, clamp, sstep } from './core';
 import { spring, sprung } from './spring';
 import { rig } from './universe';
 import { moves } from './moves';
@@ -11,6 +11,8 @@ import { ship } from './ship';
 import { rack } from './rack';
 import { lance } from './lance';
 
+// 轉向時各部位慢幾秒才跟上：頭最快、胸肩其次、骨盆，最後是背翼與光環
+const LATE = { head: 0.05, chest: 0.12, hip: 0.16, wing: 0.22 };
 export const motion = {
   kit: { spring, sprung }, // 測試用
   yaw: spring(1.7, 0.5),
@@ -45,6 +47,7 @@ export const motion = {
       else if (id === 'dodge') moves.play('boost', [side, 0, 0]);
       else moves.play(id, side);
     }
+    if (id === 'brake') this.puff(0, 0, -1, 1.3);
     if (id === 'hit') {
       this.shake.v += side * 9;
       mecha.jolt(0.7 * side, true);
@@ -57,6 +60,17 @@ export const motion = {
     this.jump[0].v += x * k;
     this.jump[1].v += y * k * 0.8;
     this.jump[2].v += z * k;
+    // 衝出去的瞬間噴一下，快停住時換另一邊噴，把自己煞住
+    this.puff(x, y, z, 1.25);
+    this.back = { t: 0.3, d: [-x, -y, -z] };
+  },
+  /* 錯拍跟隨：每個部位還差多少角度沒轉到 [左右, 上下]。機甲用它把一次轉身拆成頭、胸、骨盆、背翼依序跟上 */
+  late: { head: [0, 0], chest: [0, 0], hip: [0, 0], wing: [0, 0] } as Record<keyof typeof LATE, number[]>,
+  /* 姿態小噴口：噴流的方向與強度（機體座標，+Z 是背後），畫法在 ship.ts。x 右 y 上 z 前是機體被推去的方向，所以噴流相反 */
+  vent: new V3(),
+  back: null as null | { t: number; d: number[] },
+  puff(x: number, y: number, z: number, k = 1) {
+    this.vent.set(-x * k, -y * k, z * k);
   },
   open(s: number) {
     this.hold[s > 0 ? 1 : 0] = 0.9;
@@ -88,10 +102,27 @@ export const motion = {
         go(k === 'coil' ? 6 : k === 'turn' ? 3.2 : k === 'stun' ? 5 : (T as any)[k] > (W as any)[k] ? 13 : 6);
       if ((W as any)[k] < 1e-3) (W as any)[k] = 0;
     }
+    for (const k in LATE) {
+      const e = this.late[k as keyof typeof LATE],
+        d = Math.exp(-rd / LATE[k as keyof typeof LATE]);
+      e[0] = clamp((e[0] + yaw * rd) * d, -0.6, 0.6);
+      e[1] = clamp((e[1] + pit * rd) * d, -0.4, 0.4);
+    }
+    this.vent.multiplyScalar(Math.exp(-rd * 8));
+    if (this.back && (this.back.t -= rd) <= 0) {
+      const [x, y, z] = this.back.d;
+      this.back = null;
+      this.puff(x, y, z, 0.8);
+    }
     // 加速度：前進速度變化推著身體前後晃，側向速度變化推著身體左右晃
     const af = clamp((nf - this.pf) / rd, -5, 5),
       as = clamp((ns - this.ps) / rd, -5, 5);
     this.pf = nf;
+    // 急加速、急轉側向時也會自己噴。平穩飛行時不噴
+    const px = -clamp((Math.abs(as) - 1.2) * 0.4, 0, 0.8) * Math.sign(as),
+      pz = clamp((Math.abs(af) - 1.2) * 0.4, 0, 0.8) * Math.sign(af);
+    if (Math.abs(px) > Math.abs(this.vent.x)) this.vent.x = px;
+    if (Math.abs(pz) > Math.abs(this.vent.z)) this.vent.z = pz;
     this.ps = ns;
     sprung(this.yaw, yaw, rd);
     sprung(this.pit, pit, rd);
