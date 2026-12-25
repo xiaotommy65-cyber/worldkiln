@@ -8,15 +8,11 @@ declare global {
   type V3 = T.Vector3;
   type V4 = T.Vector4;
   type Quat = T.Quaternion;
-  type M3 = T.Matrix3;
   type M4 = T.Matrix4;
-  type Color3 = T.Color;
   type Obj3 = T.Object3D;
   type Group3 = T.Group;
   type Mesh3 = T.Mesh<any, any>;
   type Geo = T.BufferGeometry;
   type ShaderMat = T.ShaderMaterial;
-  type Tex = T.Texture;
-  type DataTex = T.DataTexture;
   type RT = T.WebGLRenderTarget;
 }

@@ -288,7 +288,7 @@ export const belt = new (class {
     this.key = null;
     for (const S of this.slots) S.length = 0;
   }
-  update(dt: number, rd: any) {
+  update(dt: number) {
     const b = this.def,
       on = b && !univ.focus && this.k > 0 && rig.mode === 'flight' && !!game;
     if (on && !this.in && this.k > 0.5) {
@@ -428,7 +428,7 @@ export const belt = new (class {
       if (S.lengthSq() < 4) f(q.copy(P).add(o.p0).sub(S), m + 0.1);
     }
   }
-  place(cam: any, un: number, o: any, foc: boolean) {
+  place(cam: any, un: number, o: any) {
     const b = this.def,
       F = this.far;
     if (!b) {

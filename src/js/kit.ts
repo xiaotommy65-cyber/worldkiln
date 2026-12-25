@@ -182,27 +182,11 @@ export const kit = (() => {
             d[p + 3] = ss(0.4, 0.66, s[i]) * 255;
           }
         });
-      // 拉絲
-      const br = new Float32Array(n * n);
-      for (let y = 0; y < n; y++) {
-        let v = R();
-        for (let x = 0; x < n; x++) {
-          if (R() < 0.03) v = R();
-          br[y * n + x] = v;
-        }
-      }
-      const brush = tile(n, (d: number[]) => {
-        for (let i = 0, p = 0; i < br.length; i++, p += 4) {
-          const v = br[i] - 0.5;
-          d[p] = d[p + 1] = d[p + 2] = v > 0 ? 255 : 0;
-          d[p + 3] = Math.abs(v) * 46;
-        }
-      });
       return {
         grain,
         cloud,
-        brush,
         soot,
+        // 掉漆的三種門檻（c 一般、e 琺瑯）：由 wear() 用「字母＋數字」取用
         c1: chip(0.545),
         c2: chip(0.615),
         c3: chip(0.675),
@@ -855,7 +839,7 @@ export const kit = (() => {
         band(c, wx, wy, Rc + 8 * u, 5.5 * u, a, b, BONE);
       c.restore();
       plate(c, box(l, ys + 1, w - l + 20, h - ys + 20), { tx: 0.03, ty: 0.04, b: 2.2, wear: 0.9, o: 6 });
-      corner(c, l, ys, w, h, wx, wy, Rc, u);
+      corner(c, l, ys, w, h, u);
     }
     if (en)
       o.horizon ? calm(c, w * 0.45, 82, w * 0.62, 64) : calm(c, c0 * 0.52, low ? 92 : 128, c0 * 0.6, low ? 118 : 138);
@@ -868,7 +852,7 @@ export const kit = (() => {
     }
     c.restore();
     if (o.horizon) lip(c, w, h);
-    finish(c, w, h, wx, wy, wr, u);
+    finish(c, w, h);
     if (wr && !en) spill(c, wx, wy, wr, u);
     if (wr) glass(c, wx, wy, wr, u);
     return { gaugeR: Rg, gaugeW: Wg, outerR: Rc };
@@ -998,7 +982,7 @@ export const kit = (() => {
     }
   };
   /* 舷窗板四角 */
-  function corner(c: any, l: number, ys: number, w: number, h: number, wx: any, wy: any, Rc: any, u: number) {
+  function corner(c: any, l: number, ys: number, w: number, h: number, u: number) {
     for (const [a, b] of [
       [w - 15, h - 14],
       [l + 13, ys + 15],
@@ -1239,7 +1223,7 @@ export const kit = (() => {
     c.restore();
   }
   /* 整面一次處理：燈帶、深淺、顆粒 */
-  function finish(c: any, w: number, h: number, wx: any, wy: any, wr: any, u: number) {
+  function finish(c: any, w: number, h: number) {
     c.save();
     c.globalCompositeOperation = 'source-atop';
     {
