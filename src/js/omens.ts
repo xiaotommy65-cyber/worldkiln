@@ -91,8 +91,8 @@ export const omens = {
         };
       if (e.sign === 'smoke') {
         put(K.SMOKE, rnd(0.2, 0.34), 0.035, rnd(1.8, 2.8), rnd(0.02, 0.04), [0.09, 0.078, 0.07]);
-        if (Math.random() < 0.5) put(K.FIRE, rnd(0.03, 0.12), 0.03, rnd(0.3, 0.6), rnd(0.012, 0.022), [2.2, 0.7, 0.15]);
-        if (Math.random() < 0.12) fx.light(at, { h: 0.05, c: [2.2, 0.8, 0.2], d: 0.7, f: 40 });
+        if (Math.random() < 0.8) put(K.FIRE, rnd(0.05, 0.2), 0.03, rnd(0.4, 0.8), rnd(0.02, 0.036), [3, 0.95, 0.2]);
+        if (Math.random() < 0.25) fx.light(at, { h: 0.09, c: [5, 1.8, 0.45], d: 0.8, f: 20 });
       } else if (e.sign === 'steam') {
         put(K.SMOKE, rnd(0.3, 0.55), 0.03, rnd(1.2, 2), rnd(0.02, 0.038), [0.3, 0.36, 0.4]);
         for (let i = 0; i < 3; i++)
