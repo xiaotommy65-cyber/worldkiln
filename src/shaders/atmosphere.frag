@@ -3,9 +3,9 @@ precision highp float;${UNI}varying vec3 vP;${AIR}
 // 極致畫質：空氣分子與靠近地面的塵埃分開算，濃度往上遞減的速度不同，邊緣才會由白、藍一路退到黑；逆光時塵埃把日出染成金色
 void main(){vec3 r=normalize(vP-uCam);float b=dot(uCam,r),c=dot(uCam,uCam),q=b*b-c+RT*RT;if(q<0.)discard;q=sqrt(q);float t0=max(-b-q,0.),t1=-b+q,g=b*b-c+1.004;bool hit=g>0.&&b<0.;if(hit)t1=min(t1,-b-sqrt(g));if(t1<=t0)discard;
  vec3 B=airB(),S=vec3(0.),M=vec3(0.),W=vec3(0.),O=vec3(0.);float Bm=.016*uAir/H,mu=dot(r,uSun),od=0.,jt=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
- float tm=hit?t1:clamp(-b,t0,t1),w0=tm-t0,w1=t1-tm; // 取樣往最貼近地面的那一點集中
- for(int i=0;i<${GFX.air};i++){float f0=float(i)/${GFX.air}.,f1=float(i+1)/${GFX.air}.,f=(float(i)+jt)/${GFX.air}.;vec3 F=vec3(f0,f,f1);if(hit)F=1.-(1.-F)*(1.-F);else{F=F*2.-1.;F=F*abs(F);}
-  vec3 T=hit?t0+F*w0:tm+vec3(F.x<0.?F.x*w0:F.x*w1,F.y<0.?F.y*w0:F.y*w1,F.z<0.?F.z*w0:F.z*w1);float ds=T.z-T.x;vec3 p=uCam+r*T.y;float R=length(p),h=max(R,1.)-1.,rho=exp(-h/H),rm=exp(-h/(H*.42));
+ float tm=hit?t1:clamp(-b,t0,t1),w0=tm-t0,w1=t1-tm; // 取樣往最貼近地面的那一點集中；看得到地面的地方路短又平滑，取樣減到三分之一（UHD 770 量過，這裡最貴）
+ int n=hit?${GFX.air}/3:${GFX.air};float dn=1./float(n);for(int i=0;i<n;i++){float f0=float(i)*dn,f1=f0+dn,f=f0+jt*dn;vec3 F=vec3(f0,f,f1);if(hit)F=1.-(1.-F)*(1.-F);else{F=F*2.-1.;F=F*abs(F);}
+  vec3 T=hit?t0+F*w0:tm+vec3(F.x<0.?F.x*w0:F.x*w1,F.y<0.?F.y*w0:F.y*w1,F.z<0.?F.z*w0:F.z*w1);float ds=T.z-T.x;vec3 p=uCam+r*T.y;float R=length(p),h=max(R,1.)-1.,rho=exp(-h/H),rm=rho*rho*sqrt(rho);
   vec3 e=(B*rho+Bm*rm)*ds;O+=e*.5;vec4 a=texture2D(tAir,airUV(R,dot(p,uSun)/R));vec3 V=exp(-O*1.15)*ds,L=V*exp(-B*a.a*SX);S+=L*rho;M+=L*rm;W+=V*rho*a.rgb;O+=e*.5;od+=rho*ds;}
  float ph=.75*(1.+mu*mu),mie=.4224/pow(1.5776-1.52*mu,1.5);vec3 col=(S*ph*B+W*B*1.1+M*Bm*min(mie,14.)*.8)*uSunC*1.12*(hit?mix(.62,1.,smoothstep(.45,.1,sqrt(max(g,0.)))):1.);
  col+=vec3(1.6,.6,.2)*uCrit*(1.-exp(-od*22.))*1.4;gl_FragColor=vec4(col,(1.-dot(exp(-O),vec3(.333)))*(1.-uCrit));}

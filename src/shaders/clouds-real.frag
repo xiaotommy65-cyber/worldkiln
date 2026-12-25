@@ -15,8 +15,8 @@ void main(){vec3 p=normalize(vP),V=normalize(uCam-vP);float keep=1.-smoothstep(u
  float sd=dot(p,uSun),al=(1.-exp(-cov*(3.4+1.4*t.g)))*uCloud;
  if(al+ash+push<.004)discard;
  // 朝太陽走：太陽越低，前面的雲擋得越多。雲頂高的地方先照到
- vec2 so=vec2(dot(uSun,E),dot(uSun,No))*k;float top=cov*(.55+.75*t.g)+nr*(tx-.5)*.35,occ=0.,gr=0.,sl=max(sd,.05)*42.;
- if(sd>-.2)for(int i=1;i<7;i++){float x=.0016*float(i)*(1.+.42*float(i));vec4 c=texture2D(tC,cu+so*x);float ct=c.r*(.55+.75*c.g);if(i<4)gr+=(top-ct)*(i==1?1.5:.7);occ+=max(ct-top-x*sl,0.)*(1.-float(i)*.09);}
+ vec2 so=vec2(dot(uSun,E),dot(uSun,No))*k;float top=cov*(.55+.75*t.g)+nr*(tx-.5)*.35,occ=0.,gr=0.,lo=max(log2(length(fwidth(p))*${GFX.map / 6.3}),0.),sl=max(sd,.05)*42.;
+ if(sd>-.2)for(int i=1;i<7;i++){float x=.0016*float(i)*(1.+.42*float(i));vec4 c=textureLod(tC,cu+so*x,lo);float ct=c.r*(.55+.75*c.g);if(i<4)gr+=(top-ct)*(i==1?1.5:.7);occ+=max(ct-top-x*sl,0.)*(1.-float(i)*.09);}
  float lit=exp(-occ*2.1)*clamp(.74+gr*1.5+(tx-.5)*nr*.9,.30,1.12),wrap=smoothstep(-.10,.42,sd);
  vec3 T=uAir>.1?sunT(1.012,sd):vec3(1.),sc=vec3(1.62,1.52,1.42)*uSunC*T;
  vec3 skyl=texture2D(tAir,airUV(1.012,sd)).rgb*airB()*H*3.2*uSunC;
