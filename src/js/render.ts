@@ -265,6 +265,13 @@ export const scene = new THREE.Scene(),
   camera = new THREE.PerspectiveCamera(38, 1, 0.05, 300),
   shakeCam = camera.clone();
 // 發光的東西都是同一種畫法：疊加、半透明、不擋住後面
+const grey = (v: number) => {
+  const t = new THREE.DataTexture(new Uint8Array([v, v, v, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t as THREE.Texture;
+};
+/** 特效工廠烤好的兩張貼圖（vfx.ts 載入後換上），誰的著色器要用就直接共用這兩個 uniform */
+export const fxTex = { flow: { value: grey(110) }, blast: { value: grey(130) } };
 export const GLOW = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 // 放進場景：不做視野剔除（位置在著色器裡算，Three.js 判斷不準），order 大的後畫
 export const setStage = (m: any, order = 0, hide = false) => {

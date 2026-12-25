@@ -3,7 +3,7 @@ import * as THREE from './three';
 import { CALM, TUNE, V3, lerp, rnd, rvec } from './core';
 import { game } from './state';
 import { NL, NOISE, NW, PLASMA, RAMP } from './glsl';
-import { SUN, scene, setStage } from './render';
+import { SUN, fxTex, scene, setStage } from './render';
 import { U, world } from './planet';
 import PARTICLE_FRAG from '../shaders/particle.frag';
 import PARTICLE_VERT from '../shaders/particle.vert';
@@ -57,6 +57,7 @@ export const parts = new (class {
         blending: THREE.CustomBlending,
         blendSrc: THREE.OneFactor,
         blendDst: THREE.OneMinusSrcAlphaFactor,
+        uniforms: { tB: fxTex.blast },
         vertexShader: PARTICLE_VERT,
         fragmentShader: PARTICLE_FRAG,
       }),

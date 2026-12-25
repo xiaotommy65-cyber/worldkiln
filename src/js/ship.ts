@@ -7,7 +7,7 @@ import * as Sim from '../sim/index';
 import { CALM, GFX, PI, TAU, TUNE, V3, clamp, lerp, rnd, rvec, sstep, typeOf } from './core';
 import { game, pilot } from './state';
 import { NOISE } from './glsl';
-import { GLOW, SUN, camera, renderer, scene, setStage } from './render';
+import { GLOW, SUN, camera, fxTex, renderer, scene, setStage } from './render';
 import { U, scars } from './planet';
 import { lightU } from './space';
 import { K, fx, parts, rocks, toLocal, toWorld } from './fx';
@@ -237,6 +237,7 @@ export const ship = new (class {
       uTip: { value: new THREE.Vector4(0, 0, 1, 1) }, // 槍尖的光：相對鏡頭的位置、範圍平方
       uTipC: { value: new V3() },
       uTh: { value: 0 },
+      tF: fxTex.flow,
       uB: { value: mecha.M },
       uEdge: { value: 0 },
       uFt: { value: 0 },
@@ -304,7 +305,7 @@ export const ship = new (class {
         ...GLOW,
         side: THREE.DoubleSide,
         vertexShader: `attribute vec3 aD;attribute float aT,aB,aJ;uniform float uTh,uFt;uniform vec3 uVn;uniform mat4 uB[32];varying vec3 vO;varying float vT,vH;void main(){vO=position;vT=aT;float h=mix(uTh,uFt,min(aJ,1.));vH=uTh;if(aJ>1.5){h=max(0.,dot(normalize(mat3(uB[int(aB+.5)])*aD+1e-6),uVn)-.12);vH=min(h*1.6,1.4);}gl_Position=projectionMatrix*modelViewMatrix*uB[int(aB+.5)]*vec4(position+aD*aT*(.012+h*mix(.17,.12,min(aJ,1.))),1.);if(h<.02&&aJ>.5)gl_Position=vec4(2.,2.,2.,1.);}`,
-        fragmentShader: `precision highp float;varying vec3 vO;varying float vT,vH;uniform float uTime;${NOISE}void main(){float t=clamp(vT,0.,1.),n=vn(vec3(vO.xy*160.,t*7.-uTime*22.));gl_FragColor=vec4(mix(vec3(.9,1.5,1.7),vec3(.15,.42,.8),t)*(1.-t)*(1.-t)*(.35+n*.9)*(.05+vH*(.5+vH*.8)),1.);}`,
+        fragmentShader: `precision highp float;varying vec3 vO;varying float vT,vH;uniform float uTime;uniform sampler2D tF;void main(){float t=clamp(vT,0.,1.),y=(vO.x+vO.y*1.7+vO.z*.6)*9.;vec3 g=texture2D(tF,vec2(t*.16-uTime*.9,y)).rgb,f=texture2D(tF,vec2(t*.3-uTime*1.7,y*2.+(g.g-.5)*.2)).rgb;float v=f.r*(.5+g.g),d=pow(.5+.5*cos(t*30.+.6),4.)*exp(-t*4.5)*min(vH,1.);gl_FragColor=vec4((mix(vec3(1.1,1.6,1.8),vec3(.10,.34,.85),smoothstep(0.,.7,t+(.5-g.g)*.3))*(.10+2.3*v*v)+vec3(1.2,1.5,1.6)*d*.5)*(1.-t)*(1.-t)*(.05+vH*(.6+vH*.2)),1.);}`,
       }),
     );
     this.flame.renderOrder = 7;

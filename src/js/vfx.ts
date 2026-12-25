@@ -10,7 +10,7 @@ import { CALM, GFX, PI, TAU, TUNE, V3, lerp, rnd, rvec, sstep } from './core';
 import { K, parts, toWorld } from './fx';
 import { P, plasma, plasmaC } from './plasma';
 import { entities } from './range';
-import { camera } from './render';
+import { camera, fxTex } from './render';
 import * as THREE from './three';
 
 assets.kind<THREE.Texture>('image', {
@@ -124,10 +124,11 @@ const DRAW: Record<
   (o: Layer, S: Spot, x: number, a: number, t: number, h: number) => void
 > = {
   blast(o, S, x, a, _, h) {
+    if (!vfx.ready) return;
     const r = at(o.r, x) * S.s,
       hot = at(o.hot, x),
       // 從側面看與從頭頂看是兩套畫面，照鏡頭的角度換
-      top = sstep(0.55, 0.85, Math.abs(_c.subVectors(camera.position, S.p).normalize().dot(S.d))),
+      top = o.ball ? 1 : sstep(0.55, 0.85, Math.abs(_c.subVectors(camera.position, S.p).normalize().dot(S.d))),
       f = Math.pow(x, 0.62);
     if (top < 0.99) {
       plasma.x.w = f;
@@ -137,6 +138,8 @@ const DRAW: Record<
       // 正上方那套：一張面向鏡頭的圖，離地一點
       _c.copy(S.p).addScaledVector(S.d, r * 0.12);
       const up = _u.setFromMatrixColumn(camera.matrixWorld, 1);
+      // 太空中的火球每一個轉不同角度，才不會一看就是同一張
+      if (o.ball) up.applyAxisAngle(_d.setFromMatrixColumn(camera.matrixWorld, 2), h);
       plasma.x.set(1, 0, 0, f);
       plasma.strip(P.BLAST, a * top, hot, r, (s, p) => p.copy(_c).addScaledVector(up, (s * 2 - 1) * r), h);
     }
@@ -265,8 +268,8 @@ export const vfx = {
     assets.add('vfx-flow', 'image', [FLOW], { tile: true });
     assets.add('vfx-blast', 'image', [BLAST]);
     const [f, b] = await Promise.all([assets.load('vfx-flow'), assets.load('vfx-blast')]);
-    if (f) plasma.tF.value = f;
-    if (b) plasma.tB.value = b;
+    if (f) fxTex.flow.value = f;
+    if (b) fxTex.blast.value = b;
     this.ready = !!(f && b);
   },
   /** 畫這一幀。x：hold 的是強度，一次性的是第幾秒；t：畫面時間；fresh：上一幀的 x，用來判斷火星噴過沒 */
@@ -304,6 +307,8 @@ export const vfx = {
       x += rd;
     });
   },
+  /** 還放得下一個新的小特效嗎。帶子一共 32 條，要替手上的武器留幾條；放不下就只剩粒子 */
+  room: (keep = 12) => plasma.was < 32 - keep,
   /** 在星球表面播一次。n 是命中點（星球座標） */
   ground(id: VfxId, n: P3, s = 1, lv = 3) {
     const c = new V3().copy(n as V3).normalize();

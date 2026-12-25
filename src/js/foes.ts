@@ -26,6 +26,7 @@ import { sfx } from './sound';
 import { clock } from './loop';
 import { dirt } from './weapons';
 import { aimAt, input, mid } from './input';
+import { vfx } from './vfx';
 import { latch } from './latch';
 import { hud } from './hud';
 import { TALL, guide, ui } from './ui';
@@ -1048,10 +1049,17 @@ export const foes = new (class extends Sim.Squad {
         );
       }
     };
+    // 夠大的爆炸由特效工廠的火球當主體，粒子只留點綴
+    const ball = s >= 0.5 && vfx.ready && vfx.room(10);
+    if (ball) {
+      const S = { p: at, d: ax, s: a * 0.62, seed: rnd(0, 40) };
+      vfx.play('foePop', () => S);
+    }
+    const few = ball ? 0.4 : 1;
     this.sparks(at, 44 * Math.min(1.25, s), s > 1.2 ? [3, 1.5, 0.5] : undefined);
     parts.emit(K.GLOW, at.x, at.y, at.z, 0, 0, 0, 0.1, 0.3 * this.a * Math.min(1, s), 2, 1.1, 0.5);
-    puff(K.FIRE, 12, 1, 0.09, 0.22, 0.55, [2.2, 1.2, 0.5]);
-    puff(K.SMOKE, 3, 0.5, 0.09, 0.7, 1.5, [0.07, 0.06, 0.055]);
+    puff(K.FIRE, 12 * few, 1, 0.09, 0.22, 0.55, [2.2, 1.2, 0.5]);
+    puff(K.SMOKE, 3 * few, 0.5, 0.09, 0.7, 1.5, [0.07, 0.06, 0.055]);
     if (s < 0.5) return;
     // 碎片：越大的爆炸越多條，遠近都看得出「炸開」的方向
     const F: any = [];
@@ -1068,11 +1076,11 @@ export const foes = new (class extends Sim.Squad {
       t += dt;
       if (k < 1 && t > 0.08) {
         k = 1;
-        puff(K.FIRE, 8, 0.6, 0.12, 0.35, 0.8, [1.9, 0.72, 0.18]);
+        puff(K.FIRE, 8 * few, 0.6, 0.12, 0.35, 0.8, [1.9, 0.72, 0.18]);
       }
       if (k < 2 && t > 0.2) {
         k = 2;
-        puff(K.SMOKE, 6, 0.35, 0.13, 1.1, 2.4, [0.06, 0.052, 0.05]);
+        puff(K.SMOKE, 6 * few, 0.35, 0.13, 1.1, 2.4, [0.06, 0.052, 0.05]);
       }
       for (let i = F.length - 1; i >= 0; i--) {
         const f = F[i],
