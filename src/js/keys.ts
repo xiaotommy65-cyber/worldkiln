@@ -13,15 +13,16 @@ import { sfx } from './sound';
 import { chime } from './ui';
 
 const HUD = '#nb button,#pad button,#time button,#worlds button,#arms button,#bFire,#bZero',
+  // 行程短、彈回快才扎實：幅度與時間在 phone.css 的 .dn，放大或拖長就會覺得鬆。
   // 越大顆的鍵聲音越低沉：[音量, 播放速度]
-  heavy: [number, number] = [0.6, 0.74],
-  mid: [number, number] = [0.5, 0.92],
-  light: [number, number] = [0.36, 1.14],
+  heavy: [number, number] = [0.65, 0.9],
+  mid: [number, number] = [0.54, 1.04],
+  light: [number, number] = [0.4, 1.2],
   BIG = '#bFire',
   MID = '#pGo,#bSlash,#bMech';
 
 /** 從按鍵往外擴散的一圈光 */
-export function wave(b: HTMLElement, c = '', s = 1.42) {
+export function wave(b: HTMLElement, c = '', s = 1.26) {
   if (CALM) return;
   if (c) b.style.setProperty('--wc', c);
   else b.style.removeProperty('--wc');
@@ -30,7 +31,7 @@ export function wave(b: HTMLElement, c = '', s = 1.42) {
       { opacity: 0.95, transform: 'scale(.9)' },
       { opacity: 0, transform: `scale(${s})` },
     ],
-    { duration: 260, easing: 'cubic-bezier(.15,.7,.3,1)', pseudoElement: '::after' },
+    { duration: 170, easing: 'cubic-bezier(.15,.7,.3,1)', pseudoElement: '::after' },
   );
 }
 export const keys = {
@@ -64,7 +65,7 @@ export const keys = {
     this.heard.add(b);
     const [g, r] = b.matches(BIG) ? heavy : b.matches(MID) ? mid : light;
     chime.cue('ui_click', g, r, 0.05, r);
-    buzz(6);
+    buzz(10);
     if (b.matches('.pk')) wave(b);
   },
   up(id: number, lost = false) {
