@@ -9,6 +9,8 @@ export * from './bus';
 export * from './math';
 export * from './galaxy';
 export * from './wards';
+export * from './nebula';
+export * from './comet';
 export { landmarkOf } from './landmark';
 export { LANDMARKS } from '../data/landmarks';
 export * from './crater';
