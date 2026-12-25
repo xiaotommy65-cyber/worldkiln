@@ -9,6 +9,10 @@
     "types": [],
     "strict": true,
     "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "allowUnreachableCode": false,
     "isolatedModules": true,
     "skipLibCheck": true
   },

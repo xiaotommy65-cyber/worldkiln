@@ -259,7 +259,7 @@ export const blade = new (class extends Sim.Sabre {
     );
     this.begin();
   }
-  break() {
+  override break() {
     super.break();
     moves.stop('cut');
   }

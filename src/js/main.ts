@@ -11,7 +11,7 @@ import './feel';
 import './witness';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
-import { $, GFX, PLANETS, Q, QUALITY, TUNE } from './core';
+import { $, GFX, PLANETS, Q, TUNE } from './core';
 import { game } from './state';
 import { bake, camera, post, renderer, shakeCam } from './render';
 import { U, air, deck, detail, scars, surf, world, land } from './planet';
@@ -21,7 +21,6 @@ import { damage } from './damage';
 import { FEATS, packScar, store, unpackScar } from './store';
 import {
   AU,
-  G2W,
   HOME,
   LY,
   ODD,
@@ -30,7 +29,6 @@ import {
   galaxy,
   info,
   kepler,
-  known,
   niceDir,
   rig,
   skyJob,
@@ -47,9 +45,9 @@ import { mecha } from './mecha';
 import { entities, refit } from './range';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
-import { flight, gust, lane } from './flight';
+import { flight } from './flight';
 import { pike } from './pike';
-import { RACK, rack } from './rack';
+import { rack } from './rack';
 import { WEAPONS, missiles } from './weapons';
 import { blade, crescent } from './blade';
 import { foes } from './foes';
@@ -108,7 +106,7 @@ if (visit) {
     L = systemOf(m?.star || HOME);
   const p = L[m ? m.i : 1] || L[0];
   wear.ask(p); // 和著色器同時準備
-  await gpu.first(L, p);
+  await gpu.first(p);
   for (let i = 0; i < 60 && wear.due(p); i++) await new Promise(r => setTimeout(r, 40)); // 最多多等兩秒多，還沒好就先開場
   gpu.boot = false;
 }
@@ -162,7 +160,6 @@ window.WORLDKILN = {
   air,
   detail,
   deck,
-  QUALITY,
   cockpit,
   foes,
   fort,
@@ -178,10 +175,7 @@ window.WORLDKILN = {
   moves,
   rack,
   soon,
-  RACK,
   flight,
-  gust,
-  lane,
   get scale() {
     return scale;
   },
@@ -256,11 +250,9 @@ window.WORLDKILN = {
     Mesh: THREE.Mesh,
   },
   PLANETS,
-  LOOKS: PLANETS.map(t => t.look),
   GFX,
   systemOf,
   systems,
-  known,
   info,
   belt,
   comet,
@@ -272,7 +264,6 @@ window.WORLDKILN = {
   LY,
   comp,
   neb: Sim.nebulaeNear,
-  g2w: (v: any) => v.applyMatrix3(G2W),
 }; // 除錯與自動驗證用
 requestAnimationFrame(t => {
   begin(t);

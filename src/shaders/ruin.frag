@@ -1,4 +1,4 @@
-precision highp float;${UNI}uniform float uT,uCore;varying vec3 vO,vP;varying float vL,vR;${NOISE}${RAMP}
+precision highp float;${UNI}uniform float uT,uCore;varying vec3 vO,vP;varying float vL;${NOISE}${RAMP}
 void main(){vec3 n=normalize(cross(dFdx(vP),dFdy(vP))),V=normalize(uCam-vP);if(dot(n,V)<0.)n=-n;float r=length(vO);vec3 p=vO/r;float nz=fbm(vO*7.,5),in1=smoothstep(.0,.035,vL),cool=exp(-uT*.42),c0=exp(-dot(vP,vP)*.5);
  vec2 uv=vec2(fract(atan(p.z,-p.x)/6.2831853+1.),1.-acos(clamp(p.y,-1.,1.))/3.14159265);
  vec4 a=textureLod(tA,uv,0.),b=textureLod(tB,uv,0.);vec3 d=textureLod(tD,fy(uv),0.).rgb;vec3 al=mix(a.rgb*a.rgb,vec3(.03,.026,.025)*(.5+nz),max(smoothstep(.04,.5,d.r),.45));
