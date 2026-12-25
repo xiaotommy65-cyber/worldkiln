@@ -391,5 +391,6 @@ function frame(now: number) {
   post.render(scene, shakeCam, rd);
   if (D?.on) D.done(shakeCam);
   pace.rest ? perf.relax() : perf.tick(raw, performance.now() - c0);
+  if (!WORLDKILN.hold && !pace.rest && !D?.on) swarm.guard(raw, pace.goal());
   late.tuner.now?.bench.tick(raw * 1000, performance.now() - c0);
 }

@@ -1,6 +1,6 @@
 precision highp float;precision highp int;
 // 每一顆的位置都由「編號＋種子＋經過的時間」直接算出來：不存狀態、不上傳資料，時間倒著走就會飛回去
-uniform vec4 uO[SLOTS],uN[SLOTS],uC[SLOTS];uniform float uNum[SLOTS],uSeed,uT,uNova,uPer,uSolid;uniform vec4 uKa[KS],uKb[KS];uniform mat4 uBody;uniform vec3 uR1,uR2,uSunW,uSunC;uniform vec2 uRes;varying vec2 q;varying vec4 vC;
+uniform vec4 uO[SLOTS],uN[SLOTS],uC[SLOTS];uniform float uNum[SLOTS],uSeed,uT,uNova,uCut,uPer,uSolid;uniform vec4 uKa[KS],uKb[KS];uniform mat4 uBody;uniform vec3 uR1,uR2,uSunW,uSunC;uniform vec2 uRes;varying vec2 q;varying vec4 vC;
 vec3 rnd3(int n,float s){uvec3 v=uvec3(uint(n),uint(s*65535.),uint(n)*7u+3u)*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return vec3(v>>8u)/16777216.;}
 vec3 abc(vec3 p){return vec3(sin(p.z)+cos(p.y),sin(p.x)+cos(p.z),sin(p.y)+cos(p.x));} // 沒有源頭的旋流：把粒子捲成絲，不會擠成一團
 vec3 heat(float h){return mix(mix(vec3(.55,.05,.008),vec3(1.5,.42,.06),smoothstep(.05,.45,h)),vec3(1.7,1.3,.8),smoothstep(.5,1.,h));}
@@ -21,7 +21,7 @@ void main(){int id=gl_InstanceID;float s0=uSeed;vec3 P=vec3(0.),V=P;vec4 c=vec4(
   }else{ // 岩塵：會擋光，被太陽照亮，慢慢捲開
    vec3 d2=normalize(d+.42*abc(d*2.1+sd));float v=.12+.95*a.z*smoothstep(-1.8,2.,abc(d2*3.3+sd.zxy).x),e=exp(-.32*t);P=d*(.35+.6*b.y)+d2*v*(1.-e)/.32;V=vec3(0.);P+=abc(P*1.5+sd-t*.1)*.12*v*(1.-e);
    float x=t/(6.+16.*b.z);if(x>=1.)return;float o=smoothstep(.05,.9,t)*(1.-x),w=.5+.5*dot(normalize(P),uSunW),h=exp(-dot(P,P)*.55-t*.3);c=vec4((vec3(.17,.13,.11)*uSunC*(.25+1.6*w*w)+vec3(1.5,.42,.09)*h)*o,.7*o);z=.0045+.014*b.y*b.y;}
- }else{int j=id/int(uPer);if(j>=SLOTS)return;float n=float(id-j*int(uPer));t=uO[j].w;if(t<0.||n>=uNum[j])return;s0=uN[j].w;vec3 a=rnd3(id,s0),b=rnd3(id+1048576,s0),N=uN[j].xyz,X=normalize(cross(N,abs(N.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),Y=cross(N,X);float s=uC[j].w,an=a.x*6.2831853,k=.7,L=(.5+2.1*b.z*b.z)*(.8+.2*s),x=t/L;if(x>=1.)return;
+ }else{int j=id/int(uPer);if(j>=SLOTS)return;float n=float(id-j*int(uPer));t=uO[j].w;if(t<0.||n>=uNum[j]*uCut)return;s0=uN[j].w;vec3 a=rnd3(id,s0),b=rnd3(id+1048576,s0),N=uN[j].xyz,X=normalize(cross(N,abs(N.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),Y=cross(N,X);float s=uC[j].w,an=a.x*6.2831853,k=.7,L=(.5+2.1*b.z*b.z)*(.8+.2*s),x=t/L;if(x>=1.)return;
   an+=.32*sin(an*5.+s0*40.)+.16*sin(an*11.+s0*90.); // 方位聚成一條一條，像真的濺射
   bool cu=b.x<.45;float el=cu?.72+.22*b.y:mix(.25,1.5,b.y),v=cu?mix(.55,1.05,sqrt(a.z)):mix(.2,1.75,a.z*a.z);v*=length(uO[j].xyz)*(.55+.3*s);
   vec3 d=(X*cos(an)+Y*sin(an))*cos(el)+N*sin(el);float e=exp(-k*t),G=uSolid*1.7;P=uO[j].xyz+d*v*(1.-e)/k-N*G*(t/k-(1.-e)/(k*k));V=d*v*e-N*G*(1.-e)/k;P+=abc(P*9.+s0*50.)*.012*s*(1.-e);if(uSolid>.5&&dot(P,P)<.99)return;
