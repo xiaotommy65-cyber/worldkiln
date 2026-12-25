@@ -73,3 +73,8 @@ body.over #stick,body.over #bFire,body.warp #bFire{opacity:0;visibility:hidden}
 body.title #nb #bMech,body.title #nb #bView,body.title #nb #bSlash{visibility:hidden}
 /* 很窄的橫向手機：兩欄放不下縮圖，舷窗裡已經看得到模型 */
 @media(max-height:480px) and (max-width:700px) and (orientation:landscape){.card img{display:none}.card[aria-pressed=true]{border-image:none;background:#d9d7cd;border-radius:3px}body[data-tab=arms] #side p{display:none}body[data-tab=arms] #side{justify-content:flex-end}}
+
+/* 陀螺儀的「歸零」：收得到感測器時才出現。拍照時也在，所以不屬於 .hud */
+#bZero{display:none;position:fixed;z-index:8;width:52px;height:52px;padding:0;border:0;background:var(--kb) center/100% 100%;color:var(--bone);font-size:14px;text-shadow:none;touch-action:none;transition:opacity .25s}#bZero:active{filter:brightness(1.3);transform:scale(.95)}
+body.gyro:not(.title,.menu,.over,.warp) #bZero{display:block}body:has(#map:not([hidden])) #bZero{display:none!important}body:has(#cam.busy) #bZero{opacity:0;pointer-events:none}
+#bZero{right:calc(10px + var(--sr));bottom:calc(300px + var(--sb))}@media(max-height:480px) and (orientation:landscape){#bZero{width:48px;height:48px;bottom:auto;top:calc(74px + var(--st))}}

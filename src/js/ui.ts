@@ -252,7 +252,7 @@ export const ui: UiShape = {
       },
       hv = $('#hands .vols');
     $('#vols').innerHTML = ['vol', 'music', 'shake', 'flash', 'expo'].map(bar).join('');
-    hv.innerHTML = bar('look');
+    hv.innerHTML = bar('look') + bar('gyro');
     for (const v of [$('#vols'), hv])
       v.addEventListener('input', (e: any) => {
         TUNE[e.target.id.slice(2)] = +e.target.value;
@@ -267,6 +267,7 @@ export const ui: UiShape = {
     for (const [id, k] of [
       ['#bSpace', 'space'],
       ['#bRadio', 'radio'],
+      ['#bOrb', 'orbits'],
       ['#bBuzz', 'buzz'],
       ['#bPoke', 'poke'],
     ] as const)
@@ -589,6 +590,7 @@ export const ui: UiShape = {
     for (const [id, k, t] of [
       ['#bSpace', 'space', '立體音效（耳機）'],
       ['#bRadio', 'radio', '截聽無線電'],
+      ['#bOrb', 'orbits', '軌道弧線與鄰星標記'],
       ['#bBuzz', 'buzz', '震動回饋'],
       ['#bPoke', 'poke', '點空白處開火'],
     ] as const) {

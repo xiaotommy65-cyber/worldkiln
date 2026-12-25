@@ -22,14 +22,14 @@ export const course = {
     const been = !!store.s.been[s.id] || s.id === univ.star.id,
       y = systems.peek(s);
     if (y) return Sim.trailOf(y.map(orb), been);
-    for (let i = 0; i < 8; i++) if (store.pl.has(s.id + '/' + i)) return Sim.trailOf(systemOf(s).map(orb), been);
+    for (let i = 0; i < 12; i++) if (store.pl.has(s.id + '/' + i)) return Sim.trailOf(systemOf(s).map(orb), been);
     return been ? 'been' : 'new';
   },
   /** 建議的下一站：行星，或整個恆星系都清空時的另一顆恆星 */
   key: '',
   memo: null as any,
   next(): any {
-    const L = univ.planets,
+    const L = Sim.tourOf(univ.planets) as any[], // 伴星緊跟在巨行星後面
       k = [univ.star.id, L.indexOf(univ.focus), univ.nearStars[0]?.s.id, L.map(p => +this.gone(p)).join('')].join();
     if (k === this.key) return this.memo;
     const i = Sim.nextOrb(L.map(orb), L.indexOf(univ.focus));

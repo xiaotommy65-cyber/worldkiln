@@ -47,8 +47,10 @@ export const STAT0 = {
   foes: 1,
   space: 1, // 立體音效
   radio: 1, // 截聽無線電
+  orbits: 1, // 軌道弧線與鄰星標記
   buzz: 1, // 手機震動
   poke: 0, // 手機：點畫面空白處也會開火
+  gyro: 0, // 手機：陀螺儀微調瞄準
   inv: 0, // 手機拖曳方向：0 景物跟著手指、1 鏡頭跟著手指
   down: 0,
   chain: 0,
