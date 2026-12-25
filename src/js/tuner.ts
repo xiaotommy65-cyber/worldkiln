@@ -11,6 +11,7 @@ import { mid, pick } from './input';
 import { hud } from './hud';
 import { pace, scale } from './loop';
 import { gpu } from './gpu';
+import { lab, probe } from './lab';
 
 export const tuner = {
   init() {
@@ -81,7 +82,7 @@ export const tuner = {
     }
   },
 };
-// 固定流程：靜止 5 秒 → 快速縮放 4 秒 → 轟炸 9 秒 → 躍遷到下一顆行星 → 抵達後 2 秒 → 低空 5 秒 → 小行星帶 5 秒 → 換到隔壁恆星系 → 飛回來。
+// 固定流程：靜止 5 秒 → 顯示卡實測 → 快速縮放 4 秒 → 轟炸 9 秒 → 躍遷到下一顆行星 → 抵達後 2 秒 → 低空 5 秒 → 小行星帶 5 秒 → 換到隔壁恆星系 → 飛回來。低空之後也實測一次。
 // 記錄每一幀的實際間隔、繪圖指令數，以及換星系前後的著色器、模型與貼圖數量
 export const bench = {
   report: undefined as any,
@@ -96,6 +97,15 @@ export const bench = {
   ph: undefined as any,
   f: undefined as any,
   on: false,
+  /** 設定裡的「測試這台裝置」：著色器備好、畫面穩定後自動開始 */
+  async auto(warm: Promise<unknown>) {
+    await lab.open();
+    await warm.catch(() => {});
+    for (let i = 0; i < 40 && !(gpu.full || !gpu.side); i++) await new Promise(r => setTimeout(r, 500));
+    await new Promise(r => setTimeout(r, 2000));
+    this.run();
+    if (!this.on) lab.done('', $('#tmsg').textContent!);
+  },
   run() {
     if (this.on) return;
     if (rig.mode !== 'orbit' || game.mode !== 'play' || game.integrity < 60)
@@ -110,10 +120,15 @@ export const bench = {
     this.home = univ.star;
     this.z0 = camera.position.length();
     this.mem = this.stock();
+    probe.out = [];
     renderer.info.autoReset = false; // 整幀一起數，平常每畫一趟就歸零
     renderer.info.reset();
     $('#tbench').disabled = true;
     tuner.say('測試中，請不要操作或切換分頁…');
+  },
+  js(F: any[], p: string) {
+    const a = F.filter(f => f[0] === p);
+    return a.reduce((n, f) => n + f[2], 0) / a.length;
   },
   stock() {
     const { memory: m, programs: p } = renderer.info;
@@ -127,6 +142,7 @@ export const bench = {
     if (!this.on) return;
     const c = this.cpu;
     this.cpu = cpu;
+    lab.tick(this.all, this.ph);
     if (document.hidden) return this.end('分頁被切到背景，測試已取消');
     this.t += ms / 1000;
     this.all += ms / 1000;
@@ -134,7 +150,14 @@ export const bench = {
     renderer.info.reset();
     if (this.all > 240) return this.end('測試超時，已取消');
     if (this.ph === '靜止') {
-      if (this.t > 5) this.next('縮放');
+      if (this.t > 5) {
+        probe.start('軌道');
+        this.next('實測');
+      }
+    } else if (this.ph === '實測' || this.ph === '低空實測') {
+      if (!probe.step()) return;
+      if (this.ph === '實測') return this.next('縮放');
+      this.belt();
     } else if (this.ph === '縮放') {
       // 一秒一趟，從遠處衝到貼近再拉開
       camera.position.setLength(lerp(1.35, 5.5, 0.5 + 0.5 * Math.cos(this.t * TAU)));
@@ -166,11 +189,8 @@ export const bench = {
       }
     } else if (this.ph === '低空') {
       if (this.t > 5) {
-        const b = belt.def;
-        if (b) {
-          this.drift(b);
-          this.next('小行星帶');
-        } else this.away();
+        probe.start('低空');
+        this.next('低空實測');
       }
     } else if (this.ph === '小行星帶') {
       if (this.t > 5) this.away();
@@ -180,6 +200,12 @@ export const bench = {
       univ.jump();
       this.next('回程');
     }
+  },
+  belt() {
+    const b = belt.def;
+    if (!b) return this.away();
+    this.drift(b);
+    this.next('小行星帶');
   },
   // 飛進小行星帶最密的地方，順著帶子往前
   drift(b: any) {
@@ -216,8 +242,11 @@ export const bench = {
     renderer.info.autoReset = true;
     $('#tbench').disabled = false;
     const G = gpu.time(false);
-    if (err) return tuner.say(err);
-    const F = this.f.slice(1),
+    if (err) {
+      lab.done('', err + '。按「結束」回到遊戲後可以再試一次。');
+      return tuner.say(err);
+    }
+    const F = this.f.slice(1).filter((f: any) => !f[0].endsWith('實測')),
       gl = renderer.getContext(),
       x = gl.getExtension('WEBGL_debug_renderer_info'),
       s = renderer.getDrawingBufferSize(new THREE.Vector2()),
@@ -226,6 +255,7 @@ export const bench = {
         '星窯效能報告',
         `顯示卡：${gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`,
         `瀏覽器：${navigator.userAgent}`,
+        `裝置：${navigator.hardwareConcurrency || '?'} 核心，記憶體 ${(navigator as any).deviceMemory || '?'} GB 以上，螢幕 ${innerWidth}×${innerHeight}（${devicePixelRatio} 倍）`,
         `解析度：內部 ${r.width}×${r.height}，螢幕 ${s.x}×${s.y}，畫質${GFX.name}，倍率 ${this.s0.toFixed(2)} → ${scale.toFixed(2)}`,
         `流暢度：螢幕每秒更新 ${pace.hz} 次，目標 ${Math.round(pace.goal())}（設定「${{ auto: '跟著螢幕', 60: '約 60', 30: '約 30' }[pace.pref]}」${pace.lock ? '，撐不住已自動降低' : ''}）`,
       ];
@@ -235,7 +265,7 @@ export const bench = {
         .sort((a: number, b: number) => a - b);
       if (a.length)
         out.push(
-          `${p}：平均 ${((1000 * a.length) / a.reduce((x: any, y: any) => x + y)).toFixed(0)} FPS，最慢 1% ${a[Math.min(a.length - 1, (a.length * 0.99) | 0)].toFixed(0)} ms，最慢一幀 ${a[a.length - 1].toFixed(0)} ms，超過 50 ms 共 ${a.filter((v: number) => v > 50).length} 次`,
+          `${p}：平均 ${((1000 * a.length) / a.reduce((x: any, y: any) => x + y)).toFixed(0)} FPS，最慢 1% ${a[Math.min(a.length - 1, (a.length * 0.99) | 0)].toFixed(0)} ms，最慢一幀 ${a[a.length - 1].toFixed(0)} ms，超過 50 ms 共 ${a.filter((v: number) => v > 50).length} 次，程式平均 ${this.js(F, p).toFixed(1)} ms`,
         );
     }
     const w = F.filter((f: number[]) => f[1] > 50)
@@ -259,6 +289,7 @@ export const bench = {
               .join('；')
         : '顯示卡耗時：這個瀏覽器不開放測量',
     );
+    out.push(...probe.lines());
     const m = this.mem,
       e = this.stock(),
       t = F.filter((f: string[]) => f[0] === '換星系' || f[0] === '回程');
@@ -270,6 +301,15 @@ export const bench = {
     const d = tuneDiff();
     if (Object.keys(d).length) out.push('調整值：' + JSON.stringify(d));
     this.report = out.join('\n');
+    if (lab.el) {
+      const lim = 1350 / pace.goal(),
+        k = Math.round((100 * F.filter((f: any) => f[1] < lim).length) / F.length);
+      lab.done(
+        this.report,
+        `${k >= 97 ? '跑得很順' : k >= 85 ? '大致順，偶爾會頓' : '這台有點吃力'}：${k}% 的畫面趕得上每秒 ${Math.round(pace.goal())} 張。按「複製報告」貼給 Claude。`,
+      );
+      return;
+    }
     $('#tune').hidden = false;
     tuner.copy(this.report, '報告');
   },

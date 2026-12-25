@@ -298,6 +298,11 @@ export const ui: UiShape = {
       };
     $('#bBuzz').hidden = !('vibrate' in navigator);
     $('#bTune').onclick = () => openTuner();
+    $('#bLab').onclick = () => {
+      store.save();
+      sessionSet('bench');
+      location.reload();
+    };
     $('#bTune').setAttribute(
       'aria-pressed',
       KNOBS.some(k => TUNE[k[1]] !== k[3]),

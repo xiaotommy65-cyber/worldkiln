@@ -94,6 +94,8 @@ export const post = new (class {
   declare m3: M4;
   declare fresh: boolean;
   declare big: boolean;
+  /** 理論上能替手機省記憶體頻寬，但還沒有真機數據，平常關著；一鍵測試會順便比較（lab.ts） */
+  toss = false;
   // 上層接進來的：疊在世界前面的一層（座艙），以及記下畫到哪一步、花多少時間
   over: { k: number; ready: boolean; prep(cam: any): void; draw(): void } = {
     k: 0,
@@ -204,6 +206,10 @@ export const post = new (class {
       this.rt.samples = n;
       this.over.draw();
     } else renderer.render(scene, cam);
+    if (this.toss && this.rt.samples && !renderer.extensions.has('WEBGL_multisampled_render_to_texture')) {
+      const gl = renderer.getContext() as WebGL2RenderingContext; // 合併完就告訴顯示卡：抗鋸齒的大圖不必寫回記憶體
+      gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    }
     this.mark('光暈');
     let src = this.rt;
     const D = this.down.uniforms,
