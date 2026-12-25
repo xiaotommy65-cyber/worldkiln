@@ -535,6 +535,11 @@ export const wheel = {
 
 /* ───────────── 安裝成 App（PWA） ─────────────
    只有 tools/build.mjs --pwa 產生的網站版帶有 manifest，單檔版不會註冊任何東西。 */
+// 載入當下就開始聽：瀏覽器自己的更新檢查有時比遊戲啟動快，等 init() 才聽會錯過
+const had = !!navigator.serviceWorker?.controller;
+navigator.serviceWorker?.addEventListener('controllerchange', () => {
+  if (had) pwa.state = 'new';
+});
 export const pwa = {
   back: undefined as any,
   was: undefined as any,
@@ -590,7 +595,6 @@ export const pwa = {
       a.prompt();
     };
     if (!this.on || !('serviceWorker' in navigator) || !isSecureContext) return;
-    const had = !!navigator.serviceWorker.controller;
     if (this.alone) navigator.storage?.persist?.().catch(() => {});
     navigator.serviceWorker
       .register('sw.js?a=' + (oggFirst ? 'ogg' : 'm4a'))
@@ -605,9 +609,6 @@ export const pwa = {
         this.state ||= 'ready';
       })
       .catch(() => {});
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (had) this.state = 'new';
-    });
   },
   full() {
     return document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
