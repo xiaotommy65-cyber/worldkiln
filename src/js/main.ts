@@ -65,6 +65,7 @@ import { ruin } from './ruin';
 import { input, pick } from './input';
 import { hud } from './hud';
 import { chime, guide, sessionTake, ui } from './ui';
+import { trigger } from './keys';
 import { bay } from './bay';
 import { map } from './map';
 import { shutter } from './shutter';
@@ -171,6 +172,7 @@ window.WORLDKILN = {
   react,
   radio,
   chime,
+  trigger,
   damage,
   motion,
   moves,

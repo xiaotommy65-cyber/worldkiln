@@ -7,12 +7,12 @@ import { far, info, univ } from './universe';
 import { ship } from './ship';
 import { cockpit } from './cockpit';
 import { WEAPONS } from './weapons';
-import { blade } from './blade';
 import { foes } from './foes';
 import { fort } from './fort';
 import { sfx } from './sound';
 import { askRebuild } from './ruin';
-import { input } from './input';
+import { slash } from './input';
+import { instant, keys, trigger } from './keys';
 import { gauge } from './gauge';
 import { FAN, guide, ui } from './ui';
 import { bay } from './bay';
@@ -71,6 +71,8 @@ export const hud: HudShape = {
     $('#bFilm').onclick = $('#reel').onclick = () => openReplay();
     foes.init();
     taps.init();
+    keys.init();
+    trigger.init();
     stick.init();
     pwa.init();
     $('#gskip').onclick = () => guide.go(99);
@@ -86,16 +88,9 @@ export const hud: HudShape = {
     $('#mute').onclick = () => this.mute();
     $('#again').onclick = $('#bAgain').onclick = () => askRebuild();
     this.initNav();
-    $('#bMech').onclick = () => ship.morph();
-    $('#bView').onclick = () => cockpit.toggle();
-    $('#bSlash').addEventListener('pointerdown', (e: any) => {
-      e.preventDefault();
-      input.touch = e.pointerType === 'touch';
-      blade.go();
-    });
-    $('#bSlash').onclick = (e: any) => {
-      if (!e.detail) blade.go();
-    };
+    instant('#bMech', () => ship.morph());
+    instant('#bView', () => cockpit.toggle());
+    instant('#bSlash', slash);
     wheel.init();
     document.addEventListener('click', e => {
       sfx.unlock();
@@ -168,7 +163,14 @@ export const hud: HudShape = {
         })
         .join('') +
       `<button id="bArms" aria-label="武器庫（B）"><svg viewBox="0 0 24 24"><path d="M3 20.500h18M4.500 16h15M7 20V8.500L8.500 4 10 8.500V20M14 20V8.500L15.500 4 17 8.500V20"/></svg><kbd>B</kbd></button>`;
-    document.querySelectorAll<any>('.arm').forEach(b => (b.onclick = () => this.arm(+b.dataset.w)));
+    document.querySelectorAll<any>('.arm').forEach(
+      b =>
+        (b.onclick = () => {
+          // 點手上這把＝換回上一把，兩把之間來回切
+          const i = +b.dataset.w;
+          this.arm(i === game.weapon && FAN.matches ? (this.prev ?? i) : i);
+        }),
+    );
     $('#bArms').onclick = () => ui.open('arms');
     this.arc();
   },
@@ -321,6 +323,7 @@ export const hud: HudShape = {
     }
   },
   arm(i, silent?) {
+    if (i !== game.weapon) this.prev = game.weapon;
     game.weapon = i;
     if (hand.burn) hand.cool();
     wheel.to(i, silent);
@@ -408,6 +411,7 @@ export const hud: HudShape = {
   },
   tick(rd) {
     wheel.tick(rd);
+    trigger.tick(rd);
     document.body.classList.toggle('mech', ship.mech);
     store.tick(rd);
     guide.tick();
