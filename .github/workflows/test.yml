@@ -2,7 +2,7 @@
 name: 完整驗收
 on:
   workflow_call:
-  workflow_dispatch:
+    inputs: { parts: { type: string, default: '' } }
 permissions: { contents: read }
 jobs:
   quick:
@@ -17,7 +17,9 @@ jobs:
       - run: npm ci
       - run: npx prettier --check "src/{js,sim,data}/*.ts" && npm run types && npm run test:sim
       - id: list
-        run: echo "shards=$(node tests/verify.mjs --shards 14 | tail -1)" >> "$GITHUB_OUTPUT"
+        env: { ONLY: '${{ inputs.parts }}' }
+        run: |
+          if [ -n "$ONLY" ]; then echo "shards=$(jq -nc --arg p "$ONLY" '[$p]')"; else echo "shards=$(node tests/verify.mjs --shards 14 | tail -1)"; fi >> "$GITHUB_OUTPUT"
   test:
     name: ${{ matrix.parts }}
     needs: quick
