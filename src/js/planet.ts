@@ -6,7 +6,7 @@ import { SUN, blit, camera, mapOpt, pass, renderer, scene } from './render';
 import { ScarField } from './scars';
 import { BORES, FROST } from '../sim/index';
 import AIR_BAKE_FRAG from '../shaders/air-bake.frag';
-import ATMOSPHERE_FRAG from '../shaders/atmosphere.frag';
+import ATMOSPHERE_VERT from '../shaders/atmosphere.vert';
 import CLOUDS_FRAG from '../shaders/clouds.frag';
 import CLOUDS_REAL_FRAG from '../shaders/clouds-real.frag';
 import DETAIL_FRAG from '../shaders/detail.frag';
@@ -127,10 +127,8 @@ export const air = {
       renderer.setRenderTarget(null);
     }
     U.tAir.value = this.rt.texture;
-    // 鏡頭貼近外殼時，外側會落在近裁面裡而消失；改畫內側、不比深度，地面才蓋得到霧
-    const n = camera.position.length() < 1.35;
-    atmoMat.side = n ? THREE.BackSide : THREE.FrontSide;
-    atmoMat.depthTest = !n;
+    // 鏡頭貼近外殼時，外殼會落在近裁面裡而消失：頂點改放在鏡頭周圍（atmosphere.vert）、不比深度，地面才蓋得到霧
+    atmoMat.depthTest = camera.position.length() >= 1.35;
   },
 }; // fy：破壞場貼圖的第 0 列是北極，取樣時上下對調
 // 每顆星球的貫穿孔與冰霜（存在 planet.st，離開再回來仍在）
@@ -214,8 +212,10 @@ const atmoMat = new THREE.ShaderMaterial({
   blending: THREE.CustomBlending,
   blendSrc: THREE.OneFactor,
   blendDst: THREE.OneMinusSrcAlphaFactor,
-  vertexShader: `varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: ATMOSPHERE_FRAG,
+  side: THREE.DoubleSide,
+  forceSinglePass: true,
+  vertexShader: ATMOSPHERE_VERT,
+  fragmentShader: `precision highp float;varying vec4 vC;void main(){gl_FragColor=vC;}`,
 });
 
 export const world = new THREE.Group(),
@@ -261,7 +261,27 @@ if (VOL)
     const d = U.uCam.value.length();
     U.uVol.value = U.uCloud.value > 0.01 ? deck.k * sstep(1.7, 1.3, d) * sstep(1.035, 1.08, d) : 0;
   };
-export const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.104, 128, 64), atmoMat);
+// 大氣的網格：裡外兩組同心環，位置與顏色都在 atmosphere.vert 算
+function rings(seg: number, inner: number, outer: number) {
+  const pos: number[] = [],
+    ix: number[] = [];
+  for (const [n, side] of [
+    [inner, 1],
+    [outer, 0],
+  ])
+    for (let j = 0; j <= n; j++)
+      for (let i = 0; i <= seg; i++) {
+        const a = pos.length / 3;
+        pos.push(j / n, (i / seg) * PI * 2, side);
+        if (i < seg && j < n) ix.push(a, a + 1, a + seg + 1, a + 1, a + seg + 2, a + seg + 1);
+      }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(ix);
+  return g;
+}
+export const atmo = new THREE.Mesh(rings(192, 32, 24), atmoMat);
+atmo.frustumCulled = false;
 atmo.renderOrder = 3;
 body.add(globe, clouds, atmo);
 interface RingUShape {
