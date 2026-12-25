@@ -41,6 +41,7 @@ export const map = new (class {
   /** 版圖的暫存畫布；新清空的那幾塊長到幾成（0–1） */
   ink = document.createElement('canvas');
   grow = 1;
+  nums: number[][] = [];
   bgKey = '';
   constructor() {
     this.el = $('#map');
@@ -351,6 +352,7 @@ export const map = new (class {
   // 版圖：清空的恆星各占一圈，靠得近的連成一片，填窯綠斜線、描一道骨白邊。拉遠後一圈剩不到幾像素，改成一堆一個圓章，越多越大
   realm(x: CanvasRenderingContext2D, X: (v: number) => number, Z: (v: number) => number, dp: number) {
     const L = trace.clear;
+    this.nums = [];
     if (!L.length) return;
     const W = innerWidth,
       H = innerHeight,
@@ -415,7 +417,10 @@ export const map = new (class {
       y.stroke();
     }
     put();
-    if (near) return;
+    this.nums = near ? [] : dots.filter(d => d[3] > 1);
+  }
+  // 圓章的顆數：最後才寫，才不會被星點蓋住
+  counts(x: CanvasRenderingContext2D) {
     x.font = '15px "WK Num","WK Head",sans-serif';
     x.textAlign = 'center';
     x.textBaseline = 'middle';
@@ -423,7 +428,7 @@ export const map = new (class {
     x.shadowColor = '#000';
     x.shadowBlur = 6;
     // 顆數寫在圓章下面，本艦停在上面時才不會疊在一起
-    for (const [a, b, r, n] of dots) if (n > 1) x.fillText(String(n), a, b + r + 11);
+    for (const [a, b, r, n] of this.nums) x.fillText(String(n), a, b + r + 11);
     x.shadowBlur = 0;
     x.textAlign = 'start';
   }
@@ -564,6 +569,7 @@ export const map = new (class {
       x.globalAlpha = 1;
       if (!dim) this.hits.push([s, px, pz, r]);
     }
+    this.counts(x);
     x.font = '15px "WK Head","Microsoft JhengHei",sans-serif';
     x.textBaseline = 'middle';
     const lab = (px: number, pz: number, t: string, col: string, r: number) => {
