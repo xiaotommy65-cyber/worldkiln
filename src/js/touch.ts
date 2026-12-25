@@ -17,6 +17,7 @@ import { fire, hitAt, input, mid, pause, press, setPos } from './input';
 import { hud } from './hud';
 import { FAN, LOW, chime, ui } from './ui';
 import { latch } from './latch';
+import { gyro } from './gyro';
 
 /* 空白處的手指：拖曳轉視角；點到敵人就鎖定它。兩指縮放。右手只管看，開火都交給開火鍵。
    設定裡打開「點空白處開火」才會：點一下打那裡、按住不動約 0.3 秒改成直接用手指燒。
@@ -131,6 +132,7 @@ export const hand = {
   turn(x: number, y: number) {
     if (!['orbit', 'flight'].includes(rig.mode)) return;
     // 慢慢拖是微調，甩得快就多轉一點；直向手機的畫面窄，手指走不遠，基礎也高一些
+    gyro.core.mark(); // 拇指擺的方向就是新的基準
     const t = performance.now(),
       v = Math.hypot(x, y) / clamp(t - this.tt, 8, 40);
     this.tt = t;
@@ -319,7 +321,10 @@ export const stick: StickShape = {
     if (input.aim || this.id !== null || hand.mode === 'look') this.sight = 1.6;
     else this.sight = Math.max(0, this.sight - rd);
     const m = flight.mv,
-      [ax, ay] = hand.take(rd),
+      [hx, hy] = hand.take(rd),
+      [gx, gy] = gyro.orbit(rd, o.length()),
+      ax = hx + gx,
+      ay = hy + gy,
       v = 1.45 * clamp((o.length() - 1) / 1.6, 0.45, 1) * (1 + flight.run) * lance.slow;
     flight.own = [m.x * v, -m.y * v]; // 自己移動造成的視角變化不算「轉彎」，機體才不會往反方向傾斜
     if (!m.x && !m.y && !ax && !ay) return;

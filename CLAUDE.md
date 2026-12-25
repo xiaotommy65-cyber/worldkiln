@@ -64,6 +64,7 @@
 | 點空白開火、視角加速、軟鎖定、升降與甩尾 | `latch` |
 | 宇宙生成的固定結果（改到恆星、行星生成必跑） | `seed` |
 | 拖曳與轉向的方向、切換視角 | `view` |
+| 陀螺儀微調、歸零鍵 | `gyro` |
 | 彈簧、關節、姿勢 | `motion` |
 | 敵人、護盾、鎖敵斬擊 | `foes` |
 | 下一站、飛往、星圖、重建防誤觸、返回鍵 | `course` |
@@ -114,6 +115,7 @@
 - 在 `planet.st` 加欄位，要同時改 `store.apply`、`store.put`、`rebuild`、`touched()` 與 `sim/save.ts` 的 `readPlanet()`。讀某顆星球的紀錄走 `store.rec(key)`。統計欄位要列在 `STAT0`。
 - 素材一律走 `assets.load()`，新種類用 `assets.kind()` 登記，不要自己寫 `fetch`。
 - 聲音有位置就給 `at`（渲染座標），會動的每幀 `move()`；沒有位置的才用 `pan`。
+- 陀螺儀的角度只能由 `gyro.look()` 拿，不要塞進 `hand.ax`：會被當成拇指拖曳，軟鎖定會因此鬆開。iPhone 的 `requestPermission()` 前面不能有 `await`。
 - 手機多指時瀏覽器不送 `click`，由 `taps` 補送，按鈕照常寫 `onclick`。遊戲中的介面一律 `touch-action:none`。安全區用 `--sl --sr --st --sb` 或 `ui.safe()`。
 - 新選單頁做成 `#sheet` 的分頁，不要另開視窗。
 

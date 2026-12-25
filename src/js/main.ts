@@ -74,6 +74,7 @@ import { bgm } from './stream';
 import { back } from './back';
 import { course } from './course';
 import { latch } from './latch';
+import { gyro } from './gyro';
 
 ship.init();
 cockpit.init();
@@ -100,6 +101,7 @@ if (visit) {
 }
 detail.bake();
 hud.init();
+gyro.init();
 if (store.s.mech) ship.morph(true, true);
 cockpit.on = !!store.s.fpv;
 {
@@ -133,6 +135,7 @@ window.WORLDKILN = {
   bus,
   course,
   latch,
+  gyro,
   gpu,
   air,
   detail,
