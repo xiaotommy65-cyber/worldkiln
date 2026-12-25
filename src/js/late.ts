@@ -2,18 +2,32 @@
    第一個畫面用不到的大塊程式放在這裡，組裝時各自成檔。load() 可以重複呼叫，只會下載一次；沒網路而失敗時，下次呼叫會再試。
    now 是已經載好的內容，還沒好是 undefined。第一次連線的裝置由 sw.js 在背景把它們都存起來，之後離線也拿得到。 */
 import { emit } from './bus';
+let tries = 0;
+const lost = new Set<string>();
+/** 較舊的 Chrome 會記住某個網址下載失敗過，之後都不再重抓，所以第二次起換個網址再要一次。
+    先照原本的網址要過才換：同一塊程式用兩個網址載入會變成兩份 */
+const again = (e: any) => {
+  const url = String(e?.message).match(/https?:\S+\.js/)?.[0];
+  if (!url || !lost.has(url)) {
+    if (url) lost.add(url);
+    throw e;
+  }
+  return import(`${url}?r=${++tries}`);
+};
 const part = <T>(get: () => Promise<T>) => {
   let job: Promise<T> | undefined;
   const p = {
     now: undefined as T | undefined,
     load: () =>
-      (job ||= get().then(
-        m => (p.now = m),
-        e => {
-          job = undefined;
-          throw e;
-        },
-      )),
+      (job ||= get()
+        .catch(again)
+        .then(
+          m => (p.now = m),
+          e => {
+            job = undefined;
+            throw e;
+          },
+        )),
   };
   return p;
 };
@@ -50,7 +64,7 @@ export const openDrone = () =>
 export const openReplay = () =>
   Promise.all([late.replay.load(), late.drone.load()]).then(
     ([m]) => m.replay.open(),
-    () => {},
+    () => emit('part.miss', {}),
   );
 const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 /** 圖片的 src：做得出來就直接給，否則先留白、記下要什麼，等 lateFill() 補上 */
