@@ -1,5 +1,7 @@
 /* ───────────── 存檔與統計 ─────────────
-   統計、成就、目前位置放 localStorage；每顆星球的傷痕（壓縮後）放 IndexedDB。格式與驗證在 src/sim/save.ts。
+   統計、成就、目前位置（meta）放 localStorage，資料庫（IndexedDB）裡另有一份備用：其中一份壞掉、寫不進去時用較新的那份。
+   每顆星球的傷痕（壓縮後）放資料庫。還沒確定寫進去的記在 todo，連線斷了會重連、空間不足會再試，成功才劃掉。
+   格式與驗證在 src/sim/save.ts。
    星球本體由種子重建，所以只存「被改變的部分」。瀏覽器不允許儲存時照常遊玩，只是不會保留。 */
 import { emit } from './bus';
 import { PLANETS, V3 } from './core';
@@ -21,6 +23,7 @@ import {
   isObj,
   newStats,
   packScar,
+  pickMeta,
   readMeta,
   readPlanet,
   unpackScar,
@@ -31,14 +34,15 @@ export { packScar, unpackScar }; // 純邏輯在 src/sim，不碰畫面
 /* 舊版（v1）的存檔在 localStorage 的 worldkiln.save 與資料庫 worldkiln：不讀、不改、不刪 */
 const KEY = 'worldkiln.data',
   DB = 'worldkiln-data';
+const SLOW = new Error('資料庫太久沒有回應');
 const idOf = (p: any) => PLANETS[p.type].id;
-const wait = <T>(r: IDBRequest<T>, ms = 2500) =>
+const wait = <T>(r: IDBRequest<T>, ms = 8000) =>
   Promise.race([
     new Promise<T>((y, n) => {
       r.onsuccess = () => y(r.result);
       r.onerror = (r as any).onblocked = () => n(r.error);
     }),
-    new Promise<never>((_, n) => setTimeout(n, ms)),
+    new Promise<never>((_, n) => setTimeout(() => n(SLOW), ms)),
   ]);
 // 前面補上 const packScar=，因為成品壓縮後函式會改名。壓縮放到背景執行緒做，畫面不會頓。瀏覽器不支援、或出錯時，pack 會回傳 false，由呼叫的人當場壓縮
 const packer = {
@@ -87,8 +91,15 @@ export const store = new (class {
   sure = new WeakSet<object>(); // 檢查過的紀錄
   meta: Meta | null = null;
   db: IDBDatabase | null = null;
+  /** 資料庫的內容都讀到了。沒讀到就整場都不寫星球，免得用空白的蓋掉舊的 */
+  got = false;
+  /** 資料庫太久沒回應，這次沒有讀到星球的損傷 */
+  slow = false;
   ok = false;
   off = false;
+  todo = new Map<string, PlanetSave | null>(); // 還沒確定寫進資料庫的星球，null 是要刪掉
+  bad = { planets: false, meta: false }; // 最近一次有沒有寫成功
+  again = 0;
   /** 這台裝置上的存檔是更新的版本寫的：不讀也不覆寫 */
   newer = false;
   due = false; // 匯入的內容還沒能搬進 localStorage
@@ -96,36 +107,72 @@ export const store = new (class {
   mark = '';
   chk = 0;
   last = '';
+  /** 最近的進度沒有寫進去（多半是空間不足）；之後會自己再試 */
+  get lost() {
+    return this.bad.planets || this.bad.meta;
+  }
+  private joining: Promise<IDBDatabase> | null = null;
+  // 手機把分頁放到背景時，瀏覽器可能單方面切斷資料庫，所以斷了要能重連
+  link() {
+    return (this.joining ||= (async () => {
+      try {
+        const q = indexedDB.open(DB, 1);
+        q.onupgradeneeded = () => {
+          q.result.createObjectStore('planets');
+          q.result.createObjectStore('meta');
+        };
+        const db = await wait(q);
+        db.onclose = () => {
+          if (this.db !== db) return;
+          this.db = null;
+          this.link().then(
+            () => this.flush(),
+            () => {},
+          );
+        };
+        return (this.db = db);
+      } finally {
+        this.joining = null;
+      }
+    })());
+  }
+  // 確定能用的連線
+  async live() {
+    try {
+      this.db!.transaction('meta');
+    } catch {
+      await this.link();
+    }
+    return this.db!;
+  }
   async open() {
     let raw: unknown = null;
     try {
       const t = localStorage.getItem(KEY);
-      localStorage.setItem('worldkiln.probe', '1');
+      if (t) raw = this.read(t);
+      localStorage.setItem('worldkiln.probe', '1'); // 空間滿時這行會失敗，所以先讀完
       localStorage.removeItem('worldkiln.probe');
       this.ok = true;
-      if (t) raw = this.read(t);
     } catch {}
     try {
-      const q = indexedDB.open(DB, 1);
-      q.onupgradeneeded = () => {
-        q.result.createObjectStore('planets');
-        q.result.createObjectStore('meta');
-      };
-      this.db = await wait(q);
-      const T = this.db.transaction(['planets', 'meta']),
+      const T = (await this.link()).transaction(['planets', 'meta']),
         o = T.objectStore('planets'),
-        [k, v, got] = await Promise.all([
+        m = T.objectStore('meta'),
+        [k, v, got, copy] = await Promise.all([
           wait(o.getAllKeys()),
           wait(o.getAll()),
-          wait(T.objectStore('meta').get('import')),
+          wait(m.get('import')),
+          wait(m.get('last')),
         ]);
       k.forEach((x, i) => isObj(v[i]) && this.pl.set(String(x), v[i]));
+      this.got = true;
       if (got) {
         raw = got; // 剛匯入的備份：星球已經換好，統計與位置以這份為準
         this.due = true;
-      }
-    } catch {
+      } else raw = pickMeta(raw, copy);
+    } catch (e) {
       this.db = null;
+      this.slow = e === SLOW;
     }
     if (versionOf(raw) > SAVE_V) this.newer = this.off = true;
     else if (raw) {
@@ -148,11 +195,33 @@ export const store = new (class {
     return o;
   }
   write() {
+    const m = this.meta,
+      due = this.due;
+    if (!m) return;
+    m.w = Date.now();
+    let ok = true;
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.meta));
-      if (this.due) this.tx(o => o.delete('import'), 'meta');
-      this.due = false;
-    } catch {}
+      localStorage.setItem(KEY, JSON.stringify(m));
+    } catch {
+      ok = false;
+    }
+    this.tx(o => {
+      o.put(m, 'last');
+      if (due) o.delete('import');
+    }, 'meta').then(k => {
+      if (k && due) this.due = false;
+      this.note('meta', ok || k);
+    });
+  }
+  // 記下寫成功了沒。從好變壞時說一次
+  note(what: 'planets' | 'meta', ok: boolean) {
+    if (this.off || !this.got) return; // 一開始就不能存的，設定頁另有說明
+    const was = this.lost;
+    this.bad[what] = !ok;
+    if (this.lost && !was) {
+      this.again = 20;
+      emit('save.fail', {});
+    }
   }
   /** 一顆星球的紀錄。第一次用到時檢查，壞掉的當作沒有 */
   rec(key: string): PlanetSave | undefined {
@@ -188,7 +257,7 @@ export const store = new (class {
     if (this.off || !p.key) return;
     const s = p.st;
     if (s.integrity >= 100 && !s.dead && !s.moon) {
-      if (this.pl.delete(p.key)) this.tx((o: any) => o.delete(p.key));
+      if (this.pl.delete(p.key)) this.jot(p.key, null);
       return;
     }
     const a = (n: any): [number, number, number] => [n.x, n.y, n.z],
@@ -207,12 +276,12 @@ export const store = new (class {
       };
     if (r.snap) s.snap = { z: r.snap }; // 記憶體裡也只留壓縮過的，否則每顆受創星球占 2 MB
     this.keep(p.key, r);
-    this.tx((o: any) => o.put(r, p.key));
+    this.jot(p.key, r);
     const S = [...this.pl].filter(e => e[1].snap);
     if (S.length > 80) {
       const [k, x] = S.sort((a, b) => (a[1].t || 0) - (b[1].t || 0))[0];
       x.snap = null;
-      this.tx((o: any) => o.put(x, k));
+      this.jot(k, x);
     }
   } // 傷痕圖最多留 80 顆，更舊的只留完整度與人口
   // 平常存檔用這個：先在背景壓縮，回來時若這顆星球又有新的傷痕圖，就丟掉舊的（新的那次會自己存）
@@ -233,13 +302,37 @@ export const store = new (class {
       this.put(p);
   }
   // 立刻 commit：否則要等主執行緒有空才定案，畫面卡住或馬上關閉分頁時這筆會作廢
-  tx(f: (o: IDBObjectStore) => void, name = 'planets') {
-    try {
-      if (!this.db) return;
-      const t = this.db.transaction(name, 'readwrite');
-      f(t.objectStore(name));
-      t.commit?.();
-    } catch {}
+  // 回傳有沒有真的寫進去。連線斷了就重連再寫一次
+  tx(f: (o: IDBObjectStore) => void, name = 'planets'): Promise<boolean> {
+    const go = () =>
+      new Promise<boolean>(y => {
+        const t = this.db!.transaction(name, 'readwrite');
+        t.oncomplete = () => y(true);
+        t.onabort = () => y(false);
+        f(t.objectStore(name));
+        t.commit?.();
+      });
+    if (!this.got) return Promise.resolve(false);
+    return go()
+      .catch(async () => {
+        await this.link();
+        return !this.off && go();
+      })
+      .catch(() => false);
+  }
+  /** 這顆星球要寫（或刪，null） */
+  jot(key: string, r: PlanetSave | null) {
+    if (!this.got) return;
+    this.todo.set(key, r);
+    this.flush();
+  }
+  /** 把還沒寫進去的都寫一次 */
+  async flush() {
+    if (!this.todo.size || this.off) return;
+    const L = [...this.todo],
+      ok = await this.tx(o => L.forEach(([k, r]) => (r ? o.put(r, k) : o.delete(k))));
+    if (ok) for (const [k, r] of L) if (this.todo.get(k) === r) this.todo.delete(k);
+    this.note('planets', ok);
   }
   // soft：不急著完成（停手自動存）；切到背景、關閉分頁時一定要當場存完
   save(soft?: any) {
@@ -276,14 +369,14 @@ export const store = new (class {
       統計先寄放在資料庫，重新載入時由 open() 搬進 localStorage，所以中途關掉分頁也不會只換一半。
       成功後 off 維持開著，呼叫的人要立刻重新載入 */
   async swap(d: Backup) {
-    if (!this.db || !this.ok) return false;
+    if (!this.got || !this.ok) return false;
     const was = this.off;
     this.off = true;
     let t: IDBTransaction | undefined;
     try {
       localStorage.setItem(KEY + '.probe', JSON.stringify(d.meta)); // 放得下才動手
       localStorage.removeItem(KEY + '.probe');
-      const T = (t = this.db.transaction(['planets', 'meta'], 'readwrite')),
+      const T = (t = (await this.live()).transaction(['planets', 'meta'], 'readwrite')),
         o = T.objectStore('planets');
       const done = new Promise<void>((y, n) => {
         T.oncomplete = () => y();
@@ -295,6 +388,7 @@ export const store = new (class {
       T.objectStore('meta').put(d.meta, 'import');
       T.commit?.();
       await done;
+      this.todo.clear();
       return true;
     } catch {
       try {
@@ -307,15 +401,17 @@ export const store = new (class {
       return false;
     }
   }
-  wipe() {
+  async wipe() {
     this.off = true;
+    this.todo.clear();
     try {
       localStorage.removeItem(KEY);
       localStorage.removeItem(KEY + '.bad');
     } catch {}
+    const db = await this.live().catch(() => null);
     return new Promise<void>(r => {
-      if (!this.db) return r();
-      const t = this.db.transaction(['planets', 'meta'], 'readwrite');
+      if (!db) return r();
+      const t = db.transaction(['planets', 'meta'], 'readwrite');
       t.objectStore('planets').clear();
       t.objectStore('meta').clear();
       t.oncomplete = t.onerror = t.onabort = () => r();
@@ -331,6 +427,11 @@ export const store = new (class {
     } else if ((this.idle += rd) > 2.5 && m !== this.mark) {
       this.mark = m;
       this.save(true);
+    }
+    if (this.lost && (this.again -= rd) < 0) {
+      this.again = 20;
+      this.flush();
+      this.write();
     }
     if ((this.chk -= rd) < 0) {
       this.chk = 0.4;

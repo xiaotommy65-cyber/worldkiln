@@ -4,7 +4,7 @@ import * as Sim from '../sim/index';
 import { CALM, GFX, PI, QUALITY, TUNE, V3, clamp, gfxPref, lerp, sstep, typeOf } from './core';
 import { game } from './state';
 import { NOLOOK, SUN, camera, post, renderer, scene, shakeCam } from './render';
-import { U, air, ring, ringU, scars, surf, world } from './planet';
+import { U, air, deck, ring, ringU, scars, surf, world } from './planet';
 import { _q, fx, parts, rocks } from './fx';
 import { swarm } from './swarm';
 import { store } from './store';
@@ -392,5 +392,6 @@ function frame(now: number) {
   if (D?.on) D.done(shakeCam);
   pace.rest ? perf.relax() : perf.tick(raw, performance.now() - c0);
   if (!WORLDKILN.hold && !pace.rest && !D?.on) swarm.guard(raw, pace.goal());
+  deck.tick(rd, scale / GFX.scale);
   late.tuner.now?.bench.tick(raw * 1000, performance.now() - c0);
 }
