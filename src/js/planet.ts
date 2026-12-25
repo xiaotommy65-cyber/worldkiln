@@ -11,31 +11,36 @@ import CLOUDS_FRAG from '../shaders/clouds.frag';
 import DETAIL_FRAG from '../shaders/detail.frag';
 import PLANET_FRAG from '../shaders/planet.frag';
 import PLANET_VERT from '../shaders/planet.vert';
+import PUFF_FRAG from '../shaders/puff.frag';
 import RING_FRAG from '../shaders/ring.frag';
 
+// 低空立體雲只給精緻畫質：VOL 是沿視線分幾段
+const VOL = GFX === QUALITY.high ? 6 : 0;
 export const vec4s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)); // w 預設是 1，會被當成啟用中
 export const texA = mapRT(2048, 1024),
   texB = mapRT(2048, 1024),
   texC = mapRT(2048, 1024);
 // 近看地表用的細節貼圖：開機時烤四張（丘陵、稜線、街區、晶面），依星球型態擇一；分三種尺度重複貼，越飛越低都還有東西看
+const tile = () =>
+  new THREE.WebGLRenderTarget(512, 512, {
+    depthBuffer: false,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    magFilter: THREE.LinearFilter,
+    wrapS: THREE.RepeatWrapping,
+    wrapT: THREE.RepeatWrapping,
+  });
+let puffMat: any;
+const puff = VOL ? tile() : null; // 立體雲的雲團
 export const detail = {
-  rt: [0, 1, 2, 3].map(
-    () =>
-      new THREE.WebGLRenderTarget(512, 512, {
-        depthBuffer: false,
-        generateMipmaps: true,
-        minFilter: THREE.LinearMipmapLinearFilter,
-        magFilter: THREE.LinearFilter,
-        wrapS: THREE.RepeatWrapping,
-        wrapT: THREE.RepeatWrapping,
-      }),
-  ),
+  rt: [0, 1, 2, 3].map(tile),
   m: pass(DETAIL_FRAG, { uKind: { value: 0 } }),
   bake() {
     this.rt.forEach((r, i) => {
       this.m.uniforms.uKind.value = i;
       blit(this.m, r);
     });
+    if (puff) blit((puffMat ||= pass(PUFF_FRAG, {})), puff);
     renderer.setRenderTarget(null);
   },
   pick(tex: number) {
@@ -78,6 +83,7 @@ export const U = {
   uLook: { value: new THREE.Vector4(1, 1, 1, 0) },
   uAny: { value: new THREE.Vector4() },
   uVol: { value: 0 },
+  tPuff: { value: puff?.texture },
 };
 // 大氣查表：星球的空氣顏色或破損程度改變時才重烤，平常不花時間
 export const air = {
@@ -159,8 +165,6 @@ const planetMat = new THREE.ShaderMaterial({
   vertexShader: PLANET_VERT,
   fragmentShader: PLANET_FRAG,
 });
-// 低空立體雲只給精緻畫質：VOL 是沿視線分幾段
-const VOL = GFX === QUALITY.high ? 6 : 0;
 const cloudMat = new THREE.ShaderMaterial({
   uniforms: U,
   defines: VOL ? { VOL } : {},
@@ -259,6 +263,7 @@ interface RingUShape {
   uLook: any;
   uAny: any;
   uVol: any;
+  tPuff: any;
   uSunW?: any;
 }
 export const ringU: RingUShape = { ...U, uFade: { value: 1 } };
