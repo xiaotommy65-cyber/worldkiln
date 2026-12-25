@@ -69,7 +69,7 @@ void main(){
 #if REAL
  sh=pit*(1.-.86*smoothstep(.05,.75,texture2D(tC,vUv+so*.8+vec2(uCloudRot,0.)).r)*uCloud);
  // 山影：從這一點朝太陽走，看遠處的山有沒有高過光線
- if(gas<.5&&sd>-.03&&sd<.75){vec2 o=vec2(dot(uSun,E),dot(uSun,No));float l=max(length(o),.02),sl=max(sd,0.)/l,m=0.,z=a.a*.026,lo=max(log2(length(fwidth(p))*${GFX.map / 6.3}),0.);o*=vec2(.15915494/s,.31830989)/l;for(int i=1;i<7;i++){float x=.0034+.0011*float(i*i);m=max(m,(textureLod(tA,uv+o*x,lo).a*.026-z-sl*x-.0003)/(.0022+x*.10));}sh*=1.-.85*clamp(m,0.,1.);}
+ if(gas<.5&&sd>-.03&&sd<.5){vec2 o=vec2(dot(uSun,E),dot(uSun,No));float l=max(length(o),.02),sl=max(sd,0.)/l,m=0.,z=a.a*.026,lo=max(log2(length(fwidth(p))*${GFX.map / 6.3}),0.);o*=vec2(.15915494/s,.31830989)/l;for(int i=1;i<7;i++){float x=.0034+.0011*float(i*i);m=max(m,(textureLod(tA,uv+o*x,lo).a*.026-z-sl*x-.0003)/(.0022+x*.10));}sh*=1.-.85*clamp(m,0.,1.)*smoothstep(.5,.35,sd);}
 #endif
  if(uRing>0.&&uSun.y*p.y<0.){float rr=length((p-uSun*(p.y/uSun.y)).xz),x=(rr-1.34)/.91;sh*=1.-uRing*.78*smoothstep(0.,.06,x)*smoothstep(1.,.86,x)*smoothstep(.0,.03,abs(x-.56)-.022)*(.55+.45*vn(vec3(rr*26.,1.,2.)));}
  vec3 sunc=mix(vec3(1.5,.55,.2),vec3(1.55,1.45,1.32),smoothstep(-.02,.35,sd))*uSunC;
