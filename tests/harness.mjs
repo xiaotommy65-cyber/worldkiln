@@ -36,6 +36,11 @@ const BLIND = () => {
 export const SEED = +process.env.WK_SEED || 1 + Math.floor(Math.random() * 1e6);
 const DICE = seed => { let a = seed; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
+// 記下最後 12 次按下、放開、點擊：時間與按到什麼。測試中斷時印出來
+const PAWS = () => { const L = window.PAWS = []; for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'click']) addEventListener(t, e => { L.push(`${Math.round(e.timeStamp)} ${t}${e.isTrusted ? '' : '（補送）'} ${e.target.closest?.('[id]')?.id || e.target.nodeName}`); if (L.length > 12) L.shift(); }, true); };
+
+const slow = async p => (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.WK_SLOW });
+
 export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = '', root = DIST, sw = false, init = null, blind = false, real = false, ...ctxOpt } = {}) {
   if (!query.includes('start=')) query += (query ? '&' : '?') + 'start=0'; // 預設跳過開始畫面與教學
   if (!query.includes('foes=')) query += '&foes=0'; // 預設關掉會反擊的敵人，結果才可重現；測敵人時明寫 foes=1
@@ -60,16 +65,19 @@ export async function start({ query = '?q=low', width = 960, height = 600, sfxDi
   await ctx.addInitScript(DICE, SEED);
   if (blind) await ctx.addInitScript(BLIND); // 掛在 ctx：同一段另外開的分頁也適用
   if (cache) await ctx.addInitScript(BAKES, URL_AT);
+  await ctx.addInitScript(PAWS);
   if (init) await page.addInitScript(init); // 需要在遊戲啟動前先動手腳時用（例：固定亂數）
   // 只防真的卡死，不是效能門檻：三個瀏覽器一起跑、或 GitHub 的機器慢時，Playwright 內建的 30 秒連一張截圖都可能不夠
   ctx.setDefaultTimeout(120000);
+  // WK_SLOW=6：讓頁面的程式慢六倍，在自己的電腦上就能找出「慢機器過不了」的檢查，不必等 GitHub 失敗
+  if (+process.env.WK_SLOW > 1) { ctx.on('page', slow); await slow(page); }
   const log = { errors: [], warnings: [] };
   page.on('console', m => { if (m.type() === 'error') log.errors.push(m.text()); else if (m.type() === 'warning') log.warnings.push(m.text()); });
   page.on('pageerror', e => log.errors.push('pageerror: ' + e.message + '\n' + e.stack));
   // 遊戲必須完全離線可用：擋下所有外部請求，並記成錯誤
   await page.route(u => /^https?:$/.test(u.protocol) && u.hostname !== 'localhost', r => { log.errors.push('外部請求：' + r.request().url()); r.abort(); });
   await page.goto(file ? pathToFileURL(file).href + query : `http://localhost:${server.address().port}/${query}`);
-  await page.waitForFunction(() => window.WORLDKILN?.game.mode === 'play', null, { timeout: process.env.CI ? 240000 : 90000 }).catch(e => { log.errors.push('boot timeout'); });
+  await page.waitForFunction(() => window.WORLDKILN?.game.mode === 'play', null, { timeout: process.env.CI || process.env.WK_SLOW ? 240000 : 90000 }).catch(e => { log.errors.push('boot timeout'); });
   const snap = () => page.evaluate(() => { const g = WORLDKILN.game; return { mode: g.mode, integrity: +g.integrity.toFixed(2), alive: Math.round(g.alive), total: g.total, stamps: WORLDKILN.scars.stamps, fps: +WORLDKILN.perf.fps.toFixed(1), jsMs: +(WORLDKILN.perf.ms || 0).toFixed(2) }; });
   return { page, log, snap, stop: async () => { await browser.close(); server.close(); } };
 }

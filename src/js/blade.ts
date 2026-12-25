@@ -12,6 +12,7 @@ import { U } from './planet';
 import { K, burst, fx, parts, toLocal, toWorld } from './fx';
 import { swarm } from './swarm';
 import { plasmaC } from './plasma';
+import { ink } from './ink';
 import { pillar } from './pillar';
 import { rig, univ } from './universe';
 import { moves } from './moves';
@@ -199,6 +200,7 @@ export const blade = new (class extends Sim.Sabre {
         emit('blade.thrust', {});
         if (!blade.far) {
           pillar(blade.n, blade.lv);
+          if (blade.lv > 2) ink.fire(toWorld(blade.n));
           return jet(blade.n, 0.9, 0.7 * nearK(toWorld(blade.n)), plasmaC(0.4));
         }
         fx.punch(0.75, A.foe ? 0.1 : 0, 0.05);
@@ -266,7 +268,7 @@ export const blade = new (class extends Sim.Sabre {
     );
     this.begin();
   }
-  break() {
+  override break() {
     super.break();
     moves.stop('cut');
   }

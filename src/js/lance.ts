@@ -29,6 +29,7 @@ import { blade } from './blade';
 import { foes, whereIs } from './foes';
 import { sfx } from './sound';
 import { tap } from './haptics';
+import { ink } from './ink';
 import { hitAt, input, ray } from './input';
 
 interface LANCEShape {
@@ -165,14 +166,14 @@ export const lance = new (class extends Sim.Charge {
   get busy() {
     return this.on || !!this.sq || !!this.out || this.cd > 0 || !!blade.act;
   }
-  begin() {
+  override begin() {
     if (this.busy) return false;
     super.begin();
     this.beat = 0.5;
     return true;
   }
   // 蓄力中被打中
-  jolt() {
+  override jolt() {
     if (!super.jolt()) return false;
     foes.sparks(ship.bow(), 20, plasmaC(heat(this.e)));
     return true;
@@ -527,6 +528,11 @@ export const lance = new (class extends Sim.Charge {
       fw = new V3(0, 0, -1),
       fold = (o: number, hot: number) => g.userData.set(o, hot),
       face = (d: any) => g.quaternion.setFromUnitVectors(fw, dir.copy(d).normalize());
+    // 滿三段的那一擊閃一次黑白：瞄著敵機就在貫穿時，否則在星球上爆開時
+    let inked = lv < 3;
+    const flash = (w: any) => {
+      if (!inked) inked = ink.fire(w) || true;
+    };
     const trail = wake(lv, a0);
     let size = a0,
       crack: ReturnType<typeof crackle> | null = null;
@@ -556,10 +562,12 @@ export const lance = new (class extends Sim.Charge {
             pierce(w, i) {
               sfx.own('lance_pierce', { gain: 1, prio: true, rate: Math.min(1.4, 0.96 + 0.06 * (i - 1)), at: w }, null);
               star(w, 0.5 * foes.a);
+              if (F) flash(w);
               fx.punch(0.2, 0.045, 0);
             },
             burst(j) {
               boom(1);
+              flash(toWorld(j.hit));
               jet(j.hit, 1.1 + 0.7 * k, 0.8 * size, SPIT);
               pillar(j.hit!, lv, k);
             },

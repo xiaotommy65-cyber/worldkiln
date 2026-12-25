@@ -1154,7 +1154,7 @@ export const armorySpec = {
         4,
         0,
         0,
-        (i: any) => {
+        () => {
           const J = (x: number, y: number, r: number, w: number) => {
             k.at([x, y, 0], [0, armoryPi / 2, 0], () => {
               k.mat('STEEL').rev(
@@ -1285,7 +1285,7 @@ export const armorySpec = {
         4,
         0.455,
         -0.415,
-        (i: any) => {
+        () => {
           k.mat('GRAPH').box(0.15, 0.05, 0.15, 0.012);
           k.mat('HULL').at([0, 0.03, 0], null, () => k.box(0.1, 0.03, 0.1, 0.01));
           k.mat('GUN').at([0, 0.046, 0], null, () => k.box(0.06, 0.01, 0.06, 0.004));
@@ -1591,7 +1591,7 @@ export const armorySpec = {
             5,
             0.262,
             x,
-            (i: any) => {
+            () => {
               k.box(0.078, 0.08, 0.066, 0.01);
               k.mat('HULL').at([0, 0.042, 0], null, () => k.box(0.038, 0.01, 0.034, 0.003));
               k.mat('GUN');
@@ -1719,7 +1719,7 @@ export const armorySpec = {
           12,
           0.975,
           0,
-          (i: any) => {
+          () => {
             k.mat('GUN').box(0.11, 0.026, 0.05, 0.007);
           },
           0,
@@ -1834,7 +1834,7 @@ export const armorySpec = {
             8,
             0.618,
             0,
-            (i: any) => {
+            () => {
               k.mat('GRAPH').box(0.104, 0.066, 0.07, 0.01);
               k.mat('STEEL').at([0, -0.03, 0], [0, 0, -armoryPi / 2], () =>
                 k.rev(
@@ -2269,7 +2269,7 @@ export const armorySpec = {
         24,
         0,
         0,
-        (i: any) => {
+        () => {
           k.mat('STEEL').prism(
             [
               [-0.04, 0.605],
@@ -2630,7 +2630,7 @@ export const armorySpec = {
         6,
         0,
         0,
-        (i: any) => {
+        () => {
           k.mat('GRAPH').prism(
             [
               [0.34, 0.262],
@@ -3106,7 +3106,7 @@ export const armorySpec = {
         4,
         0.246,
         -0.02,
-        (i: any) => {
+        () => {
           k.mat('HULL', 5).prism(
             [
               [-0.235, -0.03],
@@ -3526,7 +3526,7 @@ export const armorySpec = {
     size: 1.16,
     glow: (t: number) => 0.93 + 0.09 * Math.sin(t * 7),
     build(k: any) {
-      const craft = (lead?: any) => {
+      const craft = () => {
         const RR = armoryRR;
         k.mat('HULL', 5).loft(
           RR(1.5, 0.95, 0.34),
@@ -3797,7 +3797,7 @@ export const armory = {
       m.renderOrder = E ? 1 : 0;
       parts[n] = m;
       root.add(m);
-      m.onBeforeRender = (r, s, c) => u.uV2R.value.multiplyMatrices(c.matrixWorldInverse, root.matrixWorld).invert();
+      m.onBeforeRender = (_r, _s, c) => u.uV2R.value.multiplyMatrices(c.matrixWorldInverse, root.matrixWorld).invert();
       if (!E) armoryBox(o, lo, hi);
     }
     const c = lo.map((v, i) => (v + hi[i]) / 2);

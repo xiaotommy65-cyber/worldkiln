@@ -1,4 +1,4 @@
-precision highp float;uniform sampler2D tM,tG;uniform vec3 uSunC,uC0,uC1,uFill,uFd,uSd[14];uniform vec4 uHit[6];uniform float uHp,uDark,uHeat,uNear,uRel,uFade;
+precision highp float;uniform sampler2D tM,tG;uniform vec3 uSunC,uC0,uC1,uFill,uFd,uSd[14];uniform vec4 uHit[6];uniform float uHp,uDark,uHeat,uNear,uFade;
 varying vec2 vUv;varying vec3 vO,vS,vV,vU,vP;varying float vI;${NOISE}${RAMP}
 ${TRI}
 void main(){if(uFade<1.&&h31(floor(gl_FragCoord.xyx))>uFade)discard;vec3 p=normalize(vO),S=normalize(vS),V=normalize(vV);

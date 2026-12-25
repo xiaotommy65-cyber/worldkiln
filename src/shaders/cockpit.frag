@@ -1,4 +1,4 @@
-precision highp float;varying float vM;varying vec3 vO,vV;uniform vec3 uSunV,uSunC,uFill,uFd,uEmb;uniform float uCh,uTh,uTime,uWarn;varying vec2 vQ;uniform sampler2D t0,t1,t2;uniform float uV[3];${NOISE}
+precision highp float;varying float vM;varying vec3 vO,vV;uniform vec3 uSunV,uSunC,uFill,uFd,uEmb;uniform float uCh,uTime,uWarn;varying vec2 vQ;uniform sampler2D t0,t1,t2;uniform float uV[3];${NOISE}
 #ifdef PIKE
 uniform vec2 uPl;${PLASMA}
 #endif

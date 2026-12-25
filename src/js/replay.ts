@@ -64,7 +64,6 @@ export const replay = {
   arm: '',
   t: 0, // 故事時間
   fired: false,
-  inked: false, // 黑白閃放過了
   later: [] as [number, () => void][],
   bell: new Bell(),
   rec: null as Recorder | null,
@@ -146,7 +145,7 @@ export const replay = {
   },
   /** 收掉演出中的東西：飛到一半的武器、碎片、餘光 */
   sweep() {
-    this.live = this.inked = false;
+    this.live = false;
     ink.stop();
     plasma.clear();
     this.later.length = 0;
@@ -280,10 +279,6 @@ export const replay = {
     if (D.act === 'brink') {
       this.bell.update(FILM.brink - D.p);
       ruin.tremble(D.x, D.p, rd);
-      if (FILM.brink - D.p < ink.LEAD && !this.inked) {
-        this.inked = true;
-        ink.fire(this.w);
-      }
     }
     if (D.act === 'blast') {
       ruin.drift(D.gone, dt);

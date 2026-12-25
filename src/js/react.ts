@@ -155,10 +155,10 @@ const ACTS: Record<string, (R: any, n: V3, a?: any) => void> = {
   },
   // 以下可以在資料裡自由組合
   crater: (R, n, { base = 0, ...o }) => R.dig(n, { r: 0.04, ...o }, base),
-  wave: (R, n, o) => fx.wave(n, { d: 1, max: 0.4, w: 0.012, c: [1, 0.7, 0.4], ...o }),
-  light: (R, n, o) => fx.light(n, { h: 0.1, c: [4, 2, 0.8], d: 0.5, f: 18, ...o }),
-  shake: (R, n, { power = 0.2, stop }) => fx.punch(power, stop),
-  sound: (R, n, { name, ...o }) => sfx.play(name, { gain: 0.5, at: toWorld(n), ...o }),
+  wave: (_R, n, o) => fx.wave(n, { d: 1, max: 0.4, w: 0.012, c: [1, 0.7, 0.4], ...o }),
+  light: (_R, n, o) => fx.light(n, { h: 0.1, c: [4, 2, 0.8], d: 0.5, f: 18, ...o }),
+  shake: (_R, _n, { power = 0.2, stop }) => fx.punch(power, stop),
+  sound: (_R, n, { name, ...o }) => sfx.play(name, { gain: 0.5, at: toWorld(n), ...o }),
   spark: (R, n, { count = 20, color = [3, 1.6, 0.6] }) =>
     R.spray(toWorld(n), K.SPARK, count, [0.4, 1.2], 0.5, [0.6, 1.4], [0.004, 0.01], color),
   smoke: (R, n, { count = 4, color = [0.2, 0.2, 0.2] }) =>

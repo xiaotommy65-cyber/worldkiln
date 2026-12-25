@@ -79,7 +79,7 @@ const metals = new Crowd(
 export const missiles = {
   logic: new Sim.Volley(range, {
     trail: o => missiles.trail(o),
-    hit(o, w) {
+    hit(_o, w) {
       if (missiles.thump > 0) return;
       sfx.play('missile', { gain: rnd(0.55, 0.8), at: w });
       missiles.thump = 0.07;
@@ -774,7 +774,7 @@ function icy(o: any, rate: number, draw: any) {
 // 打敵人：凍住目標和旁邊的敵人
 function chill(n: any) {
   const o = new Sim.Chill(range, n, e => foes.sparks(e.w, 16, [0.8, 1.7, 2.4]));
-  icy(o, 1.1, (dt: any, B: any, A: any) => {
+  icy(o, 1.1, (_dt: any, B: any, A: any) => {
     const a = foes.a;
     B.M.value.copy(A).add(o.w).multiplyScalar(0.5);
     B.uP.value = sstep(0, 0.1, o.x) * sstep(1, 0.8, o.x);

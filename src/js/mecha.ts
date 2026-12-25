@@ -29,13 +29,11 @@ export const mecha = new (class {
   declare E: any;
   declare C: V3;
   declare L: M4;
-  declare aimQ: Quat;
   declare aim: number;
   loose = 1; // 錯拍跟隨的份量
   wind = 0; // 舉槍前收臂還剩幾秒
   declare muz: V3;
   declare F: any;
-  declare w0: M4;
   declare wv: any;
   declare _a: V3;
   declare _b: V3;
@@ -161,13 +159,11 @@ export const mecha = new (class {
     this.E = new THREE.Euler();
     this.C = new V3();
     this.L = new THREE.Matrix4();
-    this.aimQ = new THREE.Quaternion();
     this.aim = 0;
     this.muz = new V3(0, 0, -0.2); // 槍口（艦體座標）
     this.F = {}; // 掛零件用的座標：W 武器 C 胸 P 骨盆 L/R 手 FL/FR 前臂
     for (const k of 'CPLR') this.F[k] = null;
     this.F.W = new THREE.Matrix4();
-    this.w0 = new THREE.Matrix4();
     this.wv = {
       a: new V3(),
       c: new V3(),

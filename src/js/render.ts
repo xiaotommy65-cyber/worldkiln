@@ -190,7 +190,7 @@ export const post = new (class {
     this.pq.copy(q);
   }
   // w、h 內部解析度；W、H 畫布
-  size(w: number, h: number, W = w, H = h) {
+  size(w: number, h: number, W = w, _H = h) {
     this.big = W > w * 1.02;
     this.ldr.setSize(w, h);
     this.upx.uniforms.uPx.value.set(1 / w, 1 / h);

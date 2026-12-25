@@ -45,7 +45,7 @@ export const fort = new (class extends Sim.Garrison {
       system: s => systemOf(s),
       slow: k => (game.slow = k),
       arrive: () => foes.livery(1),
-      enter: (s, dead) => fort.rise(dead),
+      enter: (_s, dead) => fort.rise(dead),
       broke: o => fort.crack(o),
       jam() {
         foes.pop(foes.out(fort.muzzle(foes.vt)), 1.3);

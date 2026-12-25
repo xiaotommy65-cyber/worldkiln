@@ -343,13 +343,23 @@ export const stick: StickShape = {
 
 /* ───────────── 多指點按 ─────────────
    瀏覽器只在「全程只有一根手指」時才送出 click：左手按著搖桿時，右手點什麼按鈕都沒反應。
-   所以自己記住每根手指按在哪個按鈕上，過程中只要出現過第二根手指，放開時就由這裡補送 click。 */
+   所以自己記住每根手指按在哪個按鈕上，過程中只要出現過第二根手指，放開時就由這裡補送 click。
+   只有一根手指時照樣交給瀏覽器，但它偶爾會漏掉（剛放開搖桿就點按鈕），等一下還沒送來也由這裡補。 */
 export const taps = {
   m: new Map(),
   last: null as any,
   t: 0,
+  late: 0 as any, // 正在等瀏覽器送 click 的計時
   init() {
     const on = (t: string, f: any) => addEventListener(t, f, true);
+    const send = (b: any, e: any) => {
+      if (!b.isConnected || b.disabled) return;
+      this.last = b;
+      this.t = e.timeStamp;
+      b.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: e.clientX, clientY: e.clientY }),
+      );
+    };
     on('pointerdown', (e: any) => {
       if (e.pointerType !== 'touch') return;
       input.touch = true;
@@ -362,14 +372,13 @@ export const taps = {
     addEventListener('pointerup', e => {
       const o = this.m.get(e.pointerId);
       this.m.delete(e.pointerId);
-      if (!o?.n || !o.b || o.b.disabled || Math.hypot(e.clientX - o.x, e.clientY - o.y) > 14) return;
-      this.last = o.b;
-      this.t = e.timeStamp;
-      o.b.dispatchEvent(
-        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: e.clientX, clientY: e.clientY }),
-      );
+      if (!o?.b || Math.hypot(e.clientX - o.x, e.clientY - o.y) > 14) return;
+      if (o.n) return send(o.b, e);
+      clearTimeout(this.late);
+      this.late = setTimeout(() => send(o.b, e), 80);
     });
     on('click', (e: any) => {
+      if (e.isTrusted) clearTimeout(this.late);
       if (e.isTrusted && this.last && e.timeStamp - this.t < 400 && this.last.contains(e.target)) {
         e.stopImmediatePropagation();
         e.preventDefault();
@@ -548,6 +557,11 @@ const had = !!navigator.serviceWorker?.controller;
 navigator.serviceWorker?.addEventListener('controllerchange', () => {
   if (had) pwa.state = 'new';
 });
+// 換手也可能發生在頁面剛要打開、程式還沒執行時，那次通知誰都聽不到。所以再比一次：離線快取現在給的頁面，還是不是手上這一版
+const stale = async () => {
+  const mine = document.querySelector<HTMLMetaElement>('meta[name=build]')?.content;
+  return !!mine && !(await (await fetch('./')).text()).includes(mine);
+};
 export const pwa = {
   back: undefined as any,
   was: undefined as any,
@@ -609,11 +623,22 @@ export const pwa = {
       .then(r => {
         // 瀏覽器自己的更新檢查要等到有空檔；畫面一直在畫時可能一直輪不到，所以自己問
         const ask = () => document.hidden || r?.update().catch(() => {}); // 有些環境擋掉註冊，拿到的是空的
+        // 存好就說，不等換手：舊版手上還有檔案沒送完時，瀏覽器會讓新版一直等到這一頁關掉
+        const watch = () => {
+          const w = r?.installing;
+          w?.addEventListener('statechange', () => {
+            if (had && w.state === 'installed') this.state = 'new';
+          });
+        };
+        watch();
+        r?.addEventListener('updatefound', watch);
         if (had) ask();
         document.addEventListener('visibilitychange', ask);
         return navigator.serviceWorker.ready;
       })
-      .then(() => {
+      .then(async r => {
+        // waiting：新版已經存好，只等這一頁關掉
+        if (had && (r.waiting || (await stale().catch(() => false)))) this.state = 'new';
         this.state ||= 'ready';
       })
       .catch(() => {});

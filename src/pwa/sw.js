@@ -12,7 +12,8 @@ self.addEventListener('install', e => e.waitUntil((async () => {
 })()));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 // 舊版的快取等到「用新版開頁面」時才清：還開著的舊頁面隨時可能要拿它自己那一版的檔案
-const clean = async () => { for (const n of await caches.keys()) if (n.startsWith('worldkiln-') && n !== NAME) await caches.delete(n); };
+// 新版正在裝、或已經接手時，舊的這支不能清：會把新版剛存好的檔案刪掉，之後斷網就打不開
+const clean = async () => { const r = self.registration; if (r.installing || r.waiting || self.serviceWorker && self.serviceWorker.state !== 'activated') return; for (const n of await caches.keys()) if (n.startsWith('worldkiln-') && n !== NAME) await caches.delete(n); };
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), page = e.request.mode === 'navigate';
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/music/')) return; // 配樂邊播邊抓，交給瀏覽器

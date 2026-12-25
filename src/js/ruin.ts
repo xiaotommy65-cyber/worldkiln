@@ -9,8 +9,7 @@ import { game } from './state';
 import { NOISE } from './glsl';
 import { GLOW, camera, orbit, scene } from './render';
 import { U, atmo, body, clouds, globe, ring, ringU, scars, surf } from './planet';
-import { K, fx, parts, phys, rocks, toWorld } from './fx';
-import { ink } from './ink';
+import { K, fx, parts, phys, rocks } from './fx';
 import { swarm } from './swarm';
 import { store } from './store';
 import { rig, univ } from './universe';
@@ -110,7 +109,6 @@ export function collapse() {
   ruin.bell.ring(witness.arm);
   job = null;
   ruin.due = true;
-  ruin.inked = false;
   shutter.warn();
 }
 /* 按「重建星球」或 R：打到一半的要在兩秒半內再按一次，免得誤觸就全部復原。已經炸掉的、幾乎沒傷的直接重建 */
@@ -178,7 +176,6 @@ export class Bell {
 export const ruin = new (class extends Sim.Ruin {
   bell = new Bell();
   due = false; // 還沒照這次的傷重切
-  inked = false; // 這次的黑白閃放過了
   constructor() {
     super(game, {
       get calm() {
@@ -204,7 +201,6 @@ export const ruin = new (class extends Sim.Ruin {
       if (game.mode !== was) return;
       if (this.due && t > 0.25) this.due = !crack(false); // 避開最後一擊那一幀，趁警報時切好
       this.bell.update(this.dur - t);
-      if (!this.shut && !this.inked && this.dur - 0.1 - t < ink.LEAD) this.inked = ink.fire(toWorld(witness.n)) || true;
       this.tremble(x, t, rd);
     } else if (was === 'dead') {
       this.drift(this.gone, dt);

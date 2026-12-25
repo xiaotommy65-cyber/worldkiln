@@ -167,7 +167,7 @@ export class Antimatter extends Strike {
     super(R, n);
     this.A = new Vec3().copy(R.port.gunner.bow());
   }
-  protected end(how: 'hit' | 'off') {
+  protected override end(how: 'hit' | 'off') {
     drop(this.R.port.wells, this.well);
     return super.end(how);
   }
@@ -238,7 +238,7 @@ export class BlackHole extends Strike {
   get size() {
     return this.C ? clamp(this.R.foes.a, 0.16, 1) : 1;
   }
-  protected end(how: 'hit' | 'off') {
+  protected override end(how: 'hit' | 'off') {
     drop(this.R.port.wells, this.well);
     return super.end(how);
   }

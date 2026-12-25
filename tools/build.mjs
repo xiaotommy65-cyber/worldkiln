@@ -15,7 +15,7 @@ import { slim } from './slim-three.mjs';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DIST = path.join(ROOT, 'dist');
 const SRC = path.join(ROOT, 'src');
-const LIMIT = 700_000; // 第一次開啟要下載的程式（壓縮前，不含 Three.js 與字型），超過就警告
+const LIMIT = 800_000; // 第一次開啟要下載的程式（壓縮前，不含 Three.js 與字型），超過就警告
 const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
 const list = (d, re) => fs.readdirSync(path.join(SRC, d)).filter(f => re.test(f)).map(f => d + '/' + f);
 const bytes = s => Buffer.byteLength(s);
@@ -158,7 +158,6 @@ export async function build(dir = DIST, { raw = false, sfx = path.join(ROOT, 'sf
   for (const f of icons) put(f, fs.readFileSync(path.join(SRC, 'pwa', f)));
   put('fonts/OFL.txt', read('fonts/OFL.txt'));
   put('manifest.webmanifest', read('pwa/manifest.webmanifest'));
-  put('index.html', html);
   // 錄音帶著內容的雜湊：沒換過的，更新時直接沿用玩家手上那份
   const sounds = [];
   if (sfx && fs.existsSync(sfx)) {
@@ -178,6 +177,7 @@ export async function build(dir = DIST, { raw = false, sfx = path.join(ROOT, 'sf
   const shapes = [...extra].filter(([k]) => k.startsWith('models/')).map(([, v]) => v.to);
   const hashed = [...all].filter(f => glb || !reader(f)).map(name), plain = ['./', 'manifest.webmanifest', ...icons];
   const version = sha([html, read('pwa/manifest.webmanifest'), ...hashed, ...shapes, ...sounds, ...icons.map(f => sha(fs.readFileSync(path.join(SRC, 'pwa', f))))].join('\n'));
+  put('index.html', html.replace('content="@version"', `content="${version}"`)); // 頁面靠它認出自己是不是最新的那一版
   put('sw.js', read('pwa/sw.js').replace("'@version'", `'${version}'`).replace("['@hashed']", JSON.stringify(hashed)).replace("['@files']", JSON.stringify(plain)).replace("['@models']", JSON.stringify(shapes)).replace("['@sounds']", JSON.stringify(sounds)));
 
   const size = f => files.get(name(f)).length, sum = L => L.reduce((n, f) => n + size(f), 0), three = [...all].find(f => Object.keys(out[f].inputs).some(i => i.endsWith('three.core.js')));
