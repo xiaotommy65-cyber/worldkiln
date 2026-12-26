@@ -1,7 +1,7 @@
 /* ───────────── 按鍵的手感 ─────────────
    瀏覽器的 :active 在手機上來得太晚，搖桿按著時更是完全不會出現；click 也要等放開。
    所以遊戲中的按鍵一律在手指碰到的瞬間，由這裡給反應：陷下去（.dn）、一圈光、一聲、一下微震，放開彈回來。
-   開火鍵另外有外圈（trigger）：長槍與抓鉤的三段蓄力、按住連射的下一發還要多久，以及滑到 ✕ 取消蓄力。 */
+   開火鍵另外有外圈（trigger）：長槍、抓鉤與次元斬的三段蓄力、按住連射的下一發還要多久，以及滑到 ✕ 取消蓄力。 */
 import { $, CALM, clamp } from './core';
 import { game } from './state';
 import { bus } from './bus';
@@ -129,7 +129,7 @@ export const trigger = {
         .querySelector('.cap')!
         .animate([{ transform: 'scale(.86)' }, { transform: 'scale(.95)', offset: 0.6 }, {}], 130);
     });
-    for (const k of ['lance.lock', 'grapple.tight'] as const)
+    for (const k of ['lance.lock', 'grapple.tight', 'rift.lock'] as const)
       bus.on(k, ({ lv }) => wave(this.f, TINT[lv], 1.5 + lv * 0.12));
   },
   /** 按住開火的手指移動。停在 ✕ 上放開才算取消，只是滑過去不算 */
