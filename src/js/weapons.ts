@@ -160,7 +160,6 @@ export const asteroids = new Pool(() => {
     uTime: U.uTime,
     uSunW: { value: SUN },
     uD: { value: new V3() },
-    uI: { value: 1 },
     uK: { value: 1 },
     uC: { value: new V3(0.17, 0.13, 0.11) },
     uG: { value: new V3() },
@@ -173,16 +172,7 @@ export const asteroids = new Pool(() => {
       fragmentShader: `precision highp float;varying vec3 vW,vO;uniform vec3 uSunW,uD;uniform vec3 uC,uG;uniform float uK;${NOISE}${RAMP}void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));float k=fbm(vO*3.,4),f=max(dot(n,uD),0.);float cr=1.-smoothstep(.0,.12,abs(k-.5));gl_FragColor=vec4(uC*(.3+k)*(.06+1.8*max(dot(n,uSunW),0.))+hot(f*1.05+cr*.38*uK)+uG*cr*cr,1.);}`,
     }),
   );
-  (g as any).tail = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 32, 40),
-    new THREE.ShaderMaterial({
-      uniforms: u,
-      ...GLOW,
-      vertexShader: `varying vec3 vO;varying float vF;void main(){vO=position;vec3 q=position;float t=max(-q.z,0.);q.xy*=mix(1.32,.12,pow(t,.8));q.z=q.z>0.?q.z*1.25:q.z*8.5;vec4 w=modelMatrix*vec4(q,1.);vec3 n=normalize(mat3(modelMatrix)*vec3(position.xy,position.z*.1+.001));vF=abs(dot(n,normalize(cameraPosition-w.xyz)));gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `precision highp float;varying vec3 vO;varying float vF;uniform float uTime,uI;${NOISE}void main(){float t=clamp(-vO.z,0.,1.),n=fbm(vec3(vO.xy*2.6,vO.z*3.4+uTime*7.),4);float a=smoothstep(.12+t*.38,.95,n+(1.-t)*.42)*vF*vF*(1.-t);gl_FragColor=vec4(mix(vec3(1.9,1.1,.4),vec3(1.3,.22,.03),t)*a*1.5*uI,1.);}`,
-    }),
-  );
-  (g as any).tail.renderOrder = 5;
+  (g as any).tail = flames();
   g.add((g as any).rock, (g as any).tail);
   (g as any).u = u;
   scene.add(g);
@@ -242,7 +232,7 @@ function asteroid(n: any) {
     g.position.copy(P);
     g.u.uD.value.copy(dir);
     g.lookAt(P.x + dir.x, P.y + dir.y, P.z + dir.z);
-    g.u.uI.value = lerp(0.22, 1, x * x);
+    g.tail.a = lerp(0.22, 1, x * x);
     g.scale.setScalar(size * lerp(0.62 * s, 1, x) * sstep(-0.12, 0.06, t) + 1e-4);
     g.rock.rotateOnAxis(spin, dt * 2.6);
     if (t < 0) return;
@@ -299,28 +289,46 @@ export const bombs = new Pool(() => {
   scene.add(g);
   return g;
 });
-// 衝擊球：b 是用哪一格的顏色，a 是進度
+/* 發光的薄殼一次畫完：衝擊球（b 是用哪一格的顏色，a 是進度）、
+   行星切割環（a 是亮度，b 是切到哪個角度）、隕石與地殼的火焰尾（a 是強度）。環與尾只畫正面 */
 const SHELLS = 12,
   shellU = {
     c1: { value: Array.from({ length: SHELLS }, () => new V3()) },
     c2: { value: Array.from({ length: SHELLS }, () => new V3()) },
+    uTime: U.uTime,
   },
   blasts = new Crowd(
-    [new THREE.SphereGeometry(1, 64, 40)],
+    [
+      new THREE.SphereGeometry(1, 64, 40),
+      new THREE.TorusGeometry(1, 0.011, 10, 180),
+      new THREE.SphereGeometry(1, 32, 40),
+    ],
     new THREE.ShaderMaterial({
       ...GLOW,
       side: THREE.DoubleSide,
       uniforms: shellU,
-      vertexShader: `${PICK}varying vec3 vN,vV,vO;flat varying int vK;void main(){${SKIP}vK=int(aK.z+.5);vO=position;vec4 w=instanceMatrix*vec4(position,1.);vN=normalize(mat3(instanceMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `precision highp float;varying vec3 vN,vV,vO;varying float vA;flat varying int vK;uniform vec3 c1[${SHELLS}],c2[${SHELLS}];${NOISE}void main(){float uT=vA,f=1.-abs(dot(normalize(vN),normalize(vV))),n=fbm(vO*4.+uT*2.,5),w=smoothstep(.52,.6,n)*smoothstep(.7,.6,n);float a=pow(f,2.4)*1.3+w*.8+.08;float o=pow(1.-uT,1.7);gl_FragColor=vec4(mix(c1[vK],c2[vK],clamp(f+uT*.5,0.,1.))*a*o+vec3(1.)*pow(1.-uT,18.)*.9,1.);}`,
+      vertexShader: `${PICK}varying vec3 vN,vV,vO;varying float vB,vF;flat varying int vK;void main(){${SKIP}vK=int(aK.x+.5);vB=aK.z;vF=0.;vO=position;vec3 q=position;
+        if(vK==2){float t=max(-q.z,0.);q.xy*=mix(1.32,.12,pow(t,.8));q.z=q.z>0.?q.z*1.25:q.z*8.5;}
+        vec4 w=instanceMatrix*vec4(q,1.);vN=normalize(mat3(instanceMatrix)*normal);vV=normalize(cameraPosition-w.xyz);
+        if(vK==2)vF=abs(dot(normalize(mat3(instanceMatrix)*vec3(position.xy,position.z*.1+.001)),vV));
+        gl_Position=projectionMatrix*viewMatrix*w;}`,
+      fragmentShader: `precision highp float;varying vec3 vN,vV,vO;varying float vA,vB,vF;flat varying int vK;uniform float uTime;uniform vec3 c1[${SHELLS}],c2[${SHELLS}];${NOISE}
+        void main(){
+          if(vK>0&&!gl_FrontFacing)discard;
+          if(vK==2){float t=clamp(-vO.z,0.,1.),n=fbm(vec3(vO.xy*2.6,vO.z*3.4+uTime*7.),4),a=smoothstep(.12+t*.38,.95,n+(1.-t)*.42)*vF*vF*(1.-t);gl_FragColor=vec4(mix(vec3(1.9,1.1,.4),vec3(1.3,.22,.03),t)*a*1.5*vA,1.);return;}
+          float d=abs(dot(normalize(vN),normalize(vV)));
+          if(vK==1){float a=abs(atan(vO.y,vO.x)),n=vn(vec3(vO.xy*26.,uTime*9.)),h=exp(-abs(a-vB)*16.);gl_FragColor=vec4((vec3(.25,1.25,.95)*(.35+d*d*1.5)*(.55+.8*n)+vec3(2.6,3.2,2.8)*h*d)*vA,1.);return;}
+          int k=int(vB+.5);float uT=vA,f=1.-d,n=fbm(vO*4.+uT*2.,5),w=smoothstep(.52,.6,n)*smoothstep(.7,.6,n);float a=pow(f,2.4)*1.3+w*.8+.08;float o=pow(1.-uT,1.7);gl_FragColor=vec4(mix(c1[k],c2[k],clamp(f+uT*.5,0.,1.))*a*o+vec3(1.)*pow(1.-uT,18.)*.9,1.);}`,
     }),
-    SHELLS,
+    SHELLS * 2,
     5,
     true,
-  );
+  ),
+  flames = () => blasts.part(2);
+let slot = 0; // 下一顆衝擊球用哪一格顏色
 export const shells = new Pool(() => {
   const m = blasts.part();
-  m.b = (blasts.parts.length - 1) % SHELLS;
+  m.b = slot++ % SHELLS;
   scene.add(m);
   return m;
 });
@@ -691,24 +699,13 @@ function rod(n: any) {
 
 /* 7 行星切割環 */
 export const hoops = new Pool(() => {
-  const m = new THREE.Mesh(
-    new THREE.TorusGeometry(1, 0.011, 10, 180),
-    new THREE.ShaderMaterial({
-      ...GLOW,
-      uniforms: { uA: { value: 1 }, uH: { value: 0 }, uTime: U.uTime },
-      vertexShader: `varying vec3 vO,vN,vV;void main(){vO=position;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `precision highp float;varying vec3 vO,vN,vV;uniform float uA,uH,uTime;${NOISE}void main(){float a=abs(atan(vO.y,vO.x)),f=abs(dot(normalize(vN),normalize(vV))),n=vn(vec3(vO.xy*26.,uTime*9.)),h=exp(-abs(a-uH)*16.);gl_FragColor=vec4((vec3(.25,1.25,.95)*(.35+f*f*1.5)*(.55+.8*n)+vec3(2.6,3.2,2.8)*h*f)*uA,1.);}`,
-    }),
-  );
-  m.renderOrder = 5;
-  m.frustumCulled = false;
+  const m = blasts.part(1);
   scene.add(m);
   return m;
 });
 function cutter(n: any) {
   if (n.foe) return saw(n);
   const m = hoops.get(),
-    u = m.material.uniforms,
     A = ship.bow(),
     [cr, cu] = camAxes(),
     o = new Sim.Cutter(range, n, new Sim.Vec3().copy(cu.multiplyScalar(0.85).addScaledVector(cr, 0.5))),
@@ -716,7 +713,7 @@ function cutter(n: any) {
     snd = sfx.play('cutter', { loop: true, gain: 0.55 });
   ship.kick(1);
   launch('cutter');
-  u.uH.value = 0;
+  m.b = 0;
   const draw = (dt: number) => {
     m.quaternion.setFromRotationMatrix(bas.makeBasis(toWorld(n), toWorld(o.E), toWorld(o.X)));
     if (o.close < 1) {
@@ -724,13 +721,13 @@ function cutter(n: any) {
       // 先飛遠再變大，才不會貼著鏡頭掃過去
       m.position.copy(A).multiplyScalar(1 - sstep(0.02, 0.8, x));
       m.scale.setScalar(lerp(0.05, 1.5, Math.pow(sstep(0.05, 0.8, x), 1.6)) - 0.28 * sstep(0.72, 1, x));
-      u.uA.value = sstep(0, 0.2, x) * 0.9;
+      m.a = sstep(0, 0.2, x) * 0.9;
       return;
     }
     m.position.set(0, 0, 0);
     m.scale.setScalar(lerp(1.22, 1.035, sstep(0, 0.12, o.x)));
-    u.uA.value = 1 + 0.25 * Math.sin(o.t * 60);
-    u.uH.value = o.to;
+    m.a = 1 + 0.25 * Math.sin(o.t * 60);
+    m.b = o.to;
     fx.shake = Math.max(fx.shake, 0.2);
     for (const s of [o.to, -o.to]) {
       const w = toWorld(o.at(s));
@@ -747,12 +744,11 @@ function cutter(n: any) {
 // 打敵人：縮小成一輪飛鋸，沿路切過去
 function saw(n: any) {
   const m = hoops.get(),
-    u = m.material.uniforms,
     o = new Sim.Saw(range, n),
     snd = sfx.play('cutter', { loop: true, gain: 0.5, rate: 1.25, at: n.foe.w });
   ship.kick(1);
   launch('cutter');
-  u.uH.value = 0;
+  m.b = 0;
   const draw = () => {
     const t = o.t;
     m.position.copy(o.w);
@@ -760,8 +756,8 @@ function saw(n: any) {
     m.quaternion.setFromUnitVectors(_s.set(0, 0, 1), o.d).premultiply(foes.Q);
     m.rotateZ(t * 16);
     m.scale.setScalar(o.r * foes.a);
-    u.uH.value = (t * 9) % PI;
-    u.uA.value = 1.4 * (1 - sstep(1.3, 1.6, t));
+    m.b = (t * 9) % PI;
+    m.a = 1.4 * (1 - sstep(1.3, 1.6, t));
   };
   run(o, draw, () => {
     hoops.put(m);
