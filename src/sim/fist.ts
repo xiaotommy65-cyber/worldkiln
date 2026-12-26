@@ -174,6 +174,7 @@ export class Grab extends Strike {
       o.tow = o.p.clone();
       o.chg = o.ice = 0;
       this.from.copy(o.w);
+      foes.hurt(o, A.nip, true);
       return true;
     }
     if (this.st === 'haul') {
