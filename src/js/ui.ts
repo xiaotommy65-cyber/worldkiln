@@ -13,6 +13,7 @@ import { input } from './input';
 import { bus } from './bus';
 import { late, lateFill, lateSrc, openStudio, openTuner } from './late';
 import { kit } from './kit';
+import { suit } from './suit';
 import { crew } from './crew';
 import { buzz } from './haptics';
 import { fmt, hud } from './hud';
@@ -521,13 +522,13 @@ export const ui: UiShape = {
     const p = univ.focus,
       hurt = p ? (game.mode === 'dead' ? 1 : sstep(65, 8, game.integrity)) : 0,
       lit = (p ? p.atm : [0.7, 0.75, 0.8]).map((v: number, i: any) => lerp(v, [1, 0.3, 0.1][i], hurt)),
-      key = [W, H, sf.l, sf.t, p?.name, Math.round(hurt * 5)].join(),
+      key = [W, H, sf.l, sf.t, p?.name, Math.round(hurt * 5), suit.on].join(),
       dp = Math.min(devicePixelRatio || 1, 2, 3000 / innerWidth) * z,
       c = $('#wall'),
       h = tall ? H - 20 - sf.t : H; // 20 與 #slab 的 top 一致
     if (key !== this.wk) {
       this.wk = key;
-      this.g = kit.wall(c, {
+      this.g = (suit.on ? suit : kit).wall(c, {
         w: W,
         h,
         dp,
@@ -558,7 +559,7 @@ export const ui: UiShape = {
       else off += d;
     }
     $('#dial').innerHTML =
-      `<path d="${off}" stroke="rgba(200,214,211,.2)" stroke-width="2.200" stroke-linecap="butt"/><path d="${on}" stroke="${I < 50 ? 'var(--fire)' : '#eef4f2'}" stroke-width="2.600" stroke-linecap="butt"/>`;
+      `<path d="${off}" stroke="rgba(200,214,211,.2)" stroke-width="2.200" stroke-linecap="butt"/><path d="${on}" stroke="${I < 50 ? '#ff4f14' : '#eef4f2'}" stroke-width="2.600" stroke-linecap="butt"/>`;
   },
   /* 把材質畫成圖片，交給 CSS 變數。
      變數裡只放短短的 blob 網址：直接放圖片內容的話共兩百萬字，每個用到的按鈕換樣式時瀏覽器都要整串重讀，

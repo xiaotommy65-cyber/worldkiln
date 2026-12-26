@@ -94,3 +94,17 @@ body.helm :is(#gauge,#flk,#shd,#thr,#sight){visibility:hidden}body.helm #tele{tr
 body.helm :is(#intg,#pname,.row b){text-shadow:0 0 2px rgba(0,8,20,.9),0 0 10px rgba(20,95,255,.8)}
 @media(max-width:760px),(max-height:620px){#helm b{font-size:23px;line-height:21px}#helm #hTgt b{font-size:16px;line-height:19px}}
 @media(max-width:760px) and (orientation:portrait){body.helm #radio{left:calc(80px + var(--sl));bottom:calc(250px + var(--sb))}}
+
+/* 頭盔裡的按鍵與選單（suit.ts）：只換材質與顏色，不動位置、大小、點擊範圍 */
+body.suit{--ink:#021226;--bone:#f3faff;--fire:#5db4ff;--dim:rgba(208,231,255,.76)}
+body.suit :is(#nb,#pad,#time) button,body.suit :is(#bArms,.world,#bFire,#stick,#rail){animation:suiton .95s linear}@keyframes suiton{0%,46%{opacity:0}52%{opacity:.9}58%{opacity:.15}66%{opacity:1}72%{opacity:.5}80%,100%{opacity:1}}
+body.suit .pk .cap{filter:none;text-shadow:0 0 8px rgba(40,125,255,.95)}body.suit #nb .pk .cap svg,body.suit #pad .pk .cap svg{filter:drop-shadow(0 0 3px rgba(60,145,255,.9));color:var(--bone)}body.suit #pad .pk[aria-pressed=true] .cap,body.suit.mech #nb #bMech .cap,body.suit.mech #bMech,body.suit #mside .pl.next :is(b,small){color:var(--bone)}body.suit #pad .pk[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 14px 3px rgba(70,155,255,.8)}
+body.suit #bFire .cap{text-shadow:none}body.suit #bFire{filter:drop-shadow(0 0 7px rgba(40,125,255,.75))}body.suit #bFire.dn{box-shadow:0 0 0 3px #e2f2ff,0 0 22px 8px rgba(80,165,255,.7)}body.suit #bFire::after{background:radial-gradient(closest-side,transparent 78%,var(--wc,#dff1ff) 90%,transparent 100%)}
+body.suit #stick i{filter:drop-shadow(0 0 5px rgba(40,125,255,.7))}body.suit #stick.on i{filter:drop-shadow(0 0 7px rgba(90,170,255,.95)) brightness(1.3)}
+body.suit #arms .arm:not([aria-pressed=true]) img{filter:grayscale(1) sepia(1) hue-rotate(172deg) saturate(2.4) brightness(1.35)}
+body.suit .world{background:rgba(3,12,28,.7);box-shadow:0 0 0 1px rgba(150,205,255,.6)}body.suit .world[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 11px 3px rgba(50,135,255,.9)}body.suit #worlds .set::before{background:rgba(140,195,255,.6)}
+body.suit #jumps{background:linear-gradient(#040d1b 82%,transparent)}body.suit #tune{background:#050e1c;box-shadow:-1px 0 0 rgba(176,216,255,.8),-14px 0 34px rgba(0,20,60,.7)}body.suit :is(#sheet,#map) :is(b,h2,h3,[role=tab]){text-shadow:0 0 12px rgba(40,125,255,.5)}body.suit :is(.card[aria-pressed=true],#jumps [aria-current=true],[aria-selected=false]) b,body.suit #jumps [aria-current=true]{text-shadow:none}
+body.suit #mside .pl.next{background:linear-gradient(90deg,rgba(60,145,255,.42),transparent)}body.suit #rail{filter:grayscale(1) sepia(1) hue-rotate(172deg) saturate(3) brightness(1.3);opacity:.6}
+body.suit #dial{filter:drop-shadow(0 0 4px rgba(40,125,255,.9))}
+/* 選單從中間一條光往上下展開，和面罩開機同一個動作 */
+body.suit #sheet[open] #slab{animation:suitopen .3s cubic-bezier(.2,.8,.2,1)}@keyframes suitopen{from{clip-path:inset(49.5% 0);filter:brightness(3)}35%{clip-path:inset(46% 0)}to{clip-path:inset(0)}}

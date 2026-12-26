@@ -8,6 +8,7 @@ import { comet } from './comet';
 import { fort } from './fort';
 import { input } from './input';
 import { kit } from './kit';
+import { suit } from './suit';
 import { hud } from './hud';
 import { chime, ui } from './ui';
 import { TRAIL, course } from './course';
@@ -241,10 +242,10 @@ export const map = new (class {
       s.setProperty('--sx', x + 'px');
       s.setProperty('--sy', H / 2 + r * 0.74 + 'px');
     }
-    const k = [W, H, sf.l, sf.b].join();
+    const k = [W, H, sf.l, sf.b, suit.on].join();
     if (k !== this.key) {
       this.key = k;
-      kit.wall(c, O);
+      (suit.on ? suit : kit).wall(c, O);
     }
   }
   mid() {
