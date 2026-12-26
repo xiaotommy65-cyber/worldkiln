@@ -55,7 +55,7 @@ export const CINE: Record<string, Record<string, Frame>> = {
   antimatter: {
     fire: { az: -10, el: -5, d: 0.8, T: 1.2, f: 1.1 },
     big: big({ az: -44, el: -12, d: 0.54, roll: -5, look: 0.12, T: 0.42, slow: [0.4, 0.25] }),
-    fly: fly({ az: -24, el: -8, d: 0.82, look: 0.58, T: 1.5 }),
+    fly: fly({ az: -24, el: -8, d: 0.82, look: 0.58, T: 1.5, tall: { az: -10, d: 1.12, look: 0.62 } }),
   },
   blackhole: {
     fire: { az: -6, el: -14, d: 0.86, fov: 1.06, T: 1.3, f: 0.9 },
@@ -65,7 +65,7 @@ export const CINE: Record<string, Record<string, Frame>> = {
   rod: {
     fire: { az: 13, el: -4, d: 0.76, roll: -3, T: 0.8, f: 1.5 },
     big: big({ az: 52, el: -6, d: 0.58, roll: -4, look: 0.16, T: 0.4, f: 2.8, slow: [0.35, 0.25] }),
-    fly: fly({ az: 50, el: -6, d: 0.78, look: 0.5, T: 1, tall: { az: 17, d: 1, look: 0.62 } }),
+    fly: fly({ az: 50, el: -6, d: 0.78, look: 0.5, T: 1, tall: { az: 14, d: 1.14, look: 0.62 } }),
   },
   cutter: {
     fire: { az: 14, el: 3, d: 0.86, roll: 4, T: 1, f: 1.2 },
