@@ -39,6 +39,8 @@ export interface Flagship {
   done?: boolean;
   /** 被重力抓鉤拖著走：位置（戰場座標） */
   tow?: Vec3;
+  /** 被重拳推開的速度（戰場座標／秒） */
+  shove?: Vec3;
 }
 export interface FortPort {
   /** 玩家有沒有關掉對手 */
@@ -274,6 +276,15 @@ export class Garrison {
     }
     return s.part.gen ? 0.2 * k : k;
   }
+  /** 重拳：整艘往 d 的方向推開、歪向一邊；蓄力中的主砲當作吃了 hit 的傷害 */
+  shove(d: Vec3, k: number, hit: number) {
+    const s = this.s;
+    if (!s || s.die || s.tow) return;
+    (s.shove ??= new Vec3()).addScaledVector(d, k);
+    s.roll += 0.12 * k;
+    if (s.ch > 0) s.took += hit;
+    else if (s.part.core) s.part.core.stag = Math.max(s.part.core.stag, 0.5 * k);
+  }
   /** 零件被打爆（Squad.kill 轉過來） */
   broke(o: Foe) {
     const s = this.s,
@@ -346,6 +357,10 @@ export class Garrison {
     if (s.tow) s.p.copy(s.tow);
     else if (!s.die) s.p.lerp(T, k(t < 1.6 ? 5 : 0.8));
     else s.p.y -= dt * 0.03 * s.die;
+    if (s.shove) {
+      s.p.addScaledVector(s.shove, dt);
+      s.shove.multiplyScalar(Math.exp(-dt * 3));
+    }
     /* 平時斜著露出側面；主砲蓄力時整艘轉過來，用艦首對準你 */
     const D = this.y;
     if (s.ch > 0) D.subVectors(s.aim, s.p).normalize();

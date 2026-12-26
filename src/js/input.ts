@@ -16,6 +16,7 @@ import { rack } from './rack';
 import { WEAPONS, charger, unwind } from './weapons';
 import { blade } from './blade';
 import { foes, whereIs } from './foes';
+import { fist } from './fist';
 import { grapple } from './grapple';
 import { lance } from './lance';
 import { sfx } from './sound';
@@ -140,7 +141,7 @@ export function press() {
   input.down = true;
   input.cd = 0;
   // 長槍還沒回到手上、抓鉤還沒收好就先點了：記住 0.12 秒，一好就出手
-  if (['lance', 'grapple'].includes(WEAPONS[game.weapon].id) && charger().busy)
+  if (['lance', 'grapple', 'fist'].includes(WEAPONS[game.weapon].id) && charger().busy)
     soon.put(() => !input.down && fire() !== false, 0.12);
   hud.quiet();
 }
@@ -227,6 +228,7 @@ export function fire() {
   if (game.mode !== 'play' || !game.weapon) return;
   if (w.id === 'lance') return lance.begin(); // 按下只是開始蓄力，放開時才決定怎麼出手
   if (w.id === 'grapple') return grapple.begin();
+  if (w.id === 'fist') return fist.begin();
   const f = foes.find(input.x, input.y),
     h = f ? whereIs(f) : hitAt(input.x, input.y);
   if (h) {

@@ -13,6 +13,7 @@ import { ARMS, entities, range, run, shrink, spot } from './range';
 import { arc, beamIce, ship } from './ship';
 import { foes } from './foes';
 import { drones, flare, gatling, quake } from './arms';
+import { fist } from './fist';
 import { grapple } from './grapple';
 import { lance } from './lance';
 import { sfx } from './sound';
@@ -1023,9 +1024,24 @@ export const WEAPONS = [
     fire: () => grapple.begin(),
     icon: '<path d="M4 28 14.500 17.500"/><path d="M5.500 23.500l3 3M9 20l3 3"/><path d="M13 14.500l4.500 4.500"/><path d="M15 12c-1.500-5 2-9 8-9l-1.500 3.500c-2.500.3-3.800 2-3.500 4.500zM20 17c5 1.500 9-2 9-8l-3.500 1.500c-.3 2.500-2 3.800-4.500 3.500z" fill="currentColor"/><circle cx="25" cy="7" r="2"/>',
   },
+  {
+    id: 'fist',
+    kind: '特裝',
+    short: '鐵拳',
+    gist: '抓敵機、蓄能重拳',
+    desc: '輕點敵機：衝上去用手抓住，擋在身前替你擋子彈；再點一下捏爆，補護盾。按住蓄拳，最多三段，放開衝上去把敵機整個打飛。滿三段打地面會從星球背面噴開，連旗艦都推得動。',
+    name: '機甲鐵拳',
+    hold: 0,
+    ret: 0.16,
+    fire: () => fist.begin(),
+    icon: '<path d="M9 13.500V9a2.200 2.200 0 0 1 4.400 0V7.500a2.200 2.200 0 0 1 4.400 0V9a2.200 2.200 0 0 1 4.400 0v1.500a2 2 0 0 1 4 0V17c0 4-2 6-4.200 7.500V28H12v-3.500C9 22.500 6 20 5 16.500c-.6-2.200 2-3.500 4-3z"/><path d="M13.400 9v4.500M17.800 9v4.500M22.200 10.500v3M9 13.500c2 2 4.500 3 8 3"/><circle cx="16" cy="21" r="1.600" fill="currentColor"/>',
+  },
 ];
 /** 現在拿的武器如果是「按住蓄力、放開出手」的，是哪一個。開火鍵的外圈、滑到 ✕ 取消、早按都問它 */
-export const charger = () => (WEAPONS[game.weapon].id === 'grapple' || grapple.on ? grapple : lance);
+export const charger = () => {
+  const id = WEAPONS[game.weapon].id;
+  return fist.on || id === 'fist' ? fist : id === 'grapple' || grapple.on ? grapple : lance;
+};
 /** 蓄力被選單、星圖、拍照或切走打斷：取消，不是放手出招 */
 export const unwind = () => {
   const c = charger();

@@ -29,6 +29,11 @@ export interface GameEvents {
   'grapple.tight': { lv: number };
   'grapple.fling': { e: number; mass: number };
   'grapple.hit': { e: number; ground: boolean };
+  /** 鐵拳：抓住了（big 是旗艦零件或衛星，只扯下一塊）、捏爆、蓄滿第 lv 段、打中（foe 是打在敵人身上） */
+  'fist.grab': { big: boolean };
+  'fist.crush': Nothing;
+  'fist.tight': { lv: number };
+  'fist.hit': { e: number; foe: boolean };
   /** 大爆炸打在地面：n 是球面方向，w 是世界座標 */
   'planet.hit': { n: P3; w: P3; h: HitSpec };
   /** 星球受傷：這次少了多少完整度、死了多少人、還剩多少完整度；deep 是真的削掉了地殼 */

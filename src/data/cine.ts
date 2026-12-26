@@ -89,6 +89,8 @@ export const CINE: Record<string, Record<string, Frame>> = {
     sling: big({ az: 46, el: -14, d: 0.85, roll: -5, look: 0.3, T: 0.35, slow: [0.4, 0.2] }),
     fly: fly({ az: 48, el: -9, d: 0.9, fov: 1.06, look: 0.52, T: 1.4, tall: { az: 17, d: 1.1, look: 0.64 } }),
   },
+  // 鐵拳：蓄力時貼近拳頭；衝上去之後鏡頭不動，看著機體飛過去
+  fist: { hold: { az: 12, el: -7, d: 0.8, roll: 3, fov: 0.97, f: 0.7, tall: { az: 10, d: 0.86 } } },
   /* 長槍：1–3 是蓄力的三段，一段比一段低、比一段近。滿三段放開後是一套完整的分鏡：
      側面拍甩臂（焦點在機體）→ 離手時跟著槍甩過去（焦點拉到星球）→ 越過肩膀等它引爆 → 引爆時往後讓 → 接槍 */
   lance: {
