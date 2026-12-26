@@ -9,6 +9,7 @@ import AIR_BAKE_FRAG from '../shaders/air-bake.frag';
 import ATMOSPHERE_FRAG from '../shaders/atmosphere.frag';
 import LIMB_FRAG from '../shaders/limb.frag';
 import LIMB_VERT from '../shaders/limb.vert';
+import BLOW_FRAG from '../shaders/blow.frag';
 import CLOUDS_FRAG from '../shaders/clouds.frag';
 import CLOUDS_REAL_FRAG from '../shaders/clouds-real.frag';
 import HALO_FRAG from '../shaders/halo.frag';
@@ -95,6 +96,7 @@ export const U = {
   tAir: { value: null as any },
   tSky: { value: null as any },
   tHalo: { value: null as any },
+  tBlow: { value: null as any },
   uHot: { value: 0 },
   tN: { value: grain },
   uSkyN: { value: new V3() },
@@ -148,6 +150,9 @@ export const air = {
     wrapS: THREE.RepeatWrapping,
   }),
   h: pass(HALO_FRAG, U),
+  // 每道震波把雲推成什麼樣：一列一道，沒有震波時不算
+  blow: new THREE.WebGLRenderTarget(256, NW, { type: THREE.HalfFloatType, depthBuffer: false }),
+  b: pass(BLOW_FRAG, U),
   update() {
     const k =
       [U.uAtm.value.x, U.uAtm.value.y, U.uAtm.value.z, U.uAir.value].map(v => v.toFixed(3)).join() +
@@ -165,6 +170,11 @@ export const air = {
       U.tHalo.value = null;
       blit(this.h, this.halo);
       U.tHalo.value = this.halo.texture;
+    }
+    if (U.uWB.value.some(v => v.w > 0)) {
+      U.tBlow.value = null;
+      blit(this.b, this.blow);
+      U.tBlow.value = this.blow.texture;
     }
     const n = U.uSkyN.value.copy(U.uCam.value).negate().normalize(),
       s = U.uSkyS.value.copy(U.uSun.value);

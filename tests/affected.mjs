@@ -136,7 +136,7 @@ const shaders = {
   'lib-metal ship prop': LOOK + ' ship mecha models lean',
   'lib-plasma plasma': LOOK + ' lance lean',
   foe: LOOK + ' foes fort models',
-  'clouds-real lib-volume lib-blast-clouds lib-ember halo': LOOK + ' photo',
+  'clouds-real lib-volume lib-blast-clouds lib-ember halo blow': LOOK + ' photo',
   'moon': LOOK + ' moon',
   'tracks far-planet': LOOK + ' wards',
   exodus: LOOK + ' exodus',

@@ -53,7 +53,7 @@ export const gpu = {
   async first(p: any) {
     if (!this.side) return;
     const q = (m: any) => new THREE.Mesh(quad.geometry, m),
-      L = [detail.m, air.m, air.v, air.h, skyBake, post.down, post.up, post.meter, post.comp, post.upx].map(q);
+      L = [detail.m, air.m, air.v, air.h, air.b, skyBake, post.down, post.up, post.meter, post.comp, post.upx].map(q);
     for (const k of [0, 1, 2, 3]) L.push(q(bakeMat(typeOf(p).surface, k)));
     L.push(far.mesh as any);
     scene.traverseVisible(o => (o as any).material && L.push(o as any));
