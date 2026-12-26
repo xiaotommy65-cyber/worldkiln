@@ -36,6 +36,7 @@
 | `npm test -- 分段…` | 驗收測試；不加分段跑全部。`test:smoke` 是 core 與 render |
 | `npm run gallery -- 代號…` | 把武器、星球、恆星、機體拼成 `.shots/gallery.png`。改了外觀就跑，自己先看過 |
 | `npm run shots` | 桌機、直向、橫向一次拍齊。改了介面就跑 |
+| `node tools/film.mjs 段落…` | 連拍一整段過程（抵達、躍遷、低空、毀滅、重播…），直向與橫向各一排。改鏡頭或過場前後都要跑，`--vs 舊版資料夾` 上下對照 |
 | `npm run cost -- 場景 --vs 舊版資料夾` | 比較繪圖成本與畫面差異。改著色器前後要跑，單獨跑 |
 | `npm start` | 使用者電腦上用：開遊戲與展示間。在那裡工作先讀 `DESKTOP.md` |
 | `python3 tools/bundle-fonts.py` | 介面用到新的字時重跑，組裝時會警告 |
@@ -52,6 +53,7 @@
 - **寫檢查要等條件，不要等秒數**：用 `waitForFunction` 等到那件事發生（至少肯等一分鐘），量「沒有在做某事」就數幀。本機過、GitHub 沒過時，用 `WK_SLOW=1 npm test -- 分段 另外兩段` 模擬慢機器（全部擠在一個核心，要湊三段一起跑才夠慢）。
 - GitHub 上內容一樣、已經通過的分段會直接沿用：先在分支跑完整測試（nightly.yml，各分支可以同時跑），全過再推 `main`，兩三分鐘就驗收完。每晚那次一律全部重跑。
 - 地表烘焙的結果存在 `.cache/bakes/`（`bakes.mjs`），著色器或參數不同會自己重算；懷疑它時設 `NOCACHE=1`。
+- 拍照用的工具一律 `start({ blind: true })` 加 `photo()`：只畫要拍的那一張，快一倍。
 - 雲端只有軟體渲染，FPS 沒有參考價值，流暢度要請使用者跑遊戲內的效能測試。
 - 預設 `wear=0` 不做地形沖刷；改到它跑 `wear`，要看畫面用 `WEAR=2`（當場算完）跑 `render`、`core`。
 
@@ -69,6 +71,7 @@
 - 要內部尺寸讀 `viewU.uRes`，不要讀畫布。計時用傳進來的 `rd`，`frame()` 可能跳過某次更新。
 - 畫面中央用 `mid()`、準心用 `aimAt()`、飛行中瞄準用 `hitAt`，不要自己寫 `innerHeight/2` 或直接用 `pick`：直向手機的星球會往上讓。介面位置要先除以 `ui.z`。
 - 恆星用 `univ.suns`，不要假設只有一顆在原點；`info(s).R` 是不可靠近的半徑，行星軌道一律用 `R0` 推算。要記住或用 `===` 比對的恆星先過 `oneStar()`。
+- 武器以外的運鏡放 `camwork.ts`：只用倍率與角度疊在 `orbit`、`flight` 上面，不寫死距離，玩家一動手就讓開。畫面平移一律走 `reframe()`，不要自己呼叫 `setViewOffset`。
 - 遠方行星最多十二顆（行星八、伴星三），由 `far` 一起畫，`p.mesh` 只是記位置的空物件。改數量要連 `far-planet.frag`、`tracks.vert` 的陣列一起改。
 - 伴星（`p.host` 是它的巨行星）排在 `univ.planets` 最後面，`a`、`e`、`inc` 是相對於巨行星的：要位置用 `kepler()`，不要直接用 `orbitAt()`；要照順序列出來用 `Sim.tourOf()`。巨行星與伴星離得近，「最近的天體」可能不是腳下那顆，要問腳下用 `univ.held()`。
 

@@ -17,17 +17,18 @@ const js = {
   'planet scars': LOOK + ' weapons collapse lean mend',
   crew: 'save weapons collapse mend',
   gpu: 'core render lean mend',
-  loop: 'core render photo flight tuner',
+  camwork: 'camera collapse replay universe wards flight course pulse',
+  loop: 'camera core render photo flight tuner',
   fx: 'weapons feel lean render',
   // 宇宙與導航
-  universe: 'universe seed course exotic wards lean save flight pulse',
+  universe: 'camera universe seed course exotic wards lean save flight pulse',
   'course nav': 'course wards pulse universe fit',
   'map trace': 'universe course phone touch fit',
   belt: 'exotic lean',
   comet: 'exotic lean photo course',
   tracks: 'wards lean render',
   // 機體
-  'ship solid facet': 'ship mecha rack lean render models',
+  'ship solid facet': 'camera ship mecha rack lean render models',
   'mecha armor': 'mecha rack motion render lean',
   'motion moves': 'motion mecha rack foes lance',
   cockpit: 'flight mecha view lean',
@@ -38,7 +39,7 @@ const js = {
   arms: 'weapons arsenal rack foes lean',
   crowd: 'weapons arsenal lean',
   swarm: 'collapse lean replay',
-  'replay encode witness': 'replay',
+  'replay encode witness': 'replay camera',
   rack: 'rack arsenal weapons',
   'pike pike-spec lance-model lance plasma pillar': 'lance rack mecha replay lean',
   ink: 'collapse replay render',
@@ -49,7 +50,7 @@ const js = {
   moon: 'moon universe lean save',
   react: 'react feel collapse',
   exodus: 'exodus react',
-  'damage ruin shutter': 'collapse weapons arsenal foes save replay',
+  'damage ruin shutter': 'camera collapse weapons arsenal foes save replay',
   // 聲音
   sound: 'files collapse music feel models',
   'music stream': 'music models files',
@@ -97,7 +98,7 @@ const sim = {
   'ruin crack': 'collapse replay',
   bend: 'exotic render',
   save: 'save backup mend',
-  voyage: 'universe course wards',
+  voyage: 'camera universe course wards',
   wards: 'wards seed course',
 };
 const data = {
@@ -114,7 +115,7 @@ const data = {
   models: 'models',
   tracks: 'music models',
   radio: 'feel',
-  shots: 'photo replay',
+  shots: 'photo replay camera',
 };
 const shaders = {
   'lib-air lib-noise lib-ramp lib-sky': LOOK + ' photo wards',

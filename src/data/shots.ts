@@ -20,6 +20,8 @@ export const SHOTS = {
 export interface FilmPose {
   /** 位置，意思依 anchor 而定 */
   p: [number, number, number];
+  /** 只給 ship：星球中心要在畫面哪裡，和 p 的前兩個一樣的算法 */
+  at?: [number, number];
   /** 看向命中點的比例：0 看星球中心，1 看命中點 */
   hit: number;
   mm: number;
@@ -29,10 +31,12 @@ interface FilmShot {
   /** 這一幕第幾秒切到這個鏡頭、走多久 */
   from: number;
   len: number;
-  /** ship：機體旁，[右, 上, 後]，單位是機體大小。ground：命中點的地面，[旁邊, 離地, 退後]。orbit：繞著星球，[左右角, 仰角, 距離] */
+  /** ship：直接說構圖，不必管鏡頭在哪。機體要在畫面的 [左右, 上下]（中央是 0，邊緣是 ±1，寬銀幕的黑邊不算）、離鏡頭多遠（機體大小）。ground：命中點的地面，[旁邊, 離地, 退後]。orbit：繞著星球，[左右角, 仰角, 距離] */
   anchor: 'ship' | 'ground' | 'orbit';
   a: FilmPose;
   b: FilmPose;
+  /** 直向手機的構圖；沒寫就用 a、b */
+  tall?: [FilmPose, FilmPose];
 }
 /** 毀滅重播。時間都是秒 */
 export const FILM = {
@@ -48,8 +52,12 @@ export const FILM = {
       from: 0,
       len: 3,
       anchor: 'ship',
-      a: { p: [-0.5, 0.2, 1.25], hit: 0.3, mm: 26 },
-      b: { p: [-0.36, 0.12, 0.95], hit: 0.6, mm: 33 },
+      a: { p: [0.56, -0.46, 0.92], at: [-0.22, 0.1], hit: 0, mm: 26 },
+      b: { p: [0.6, -0.5, 0.7], at: [-0.16, 0.08], hit: 0.2, mm: 31 },
+      tall: [
+        { p: [0.3, -0.36, 1.35], at: [-0.05, 0.14], hit: 0, mm: 56 },
+        { p: [0.34, -0.38, 1.1], at: [-0.03, 0.12], hit: 0.2, mm: 62 },
+      ],
     },
     {
       act: 'brink',
@@ -72,8 +80,12 @@ export const FILM = {
       from: 2.7,
       len: 5.3,
       anchor: 'ship',
-      a: { p: [-0.4, 0.22, 1.2], hit: 0, mm: 24 },
-      b: { p: [-0.8, 0.5, 3.1], hit: 0, mm: 24 },
+      a: { p: [0.64, -0.5, 0.85], at: [-0.18, 0.04], hit: 0, mm: 26 },
+      b: { p: [0.74, -0.58, 1.85], at: [-0.12, 0.04], hit: 0, mm: 23 },
+      tall: [
+        { p: [0.26, -0.4, 1], at: [0, 0.16], hit: 0, mm: 48 },
+        { p: [0.24, -0.4, 1.5], at: [0, 0.18], hit: 0, mm: 42 },
+      ],
     },
   ] as FilmShot[],
 };

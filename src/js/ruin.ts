@@ -4,7 +4,7 @@
 import { emit } from './bus';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
-import { $, CALM, V3, lerp, rnd, rvec, typeOf } from './core';
+import { $, CALM, V3, lerp, rnd, rvec, sstep, typeOf } from './core';
 import { game } from './state';
 import { NOISE } from './glsl';
 import { GLOW, camera, orbit, scene } from './render';
@@ -205,10 +205,11 @@ export const ruin = new (class extends Sim.Ruin {
     } else if (was === 'dead') {
       this.drift(this.gone, dt);
       ember.quaternion.copy(camera.quaternion);
-      if (t < 2.6 && rig.mode === 'orbit') {
+      if (t < 3.6 && rig.mode === 'orbit') {
         const l = camera.position.length(),
-          g = Math.min(orbit.maxDistance, fitD * 1.5);
-        if (l < g) camera.position.setLength(l + (g - l) * (1 - Math.exp(-rd * 1.5)));
+          g = Math.min(orbit.maxDistance, fitD * 1.9);
+        // 先頂住一下，衝擊波到了才被推開
+        if (l < g) camera.position.setLength(l + (g - l) * (1 - Math.exp(-rd * 1.7 * sstep(0.1, 0.8, t))));
       }
     } else if (was === 'reform') {
       ruinT.value = this.gone;
