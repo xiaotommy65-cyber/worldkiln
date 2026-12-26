@@ -55,6 +55,7 @@ export let scale = (() => {
     return GFX.scale;
   })(),
   fitD = 3.4; // 入軌時離地球大小的星球多遠；實際用 fit()
+let vast = 1; // 佔滿畫面的大星球：每個像素都要算地表，先把內部解析度降一點，不等掉幀
 addEventListener('pagehide', () => {
   if (forced || benching()) return;
   try {
@@ -68,7 +69,7 @@ export function resize(refit?: any) {
   const w = innerWidth,
     h = innerHeight,
     dp = devicePixelRatio || 1,
-    pr = Math.min(dp, GFX.real ? 2 : 1.75) * scale, // 極致：螢幕有多細就畫多細，跑不動才降
+    pr = Math.min(dp, GFX.real ? 2 : 1.75) * scale * vast, // 極致：螢幕有多細就畫多細，跑不動才降
     op = Math.max(pr, Math.min(dp, GFX === QUALITY.low ? 1.5 : 2));
   if (renderer.getPixelRatio() !== op || w !== canvasAt.w || h !== canvasAt.h) {
     canvasAt.w = w;
@@ -97,6 +98,11 @@ export const fit = (p: Sim.Planet | null = univ.focus) => Sim.snug(p, fitD);
 export function reach() {
   orbit.minDistance = Sim.snug(univ.focus, 1.7);
   orbit.maxDistance = Math.max(Sim.snug(univ.focus, 9), fit() * 1.9);
+  if (GFX.msaa < 4) return; // 只有精緻與極致吃緊
+  const v = 1 - 0.18 * sstep(1.6, 2.4, Sim.close(univ.focus || { R: 1 }));
+  if (Math.abs(v - vast) < 0.02) return;
+  vast = v;
+  perf.due = true;
 }
 addEventListener('resize', () => {
   resize(true);
