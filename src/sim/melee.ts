@@ -46,13 +46,17 @@ export function rend(R: Range, n: Vec3, each: (p: Vec3) => void) {
   for (let j = 0; j < 5; j++) {
     const p = n.clone(),
       d = tangent(n).applyAxisAngle(n, a0 + (j / 5) * TAU + rnd(-0.25, 0.25));
-    go(p, d, 0.17);
+    go(p, d, 0.17 * R.fine);
     for (let i = 0; i < 6; i++)
       R.port.later(0.05 + i * 0.075, () => {
-        R.port.dig(p, { r: 0.024 - i * 0.002, depth: 0.75, jag: 0.8, dark: 1.4, axis: d.clone(), k: 2.6 }, 0.03);
+        R.port.dig(
+          p,
+          { r: (0.024 - i * 0.002) * R.fine, depth: 0.75, jag: 0.8, dark: 1.4, axis: d.clone(), k: 2.6 },
+          0.03,
+        );
         each(p);
         d.applyAxisAngle(p, rnd(-0.35, 0.35));
-        go(p, d, 0.07);
+        go(p, d, 0.07 * R.fine);
       });
   }
 }
@@ -243,7 +247,7 @@ export class Sabre {
       for (const to = lerp(-S.h, S.h, y); A.f <= to; A.f += 0.0165) {
         const p = 1 - 0.75 * Math.pow(Math.abs(A.f) / S.h, 3),
           q = this.at(A.f);
-        sum(A.R, R.cut(q, { r: S.r * p, depth: 0.95, heat: 1, jag: 0.42, dark: 2.3 }));
+        sum(A.R, R.cut(q, { r: S.r * p, depth: 0.95, heat: 1, jag: 0.42, dark: 2.3 }, 0.0165));
         this.port.scratch(q);
       }
     if (y >= 1 && !A.hit) {
@@ -449,7 +453,7 @@ export class Javelin extends Strike {
     this.t = this.x = 0;
     this.show.land(this, w);
     this.R.impact(n, HITS.stab);
-    this.b = this.R.port.bore(n, 0.012);
+    this.b = this.R.port.bore(n, 0.012 * this.R.fine);
   }
   private back(w: P3) {
     this.st = 'back';
@@ -477,7 +481,7 @@ export class Javelin extends Strike {
       if (this.lv > 2 && R.ok) rend(R, this.hit!, this.show.crack);
       this.show.burst(this, w);
       if (!R.ok) return this.end('off');
-      this.b.r = Math.max(this.b.r, 0.024 * R.port.size);
+      this.b.r = Math.max(this.b.r, 0.024 * R.port.size * R.fine);
       this.b.d = Math.max(this.b.d, 0.5 + 0.35 * this.k);
       this.back(w.clone().multiplyScalar(1.02));
     }

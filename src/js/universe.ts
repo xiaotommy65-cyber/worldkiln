@@ -29,7 +29,7 @@ import { input } from './input';
 import { hud } from './hud';
 import { TALL } from './ui';
 import { tracks } from './tracks';
-import { fitD } from './loop';
+import { fit, reach } from './loop';
 import { stick } from './touch';
 import { course } from './course';
 import { gpu } from './gpu';
@@ -107,7 +107,7 @@ export function systemOf(s: any) {
   s = oneStar(s);
   let y = systems.get(s);
   if (y) return y;
-  const was = (i: number) => store.rec(s.id + '/' + i)?.k;
+  const was = (i: number) => store.rec(s.id + '/' + i);
   y = Sim.planetsOf(s, was);
   y.push(...Sim.wardsOf(s, y, was));
   y.forEach((p: any, i: string) => {
@@ -1017,6 +1017,7 @@ export const univ: UnivShape = {
     if (this.target === p) this.picked = false;
     store.s.been[p.star.id] = 1;
     game.planet = p;
+    reach();
     surf.load(p.st);
     parts.n = 0;
     rocks.clear();
@@ -1146,7 +1147,7 @@ export const univ: UnivShape = {
     const w = new Sim.Warp({
       from: o0,
       end: niceDir(p),
-      fit: fitD,
+      fit: fit(p),
       r0: this.focus?.R || 1,
       r1: p.R,
       rate: TUNE.warp as any,
@@ -1233,7 +1234,7 @@ export const univ: UnivShape = {
       d = nice ? niceDir(F) : n.clone();
     if (!nice && Math.abs(d.y) > 0.9) d.setY(0.8 * Math.sign(d.y)).normalize();
     if (!moon.staged) moon.stage(d);
-    rig.in = new Sim.Docking(a, d, fitD);
+    rig.in = new Sim.Docking(a, d, fit(F));
     rig.mode = 'dock';
     rig.t = 0;
     rig.vel.set(0, 0, 0);

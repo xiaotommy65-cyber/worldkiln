@@ -8,6 +8,8 @@ import { Quat, Vec3 } from './vec';
 
 /** 最低高度（星球半徑）：剛好在大氣殼外，再低會穿進雲裡 */
 export const FLOOR = 1.11;
+// 大星球可以貼得更低，但再低鏡頭的近平面會切到地面
+const LOW = 0.062;
 /** 長程推進的速度：離最近天體多遠，每秒就飛那段距離的幾倍 */
 export const PUSH = 2.6;
 /** 機頭高過地平線幾度就完全不幫忙貼地（正弦）：平飛輕輕扶著，拉高就立刻放手 */
@@ -76,6 +78,8 @@ export interface Sky {
   solid: boolean;
   /** 長度單位：附近星球的半徑 */
   un: number;
+  /** 鏡頭相對貼近幾倍（size.ts 的 close）：大星球上飛得更低、相對更慢，繞一圈更久 */
+  close?: number;
   suns: { p: P3; R: number }[];
   /** 其他恆星的最近距離 */
   far: number;
@@ -131,7 +135,8 @@ export class Glider {
       e = (r: number) => 1 - Math.exp(-dt * r),
       off = C.on ? 1 : 0,
       n = S.near,
-      un = S.un,
+      b = S.close || 1,
+      un = S.un / b,
       c = S.local && S.solid ? S.local : null;
     let goal = S.goal;
     this.burn += ((C.go ? 1 : 0) - this.burn) * e(C.go ? 2.6 : 4);
@@ -139,7 +144,7 @@ export class Glider {
     this.turn(dt, C, F, goal ? 0.12 : 1);
     const f = new Vec3().copy(FRONT).applyQuaternion(q),
       rt = new Vec3().copy(RIGHT).applyQuaternion(q),
-      h = (this.h = c ? pos.distanceTo(c.pos) / c.R - 1 : 9);
+      h = (this.h = c ? (pos.distanceTo(c.pos) / c.R - 1) * b : 9);
     if (c) this.up.copy(pos).sub(c.pos).normalize();
     // 推進中：機頭自己轉向目標
     if (C.go && !goal) goal = S.seek(f, h);
@@ -218,7 +223,7 @@ export class Glider {
     const arrived = !!goal && !!n && ((goal.near && n.d < 1.7 * Rn) || (goal.belt && goal.D < 20)),
       s0 = C.slip * clamp(h, 0.22, 1.1) * un,
       sl = s0 * C.slipV.x;
-    if (c && h < 0.7) this.skim(c, h);
+    if (c && h < 0.7) this.skim(c.R / b, h);
     pos
       .addScaledVector(this.vel, dt)
       .addScaledVector(rt, sl * dt)
@@ -226,10 +231,10 @@ export class Glider {
     this.speed = Math.hypot(this.vel.length(), sl);
     this.nf = Math.min(3, this.vel.dot(f) / G0);
     this.ns = (this.vel.dot(rt) + sl * 0.5) / G0;
-    if (c) this.push(c.pos, c.R * FLOOR);
+    if (c) this.push(c.pos, c.R * (1 + Math.max((FLOOR - 1) / b, LOW)));
     S.solids((p, r) => this.push(p, r));
     this.low = c ? sstep(0.75, 0.12, h) : 0;
-    if (c && h < 1.2) this.hug(dt, c, h, gk, F.assist, !C.roll);
+    if (c && h < 1.2) this.hug(dt, c, h, b, gk, F.assist, !C.roll);
     return arrived;
   }
   /** 軟鎖定：把鏡頭裡 from 的方向平順轉到 dir，並把地平線擺平（up 是上方），鏡頭不會跟著打滾 */
@@ -290,10 +295,10 @@ export class Glider {
     return g;
   }
   /** 貼地時不讓下墜太快，把多的速度轉成往前 */
-  private skim(c: Body, h: number) {
+  private skim(R: number, h: number) {
     const V = this.vel,
       vd = -V.dot(this.up),
-      mx = Math.max(0, (h - (FLOOR - 1)) * 3.2 + 0.02) * c.R;
+      mx = Math.max(0, (h - (FLOOR - 1)) * 3.2 + 0.02) * R;
     if (vd <= mx) return;
     const s0 = V.length();
     V.addScaledVector(this.up, vd - mx);
@@ -310,7 +315,7 @@ export class Glider {
     if (vn < 0) this.vel.addScaledVector(o, -vn);
   }
   /** 跟著星球弧度一起彎下去，飛再遠地平線都在原來的高度；俯得太陡時拉起，沒在滾轉時擺正 */
-  private hug(dt: number, c: Body, h: number, gk: number, assist: number, level: boolean) {
+  private hug(dt: number, c: Body, h: number, b: number, gk: number, assist: number, level: boolean) {
     const q = this.q,
       t = this.t,
       u = this.pos.clone().sub(c.pos).normalize(),
@@ -324,7 +329,7 @@ export class Glider {
     // 自動拉起：往前飛又俯得太陡時，把機頭帶到地平線下方一點，讓地平線落在畫面上緣、眼前大半是飛掠而過的地面
     const f = new Vec3().copy(FRONT).applyQuaternion(q),
       dv = -f.dot(u),
-      mx = h > 0.95 ? 1 : Math.sin(Math.acos(1 / (1 + h)) * 0.8 + Math.max(0, h - 0.25) * 0.7),
+      mx = h > 0.95 ? 1 : Math.sin(Math.acos(1 / (1 + h / b)) * 0.8 + Math.max(0, h - 0.25) * 0.7),
       pu = clamp(this.nf * 1.6, 0, 1) * gk;
     if (dv > mx && pu > 0.05) {
       const x = f.cross(u);

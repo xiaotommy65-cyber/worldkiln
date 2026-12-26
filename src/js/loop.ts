@@ -52,7 +52,7 @@ export let scale = (() => {
     } catch {}
     return GFX.scale;
   })(),
-  fitD = 3.4;
+  fitD = 3.4; // 入軌時離地球大小的星球多遠；實際用 fit()
 addEventListener('pagehide', () => {
   if (forced || benching()) return;
   try {
@@ -86,10 +86,19 @@ export function resize(refit?: any) {
   const t = Math.tan((FOV * PI) / 360) * Math.min(1, camera.aspect),
     old = fitD;
   fitD = Math.sqrt(1 + 1 / Math.pow(0.86 * t, 2));
-  if (refit && rig.mode === 'orbit') camera.position.setLength((camera.position.length() * fitD) / old);
+  if (refit && rig.mode === 'orbit')
+    camera.position.setLength(1 + ((camera.position.length() - 1) * (fitD - 1)) / (old - 1));
+}
+/** 入軌時離這顆星球的中心多遠：越大的星球停得越貼近，佔滿越多畫面 */
+export const fit = (p: Sim.Planet | null = univ.focus) => Sim.snug(p, fitD);
+/** 環繞時可以拉多近、多遠。直向手機的 fitD 很大，上限要留得夠毀滅時後退 */
+export function reach() {
+  orbit.minDistance = Sim.snug(univ.focus, 1.7);
+  orbit.maxDistance = Math.max(Sim.snug(univ.focus, 9), fit() * 1.9);
 }
 addEventListener('resize', () => {
   resize(true);
+  reach();
   map.draw();
 });
 /* 幀率：量出螢幕每秒更新幾次，再決定每隔幾次畫一張（只用整數倍，間隔才會平均）。

@@ -350,7 +350,7 @@ export function toScreen(p: any, r: number) {
 const BANG = 0.16; // antimatter 這顆錄音的爆點在第幾秒
 function antimatter(n: any) {
   const F = n.foe,
-    z = F ? Math.max(0.12, foes.a) : 1,
+    z = F ? Math.max(0.12, foes.a) : range.near,
     g = bombs.get(),
     I = ARMS.antimatter.suck,
     o = new Sim.Antimatter(range, n);
@@ -379,7 +379,7 @@ function antimatter(n: any) {
     }
     g.scale.setScalar((1 - x * 0.7) * z);
     post.comp.uniforms.uDim.value = 1 - 0.68 * sstep(0, 0.8, x);
-    pinch.set(P, 0.42 * x * x, 0.42);
+    pinch.set(P, 0.42 * x * x, 0.42 * (F ? 1 : z));
     for (let k = dt * 620; k > 0; k--)
       if (Math.random() < k) {
         const j = rvec(rnd(0.25, 0.6) * z);
@@ -408,8 +408,8 @@ function antimatter(n: any) {
     post.comp.uniforms.uDim.value = 1;
     if (o.done !== 'hit') return;
     pinch.set(P, -0.5, 0.6);
-    shell(w, F ? 0.42 * z : 0.78, F ? 0.8 : 1.15, [1.5, 1.1, 4.6], [0.5, 0.8, 3.6]);
-    shell(w, F ? 0.72 * z : 1.25, F ? 1.1 : 1.7, [0.2, 0.25, 1.2], [0.35, 0.3, 1.5]);
+    shell(w, F ? 0.42 * z : 0.78 * z, F ? 0.8 : 1.15, [1.5, 1.1, 4.6], [0.5, 0.8, 3.6]);
+    shell(w, F ? 0.72 * z : 1.25 * z, F ? 1.1 : 1.7, [0.2, 0.25, 1.2], [0.35, 0.3, 1.5]);
     if (F) fx.punch(1.1, 0.12, 0.35, [0.66, 0.62, 1.2]);
   });
 }
@@ -791,7 +791,7 @@ function freeze(n: any) {
     B.M.value.copy(arc(A, w));
     B.uP.value = sstep(0, 0.06, x) * sstep(1, 0.88, x) * (0.85 + 0.15 * Math.sin(t * 50));
     B.uW.value = 0.075 / Math.max(0.4, camera.position.distanceTo(w as any));
-    fx.light(n, { h: 0.2, c: [0.25, 0.8, 1.4], d: 0.2, f: 7 });
+    fx.light(n, { h: 0.2 * range.fine, c: [0.25, 0.8, 1.4], d: 0.2, f: 7 / range.fine ** 2 });
     fx.shake = Math.max(fx.shake, 0.07);
     for (let i = dt * 110; i > 0; i--)
       if (Math.random() < i) {

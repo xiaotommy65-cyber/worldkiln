@@ -284,6 +284,7 @@ export const store = new (class {
         frost: (s.frost || []).map((f: any) => ({ n: a(f.n), r: f.r, max: f.max })),
         moon: s.moon || 0, // 打掉了哪幾顆衛星
         ...(s.ev?.length && { ev: s.ev }),
+        R: p.R,
         t: Date.now(),
       };
     if (r.snap) s.snap = { z: r.snap }; // 記憶體裡也只留壓縮過的，否則每顆受創星球占 2 MB
@@ -555,6 +556,7 @@ export const FEATS = [
     val: (s: Stats) => s.clean,
   },
   { id: 'moon', seal: '月', name: '月落', desc: '把一顆衛星打下來，砸在星球上', goal: 1, val: (s: Stats) => s.moons },
+  { id: 'giant', seal: '巨', name: '以小搏大', desc: '毀滅一顆巨型或超級星球', goal: 1, val: (s: Stats) => s.giant },
   {
     id: 'fuse',
     seal: '引',

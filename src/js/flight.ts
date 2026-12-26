@@ -767,6 +767,7 @@ export const flight: FlightShape = {
         local: P,
         solid: !(U.focus === P && game.mode === 'dead'),
         un: P ? P.R : U.focus ? U.focus.R : 1,
+        close: P || U.focus ? Sim.close((P || U.focus)!) : 1,
         suns: U.suns,
         // 名單隔一陣子才更新，距離要當場算，不然全速時會整個衝過頭
         far: Math.min(4000 * LY, ...U.nearStars.map(o => Math.max(U.distTo(o.s), 1e6))),

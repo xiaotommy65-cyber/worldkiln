@@ -153,7 +153,7 @@ const gun = {
     }
     spit(w, big ? ARMS.gatling.hot.r : ARMS.gatling.round.r);
     if (big) {
-      fx.light(o.n, { h: 0.08, c: [4.5, 2.1, 0.6], d: 0.25, f: 26 });
+      fx.light(o.n, { h: 0.08 * range.fine, c: [4.5, 2.1, 0.6], d: 0.25, f: 26 / range.fine ** 2 });
       burst(w, { debris: 2, smoke: 1, s: 0.5 * nearK(w), v: 0.8 * nearK(w) });
     }
     if (clock - gun.tk <= 0.09) return;
@@ -276,8 +276,8 @@ export function quake(n: any) {
       const s = nearK(w);
       sfx.play('quake', { gain: 0.8 + 0.15 * b, rate: 1.1 - 0.08 * b, prio: true, at: w });
       fx.punch(0.42 + 0.12 * b, 0.03, 0.03);
-      fx.wave(n, { d: 1.1, max: 0.45 + 0.25 * b, w: 0.018, c: [1.9, 0.95, 0.35] });
-      fx.light(n, { h: 0.14, c: [7, 3.2, 1], d: 0.4, f: 14 });
+      fx.wave(n, { d: 1.1, max: (0.45 + 0.25 * b) * range.near, w: 0.018 * range.near, c: [1.9, 0.95, 0.35] });
+      fx.light(n, { h: 0.14 * range.fine, c: [7, 3.2, 1], d: 0.4, f: 14 / range.fine ** 2 });
       burst(w, { sparks: 46, smoke: 9, debris: 12, v: 0.95 * s, s: 0.8 * s, glow: 0.22 * s });
     },
     erupt(w) {
@@ -289,7 +289,7 @@ export function quake(n: any) {
       burst(c, { sparks: 16, fire: 5, smoke: 3, debris: 3, v: 1.05 * s, s: 0.62 * s, glow: k % 2 ? 0.16 * s : 0 });
       if (k % 2) jet(v.n, rnd(0.5, 1.1), 0.34 * s);
       if (k % 3 === 0) {
-        fx.light(v.n, { h: 0.1, c: [7, 3.2, 1], d: 0.5, f: 16 });
+        fx.light(v.n, { h: 0.1 * range.fine, c: [7, 3.2, 1], d: 0.5, f: 16 / range.fine ** 2 });
         fx.punch(0.1);
       }
       if (clock - last <= 0.13) return;
