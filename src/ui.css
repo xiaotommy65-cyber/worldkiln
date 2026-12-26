@@ -76,10 +76,21 @@ body.title .hud,body.menu .hud,body.menu #title>*{opacity:0;visibility:hidden}
  #sheet header{display:contents}#tabs{flex-direction:row;align-items:center;gap:0;padding:10px 14px 6px}#tabs button,#tabs [aria-selected=true]{flex:1;height:50px;text-align:center}#tabs [aria-selected=true]::before{display:none}#tabs button{font-size:20px}#tabs [aria-selected=true]{font-size:30px}
  #sbody{--pt:10px;order:1;flex:1;min-height:0;margin:0 0 12px;padding:var(--pt) 18px 24px}#side{order:2}#sx{order:3;align-self:stretch;height:52px;margin:2px 18px 14px;font-size:20px;flex:none}#sx kbd{display:none}
  /* 武器庫：兩欄，一頁看完 */
- #t-arms-p:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 4px;margin:0 -10px}#t-arms-p h3{grid-column:1/3;margin:5px 0 0 10px;font-size:14px;line-height:18px}.card{margin:0;min-height:0;height:clamp(50px,6.7dvh,64px);padding:0 4px 0 6px;gap:6px}.card img{width:46px;height:46px}.card b{font-size:17px;white-space:nowrap}.card small{display:none}.card u{display:block;text-decoration:none;font-size:13px;line-height:1.3;color:var(--dim);white-space:nowrap}.card[aria-pressed=true] u{color:inherit}
+ #t-arms-p:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 4px;margin:0 -10px}#t-arms-p h3{grid-column:1/3;margin:5px 0 0 10px;font-size:14px;line-height:18px}.card{margin:0;min-height:0;height:clamp(44px,calc(49dvh/var(--rows,8)),64px);padding:0 4px 0 6px;gap:6px}.card img{width:44px;height:44px}.card b{font-size:17px;white-space:nowrap}.card small{display:none}.card u{display:block;text-decoration:none;font-size:13px;line-height:1.3;color:var(--dim);white-space:nowrap}.card[aria-pressed=true] u{color:inherit}
  body[data-tab=arms] #sbody{padding-bottom:4px;margin-bottom:0}body[data-tab=arms] #side{display:block;flex:none;padding:6px 22px 0;height:108px;margin-bottom:12px}body[data-tab=arms] #side b{font-size:18px;display:inline}body[data-tab=arms] #side small{position:absolute;right:22px;top:9px;font-size:13px;margin:0}body[data-tab=arms] #side p{margin:3px 0 0;font-size:14px;line-height:1.45;max-width:none}
 
  .acts button{flex:1 1 auto}#pace button:first-child{grid-column:1/3}.stats{grid-template-columns:repeat(3,auto);gap:12px 24px}.stats div:first-child{grid-row:span 3}.stats dd{font-size:28px}
  #title{background:linear-gradient(rgba(2,5,7,.55),transparent 34%,transparent 52%,rgba(2,5,7,.85) 78%)}#title h1{left:6vw;top:5vh;transform:none;font-size:42vw;line-height:1}#title nav{bottom:4vh}
  #toasts{top:172px;width:max-content}
  #end{top:auto;bottom:72px;transform:translate(-24px,0);width:min(360px,calc(100vw - 80px))}#end.on{transform:none}}
+
+/* 頭盔視角：文字的位置由 helm.ts 給，這裡只管長相。純白的字、湛藍的邊光，危險才轉橘。
+   原本的儀表盤、鎖定框、護盾弧、推進格都由面罩自己畫，不要重複 */
+#helm{inset:0;z-index:3;transition:none}#helm p{position:absolute;left:0;top:0;width:0;display:flex;flex-direction:column;align-items:center;white-space:nowrap;color:#f3faff;text-shadow:0 0 2px rgba(0,8,20,.9),0 0 9px rgba(20,95,255,.85);will-change:transform,opacity}
+#helm b{font:27px/25px var(--num);font-variant-numeric:tabular-nums}#helm span{font:13px/17px var(--txt);opacity:.86}
+#helm .hot,#helm .hot b{color:#ffb394;text-shadow:0 0 2px #1a0400,0 0 9px rgba(255,80,20,.8)}
+#helm #hTgt{align-items:flex-start}#helm #hTgt.l{align-items:flex-end}#helm #hTgt b{font:18px/21px var(--head)}
+body.helm :is(#gauge,#flk,#shd,#thr,#sight){visibility:hidden}body.helm #tele{transform-origin:0 50%}
+body.helm :is(#intg,#pname,.row b){text-shadow:0 0 2px rgba(0,8,20,.9),0 0 10px rgba(20,95,255,.8)}
+@media(max-width:760px),(max-height:620px){#helm b{font-size:23px;line-height:21px}#helm #hTgt b{font-size:16px;line-height:19px}}
+@media(max-width:760px) and (orientation:portrait){body.helm #radio{left:calc(80px + var(--sl));bottom:calc(250px + var(--sb))}}

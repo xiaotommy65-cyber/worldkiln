@@ -90,7 +90,7 @@ export const hud: HudShape = {
     $('#again').onclick = $('#bAgain').onclick = () => askRebuild();
     this.initNav();
     instant('#bMech', () => ship.morph());
-    instant('#bView', () => cockpit.toggle());
+    instant('#bView', () => cockpit.next());
     instant('#bSlash', slash);
     wheel.init();
     document.addEventListener('click', e => {
@@ -149,7 +149,7 @@ export const hud: HudShape = {
     ui.keep(P, c);
   },
   // 武器列：全部武器都掛在上面，順序就是配方表的順序；數字鍵 1–9、0、−、=、[、] 對應前 14 格
-  keys: '1234567890-=[]',
+  keys: '1234567890-=[];',
   key(k) {
     return (this.keys[k] || '').replace('-', '−');
   },

@@ -31,7 +31,8 @@ const js = {
   'ship solid facet hull bones': 'camera ship mecha rack lean render models',
   'mecha armor armor-legs': 'mecha rack motion render lean',
   'motion moves': 'motion mecha rack foes lance',
-  cockpit: 'flight mecha view lean',
+  cockpit: 'helm flight mecha view lean',
+  helm: 'helm flight lean fit',
   flight: 'flight pulse latch thumbs view gyro',
   latch: 'guide latch thumbs gyro',
   // 武器與敵人
@@ -46,6 +47,7 @@ const js = {
   rack: 'rack arsenal weapons',
   'pike pike-spec lance-model lance plasma pillar vfx': 'lance rack mecha replay lean',
   'grapple tether': 'grapple weapons rack foes moon lean',
+  rift: 'rift weapons rack foes moon lean',
   ink: 'collapse replay render',
   'sway hits': 'grip feel flight foes thumbs latch lean',
   blade: 'foes mecha lance',
@@ -98,6 +100,7 @@ const sim = {
   link: 'photo',
   melee: 'foes lance mecha',
   grapple: 'grapple foes fort moon',
+  rift: 'rift foes fort moon',
   mods: 'arsenal weapons',
   'moon moonskin': 'moon universe save',
   nav: 'course wards',
@@ -112,8 +115,8 @@ const sim = {
   wards: 'wards seed course',
 };
 const data = {
-  arms: 'weapons arsenal rack foes grapple',
-  hits: 'weapons arsenal collapse grapple',
+  arms: 'weapons arsenal rack foes grapple rift',
+  hits: 'weapons arsenal collapse grapple rift',
   mods: 'arsenal weapons',
   events: 'react',
   sizes: 'seed universe weapons wards save',
@@ -145,7 +148,8 @@ const shaders = {
   'tracks far-planet': LOOK + ' wards',
   exodus: LOOK + ' exodus',
   ruin: LOOK + ' collapse',
-  cockpit: LOOK + ' flight',
+  cockpit: LOOK + ' flight helm',
+  helm: 'helm',
   'accretion air-bake atmosphere bake blackhole clouds detail dwarf gate limb magnetar meter particle planet post-final puff pulsar ring sky-bake sky stars sun-glow sun upscale': LOOK,
 };
 const table = new Map();

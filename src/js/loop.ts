@@ -18,11 +18,13 @@ import { soon } from './moves';
 import { entities } from './range';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
+import { helm } from './helm';
 import { flight } from './flight';
 import { WEAPONS, missiles, pinch } from './weapons';
 import { foes } from './foes';
 import { exodus } from './exodus';
 import { grapple } from './grapple';
+import { rift } from './rift';
 import { lance } from './lance';
 import { react } from './react';
 import { omens } from './omens';
@@ -277,7 +279,7 @@ export function advance(rd: number) {
   if (fx.stop > 0) {
     fx.stop -= rd;
     ts *= 0.03;
-  } else ts *= shot.slow(rd);
+  } else ts *= shot.slow(rd) * rift.pace;
   const dt = rd * ts;
   plasma.clear(rd);
   game.t += dt;
@@ -296,6 +298,7 @@ export function advance(rd: number) {
   U.uSun.value.copy(SUN).applyQuaternion(_q);
   U.uCam.value.copy(camera.position).applyQuaternion(_q);
   foes.update(dt, rd);
+  helm.track(rd);
   music.update(rd);
   exodus.update(dt);
   react.update(dt, univ.focus, () => game.mode === 'play');
@@ -310,6 +313,7 @@ export function advance(rd: number) {
   laser.update(dt, rd);
   lance.update(dt, rd);
   grapple.update(dt, rd);
+  rift.update(dt, rd);
   for (let i = entities.length - 1; i >= 0; i--) if (entities[i](dt, rd) === false) entities.splice(i, 1);
   missiles.update(dt);
   pinch.update(rd);
@@ -321,6 +325,7 @@ export function advance(rd: number) {
   surf.sync(dt);
   fx.update(dt, rd);
   shot.update(rd);
+  rift.draw(rd);
   radio.tick(rd);
   guide.tick(rd);
   sfx.listen(camera, !!store.s.space);

@@ -53,6 +53,7 @@ import { plasma, plasmaC } from './plasma';
 import { vfx } from './vfx';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
+import { helm } from './helm';
 import { flight } from './flight';
 import { pike } from './pike';
 import { rack } from './rack';
@@ -62,6 +63,7 @@ import { foes } from './foes';
 import { exodus } from './exodus';
 import { fort } from './fort';
 import { grapple } from './grapple';
+import { rift } from './rift';
 import { lance } from './lance';
 import { moon } from './moon';
 import { react } from './react';
@@ -94,6 +96,7 @@ import { gyro } from './gyro';
 
 ship.init();
 cockpit.init();
+helm.init();
 fort.join(foes);
 await store.open();
 const testing = sessionTake('bench') || Q.get('bench') === '1';
@@ -124,7 +127,7 @@ detail.bake();
 hud.init();
 gyro.init();
 if (store.s.mech) ship.morph(true, true);
-cockpit.on = !!store.s.fpv;
+cockpit.set(store.s.fpv as number);
 {
   const m = visit || store.meta?.at;
   univ.t = store.meta?.t || 0;
@@ -173,6 +176,7 @@ window.WORLDKILN = {
   detail,
   deck,
   cockpit,
+  helm,
   foes,
   fort,
   moon,
@@ -256,6 +260,7 @@ window.WORLDKILN = {
   blade,
   lance,
   grapple,
+  rift,
   pike,
 
   crescent,

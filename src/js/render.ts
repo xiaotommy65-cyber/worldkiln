@@ -133,11 +133,12 @@ export const post = new (class {
     r.texture.type = on ? THREE.UnsignedInt101111Type : THREE.HalfFloatType;
   }
   // 上層接進來的：疊在世界前面的一層（座艙），以及記下畫到哪一步、花多少時間
-  over: { k: number; ready: boolean; prep(cam: any): void; draw(): void } = {
+  over: { k: number; ready: boolean; prep(cam: any): void; draw(): void; top(): void } = {
     k: 0,
     ready: false,
     prep() {},
     draw() {},
+    top() {}, // 整張畫完之後，直接疊在畫布上（頭盔的線條）
   };
   /** 場景畫好之後、調色之前：景深（dof.ts） */
   lens: (cam: any) => void = () => {};
@@ -222,6 +223,8 @@ export const post = new (class {
       uHush: { value: new V3() }, // 蓄力時壓暗周圍：槍尖在畫面上的位置、強度
       uFlash: { value: new V3() },
       uInk: { value: new THREE.Vector4() }, // 黑白閃（ink.ts）：命中點在畫面上的位置、第幾格、亂數
+      uCut: { value: new THREE.Vector4() }, // 次元斬（rift.ts）：線上一點在畫面上的位置、角度、兩邊錯開多少
+      uGlass: { value: new V3() }, // 碎玻璃：演到幾成、多強、亂數
       uLens: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 0)) },
       uPinch: { value: new THREE.Vector4(0, 0, 1, 0) },
       tDof: { value: null },
@@ -325,11 +328,13 @@ export const post = new (class {
     C.uOut.value = this.big ? 1 : 0;
     if (!this.big) {
       blit(this.comp, null);
+      this.over.top();
       return this.mark();
     }
     blit(this.comp, this.ldr, 0, true);
     this.upx.uniforms.t.value = this.ldr.texture;
     blit(this.upx, null);
+    this.over.top();
     this.mark();
   }
 })();

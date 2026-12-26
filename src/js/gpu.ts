@@ -12,6 +12,7 @@ import { map } from './map';
 import { ship } from './ship';
 import { dof } from './dof';
 import { cockpit } from './cockpit';
+import { helm } from './helm';
 import { pike } from './pike';
 import { asteroids, bombs, gates, holes, hoops, rods, shells } from './weapons';
 import { piles, ropes } from './arms';
@@ -139,6 +140,8 @@ export const gpu = {
     cockpit.build(ship.mech ? 1 : 0);
     w.push(renderer.compileAsync(cockpit.scene, cockpit.cam), renderer.compileAsync(cockpit.mask, cockpit.cam));
     w.push(dof.warm(camera) as Promise<any>);
+    renderer.setRenderTarget(null); // 頭盔的線條直接畫在畫布上
+    w.push(helm.warm());
     renderer.setRenderTarget(rt);
     await Promise.all(w);
     if (!now) this.stock();

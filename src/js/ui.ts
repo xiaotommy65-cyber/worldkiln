@@ -651,6 +651,9 @@ export const ui: UiShape = {
     const G: Record<string, any> = {};
     WEAPONS.forEach((w, i) => (G[w.kind] ||= []).push([w, i]));
     const used = (w: any) => (store.s.w[w.id] ? `用過 ${store.s.w[w.id].toLocaleString('zh-TW')} 次` : '還沒用過');
+    // 手機兩欄總共要幾列：高度平分，一頁排完
+    const rows = Object.values(G).reduce((n, l) => n + Math.ceil(l.length / 2), 0);
+    $('#t-arms-p').style.setProperty('--rows', String(rows));
     $('#t-arms-p').innerHTML = `${Object.entries(G)
       .map(
         ([k, l]) =>
