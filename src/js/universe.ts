@@ -14,6 +14,7 @@ import { fx, parts, phys, rocks } from './fx';
 import { wear } from './wear';
 import { store, unpackScar } from './store';
 import { belt } from './belt';
+import { city } from './city';
 import { comet } from './comet';
 import { entities } from './range';
 import { ship } from './ship';
@@ -643,7 +644,7 @@ export const far = new (class {
     const u = this.u;
     p.on = 0;
     u.uAtL.value[i].set(p.atm[0], p.atm[1], p.atm[2], p.lava);
-    u.uCiF.value[i].set(p.city[0], p.city[1], p.city[2], 0);
+    u.uCiF.value[i].set(...Sim.lampOf(p), 0);
     u.uDd.value[i] = 0;
   }
   bake(p: any) {
@@ -974,11 +975,16 @@ export const univ: UnivShape = {
   step(now) {
     scars.rush = !!now; // 馬上要：不等顯示卡慢慢送回來
     if (this.tidy) return this.settle(!!now);
+    // 城市在星球載完之後才蓋，不拖慢抵達；蓋到一半又要去別顆，就先放下
+    if (this.job?.town && this.want && baked !== this.want) this.job = null;
     if (!this.job) {
       if (this.want && baked !== this.want && !(this.focus && this.focus !== this.want)) {
         if (this.wait(this.want, [0, 1, 2, 3], now)) return;
         this.job = this.load(this.want);
         this.job.big = true;
+      } else if (baked && city.due(baked)) {
+        this.job = city.build(baked);
+        this.job.town = true;
       } else if (this.low.length) {
         const i = Math.max(0, this.low.indexOf(this.want));
         if (this.wait(this.low[i], [0, 1], now)) return;
@@ -1003,6 +1009,7 @@ export const univ: UnivShape = {
     if (baked && scars.torn) {
       scars.rush = true;
       for (const _ of this.census(baked));
+      city.p = null;
     }
     skyJob.row = -1;
     skyJob.at.set(1e9, 0, 0);
@@ -1034,7 +1041,7 @@ export const univ: UnivShape = {
       detail.pick(surf.tex);
     }
     this.relief();
-    U.uCity.value.set(...(p.city as [number, number, number]));
+    U.uCity.value.set(...Sim.lampOf(p));
     U.uLava.value = p.lava;
     U.uCloud.value = p.cloud;
     U.uIce.value = typeOf(p).surf.ice;

@@ -2,7 +2,8 @@
 import BAKE_FRAG from '../shaders/bake.frag';
 import * as THREE from './three';
 import { $, CALM, GFX, PI, TUNE, V3, typeOf } from './core';
-import { FSQ_V } from './glsl';
+import { FSQ_V, HUBS } from './glsl';
+import { civOf, hubsOf } from '../sim/city';
 import METER_FRAG from '../shaders/meter.frag';
 import POST_FINAL_FRAG from '../shaders/post-final.frag';
 import UPSCALE_FRAG from '../shaders/upscale.frag';
@@ -49,6 +50,10 @@ const bakeU = {
   tE: { value: null as any },
   uWear: { value: 0 },
   uCell: { value: 0.006 },
+  uHub: { value: Array.from({ length: HUBS }, () => new THREE.Vector4(0, 0, 0, 0)) },
+  uCiv: { value: new V3() },
+  uToneA: { value: new V3() },
+  uToneB: { value: new V3() },
 };
 // 每型星球的每一層各編一支：全部塞在同一支時，Windows 的驅動要編兩三分鐘，拆開只要一兩秒。
 // 第 2 層（雲）只有海洋星、甲烷星、晨昏星與沒有雲的那幾種（都用荒岩星的）不同，其他型共用
@@ -67,6 +72,14 @@ export function bake(rt: any, p: any, k: any, s = 0, n = 1, layer = 0, er: any =
   u.uSeed.value.set(...(p.seed as [number, number, number]));
   u.uTint.value.set(...(p.tint as [number, number, number]));
   u.uVar.value = p.v;
+  const G = civOf(p)?.ground;
+  if (G) {
+    const H = hubsOf(p);
+    u.uHub.value.forEach((v, i) => (H[i] ? v.set(...H[i].n, H[i].r) : v.set(0, 0, 0, 0)));
+    u.uCiv.value.set(G.sea, G.green, G.works);
+    u.uToneA.value.set(...G.tone[0]);
+    u.uToneB.value.set(...G.tone[1]);
+  }
   const h = rt.height / n;
   rt.scissorTest = n > 1;
   rt.scissor.set(0, s * h, rt.width, h);

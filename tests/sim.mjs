@@ -25,6 +25,16 @@ const S0 = starsNear(Sim), before = S0.map(s => Sim.planetsOf(s));
   for (const p of Sim.PLANETS) if (p.wear) { const R = run({ id: 'x', surface: p.surface, seed: [12.3, 34.5, 7.8], v: .2, wear: p.wear, size: 128 }); let h = 2166136261; for (const a of R) for (let i = 0; i < a.length; i++) { h = Math.imul(h ^ a[i], 16777619); if (i % 4 === 0 && a[i] > 0x7bff) wet++; if (i % 4 === 1 && a[i] > 0x3266) big++; } now[p.id] = h >>> 0; }
   if (process.env.UPDATE) fs.writeFileSync(path.join(ROOT, 'tests/relief.json'), JSON.stringify(now) + '\n');
   ok(Object.keys(now).length === 5 && Object.keys(now).every(k => now[k] === old[k]), '五種星球的河谷山脊和記下來的指紋相同', JSON.stringify(now)); ok(!wet && big > 200, '沒有算壞的高度，也真的長出大河', `${big} 格`); }
+{ // 城市：同一顆星球永遠蓋出同一座城；畫質低只是少幾棟，留下的還在原位；每種文明都蓋得起來
+  const land = { pop: (x, y, z) => .5 + .5 * Math.sin(x * 9 + y * 5) * Math.cos(z * 7), yaw: x => x }, run = (p, keep = 1) => { const it = Sim.raise(p, land, keep, 1); let r; do r = it.next(); while (!r.done); return r.value; };
+  const P = (type, civ, k = 1) => ({ type: Sim.at(type), seed: [12.3 * k, 34.5, 7.8], R: 1, civ }), hash = T => [T.tall.data, T.low.data, T.cars].map(a => { let h = 2166136261; for (const v of new Uint32Array(a.buffer)) h = Math.imul(h ^ v, 16777619); return h; }).join();
+  const all = Sim.CIVS.map(c => { const type = Sim.PLANETS.find(p => p.town?.includes(c.id)); return type && [c.id, run(P(type.id, c.id))]; }); ok(all.every(Boolean), '每種文明都至少有一種星球用得到', Sim.CIVS.length + ' 種');
+  ok(all.every(([, T]) => T.tall.data.length && T.low.data.length && T.cars.length && [T.tall, T.low].every(h => h.data.every(Number.isFinite) && h.from.at(-1) * Sim.STRIDE === h.data.length)), '每種文明都有地標、樓房、飛車，數字都正常', all.map(([k, T]) => `${k} ${T.low.data.length / Sim.STRIDE | 0}`).join('、'));
+  ok(all.every(([, T]) => T.low.data.length / Sim.STRIDE < 2.5e5), '方塊總數沒有失控');
+  ok(new Set(all.map(([, T]) => hash(T))).size === all.length && hash(run(P('metro', 'crown'))) === hash(all.find(x => x[0] === 'crown')[1]) && hash(run(P('metro', 'crown', 2))) !== hash(run(P('metro', 'crown'))), '同一個種子蓋出同一座城，換一顆就不一樣');
+  const at = T => { const s = new Set(); for (let i = 0, d = T.low.data; i < d.length; i += Sim.STRIDE) s.add([d[i], d[i + 1], d[i + 2]].join()); return s; }, full = at(run(P('metro', 'tide'))), few = at(run(P('metro', 'tide'), .25)); let kin = 0; for (const k of few) if (full.has(k)) kin++;
+  ok(few.size < full.size * .45 && kin / few.size > .3, '低畫質樓變少，但不是另一座城', `${few.size}／${full.size}，原位 ${(kin / few.size * 100).toFixed(0)}%`);
+  ok(!Sim.civOf(P('gas')) && Sim.civOf(P('terra')).id === 'colony', '氣態星沒有城，類地行星是海岸城市'); }
 { // 坑洞與傷害：沒有顯示卡，用固定的人口分布就能算
   const F = new Sim.CraterField(), b = new Uint8Array(Sim.DW * Sim.DH * 4).fill(128), total = 8e9; F.popK = total / F.field(b, 0, 1);
   const g = { integrity: 100, alive: total, total }, r = F.stamp({ x: 0, y: 0, z: 1 }, { r: .3 }), o = Sim.settle(g, r, 0, 1);
