@@ -50,6 +50,8 @@ export interface Planet extends Orbit {
   type: number;
   name: string;
   kind: string;
+  /** 指定哪一種文明；沒寫就照種子挑 */
+  civ?: string;
   R: number;
   seed: RGB;
   atm: number[];

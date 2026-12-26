@@ -14,6 +14,7 @@ import { fx, parts, phys, rocks } from './fx';
 import { wear } from './wear';
 import { store, unpackScar } from './store';
 import { belt } from './belt';
+import { city } from './city';
 import { comet } from './comet';
 import { entities } from './range';
 import { ship } from './ship';
@@ -642,7 +643,7 @@ export const far = new (class {
     const u = this.u;
     p.on = 0;
     u.uAtL.value[i].set(p.atm[0], p.atm[1], p.atm[2], p.lava);
-    u.uCiF.value[i].set(p.city[0], p.city[1], p.city[2], 0);
+    u.uCiF.value[i].set(...Sim.lampOf(p), 0);
     u.uDd.value[i] = 0;
   }
   bake(p: any) {
@@ -898,6 +899,7 @@ export const univ: UnivShape = {
     }
     yield* this.paint(p, land.on);
     yield* this.census(p);
+    yield* city.build(p);
     if (p.host) yield* far.close(p.host);
     yield* scars.wipe(8);
     if (p.st.snap) {
@@ -1031,7 +1033,7 @@ export const univ: UnivShape = {
       detail.pick(surf.tex);
     }
     this.relief();
-    U.uCity.value.set(...(p.city as [number, number, number]));
+    U.uCity.value.set(...Sim.lampOf(p));
     U.uLava.value = p.lava;
     U.uCloud.value = p.cloud;
     U.uIce.value = typeOf(p).surf.ice;

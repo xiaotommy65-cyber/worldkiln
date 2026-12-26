@@ -23,9 +23,9 @@ export const LANDMARKS: Landmark[] = [
     name: '長明渡',
     note: '脈衝星旁的中繼港。三顆都市星靠同一道光束報時。',
     planets: {
-      1: { name: '東渡', type: 'metro' },
-      2: { name: '中渡', type: 'metro' },
-      3: { name: '西渡', type: 'metro' },
+      1: { name: '東渡', type: 'metro', civ: 'tide' },
+      2: { name: '中渡', type: 'metro', civ: 'crown' },
+      3: { name: '西渡', type: 'metro', civ: 'garden' },
     },
   },
   {
@@ -34,7 +34,7 @@ export const LANDMARKS: Landmark[] = [
     name: '白燼原',
     note: '恆星熄滅很久了。留下來的行星一顆比一顆冷，只剩最裡面那座城還亮著。',
     planets: {
-      0: { name: '餘火', type: 'metro' },
+      0: { name: '餘火', type: 'metro', civ: 'anvil' },
       1: { name: '冷灶', type: 'rock' },
       2: { name: '沉灰', type: 'rock' },
       3: { name: '霜窯', type: 'ice' },

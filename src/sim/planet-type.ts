@@ -25,6 +25,8 @@ export interface PlanetType {
   music: [number, number];
   atm: RGB;
   city: RGB;
+  /** 住在這裡的文明，挑一種蓋城（data/cities.ts 的 CIVS）。沒寫就只有地面的燈火 */
+  town?: string[];
   cloud: number;
   lava?: number;
   /** 雨水（或熔岩、冰河）怎麼刻地形，欄位在 sim/erode.ts。沒寫就不沖刷；只有地表畫法 0、1、2、3、5 看得懂 */

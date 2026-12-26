@@ -38,6 +38,7 @@ import {
   univ,
 } from './universe';
 import { belt } from './belt';
+import { city } from './city';
 import { comet } from './comet';
 import { moves, soon } from './moves';
 import { motion } from './motion';
@@ -151,8 +152,10 @@ document.addEventListener('visibilitychange', () => {
   sfx.hide(document.hidden);
 });
 window.WORLDKILN = {
+  city,
   wear,
   eroder: Sim.eroder,
+  civOf: Sim.civOf,
   bake,
   land,
   bus,

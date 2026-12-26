@@ -8,6 +8,7 @@ import LIB_PLASMA_GLSL from '../shaders/lib-plasma.glsl';
 import LIB_RAMP_GLSL from '../shaders/lib-ramp.glsl';
 import LIB_SKY_GLSL from '../shaders/lib-sky.glsl';
 import LIB_VOLUME_GLSL from '../shaders/lib-volume.glsl';
+export { HUBS } from '../sim/city';
 export const NOISE = LIB_NOISE_GLSL;
 export const GRAIN = LIB_GRAIN_GLSL;
 export const METAL = LIB_METAL_GLSL;

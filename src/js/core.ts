@@ -55,6 +55,7 @@ try {
 } catch {}
 /* 畫質分級：scale 解析度、msaa 抗鋸齒、sky 天空貼圖寬、air 大氣取樣數、detail 近看地表細節、swarm 爆炸碎屑最多幾顆、
    map 地表貼圖寬、wear 地形沖刷一面幾格（粗的那層決定大河走向，所以每一檔的河都在同樣的地方）。
+   town 立體的樓房留幾成、cars 飛車多寡。
    real 實景畫法（薄大氣、立體雲、山影、海面反光、底片色調；著色器裡用 #if 隔開，其他檔位編出來的程式不變）。
    auto＝桌機用 high、手機用 mid，並依流暢度自動調整解析度；網址 ?q=low|mid|high 優先。 */
 export const QUALITY = {
@@ -72,6 +73,8 @@ export const QUALITY = {
     swarm: 0,
     map: 2048,
     wear: 256,
+    town: 0.25,
+    cars: 2,
     real: 0,
   },
   mid: {
@@ -88,6 +91,8 @@ export const QUALITY = {
     swarm: 0,
     map: 2048,
     wear: 256,
+    town: 0.6,
+    cars: 6,
     real: 0,
   },
   high: {
@@ -104,6 +109,8 @@ export const QUALITY = {
     swarm: 32768,
     map: 4096,
     wear: 512,
+    town: 1,
+    cars: 12,
     real: 0,
   },
   // 只給手動選：自動模式不會用到
@@ -120,6 +127,8 @@ export const QUALITY = {
     aniso: 16,
     map: 4096,
     wear: 512,
+    town: 1,
+    cars: 14,
     real: 1,
     swarm: 65536,
   },
