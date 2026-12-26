@@ -33,6 +33,7 @@ const js = {
   'motion moves': 'motion mecha rack foes lance',
   cockpit: 'helm flight mecha view lean',
   helm: 'helm flight lean fit',
+  suit: 'helm menu',
   flight: 'flight pulse latch thumbs view gyro',
   latch: 'guide latch thumbs gyro',
   // 武器與敵人
