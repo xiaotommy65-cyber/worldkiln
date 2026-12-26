@@ -179,6 +179,18 @@ export const HITS: Record<string, HitSpec> = {
     light: { h: 0.22, c: [9, 7, 5.5], d: 0.7, f: 7 },
     punch: [0.85, 0.08, 0.1],
   },
+  // 鐵拳砸在地面：又寬又淺，不發紅（沒有火藥，全是力道）；蓄力的倍率在 fist.ts 的 fistHit()
+  fist: {
+    st: { r: 0.15, depth: 0.62, jag: 0.4, dark: 1.6, rays: 17, rayLen: 1.25, heat: 0.3 },
+    base: 3,
+    fx: { sparks: 90, fire: 12, smoke: 46, debris: 96, land: 24, v: 1.7, s: 1.6, glow: 0.2, col: [0.8, 1.5, 2.5] },
+    waves: [
+      { d: 1.2, max: 1, w: 0.02, c: [0.5, 1, 1.6] },
+      { d: 2.4, max: 1.7, w: 0.05, c: [0.14, 0.3, 0.6], delay: 0.1 },
+    ],
+    light: { h: 0.2, c: [2, 3.8, 7], d: 0.4, f: 7 },
+    punch: [1, 0.1, 0.06, [0.6, 0.85, 1.1]],
+  },
   // 抓鉤從地面撕起一塊地殼
   rip: {
     st: { r: 0.042, depth: 0.7, jag: 0.8, dark: 1.2, heat: 0.4 },

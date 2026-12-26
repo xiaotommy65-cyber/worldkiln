@@ -13,6 +13,7 @@ import { ARMS, entities, range, run, shrink, spot } from './range';
 import { arc, beamIce, ship } from './ship';
 import { foes } from './foes';
 import { drones, flare, gatling, quake } from './arms';
+import { fist } from './fist';
 import { grapple } from './grapple';
 import { rift } from './rift';
 import { lance } from './lance';
@@ -1043,10 +1044,22 @@ export const WEAPONS = [
     fire: () => rift.begin(),
     icon: '<path d="M2.500 23.500 29.500 8.500"/><path d="M8 14.500a9 9 0 0 1 14.500-5.200L8.700 17z" fill="currentColor"/><path d="M24.500 17.500A9 9 0 0 1 10 22.700L23.800 15"/><path d="M5 9l2 1.500M27 23l-2-1.500"/>',
   },
+  {
+    id: 'fist',
+    kind: '特裝',
+    short: '鐵拳',
+    gist: '抓敵機、蓄能重拳',
+    desc: '輕點抓住敵機，替你擋子彈，再點一下捏爆。按住蓄拳，最多三段，放開把敵機整架打飛，連旗艦都推得動。',
+    name: '機甲鐵拳',
+    hold: 0,
+    ret: 0.16,
+    fire: () => fist.begin(),
+    icon: '<path d="M9 13.500V9a2.200 2.200 0 0 1 4.400 0V7.500a2.200 2.200 0 0 1 4.400 0V9a2.200 2.200 0 0 1 4.400 0v1.500a2 2 0 0 1 4 0V17c0 4-2 6-4.200 7.500V28H12v-3.500C9 22.500 6 20 5 16.500c-.6-2.200 2-3.500 4-3z"/><path d="M13.400 9v4.500M17.800 9v4.500M22.200 10.500v3M9 13.500c2 2 4.500 3 8 3"/><circle cx="16" cy="21" r="1.600" fill="currentColor"/>',
+  },
 ];
 /** 現在拿的武器如果是「按住蓄力、放開出手」的，是哪一個。開火鍵的外圈、滑到 ✕ 取消、早按都問它 */
 export const charger = () =>
-  Object.entries({ grapple, rift }).find(([id, c]) => WEAPONS[game.weapon].id === id || c.on)?.[1] || lance;
+  Object.entries({ grapple, rift, fist }).find(([id, c]) => WEAPONS[game.weapon].id === id || c.on)?.[1] || lance;
 /** 蓄力被選單、星圖、拍照或切走打斷：取消，不是放手出招 */
 export const unwind = () => {
   const c = charger();

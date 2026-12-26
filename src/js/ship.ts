@@ -29,6 +29,7 @@ import { rack } from './rack';
 import { jetPuff, vein } from './weapons';
 import { blade, swoosh } from './blade';
 import { foes, whereIs } from './foes';
+import { fist } from './fist';
 import { lance } from './lance';
 import { vfx } from './vfx';
 import { sfx } from './sound';
@@ -528,6 +529,7 @@ export const ship = new (class {
     if (this.pose) this.pose(this.g); // 展示間的動作台用：換角度、拉近看
     blade.dt = rd;
     blade.place(this, s);
+    fist.place(this, s);
     this.g.updateMatrixWorld(true);
     // 舉槍：開火中與開火後兩秒都對準目標
     this.hot = input.down || this.ch > 0.25 ? 2 : Math.max(0, this.hot - rd);
@@ -552,7 +554,7 @@ export const ship = new (class {
     mecha.pose(rd, {
       eye: cockpit.k,
       m: this.m,
-      fly: Math.max(this.fly, blade.rush),
+      fly: Math.max(this.fly, blade.rush, fist.rush),
       t,
       tgt: this.tgt,
       aim: this.hot > 0 ? 1 : 0,
@@ -563,7 +565,7 @@ export const ship = new (class {
     swoosh.update(rd);
     pike.update(rd);
     this.u.uEdge.value = mecha.edge;
-    this.u.uCh.value = Math.max(this.ch, laser.pow, lance.k * 0.8);
+    this.u.uCh.value = Math.max(this.ch, laser.pow, lance.k * 0.8, fist.e * 0.3);
     this.u.uFk.value.set(lerp(1, rack.R.hot[0], this.m), lerp(1, rack.R.hot[1], this.m));
     this.u.uTh.value = this.th * (1 + W.dash * 0.5);
     this.u.uVn.value.copy(X.vent).multiplyScalar(this.m >= 1 ? 1 : 0);

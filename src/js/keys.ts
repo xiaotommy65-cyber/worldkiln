@@ -129,7 +129,7 @@ export const trigger = {
         .querySelector('.cap')!
         .animate([{ transform: 'scale(.86)' }, { transform: 'scale(.95)', offset: 0.6 }, {}], 130);
     });
-    for (const k of ['lance.lock', 'grapple.tight', 'rift.lock'] as const)
+    for (const k of ['lance.lock', 'grapple.tight', 'rift.lock', 'fist.tight'] as const)
       bus.on(k, ({ lv }) => wave(this.f, TINT[lv], 1.5 + lv * 0.12));
   },
   /** 按住開火的手指移動。停在 ✕ 上放開才算取消，只是滑過去不算 */

@@ -20,6 +20,7 @@ import { cockpit } from './cockpit';
 import { flight } from './flight';
 import { blade } from './blade';
 import { fort } from './fort';
+import { fist } from './fist';
 import { grapple } from './grapple';
 import { rift } from './rift';
 import { lance } from './lance';
@@ -1160,6 +1161,7 @@ export const foes = new (class extends Sim.Squad {
     lance.jolt();
     grapple.jolt();
     rift.jolt();
+    fist.jolt();
   }
   stunned() {
     this.bub = 1.6;

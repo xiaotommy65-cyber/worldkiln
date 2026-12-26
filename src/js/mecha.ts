@@ -19,6 +19,7 @@ import { motion } from './motion';
 import { flight } from './flight';
 import { pike } from './pike';
 import { rack } from './rack';
+import { fist } from './fist';
 import { grapple } from './grapple';
 import { rift } from './rift';
 import { LANCE, lance } from './lance';
@@ -593,7 +594,10 @@ export const mecha = new (class {
     ['L', 'R'].forEach((k, i) => {
       const far = k === 'R' && rack.id === 'lance' ? rack.hide : 0,
         on = R[k] && !(moves.free(k) > 0.5) ? 1 - far : 0,
-        to = moves.fist(k) ?? (lance.w > 0.5 && k === 'L' ? -0.8 : lance.r > 0.4 && k === 'R' ? -1 : on * 0.75),
+        to =
+          fist.grip(k) ??
+          moves.fist(k) ??
+          (lance.w > 0.5 && k === 'L' ? -0.8 : lance.r > 0.4 && k === 'R' ? -1 : on * 0.75),
         h = (this.hold[i] += (to - this.hold[i]) * sm(to > this.hold[i] ? 26 : 14)),
         a = h > 0 ? h * 0.62 : h * 0.42,
         J = this.J;
@@ -683,6 +687,7 @@ export const mecha = new (class {
     if (lance.r > 0.01) for (const k in LANCE.call) o[k] += LANCE.call[k] * lance.r * (fp ? 0.4 : 1);
     grapple.pose(o, fp ? 0.4 : 1);
     rift.pose(o, fp ? 0.4 : 1);
+    if (!fp) fist.pose(o);
     // 全身轉向目標：骨盆、腰、胸各分一點，頭完全看過去
     const yw = clamp(Math.atan2(-tgt.x, -tgt.z), -1.25, 1.25),
       pt = Math.asin(clamp(tgt.y, -1, 1));
@@ -913,6 +918,7 @@ export const mecha = new (class {
           w as number,
         );
       }
+    fist.arms(this, fp, qa, qc);
     for (const [k, a, sx] of [
       ['L', r.pl, -1],
       ['R', r.pr, 1],
