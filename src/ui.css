@@ -83,3 +83,14 @@ body.title .hud,body.menu .hud,body.menu #title>*{opacity:0;visibility:hidden}
  #title{background:linear-gradient(rgba(2,5,7,.55),transparent 34%,transparent 52%,rgba(2,5,7,.85) 78%)}#title h1{left:6vw;top:5vh;transform:none;font-size:42vw;line-height:1}#title nav{bottom:4vh}
  #toasts{top:172px;width:max-content}
  #end{top:auto;bottom:72px;transform:translate(-24px,0);width:min(360px,calc(100vw - 80px))}#end.on{transform:none}}
+
+/* 頭盔視角：文字的位置由 helm.ts 給，這裡只管長相。純白的字、湛藍的邊光，危險才轉橘。
+   原本的儀表盤、鎖定框、護盾弧、推進格都由面罩自己畫，不要重複 */
+#helm{inset:0;z-index:3;transition:none}#helm p{position:absolute;left:0;top:0;width:0;display:flex;flex-direction:column;align-items:center;white-space:nowrap;color:#f3faff;text-shadow:0 0 2px rgba(0,8,20,.9),0 0 9px rgba(20,95,255,.85);will-change:transform,opacity}
+#helm b{font:27px/25px var(--num);font-variant-numeric:tabular-nums}#helm span{font:13px/17px var(--txt);opacity:.86}
+#helm .hot,#helm .hot b{color:#ffb394;text-shadow:0 0 2px #1a0400,0 0 9px rgba(255,80,20,.8)}
+#helm #hTgt{align-items:flex-start}#helm #hTgt.l{align-items:flex-end}#helm #hTgt b{font:18px/21px var(--head)}
+body.helm :is(#gauge,#flk,#shd,#thr,#sight){visibility:hidden}body.helm #tele{transform-origin:0 50%}
+body.helm :is(#intg,#pname,.row b){text-shadow:0 0 2px rgba(0,8,20,.9),0 0 10px rgba(20,95,255,.8)}
+@media(max-width:760px),(max-height:620px){#helm b{font-size:23px;line-height:21px}#helm #hTgt b{font-size:16px;line-height:19px}}
+@media(max-width:760px) and (orientation:portrait){body.helm #radio{left:calc(80px + var(--sl));bottom:calc(250px + var(--sb))}}

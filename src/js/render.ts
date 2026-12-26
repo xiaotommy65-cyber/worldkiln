@@ -117,11 +117,12 @@ export const post = new (class {
   /** 理論上能替手機省記憶體頻寬，但還沒有真機數據，平常關著；一鍵測試會順便比較（lab.ts） */
   toss = false;
   // 上層接進來的：疊在世界前面的一層（座艙），以及記下畫到哪一步、花多少時間
-  over: { k: number; ready: boolean; prep(cam: any): void; draw(): void } = {
+  over: { k: number; ready: boolean; prep(cam: any): void; draw(): void; top(): void } = {
     k: 0,
     ready: false,
     prep() {},
     draw() {},
+    top() {}, // 整張畫完之後，直接疊在畫布上（頭盔的線條）
   };
   /** 場景畫好之後、調色之前：景深（dof.ts） */
   lens: (cam: any) => void = () => {};
@@ -306,11 +307,13 @@ export const post = new (class {
     C.uOut.value = this.big ? 1 : 0;
     if (!this.big) {
       blit(this.comp, null);
+      this.over.top();
       return this.mark();
     }
     blit(this.comp, this.ldr);
     this.upx.uniforms.t.value = this.ldr.texture;
     blit(this.upx, null);
+    this.over.top();
     this.mark();
   }
 })();

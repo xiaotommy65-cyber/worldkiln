@@ -90,7 +90,7 @@ export const hud: HudShape = {
     $('#again').onclick = $('#bAgain').onclick = () => askRebuild();
     this.initNav();
     instant('#bMech', () => ship.morph());
-    instant('#bView', () => cockpit.toggle());
+    instant('#bView', () => cockpit.next());
     instant('#bSlash', slash);
     wheel.init();
     document.addEventListener('click', e => {

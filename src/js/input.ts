@@ -315,7 +315,7 @@ addEventListener('keydown', e => {
   else if (k === 'k') openDrone();
   else if (k === 'y') game.mode === 'dead' ? openReplay() : hud.tip('炸毀一顆星球之後，就能看重播');
   else if (k === 'v') ship.morph();
-  else if (k === 'c') cockpit.toggle();
+  else if (k === 'c') cockpit.next();
   else if (k === 'x') slash();
   else if (k === 'b') ui.open('arms');
   else if (k === 'escape') {

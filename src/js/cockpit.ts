@@ -1,6 +1,7 @@
 /* ───────────── 第一人稱：星艦駕駛艙與機甲座艙 ─────────────
    座艙是另一個小場景，用自己的鏡頭疊在外面的世界上（post.render 先清掉深度再畫），所以低空時不會被近裁面切掉。
    窗框依畫面比例重新搭建：直向手機的窗下緣剛好在搖桿上方，操控台就是搖桿所在的那一塊。
+   機甲有兩種：頭盔（hel，臉前一整片會顯示東西的面罩，線條與數字在 helm.ts）與機械目鏡。
    從窗裡看出去的艦艏、機甲手臂與步槍是同一個機體網格，只留下看得到的骨頭，所以舉槍、後座、揮刀都是真的動作。 */
 import { loft } from './facet';
 import { BONES } from './bones';
@@ -19,11 +20,15 @@ import { rack } from './rack';
 import { blade } from './blade';
 import { sfx } from './sound';
 import { hud } from './hud';
+import { helm } from './helm';
+import { WEAPONS, charger } from './weapons';
 import { LOW, TALL, ui } from './ui';
 import { clock } from './loop';
 import COCKPIT_FRAG from '../shaders/cockpit.frag';
 
 const COCKPIT_F = COCKPIT_FRAG;
+/** 頭盔裡沒在瞄準時，手臂往上抬幾弧度（沒寫是 0.3）；前臂離眼睛太近的不抬，否則會擋住星球 */
+const LIFT: Record<string, number> = { rod: 0, quake: 0 };
 export const cockpit = new (class {
   declare scene: any;
   declare cam: any;
@@ -46,6 +51,9 @@ export const cockpit = new (class {
   declare nm: any[];
   declare lev: any[] | null;
   on = false;
+  private wide = 0;
+  /** 機甲用哪一種：true 頭盔、false 機械目鏡 */
+  hel = true;
   k = 0;
   // 要用到機體的模型，所以等機體建好才呼叫（main.ts）
   init() {
@@ -71,6 +79,7 @@ export const cockpit = new (class {
       uCh: S.uCh,
       uTime: S.uTime,
       uWarn: { value: 0 },
+      uLit: { value: 0 }, // 頭盔內緣的細燈
       uPm: { value: this.pm },
       t0: { value: this.face(0) },
       t1: { value: this.face(1) },
@@ -81,6 +90,7 @@ export const cockpit = new (class {
     this.mat = new THREE.ShaderMaterial({
       uniforms: this.u,
       side: THREE.DoubleSide,
+      transparent: true, // 只有頭盔最裡面那一圈是半透明的
       vertexShader: vert,
       fragmentShader: COCKPIT_F,
     });
@@ -162,19 +172,39 @@ export const cockpit = new (class {
     t.needsUpdate = true;
     return t;
   }
-  toggle(v = !this.on) {
-    if (ui.title) return;
-    this.on = v;
-    store.s.fpv = v ? 1 : 0;
+  /** 存檔裡的數字：0 第三人稱、1 機械目鏡、2 頭盔 */
+  set(n: number) {
+    this.on = n > 0;
+    this.hel = n !== 1;
+  }
+  /** 下一種視角：機甲是 第三人稱 → 頭盔 → 機械目鏡，星艦只有駕駛艙 */
+  next() {
+    if (this.on && this.hel && ship.mech && !ui.title) {
+      this.hel = false;
+      this.k = Math.min(this.k, 0.35); // 換一副框，重新滑進來
+      this.save();
+    } else this.toggle();
+  }
+  private save() {
+    store.s.fpv = this.on ? (this.hel ? 2 : 1) : 0;
     store.mark = '';
     sfx.play('dash', { gain: 0.22, rate: 1.9 });
     hud.set('#bView span', '視角');
+  }
+  get kind() {
+    return ship.m > 0.5 ? (this.hel ? 2 : 1) : 0;
+  }
+  toggle(v = !this.on) {
+    if (ui.title) return;
+    if (v !== this.on) this.hel = helm.fresh = true;
+    this.on = v;
+    this.save();
   }
   // 第一人稱是否正在顯示：斬擊、選單、星球毀滅時自動退回第三人稱
   want() {
     return this.on && !ui.on && !ui.title && !blade.act && blade.k < 0.05 && game.mode !== 'critical';
   }
-  /* 搭建座艙。kind 0 星艦 1 機甲 */
+  /* 搭建座艙。kind 0 星艦 1 機甲目鏡 2 機甲頭盔 */
   build(kind: number) {
     const asp = camera.aspect,
       lf = ui.lift / innerHeight,
@@ -246,6 +276,12 @@ export const cockpit = new (class {
           M.push(mat);
         }
       };
+    const soft = (p: number[], k: number, a: number) => {
+      P.push(...p);
+      M.push(11);
+      A.push(0);
+      Q.push(k, a);
+    };
     const pw = clamp(W * 0.055, 0.012, 0.03),
       dx = tall ? W * 0.56 : low ? 0.118 : Math.min(0.15, W * 0.3),
       dy = rim + r * (tall || low ? 0.2 : 0.8),
@@ -317,7 +353,8 @@ export const cockpit = new (class {
       if (!tall)
         for (const s of [-1, 1])
           add(box, 3, s * (dx + r * 2.1 + 0.06), rim - 0.045, -0.948, -0.3, 0, 0, 0.16, 0.005, 0.004);
-    } else {
+    } else if (kind === 2) this.shell(quad, add, seal, box, soft, { W, top, bot, tall, low });
+    else {
       // 機甲：頭盔的窄目鏡框，外厚內薄往眼前收
       const by = rim - 0.012,
         ty = top * (tall ? 0.86 : 0.88),
@@ -376,44 +413,47 @@ export const cockpit = new (class {
       }
       add(box, 3, 0, ty * 0.99 + 0.018, -0.985, 0.3, 0, 0, 0.055, 0.01, 0.01);
     }
-    // 三個實體儀表：速度、護盾、星球完整度
-    const bezel = new THREE.TorusGeometry(r * 1.08, r * 0.15, 8, 36),
-      X = [gx - dx, gx, gx + dx];
-    X.forEach((x, i) => {
-      const z = dz,
-        y = dy + (i === 1 ? 0 : -r * 0.12);
-      add(cy(r * 1.16, r * 1.02, 0.05, 28), 0, x, y, z - 0.026, PI / 2);
-      add(bezel, 2, x, y, z);
-      for (let k = 0; k < 4; k++) {
-        const a = (k * PI) / 2 + 0.785;
-        add(
-          cy(r * 0.07, r * 0.07, 0.006, 6),
-          1,
-          x + Math.cos(a) * r * 1.08,
-          y + Math.sin(a) * r * 1.08,
-          z + r * 0.15,
-          PI / 2,
-        );
-      }
-      add(cy(r * 0.13, r * 0.15, 0.01, 14), 1, x, y, z + 0.01, PI / 2);
-    });
-    seal(0);
-    const at0 = (i: number, z: number) => new V3(X[i], dy + (i === 1 ? 0 : -r * 0.12), dz + z);
-    this.nm = X.map((_, i) => {
-      push(this.needle(r), 6, m4.identity());
-      seal(1 + i);
-      const n = new THREE.Object3D();
-      n.position.copy(at0(i, 0.008));
-      return n;
-    });
-    // 錶面：材質 7–9 是第幾個錶
-    X.forEach((_, i) => {
-      const d = new THREE.CircleGeometry(r * 1.02, 36).toNonIndexed(),
-        p = at0(i, 0.001);
-      push(d, 7 + i, m4.makeTranslation(p.x, p.y, p.z));
+    this.nm = [];
+    if (kind < 2) {
+      // 三個實體儀表：速度、護盾、星球完整度
+      const bezel = new THREE.TorusGeometry(r * 1.08, r * 0.15, 8, 36),
+        X = [gx - dx, gx, gx + dx];
+      X.forEach((x, i) => {
+        const z = dz,
+          y = dy + (i === 1 ? 0 : -r * 0.12);
+        add(cy(r * 1.16, r * 1.02, 0.05, 28), 0, x, y, z - 0.026, PI / 2);
+        add(bezel, 2, x, y, z);
+        for (let k = 0; k < 4; k++) {
+          const a = (k * PI) / 2 + 0.785;
+          add(
+            cy(r * 0.07, r * 0.07, 0.006, 6),
+            1,
+            x + Math.cos(a) * r * 1.08,
+            y + Math.sin(a) * r * 1.08,
+            z + r * 0.15,
+            PI / 2,
+          );
+        }
+        add(cy(r * 0.13, r * 0.15, 0.01, 14), 1, x, y, z + 0.01, PI / 2);
+      });
       seal(0);
-      Q.splice(-d.attributes.uv.array.length, Infinity, ...d.attributes.uv.array);
-    });
+      const at0 = (i: number, z: number) => new V3(X[i], dy + (i === 1 ? 0 : -r * 0.12), dz + z);
+      this.nm = X.map((_, i) => {
+        push(this.needle(r), 6, m4.identity());
+        seal(1 + i);
+        const n = new THREE.Object3D();
+        n.position.copy(at0(i, 0.008));
+        return n;
+      });
+      // 錶面：材質 7–9 是第幾個錶
+      X.forEach((_, i) => {
+        const d = new THREE.CircleGeometry(r * 1.02, 36).toNonIndexed(),
+          p = at0(i, 0.001);
+        push(d, 7 + i, m4.makeTranslation(p.x, p.y, p.z));
+        seal(0);
+        Q.splice(-d.attributes.uv.array.length, Infinity, ...d.attributes.uv.array);
+      });
+    }
     // 星艦：左手油門桿、右手操縱桿會跟著動
     this.lev = null;
     if (!kind && !tall) {
@@ -461,6 +501,96 @@ export const cockpit = new (class {
     const K = this.bu.uKeep.value.fill(0);
     for (const i of kind ? [2, 3, 11, 12, 13, 14, 19, 28, 29, 40, 41, 42, 43, 44, 45] : [0, 2, 3]) K[i] = 1;
   }
+  /* 頭盔：貼著臉的面罩內緣，眉心往下壓、兩頰收窄；兩片甲闔上之後就是螢幕。
+     材質 10 是細細的冰藍燈，戴上時才亮 */
+  shell(
+    quad: any,
+    add: any,
+    seal: any,
+    box: any,
+    soft: any,
+    s: { W: number; top: number; bot: number; tall: boolean; low: boolean },
+  ) {
+    const { W, top, bot, tall, low } = s,
+      N = 112,
+      cy = (top + bot) / 2,
+      hx = W * (tall ? 1.0 : 0.985),
+      hy = ((top - bot) / 2) * (tall ? 1.0 : 0.985),
+      p = (i: number, k: number, z: number) => {
+        const a = (i / N) * PI * 2,
+          c = Math.cos(a),
+          n = Math.sin(a),
+          f = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 0.34),
+          x = hx * f(c),
+          brow = n > 0 ? (tall ? 0.016 : 0.03) * Math.exp(-Math.pow(x / (W * 0.2), 2)) : 0,
+          jaw = n < 0 ? Math.pow(Math.abs(x) / hx, 3) * (low ? 0.03 : 0.05) : 0;
+        return [x * k, cy + (hy * f(n) - brow + jaw) * k, z];
+      },
+      R: [number, number, number][] = [
+        [1.012, -1.035, 1],
+        [1.024, -1.03, 1],
+        [1.05, -0.99, 0],
+        [1.06, -0.985, 1],
+        [1.12, -0.93, 0],
+        [1.6, -0.7, 0],
+        [2.6, -0.6, 0],
+      ];
+    for (let j = 0; j + 1 < R.length; j++)
+      for (let i = 0; i < N; i++)
+        quad(
+          p(i, R[j][0], R[j][1]),
+          p(i + 1, R[j][0], R[j][1]),
+          p(i + 1, R[j + 1][0], R[j + 1][1]),
+          p(i, R[j + 1][0], R[j + 1][1]),
+          R[j][2],
+        );
+    seal(0);
+    // 最裡面那一圈離眼睛太近，對不到焦：由透明漸漸變黑，中間透出一點冰藍的燈光
+    for (const [k0, k1, q0, q1] of [
+      [0.94, 0.985, 0, 0.5],
+      [0.985, 1.013, 0.5, 1],
+    ])
+      for (let i = 0; i < N; i++) {
+        const v = [p(i, k0, -1.05), p(i + 1, k0, -1.05), p(i + 1, k1, -1.04), p(i, k1, -1.04)];
+        for (const j of [0, 1, 2, 0, 2, 3]) soft(v[j], j < 2 ? q0 : q1, (i + (j === 1 || j === 2 ? 1 : 0)) / N);
+      }
+    // 上下兩片甲：接縫中間是一道折線，內側有肋條與一線光
+    const M = 24,
+      seam = (x: number) => cy + clamp((Math.abs(x) / W - 0.16) * 0.4, 0, 0.06) - 0.02,
+      z = (x: number, y: number) =>
+        -1.16 + Math.pow(Math.abs(x) / W, 2) * 0.1 + Math.pow((y - cy) / (top - cy), 2) * 0.07;
+    for (const d of [1, -1]) {
+      const L = [0, 0.012, 0.02, 0.09, 0.1, 0.3, 0.31, 0.62, 0.63, 1.25].map(k => k * (top - bot) * 0.56),
+        mat = [10, 1, 0, 1, 0, 1, 0, 1, 0];
+      for (let i = 0; i < M; i++) {
+        const a = (i / M - 0.5) * 2.5 * W,
+          b = ((i + 1) / M - 0.5) * 2.5 * W,
+          q = (x: number, l: number, j: number) => [
+            x,
+            seam(x) + d * l,
+            z(x, seam(x) + d * l) + (j % 2 ? -0.004 : 0.004),
+          ];
+        for (let j = 0; j + 1 < L.length; j++)
+          quad(q(a, L[j], j), q(b, L[j], j), q(b, L[j + 1], j), q(a, L[j + 1], j), mat[j]);
+      }
+      for (const e of [-1, 1])
+        for (const k of [0.34, 0.72])
+          add(
+            box,
+            2,
+            e * W * k,
+            cy + d * (top - bot) * 0.27,
+            -1.1,
+            0,
+            0,
+            e * d * 0.18,
+            W * 0.05,
+            (top - bot) * 0.34,
+            0.02,
+          );
+      seal(d > 0 ? 4 : 5);
+    }
+  }
   needle(r: number) {
     return loft([
       [-r * 0.18, r * 0.045, 0.0014, 0.3],
@@ -474,6 +604,7 @@ export const cockpit = new (class {
   }
   update(rd: number) {
     this.k = clamp(this.k + ((this.want() ? 1 : -1) * rd) / (CALM ? 0.05 : 0.34), 0, 1);
+    helm.update(rd, this.k > 0.45 && this.kind === 2 && this.want(), [this.sx.x, this.sy.x]);
     if (this.k <= 0) {
       ship.hull.visible = ship.flame.visible = true;
       return;
@@ -494,7 +625,7 @@ export const cockpit = new (class {
     this.ready = false;
     const e = sstep(0.35, 1, this.k);
     if (e <= 0 || ship.g.visible === false) return;
-    this.build(ship.m > 0.5 ? 1 : 0);
+    this.build(this.kind);
     const g = this.rig,
       X = motion,
       sh = X.shake.x,
@@ -527,10 +658,26 @@ export const cockpit = new (class {
       this.lev[0].rotation.set(0.55 - ship.th * 1.05, 0, 0.05);
       this.lev[1].rotation.set(clamp(-(rig.pit || 0) * 0.24, -0.4, 0.4), 0, clamp((rig.cy || 0) * 0.26, -0.45, 0.45));
     }
-    [...this.nm, ...(this.lev || [])].forEach((o, i) => {
+    const hel = this.key[0] === '2';
+    this.nm.forEach((o, i) => {
       o.updateMatrix();
       this.pm[i + 1].copy(o.matrix);
     });
+    this.lev?.forEach((o, i) => {
+      o.updateMatrix();
+      this.pm[i + 4].copy(o.matrix);
+    });
+    if (hel) {
+      // 兩片甲從上下闔過來；螢幕亮了就收到看不見的地方
+      const s = helm.shut;
+      for (const [i, d] of [
+        [4, 1],
+        [5, -1],
+      ])
+        if (s > 0) this.pm[i].makeTranslation(0, d * (1 - s) * 0.62, 0);
+        else this.pm[i].makeScale(0, 0, 0);
+      this.u.uLit.value = 0.2 + 1.5 * Math.exp(-Math.max(0, helm.t - 0.4) * 1.6);
+    }
     // 機體：從眼睛的位置看出去，用外面世界的視野角，砲口才會和光束接在一起；放大六十倍，讓它落在窗框之外
     this.bu.uProj.value.copy(cam.projectionMatrix);
     {
@@ -538,6 +685,11 @@ export const cockpit = new (class {
         c = this.cam.projectionMatrix.elements;
       m[10] = c[10];
       m[14] = c[14];
+      // 頭盔：沒在瞄準時用比較廣的視野畫手臂，垂著的手才看得到；一出手就收回真正的視野，砲口才接得上光束
+      this.wide += ((hel && ship.hot <= 0 && !charger().on ? 1 : 0) - this.wide) * (1 - Math.exp(-rd * 9));
+      const w = 1 - 0.4 * this.wide;
+      m[0] *= w;
+      m[5] *= w;
     }
     const K = this.bu.uKeep.value,
       mech = ship.m > 0.5;
@@ -547,15 +699,18 @@ export const cockpit = new (class {
     const B = this.body.matrix,
       G = ship.g,
       p = this.at();
-    B.compose(new V3(), this._q.copy(this.q).multiply(G.quaternion), new V3(60, 60, 60)).multiply(
-      this._t.makeTranslation(-p.x, -p.y, -p.z),
-    );
+    // 手臂往上抬進視野：以眼睛為中心轉，出手時 wide 歸零就回到原位
+    this._q.copy(this.q).multiply(G.quaternion);
+    if (this.wide > 1e-3)
+      this._q.premultiply(this._r.setFromAxisAngle(this._x, (LIFT[WEAPONS[game.weapon].id] ?? 0.3) * this.wide));
+    B.compose(new V3(), this._q, new V3(60, 60, 60)).multiply(this._t.makeTranslation(-p.x, -p.y, -p.z));
     this.body.matrixWorldNeedsUpdate = true;
     this.body.visible = this.k > 0.9;
     this.ready = true;
     g.updateMatrixWorld();
     this.mask.matrixWorld.copy(g.matrixWorld);
     this.mask.matrixWorldAutoUpdate = false;
+    if (hel) return; // 頭盔幾乎不擋視線，不值得先佔深度
     const gl = renderer.getContext();
     gl.depthRange(0, 0); // 全部壓在最前面
     renderer.render(this.mask, this.cam);
@@ -567,7 +722,12 @@ export const cockpit = new (class {
     renderer.clearDepth();
     renderer.render(this.scene, this.cam);
   }
+  top() {
+    helm.draw();
+  }
   _q = new THREE.Quaternion();
+  _r = new THREE.Quaternion();
+  _x = new V3(1, 0, 0);
   _t = new THREE.Matrix4();
 })();
 post.over = cockpit;
