@@ -35,6 +35,8 @@ const js = {
   flight: 'flight pulse latch thumbs view gyro',
   latch: 'guide latch thumbs gyro',
   // 武器與敵人
+  'shot dof': 'cine lance render lean',
+  bones: 'mecha ship cine',
   weapons: 'weapons arsenal rack lean foes',
   arms: 'weapons arsenal rack foes lean',
   crowd: 'weapons arsenal lean',
@@ -122,10 +124,12 @@ const data = {
   radio: 'feel',
   shots: 'photo replay camera',
   vfx: 'lance rack replay',
+  cine: 'cine lance',
 };
 const shaders = {
   'lib-air lib-noise lib-ramp lib-sky lib-grain': LOOK + ' photo wards',
   'swarm': LOOK + ' collapse lean',
+  dof: 'cine render',
   'comet lib-nebula': LOOK + ' photo',
   'lib-metal ship prop': LOOK + ' ship mecha models lean',
   'lib-plasma plasma': LOOK + ' lance lean',

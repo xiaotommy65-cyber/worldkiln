@@ -10,7 +10,7 @@ import { CALM, GFX, PI, TAU, TUNE, V3, lerp, rnd, rvec, sstep } from './core';
 import { K, parts, toWorld } from './fx';
 import { P, plasma, plasmaC } from './plasma';
 import { entities } from './range';
-import { camera, fxTex } from './render';
+import { eye, fxTex } from './render';
 import * as THREE from './three';
 
 assets.kind<THREE.Texture>('image', {
@@ -128,7 +128,7 @@ const DRAW: Record<
     const r = at(o.r, x) * S.s,
       hot = at(o.hot, x),
       // 從側面看與從頭頂看是兩套畫面，照鏡頭的角度換
-      top = o.ball ? 1 : sstep(0.55, 0.85, Math.abs(_c.subVectors(camera.position, S.p).normalize().dot(S.d))),
+      top = o.ball ? 1 : sstep(0.55, 0.85, Math.abs(_c.subVectors(eye.cam.position, S.p).normalize().dot(S.d))),
       f = Math.pow(x, 0.62);
     if (top < 0.99) {
       plasma.x.w = f;
@@ -137,9 +137,9 @@ const DRAW: Record<
     if (top > 0.01) {
       // 正上方那套：一張面向鏡頭的圖，離地一點
       _c.copy(S.p).addScaledVector(S.d, r * 0.12);
-      const up = _u.setFromMatrixColumn(camera.matrixWorld, 1);
+      const up = _u.setFromMatrixColumn(eye.cam.matrixWorld, 1);
       // 太空中的火球每一個轉不同角度，才不會一看就是同一張
-      if (o.ball) up.applyAxisAngle(_d.setFromMatrixColumn(camera.matrixWorld, 2), h);
+      if (o.ball) up.applyAxisAngle(_d.setFromMatrixColumn(eye.cam.matrixWorld, 2), h);
       plasma.x.set(1, 0, 0, f);
       plasma.strip(P.BLAST, a * top, hot, r, (s, p) => p.copy(_c).addScaledVector(up, (s * 2 - 1) * r), h);
     }
@@ -189,7 +189,7 @@ const DRAW: Record<
   disc(o, S, x, a, t, h) {
     const r = at(o.r, x) * S.s;
     // 稍微斜一點，從背後看才不會只剩一條線
-    _d.copy(S.d).addScaledVector(_u.setFromMatrixColumn(camera.matrixWorld, 1), 0.35).normalize();
+    _d.copy(S.d).addScaledVector(_u.setFromMatrixColumn(eye.cam.matrixWorld, 1), 0.35).normalize();
     plasma.ring(P.DISC, S.p, _d, r * 0.56, a, at(o.hot, x), r * 0.44, h, t * lerp(0.7, 1.6, x / 3));
   },
   mantle(o, S, x, a, t, h) {
@@ -199,7 +199,7 @@ const DRAW: Record<
       tip = at(o.tip, x),
       [u, v] = plasma.side(S.d).map((q, i) => side[i].copy(q)),
       // 從頭尾看去整條疊在一點，要收暗
-      thin = lerp(0.3, 1, Math.sqrt(Math.max(0, 1 - _c.subVectors(camera.position, S.p).normalize().dot(S.d) ** 2)));
+      thin = lerp(0.3, 1, Math.sqrt(Math.max(0, 1 - _c.subVectors(eye.cam.position, S.p).normalize().dot(S.d) ** 2)));
     for (let j = 0; j < n; j++)
       plasma.strip(
         P.ARC,
@@ -246,11 +246,11 @@ const DRAW: Record<
   },
   flare(o, S, x, a) {
     _c.copy(S.p);
-    plasma.flare(_c, _r.setFromMatrixColumn(camera.matrixWorld, 0), at(o.r, x) * S.s, a);
+    plasma.flare(_c, _r.setFromMatrixColumn(eye.cam.matrixWorld, 0), at(o.r, x) * S.s, a);
   },
   orb(o, S, x, a, _, h) {
     const r = at(o.r, x) * S.s * 2.4,
-      up = _u.setFromMatrixColumn(camera.matrixWorld, 1);
+      up = _u.setFromMatrixColumn(eye.cam.matrixWorld, 1);
     plasma.strip(P.ORB, a, at(o.hot, x, 1), r, (s, p) => p.copy(S.p).addScaledVector(up, (s * 2 - 1) * r), h);
   },
 };

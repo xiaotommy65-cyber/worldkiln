@@ -47,6 +47,7 @@ export const STAT0 = {
   foes: 1,
   space: 1, // 立體音效
   radio: 1, // 截聽無線電
+  cine: 1, // 自適應武器鏡頭
   orbits: 1, // 軌道弧線與鄰星標記
   buzz: 1, // 手機震動
   poke: 0, // 手機：點畫面空白處也會開火

@@ -459,7 +459,7 @@ export const cockpit = new (class {
     else this.cam.clearViewOffset();
     this.cam.updateProjectionMatrix();
     const K = this.bu.uKeep.value.fill(0);
-    for (const i of kind ? [2, 3, 11, 12, 13, 14, 19, 28, 29] : [0, 2, 3]) K[i] = 1;
+    for (const i of kind ? [2, 3, 11, 12, 13, 14, 19, 28, 29, 40, 41, 42, 43, 44, 45] : [0, 2, 3]) K[i] = 1;
   }
   needle(r: number) {
     return loft([

@@ -20,6 +20,7 @@ import { tap } from './haptics';
 import { Tether } from './tether';
 import { WEAPONS, asteroids, launch, metal } from './weapons';
 import { hitAt, input, ray } from './input';
+import { shot } from './shot';
 import { vfx } from './vfx';
 
 const ICE: [number, number, number] = [0.5, 1.5, 2.9];
@@ -159,6 +160,7 @@ export const grapple = new (class {
     );
     if (e > 2) sfx.give();
     if (ship.m >= 1) moves.play('fire', FLING);
+    if (o.lv > 2) shot.to('grapple', 'sling');
     ship.kick(1);
     if (o.kind === 'moon' && e > 2.99) this.due = true;
     if (o.big) sfx.play('quake', { gain: 0.3 + 0.2 * e, rate: 0.7, prio: true });

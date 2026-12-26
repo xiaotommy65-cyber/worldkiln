@@ -3,8 +3,8 @@ import * as Sim from '../sim/index';
 import { PI, TAU, V3, clamp, lerp, rnd, rvec, sstep, tangent } from './core';
 import { game } from './state';
 import { NOISE, RAMP } from './glsl';
+import { GLOW, SUN, camera, eye, post, scene } from './render';
 import { link, prong } from './tether';
-import { GLOW, SUN, camera, post, scene } from './render';
 import { U } from './planet';
 import { K, fx, parts, rocks, toLocal, toWorld } from './fx';
 import { Crowd, PICK, SKIP } from './crowd';
@@ -369,9 +369,10 @@ export const pinch = {
 };
 export const _s = new V3();
 export function toScreen(p: any, r: number) {
-  const d = p.distanceTo(camera.position);
-  _s.copy(p).project(camera);
-  return { x: _s.x * 0.5 + 0.5, y: _s.y * 0.5 + 0.5, z: r / (2 * d * Math.tan((camera.fov * PI) / 360)) };
+  const cam = eye.cam,
+    d = p.distanceTo(cam.position);
+  _s.copy(p).project(cam);
+  return { x: _s.x * 0.5 + 0.5, y: _s.y * 0.5 + 0.5, z: r / (2 * d * Math.tan((cam.fov * PI) / 360)) };
 }
 const BANG = 0.16; // antimatter 這顆錄音的爆點在第幾秒
 function antimatter(n: any) {

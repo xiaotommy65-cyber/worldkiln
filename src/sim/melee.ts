@@ -331,8 +331,8 @@ export class Charge {
   k = 0;
   e = 0;
   lv = 0;
-  /** 第二段以上：擲出前收縮的那一下 */
-  sq: { t: number; n: Aim | null; e: number } | null = null;
+  /** 放開到離手之間：甩手臂，第二段以上光也跟著收縮 */
+  sq: { t: number; T: number; n: Aim | null; e: number } | null = null;
   begin() {
     this.on = true;
     this.t = this.k = this.e = this.lv = 0;
@@ -370,11 +370,11 @@ export class Charge {
     this.lv = Math.max(0, this.lv - 1);
     return true;
   }
-  /** 放開。蓄了兩段以上先收縮一下，否則立刻出手 */
+  /** 放開。段數越高，離手前收得越久 */
   release(n: Aim | null) {
-    if (this.e < 2) return null;
     this.on = false;
-    return (this.sq = { t: ARMS.lance.squeeze[this.e > 2.999 ? 1 : 0], n, e: this.e });
+    const T = ARMS.lance.squeeze[Math.max(0, Math.floor(this.e + 1e-6) - 1)];
+    return (this.sq = { t: T, T, n, e: this.e });
   }
 }
 /** 短刺：一道短促的穿刺，直接命中瞄準的地方 */
@@ -432,7 +432,7 @@ export class Javelin extends Strike {
     super(R, n || new Vec3());
     const L = ARMS.lance.foe;
     this.lv = Math.floor(e + 1e-6);
-    this.A = new Vec3().copy(R.port.gunner.bow());
+    this.A = new Vec3().copy(R.port.gunner.hand()); // 從手上離開，不是從槍尖
     this.P = this.A.clone();
     this.L = this.A.clone();
     this.hurt = (L.hurt + L.more * k) * (1 + 0.3 * (e > 1 ? e - 1 : 0));
@@ -502,7 +502,7 @@ export class Javelin extends Strike {
     if (!Q) {
       const x = (this.x = this.grow = Math.min(1, this.t / T.fly)),
         w = (this.w = R.world(n));
-      bez(P, A, arc(A, w), w, x * x * (0.5 + 0.5 * x));
+      bez(P, A, arc(A, w), w, x * (0.45 + 0.55 * x)); // 離手時就有速度
       this.sweep();
       if (x >= 1) this.land(w);
       return;

@@ -3,7 +3,7 @@
    只有畫面：何時命中、傷多少在 src/sim/melee.ts。重播（replay.ts）也用同一套。 */
 import type { P3 } from '../sim/math';
 import { CALM, TAU, V3, clamp, lerp, rnd, sstep } from './core';
-import { camera } from './render';
+import { eye } from './render';
 import { fx, toWorld } from './fx';
 import { entities } from './range';
 import { P, plasma } from './plasma';
@@ -11,7 +11,7 @@ import { vfx } from './vfx';
 
 /** 從側面看過去是 1，從頭尾看是 0 */
 export const side = (p: P3, d: P3) => {
-  const v = new V3().subVectors(camera.position, p as V3).normalize();
+  const v = new V3().subVectors(eye.cam.position, p as V3).normalize();
   return Math.sqrt(Math.max(0, 1 - v.dot(d as V3) ** 2));
 };
 /** 飛行尾跡：每幀 add() 一次槍的位置，停了之後自己散掉。一道亮芯，外面包一層冷卻中的湛藍 */
