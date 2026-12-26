@@ -64,6 +64,8 @@ export class Moon {
   x = 0;
   s = 0;
   s1 = 1;
+  /** 被重力抓鉤扯下來：砸向哪裡（空的就照平常選落點）、幾秒落地 */
+  sling?: { to: Vec3 | null; T: number };
   /** 裂開多少、碎片拉開多長 */
   open = 0;
   lag = 0;
@@ -195,6 +197,7 @@ export class Moon {
     this.st = 'fall';
     this.t = this.x = this.s = this.n = 0;
     this.big = false;
+    if (this.sling) this.T = this.sling.T;
     this.route(W, 1);
   }
   /** 算出墜落路線。落點選在你看得到的這一面、靠衛星那一側；貼地飛行時改落在前方的地平線後面，並且跟著你修正。
@@ -213,10 +216,11 @@ export class Moon {
     const th = clamp(Math.acos(1 / l) * 1.7, 0.95, 1.25) + clamp((W.speed / l) * (1 - this.x) * this.T, 0, 1.5),
       T = low
         ? C.clone().multiplyScalar(Math.cos(th)).addScaledVector(a, Math.sin(th))
-        : C.clone().multiplyScalar(0.97).addScaledVector(a, 0.22).normalize(),
-      B = low
-        ? T.clone().multiplyScalar(2.3).addScaledVector(a, 0.4)
-        : C.clone().multiplyScalar(1.4).addScaledVector(a, 1.62);
+        : C.clone().multiplyScalar(0.97).addScaledVector(a, 0.22).normalize();
+    if (this.sling?.to) T.copy(this.sling.to).normalize();
+    const B = low
+      ? T.clone().multiplyScalar(2.3).addScaledVector(a, 0.4)
+      : C.clone().multiplyScalar(1.4).addScaledVector(a, 1.62);
     // 不能穿過星球：太低就把弧線往外推
     for (let i = 0; i < 9; i++) {
       let r = 9;
@@ -237,7 +241,7 @@ export class Moon {
   /** 往前走一步 */
   fall(dt: number, W: Watcher) {
     this.t += dt;
-    const x = (this.x = Math.max(0, (this.t - 0.9) / this.T));
+    const x = (this.x = Math.max(0, (this.t - (this.sling ? 0.3 : 0.9)) / this.T));
     if (x < 0.8) this.route(W, 1 - Math.exp(-dt * 2.5));
     this.s = this.s1 * Math.pow(Math.min(x, 1.6), 2.1);
     this.open = 0.1 * sstep(0, 0.35, this.t) + 0.55 * sstep(0.5, this.T, this.t);

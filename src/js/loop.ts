@@ -21,8 +21,10 @@ import { flight } from './flight';
 import { WEAPONS, missiles, pinch } from './weapons';
 import { foes } from './foes';
 import { exodus } from './exodus';
+import { grapple } from './grapple';
 import { lance } from './lance';
 import { react } from './react';
+import { omens } from './omens';
 import { radio } from './radio';
 import { models } from './models';
 import { music } from './music';
@@ -31,6 +33,7 @@ import { ruin } from './ruin';
 import { aim, fire, hitAt, input, mid, pause, reticle, thrust } from './input';
 import { hud } from './hud';
 import { TALL, ui } from './ui';
+import { guide } from './guide';
 import { bay } from './bay';
 import { map } from './map';
 import { shutter } from './shutter';
@@ -282,6 +285,7 @@ export function advance(rd: number) {
   music.update(rd);
   exodus.update(dt);
   react.update(dt, univ.focus, () => game.mode === 'play');
+  omens.update(dt);
   soon.tick(rd);
   if (input.down && game.weapon && game.time) {
     input.cd -= dt;
@@ -291,6 +295,7 @@ export function advance(rd: number) {
   }
   laser.update(dt, rd);
   lance.update(dt, rd);
+  grapple.update(dt, rd);
   for (let i = entities.length - 1; i >= 0; i--) if (entities[i](dt, rd) === false) entities.splice(i, 1);
   missiles.update(dt);
   pinch.update(rd);
@@ -302,6 +307,7 @@ export function advance(rd: number) {
   surf.sync(dt);
   fx.update(dt, rd);
   radio.tick(rd);
+  guide.tick(rd);
   sfx.listen(camera, !!store.s.space);
   const target = Sim.cracked(game.integrity);
   U.uFrac.value += (target - U.uFrac.value) * (1 - Math.exp(-rd * 3));

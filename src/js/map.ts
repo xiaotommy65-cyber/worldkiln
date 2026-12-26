@@ -1,4 +1,5 @@
 /* ───────────── 星圖 ───────────── */
+import { unwind } from './weapons';
 import * as Sim from '../sim/index';
 import { $, TAU, clamp, lerp, sstep } from './core';
 import { HOME, LV, LY, cellStars, galaxy, info, rig, stars, systemOf, tint, univ } from './universe';
@@ -15,6 +16,8 @@ import { trace } from './trace';
 
 /* 奇觀的圖示：星圖與清單共用，畫在 24×24 裡 */
 const ODDI: Record<string, string> = {
+  // 沒有特殊恆星的地標：一顆恆星帶著幾顆行星
+  home: 'M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4M4.500 4.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 1 0 0-3M19 6a2 2 0 1 0 0 4 2 2 0 1 0 0-4M6 16.500a2 2 0 1 0 0 4 2 2 0 1 0 0-4M18 17a1.500 1.500 0 1 0 0 3 1.500 1.500 0 1 0 0-3',
   nebula: 'M4 15c-2-4 2-7 5-6 1-5 8-5 9-1 4 0 4 6 1 7-1 4-6 4-8 2-3 2-6 1-7-2M9 14q3-3 6 0',
   hole: 'M12 7.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 1 0 0-9M2.500 15.500C5 19.500 19 14 21.500 8.500',
   pulsar:
@@ -138,6 +141,7 @@ export const map = new (class {
     this.on = v;
     this.el.hidden = !v;
     v ? chime.cue('ui_map_scan', 0.25, 0) : chime.cue('ui_panel_close', 0.5, 0);
+    unwind(); // 開星圖是中斷，不是放手出招
     input.down = false;
     if (v) this.layout();
     input.keys = {};
@@ -180,7 +184,7 @@ export const map = new (class {
         const c: Sim.Nebula | undefined = (n as any).c;
         const li = document.createElement('li'),
           b = document.createElement('button');
-        b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ODDI[c ? 'nebula' : info((n as any).s).kind!]}"/></svg><b>${c ? c.name : info((n as any).s).cls + ' ' + info((n as any).s).name}</b><small>${hud.dist((n as any).d * LY)}</small>`;
+        b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ODDI[c ? 'nebula' : info((n as any).s).kind || 'home']}"/></svg><b>${c ? c.name : info((n as any).s).cls + ' ' + info((n as any).s).name}</b><small>${hud.dist((n as any).d * LY)}</small>`;
         b.onclick = () => {
           this.span = Math.max(12, Math.min(this.span, (n as any).d * 3));
           this.select((n as any).s);

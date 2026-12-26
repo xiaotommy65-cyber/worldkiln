@@ -17,10 +17,10 @@ export function damage(r: any, base = 0, iced = false, power = 1) {
     game,
     r,
     base,
-    (power * TUNE.damage * foes.mult * (fort.on ? 0.25 : 1)) / game.planet.tough,
+    (power * TUNE.damage * foes.mult * Sim.temper(game.planet, r) * (fort.on ? 0.25 : 1)) / game.planet.tough,
     iced,
   );
-  react.feel(o.lost);
+  react.feel(o.lost, r);
   emit('planet.hurt', { lost: o.lost, killed: o.killed, left: game.integrity, deep: !!o.mass });
   if (o.broken) collapse();
 }
