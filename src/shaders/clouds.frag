@@ -16,7 +16,7 @@ void main(){vec3 p=normalize(vP);vec2 vu=vUv;
  vec2 bl=blown(p);cu+=bl;vec4 t=bl==vec2(0.)?tx2(tC,cu):textureGrad(tC,cu,gx,gy);float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);
  vec3 d=dent(vu)*keep;float h=glow(vu).r*keep;
  // 沒有雲也沒有落塵的地方（通常是半顆星球）完全透明，不必算。以 2×2 像素為單位一起跳，後面自動算模糊層級才不會出錯
- float on=t.r*uCloud>0.||d.b>.2?1.:0.;
+ float on=t.r*uCloud*step(.004,bMass)>0.||d.b>.2?1.:0.;
 #ifdef VOL
  if(va>0.)on=1.; // 立體雲是沿視線累積的，腳下這一點沒有雲也可能看得到雲
 #endif
