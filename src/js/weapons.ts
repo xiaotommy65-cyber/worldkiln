@@ -2,7 +2,7 @@ import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { PI, TAU, V3, clamp, lerp, rnd, rvec, sstep, tangent } from './core';
 import { game } from './state';
-import { NOISE, RAMP } from './glsl';
+import { GRAIN, NOISE, RAMP } from './glsl';
 import { GLOW, SUN, camera, eye, post, scene } from './render';
 import { link, prong } from './tether';
 import { U } from './planet';
@@ -295,6 +295,7 @@ const SHELLS = 12,
   shellU = {
     c1: { value: Array.from({ length: SHELLS }, () => new V3()) },
     c2: { value: Array.from({ length: SHELLS }, () => new V3()) },
+    tN: U.tN, // 查地表那張雜訊小貼圖：衝擊球常蓋滿畫面，現場算雜訊時兩顆就要 6 毫秒（UHD 770）
     uTime: U.uTime,
   },
   blasts = new Crowd(
@@ -312,13 +313,12 @@ const SHELLS = 12,
         vec4 w=instanceMatrix*vec4(q,1.);vN=normalize(mat3(instanceMatrix)*normal);vV=normalize(cameraPosition-w.xyz);
         if(vK==2)vF=abs(dot(normalize(mat3(instanceMatrix)*vec3(position.xy,position.z*.1+.001)),vV));
         gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `precision highp float;varying vec3 vN,vV,vO;varying float vA,vB,vF;flat varying int vK;uniform float uTime;uniform vec3 c1[${SHELLS}],c2[${SHELLS}];${NOISE}
-        void main(){
+      fragmentShader: `precision highp float;varying vec3 vN,vV,vO;varying float vA,vB,vF;flat varying int vK;uniform float uTime;uniform vec3 c1[${SHELLS}],c2[${SHELLS}];${GRAIN}
+        void main(){float d=abs(dot(normalize(vN),normalize(vV))),e=fwidth(d);
           if(vK>0&&!gl_FrontFacing)discard;
           if(vK==2){float t=clamp(-vO.z,0.,1.),n=fbm(vec3(vO.xy*2.6,vO.z*3.4+uTime*7.),4),a=smoothstep(.12+t*.38,.95,n+(1.-t)*.42)*vF*vF*(1.-t);gl_FragColor=vec4(mix(vec3(1.9,1.1,.4),vec3(1.3,.22,.03),t)*a*1.5*vA,1.);return;}
-          float d=abs(dot(normalize(vN),normalize(vV)));
           if(vK==1){float a=abs(atan(vO.y,vO.x)),n=vn(vec3(vO.xy*26.,uTime*9.)),h=exp(-abs(a-vB)*16.);gl_FragColor=vec4((vec3(.25,1.25,.95)*(.35+d*d*1.5)*(.55+.8*n)+vec3(2.6,3.2,2.8)*h*d)*vA,1.);return;}
-          int k=int(vB+.5);float uT=vA,f=1.-d,n=fbm(vO*4.+uT*2.,5),w=smoothstep(.52,.6,n)*smoothstep(.7,.6,n);float a=pow(f,2.4)*1.3+w*.8+.08;float o=pow(1.-uT,1.7);gl_FragColor=vec4(mix(c1[k],c2[k],clamp(f+uT*.5,0.,1.))*a*o+vec3(1.)*pow(1.-uT,18.)*.9,1.);}`,
+          int k=int(vB+.5);float uT=vA,f=1.-d,n=fbm(vO*4.+uT*2.,5),w=smoothstep(.52,.6,n)*smoothstep(.7,.6,n);float a=pow(f,2.4)*1.3+w*.8+.08;a*=min(1.,d/(e*1.5+1e-5));float o=pow(1.-uT,1.7);gl_FragColor=vec4(mix(c1[k],c2[k],clamp(f+uT*.5,0.,1.))*a*o+vec3(1.)*pow(1.-uT,18.)*.9,1.);}`,
     }),
     SHELLS * 2,
     5,

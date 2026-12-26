@@ -1,4 +1,7 @@
 precision highp float;varying vec2 vUv;uniform vec3 uSeed,uTint;uniform float uVar;
+#if uType==7
+uniform vec4 uHub[${HUBS}];uniform vec3 uCiv,uToneA,uToneB; // 城市配方（src/data/cities.ts）：大市區的方向與半徑；海平面、綠地、工業區；最暗與最亮的地面
+#endif
 ${NOISE}
 // 格線是正的雜訊，切出門檻後會有方方的邊；每一層多疊一份轉過角度的就看不出來。只給雲和城市用，地形不能動（會對不上舊的傷痕）
 float fbr(vec3 p,int o){const mat3 R=mat3(.36,.48,-.80,-.80,.60,0.,.48,.64,.60);float a=.5,s=0.,n=0.;OCT vec3 q=R*p+vec3(5.3,1.7,8.9);float v=vn(p);if(i<3)v=.5+(v+vn(q)-1.)*.707;s+=a*v;n+=a;a*=.5;p=q*2.03;}return s/n;}
@@ -11,9 +14,8 @@ float crackle(vec3 p){vec3 w=vec3(vn(p*5.),vn(p*5.+9.),vn(p*5.-9.))-.5;
 // 晶胞：xyz 是這一塊的亂數、w 是到邊界的距離；dl 是相對晶心的位置，用來讓每一塊斜向不同方向
 vec4 cell(vec3 p,out vec3 dl){vec3 i=floor(p),f=fract(p);float a=9.,b=9.;vec3 id=i;
  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z),r=g+h33(i+g+uSeed)-f;float d=dot(r,r);if(d<a){b=a;a=d;id=i+g;dl=r;}else if(d<b)b=d;}return vec4(h33(id+3.7+uSeed),sqrt(b)-sqrt(a));}
-// 街區：把球面投到立方體六面，切成一格一格的矩形。xyz 亂數、w 是離街道多遠
-vec4 plot(vec3 p,float n,float br){vec3 a=abs(p);vec2 u;float k;if(a.x>a.y&&a.x>a.z){u=p.yz/a.x;k=1.+sign(p.x);}else if(a.y>a.z){u=p.zx/a.y;k=4.+sign(p.y);}else{u=p.xy/a.z;k=7.+sign(p.z);}
- u=atan(u)*1.2732*n;u.x+=br*h31(vec3(floor(u.y),k,3.));vec2 i=floor(u),f=fract(u);vec3 h=h33(vec3(i,k)+uSeed);float c=.3+.4*h.x;if(h.y>.55){float s=step(c,f.x);i.x+=s*.5;f.x=s>.5?(f.x-c)/(1.-c):f.x/c;}else if(h.y<.4){float s=step(c,f.y);i.y+=s*.5;f.y=s>.5?(f.y-c)/(1.-c):f.y/c;}
+// 街廓：把平面切成一塊塊大小不一的矩形。xyz 亂數、w 是離街道多遠
+vec4 lots(vec2 u,float k){u.x+=.5*h31(vec3(floor(u.y),k,3.));vec2 i=floor(u),f=fract(u);vec3 h=h33(vec3(i,k)+uSeed);float c=.3+.4*h.x;if(h.y>.6){float s=step(c,f.x);i.x+=s*.5;f.x=s>.5?(f.x-c)/(1.-c):f.x/c;}else if(h.y<.35){float s=step(c,f.y);i.y+=s*.5;f.y=s>.5?(f.y-c)/(1.-c):f.y/c;}
  vec2 e=min(f,1.-f);return vec4(h33(vec3(i,k)*1.7+uSeed+9.1),min(e.x,e.y));}
 float crat(vec3 p,float s,float dn){vec3 x=p*s,i=floor(x),f=x-i;float h=0.; // 隕石坑：盆地＋坑緣
  for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)for(int c=-1;c<=1;c++){vec3 g=vec3(a,b,c),k=h33(i+g+uSeed*1.7);if(fract(k.x*91.7)>dn)continue;float R=.16+.34*k.y*k.y,d=length(g+.2+.6*k-f)/R;if(d>1.9)continue;
@@ -71,7 +73,7 @@ void main(){
   float pop2=smoothstep(.54,.74,cel)*ar*smoothstep(.34,.50,x)*.75,vl=smoothstep(.40,.62,x)*smoothstep(.30,.75,f)*.28;gl_FragColor=vec4(max(max(cv*(.72+.5*(cel-.3)),pop2),vl),clamp(fbm(u*7.+k,6)*.55+cel*.5,0.,1.),tilt(p));return;
 #endif
   gl_FragColor=vec4(smoothstep(.49,.8,v+(m-.5)*.5),fbm(u*6.+k,5),tilt(p));return;}
- float c=fbm(q+w*1.5,8)+(uType==0?uVar*.05:0.),ck=crackle(p+uSeed);vec3 al;float h,wat=0.,pop=0.,city=0.;
+ float c=fbm(q+w*1.5,8)+(uType==0?uVar*.05:0.),ck=crackle(p+uSeed);vec3 al;float h,wat=0.,pop=0.,city=0.,turn=1.;
  float clus=smoothstep(.5,.68,fbr(p*5.5+uSeed*2.,4)),pts=pow(vn(p*170.),5.)*2.4+pow(vn(p*90.+5.),7.)*2.;
  vec4 er4=vec4(0.);vec3 eg=vec3(0.);float rl=0.,st=0.,rv=0.,vl=0.,ao=1.;bool wr=uWear>0.;if(wr){rl=relief(p,er4,eg);st=smoothstep(1.4,4.2,length(eg));rv=smoothstep(.195,.24,er4.g)*smoothstep(0.,.004,er4.a);vl=smoothstep(.08,.17,er4.g);ao=1.+clamp(er4.b*4.,-.34,.24);} // 坡度、河、河邊的谷地、谷底暗山脊亮
  float road=smoothstep(.72,.95,rdg(p*13.+w*2.,3));
@@ -123,13 +125,34 @@ void main(){
   vec3 ro=mix(vec3(.018,.020,.034),vec3(.085,.080,.115),fbm(p*13.+w*2.,6)),cr=mix(vec3(.012,.055,.13),vec3(.26,.50,.66),fc*fc*fc);cr=mix(cr,mix(vec3(.055,.018,.15),vec3(.44,.26,.66),fc*fc),smoothstep(.50,.66,fbm(q*1.2-4.,3)+a.z*.14-.07));
   cr*=(.40+1.0*b.y)*(.7+.6*e.y);cr+=vec3(.30,.42,.50)*(smoothstep(.04,.0,a.w)*.26+smoothstep(.05,.0,b.w)*.22+smoothstep(.05,.0,e.w)*.08);al=mix(ro,cr,fld);al=mix(al,vec3(.006,.012,.022),rv*.92);
   h=clamp(.36+fbm(q*2.,5)*.12+fld*(.10*a.y+t1*.42+t2*.17+t3*.06)-rv*.16,0.,1.);wat=0.;float liv=rv*smoothstep(.35,.6,clus+.35);pop=liv*.9+.02;city=liv*(.35+pts);
- }else if(uType==7){ // 都市星：六面街廓、三種尺度的板塊、幾座巨型都會與環城幹道
-  vec4 a=plot(p,4.,0.),b=plot(p,17.,1.),d=plot(p,54.,1.);float g1=smoothstep(.035,.012,a.w),g2=smoothstep(.10,.03,b.w),g3=smoothstep(.16,.05,d.w),mg=0.,rg=0.;
-  for(int i=0;i<7;i++){vec3 hh=h33(uSeed+float(i)*4.3);float lo=float(i)*2.4+hh.x,sl=-.72+float(i)*.24+(hh.y-.5)*.2;vec3 k=vec3(cos(lo)*sqrt(1.-sl*sl),sl,sin(lo)*sqrt(1.-sl*sl));float r=acos(clamp(dot(p,k),-1.,1.))/(.17+.20*hh.z);if(r<1.25){mg=max(mg,smoothstep(1.,.1,r));rg=max(rg,(smoothstep(.040,.012,abs(fract(r*4.)-.5)*.25)+smoothstep(.055,.02,abs(fract(atan(dot(p,normalize(cross(k,vec3(.3,1.,.2)))),dot(p,cross(k,normalize(cross(k,vec3(.3,1.,.2))))))*1.9099)-.5)*r*.5))*smoothstep(1.1,.95,r));}}rg=min(rg,1.);
-  float ind=smoothstep(.50,.62,fbm(q*2.2+4.,4)+a.x*.12-.06),old=fbm(p*17.+w*2.,6);al=mix(vec3(.024,.036,.052),vec3(.125,.155,.185),smoothstep(.1,.9,a.y*.35+b.y*.35+fbm(q*2.6-9.,5)*.6-.15));al=mix(al,mix(vec3(.085,.040,.022),vec3(.040,.032,.032),b.z),ind*step(.45,b.x)*.8);
-  al=mix(al,vec3(.30,.34,.37),step(.965,b.x)*.6);al=mix(al,vec3(.14,.17,.20),step(.90,d.x)*.45);al=mix(al,vec3(.018,.055,.030),step(.982,b.z)*step(.35,1.-ind)*.85);al=mix(al,vec3(.23,.255,.27),mg*.6);al*=(.74+.45*d.y)*(.50+.95*old);al*=1.-.80*g1;al*=1.-.30*g2*(1.-g1);al*=1.-.16*g3;al=mix(al,al*.25,rg*.85);
-  float res=step(.955,a.z)*(1.-g1)*(1.-mg);al=mix(al,vec3(.01,.03,.045),res);wat=res; // 蓄水區：僅存的水面
-  h=clamp(.36+a.x*.05+b.x*.05+d.x*.05+mg*.14*d.z-g1*.12-g2*.02-rg*.05-res*.06,0.,1.);pop=(1.-res)*(.45+.35*clus+.5*mg);city=(1.-res)*(g1*.85+rg*.95+g2*.42*(.4+b.y)+(.10+.34*step(.45,d.z)*d.x+mg*.45)*(.55+pts*.7)*(1.-ind*.55));
+ }else if(uType==7){ // 都市星：海岸、大市區、市區之間的幹道、各有朝向的街區。樓房是另外蓋上去的（city.ts），這裡是地面與遠看的樣子
+#if uType==7
+  float rr=9.,hs=1.,hy=0.;vec3 hc=vec3(0.,1.,0.);
+  for(int i=0;i<${HUBS};i++){vec4 k=uHub[i];if(k.w<=0.)continue;float r=acos(clamp(dot(p,k.xyz),-1.,1.))/k.w;if(r<rr){rr=r;hc=k.xyz;hs=k.w;}
+   for(int j=1;j<4;j+=2){vec4 o=uHub[(i+j)%${HUBS}];if(o.w<=0.)continue;vec3 n=normalize(cross(k.xyz,o.xyz));if(dot(cross(k.xyz,p),n)<0.||dot(cross(p,o.xyz),n)<0.)continue;float d=abs(dot(p,n)+(fbm(p*3.+float(i+j),3)-.5)*.10);hy=max(hy,smoothstep(.0034,.0010,d)*(j==1?1.:.7));}}
+  float hw=smoothstep(1.5,.1,rr);hw=mix(hw,hw*hw,.4);float n5=fbm(p*9.+w,5);
+  // 兩層街區：區界是大馬路，每一小區的街道自己有朝向；靠近市中心改成放射加環狀
+  vec3 dl,d2;vec4 D=cell(p*4.6,dl),S=cell(p*14.,d2);vec3 cc=normalize(p+d2/14.),X=normalize(cross(cc,vec3(.31,.95,.07))),Y=cross(X,cc);float an=D.x*1.5708+(S.x>.72?.7854:0.);X=X*cos(an)+Y*sin(an);Y=cross(X,cc);vec2 u=vec2(dot(p-cc,X),dot(p-cc,Y));float sd=floor(S.z*97.);
+  float ar=smoothstep(.022,.006,D.w),sr=smoothstep(.030,.010,S.w),rg=0.,core=0.;
+  if(rr<1.){vec3 HX=normalize(cross(hc,vec3(.3,1.,.2))),HY=cross(HX,hc),o=p-hc;vec2 v=vec2(dot(o,HX),dot(o,HY));float th=atan(v.y,v.x)/6.2831853,R=floor(rr*4.),na=6.+floor(h31(hc*9.+uSeed)*5.),m=(R+1.)*.25*hs*6.2831853;core=1.;X=normalize(HX*v.x+HY*v.y);u=vec2(rr*hs,th*m);sd=R+3.;
+   float sp=abs(fract(th*na+(fbm(p*5.,3)-.5)*.5)-.5)/na*6.2831853*rr*hs;rg=max(smoothstep(.0046,.0014,sp)*smoothstep(.04,.12,rr),smoothstep(.0046,.0014,abs(abs(fract(rr*4.+(fbm(p*6.+3.,3)-.5)*.7+.5)-.5)*.25*hs))*smoothstep(.35,.5,vn(p*7.+R*5.)+.25*(1.-rr)));ar=sr=0.;}
+  vec4 g=lots(u*13.,sd+63.),a=lots(u*44.,sd),b=lots(u*125.,sd+31.);
+  float sv=c+hw*.075+(a.x-.5)*.010+(b.x-.5)*.005,lift=smoothstep(1.15,.35,rr+(n5-.5)*.9);sv=max(sv,mix(sv,uCiv.x+.03,lift)); // 市區落在海上就填出一塊地
+  float land=smoothstep(uCiv.x-.0016,uCiv.x+.0016,sv),sh=smoothstep(uCiv.x-.09,uCiv.x,sv);
+  float ind=smoothstep(.54,.62,fbm(q*1.9+4.,5)+uCiv.z+(a.z-.5)*.05)*(1.-smoothstep(1.3,.7,rr)),gr=smoothstep(.57,.63,fbm(q*2.9+21.,6)+uCiv.y+(b.z-.5)*.07)*(1.-.75*hw)*(1.-ind)*step(.12,b.y);gr=max(gr,core*step(.90,g.z)*step(.15,b.y));
+  float road=max(max(ar*.9,sr*.6),rg),st1=smoothstep(.06,.02,a.w),st2=smoothstep(.14,.04,b.w);
+  float t=clamp(.40+(fbm(q*2.1-9.,5)-.5)*1.1+(n5-.5)*.6+(core>.5?(g.y-.5)*.55-.10:(S.y-.5)*.22)+(a.y-.5)*.24+(b.y-.5)*.34+hw*.12,0.,1.);
+  al=mix(uToneA,uToneB,t);al=mix(al,uToneA*mix(vec3(1.15,.80,.62),vec3(.8),b.z)*(.6+.9*b.y),ind*.85);al=mix(al,mix(vec3(.016,.036,.020),vec3(.050,.066,.034),fbm(p*40.,4))*(.75+.5*b.y),gr*.9);
+  al*=.70+.62*fbm(p*70.,4);al*=1.+.55*step(.94,b.z)*(1.-gr)-.35*step(b.z,.12);al*=(1.-.34*st2)*(1.-.30*st1);al=mix(al,uToneA*.55,road*.8);
+  vec3 sea=mix(vec3(.003,.010,.021),vec3(.010,.036,.048),sh*sh);al=mix(sea*(.8+.4*n5),al,land);al=mix(al,uToneB*.55,hy*(1.-land)*.9);al=mix(al,uToneA*.6,hy*land*.7);
+  wat=(1.-land)*(1.-hy);h=mix(.30,.345+land*(b.y*.030+a.y*.030+(n5-.5)*.10+hw*.05)-(st2*.010+st1*.018+max(road,hy)*.030)-gr*.02,land);
+  pop=land*(.26+.30*n5+.60*hw)*(1.-.75*gr)*(1.-.35*ind)*(1.-.6*max(road,hy));
+  // 夜景：市中心最亮，沿著幹道往外拉成光絲；住宅區是散的；工業區稀疏；海是黑的
+  float fab=smoothstep(.36,.70,fbm(q*2.6+13.,6)+hw*.25);city=land*((.05+.34*fab*fab)*(.25+1.5*b.x*b.x)*(1.-.75*ind)*(1.-.85*gr)+hw*hw*(.18+.34*b.x*b.x+.10*g.x)+(ar*.45+sr*.30)*fab*fab+smoothstep(.80,.97,rdg(p*7.+w*2.5+uSeed,4))*(.10+.45*fab)+st1*.16*fab+rg*(.55+.4*hw));city=max(city,hy*(.55+.35*n5));
+  #if uPass==3
+  vec3 E=normalize(vec3(p.z,1e-5,-p.x)),N=cross(p,E);turn=fract(atan(-dot(X,N),dot(X,E))/1.5707963+1.);
+  #endif
+#endif
  }else if(uType==8){ // 裸核星：被撞光外殼的鐵鎳核。大片撞擊盆地、磨亮的金屬平原、橄欖石脈，懸崖切得很直
   float f=fbm(q*1.6+w*2.2,7),k=crat(p,1.7,.75)*1.5+crat(p,4.1,.6)*.8+crat(p,10.,.6)*.36+crat(p,25.,.65)*.16,m=smoothstep(.44,.60,fbm(q*1.1+w+13.,5)),sc=rdg(q*1.5+w*1.8+4.,6),gr=fbm(vec3(p.x*9.,p.y*46.,p.z*9.)+w*7.,5);
   al=mix(vec3(.036,.038,.043),vec3(.185,.210,.245),m*(.35+.9*f));al*=.70+.55*gr;al=mix(al,vec3(.105,.052,.030)*(.6+.8*f),smoothstep(.52,.70,fbm(q*2.3-8.,6))*(1.-m)*.75);
@@ -166,5 +189,5 @@ void main(){
  }
  if(uPass==0)gl_FragColor=vec4(sqrt(clamp(al*uTint,0.,1.)),clamp(h+(h31(vec3(gl_FragCoord.xy,7.))-.5)/${GFX.real ? '4096.' : '255.'},0.,1.));
  else if(uPass==1)gl_FragColor=vec4(min(city,1.),wat,min(pop,1.),ck);
- else gl_FragColor=vec4(clamp((fbm(p*15.,4)-.5)*1.7+.5,0.,1.),rdg(p*18.,3),min(pop,1.),1.);
+ else gl_FragColor=vec4(clamp((fbm(p*15.,4)-.5)*1.7+.5,0.,1.),rdg(p*18.,3),min(pop,1.),turn);
 }

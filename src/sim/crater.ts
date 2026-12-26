@@ -79,6 +79,8 @@ export class CraterField {
   pop = new Float32Array(DW * DH);
   nA = new Uint8Array(DW * DH);
   nB = new Uint8Array(DW * DH);
+  /** 街道朝向（0～255 是四分之一圈），四格存一格。只有都市星有意義 */
+  turn = new Uint8Array((DW * DH) / 16);
   /** 一單位人口分布代表幾個人 */
   popK = 0;
   /** 寫過幾次坑洞 */
@@ -118,6 +120,7 @@ export class CraterField {
           o = j * DW + i;
         this.nA[o] = b[k];
         this.nB[o] = b[k + 1];
+        if (!((i | j) & 3)) this.turn[(j * DW) / 16 + i / 4] = b[k + 3];
         sum += this.pop[o] = b[k + 2] * wt;
       }
     }
@@ -448,6 +451,12 @@ export class CraterField {
     const u = (Math.atan2(n.z, -n.x) / TAU + 1) % 1,
       j = Math.min(DH - 1, ((Math.acos(clamp(n.y, -1, 1)) / PI) * DH) | 0);
     return this.pop[j * DW + ((u * DW) | 0)];
+  }
+  /** 那裡的街道朝向（弧度） */
+  street(n: P3) {
+    const u = (Math.atan2(n.z, -n.x) / TAU + 1) % 1,
+      j = Math.min(DH / 4 - 1, ((Math.acos(clamp(n.y, -1, 1)) / PI) * DH) >> 2);
+    return (this.turn[(j * DW) / 4 + ((u * DW) >> 2)] / 255) * (PI / 2);
   }
   /** 給 crack.ts 看的傷勢：坑的深度加上焦黑，取附近五點平均 */
   wounds(): Wounds {

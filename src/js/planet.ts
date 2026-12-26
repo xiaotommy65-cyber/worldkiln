@@ -1,5 +1,5 @@
 /* ───────────── 星球材質 ───────────── */
-import { NL, NW, UNI } from './glsl';
+import { NL, NW, UNI, unroll } from './glsl';
 import * as THREE from './three';
 import { GFX, PI, QUALITY, V3, clamp, sstep } from './core';
 import { SUN, blit, mapOpt, pass, renderer, scene } from './render';
@@ -247,7 +247,7 @@ export const surf = {
 const planetMat = new THREE.ShaderMaterial({
   uniforms: U,
   vertexShader: PLANET_VERT,
-  fragmentShader: PLANET_FRAG,
+  fragmentShader: unroll(PLANET_FRAG),
 });
 const cloudMat = new THREE.ShaderMaterial({
   uniforms: U,
@@ -263,7 +263,7 @@ void main(){vUv=uv;vec3 q=position;for(int i=0;i<3;i++){if(uBH[i].w<=0.)continue
 q*=1.+.0148*uVol;
 #endif
 vP=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
-  fragmentShader: GFX.real ? CLOUDS_REAL_FRAG : CLOUDS_FRAG,
+  fragmentShader: unroll(GFX.real ? CLOUDS_REAL_FRAG : CLOUDS_FRAG),
 });
 const atmoMat = new THREE.ShaderMaterial({
   uniforms: U,
