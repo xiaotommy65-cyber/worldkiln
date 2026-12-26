@@ -163,7 +163,7 @@ export class Plating {
         ])
           P.push(...mm([x, y, 0]));
       },
-      SEG: any = { 0: 63, 1: 6, 2: 91, 3: 79, 4: 102, 5: 109, 6: 125, 7: 7, 8: 127, 9: 111, '-': 64 };
+      SEG: any = { 0: 63, 1: 6, 2: 91, 3: 79, 4: 102, 5: 109, 6: 125, 7: 39, 8: 127, 9: 111, '-': 64 };
     let x = (-text.length * h * 0.7) / 2;
     for (const ch of text) {
       const n = SEG[ch];

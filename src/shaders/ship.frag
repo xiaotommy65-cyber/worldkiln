@@ -29,7 +29,7 @@ void main(){vec3 V=-normalize(vW),n;float id=floor(vM+.5),tn=(vM-id)*2.86,px=len
   if(z>0.){float sc=smoothstep(.80,.90,vn(vO*vec3(1100.,60.,1100.)+7.))*smoothstep(.45,.7,gr),rv=smoothstep(.17,.11,length(fract(vO*185.)-.5))*(1.-smoothstep(.0008,.0014,abs(e-.0068)));al*=1.-z*.4*rv;wr=max(wr,z*sc*.6);ro+=z*(fi-.5)*.16;}  // 貼近才看得到：鉚釘與刮痕
   wr=min(wr,1.);al=mix(al,vec3(.17,.175,.18),wr);F0=mix(F0,.46,wr);ro=mix(ro,.33,wr);met=wr*.85;cc*=1.-wr;}
  // 刻痕與拉絲真的有凹凸：把高度的變化換成法線，光線掃過去才會動。遠看時淡掉，才不會閃
- {vec3 dx=dFdx(vW),dy=dFdy(vW);float sg=clamp((e-(metal?.0030:.0044))/.00016,-1.,1.)*ln*.4,H=(gr-.5)*.00016+(metal?(st-.5)*.00011:0.)+(fi-.5)*.00003,k=length(dx)/max(length(dFdx(vO)),1e-9);vec3 a=cross(dy,n),b=cross(n,dx);float d=dot(dx,a);n=normalize(abs(d)*n-sign(d)*((dFdx(H)*smoothstep(.0011,.0003,px)+dFdx(e)*sg)*a+(dFdy(H)*smoothstep(.0011,.0003,px)+dFdy(e)*sg)*b)*k+n*1e-12);}
+ {vec3 dx=dFdx(vW),dy=dFdy(vW);float sg=clamp((e-(metal?.0030:.0044))/.00016,-1.,1.)*ln*.5*smoothstep(.00040,.00014,px),H=(gr-.5)*.00016+(metal?(st-.5)*.00011:0.)+(fi-.5)*.00003,k=length(dx)/max(length(dFdx(vO)),1e-9);vec3 a=cross(dy,n),b=cross(n,dx);float d=dot(dx,a);n=normalize(abs(d)*n-sign(d)*((dFdx(H)*smoothstep(.0011,.0003,px)+dFdx(e)*sg)*a+(dFdy(H)*smoothstep(.0011,.0003,px)+dFdy(e)*sg)*b)*k+n*1e-12);}
  // 噴口：先燒出草黃、紫、藍的回火色，最靠近火的地方燻黑
  vec3 burn=mix(vec3(1.),mix(vec3(1.15,.90,.62),mix(vec3(.78,.62,.70),vec3(.50,.60,.76),smoothstep(.42,.68,so)),smoothstep(.20,.45,so)),smoothstep(.04,.22,so)*met);float sk=smoothstep(.62,1.05,so)+so*(1.-met)*.8;al*=1.-.75*min(sk,1.);F0*=1.-.55*min(sk,1.);ro=mix(ro,.60,min(sk,1.));cc*=1.-min(so,1.);
  // 接縫與內側變暗：艦身越靠近主梁越少光，機甲用組模型時照實際形狀算好的 vA（facet.ts 的 shade），縫裡另外積一點灰
