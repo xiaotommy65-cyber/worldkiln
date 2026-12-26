@@ -50,7 +50,9 @@ export class Crowd {
     this.mesh.instanceMatrix.needsUpdate = this.k.needsUpdate = n > 0;
   }
 }
-const crowds: Crowd[] = [];
+const crowds: { gather(cam: any): void }[] = [];
+/** 每次畫圖前也要整理一次的東西：交給它這次的鏡頭 */
+export const ahead = (o: { gather(cam: any): void }) => void crowds.push(o);
 // 幾份模型併成一份，aP 記每個頂點屬於第幾份。每份要有同樣的頂點資料
 function fuse(L: Geo[]) {
   const g = new THREE.BufferGeometry(),

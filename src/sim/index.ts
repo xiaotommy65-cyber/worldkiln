@@ -24,6 +24,8 @@ export * from './events';
 export * from './vec';
 export * from './pilot';
 export * from './units';
+export * from './city';
+export { CIVS } from '../data/cities';
 export * from './foes';
 export * from './fort';
 export { KINDS, SQUADS } from '../data/foes';
