@@ -11,6 +11,7 @@ import LIMB_FRAG from '../shaders/limb.frag';
 import LIMB_VERT from '../shaders/limb.vert';
 import CLOUDS_FRAG from '../shaders/clouds.frag';
 import CLOUDS_REAL_FRAG from '../shaders/clouds-real.frag';
+import HALO_FRAG from '../shaders/halo.frag';
 import DETAIL_FRAG from '../shaders/detail.frag';
 import PLANET_FRAG from '../shaders/planet.frag';
 import PLANET_VERT from '../shaders/planet.vert';
@@ -93,6 +94,8 @@ export const U = {
   tG: { value: detail.rt[0].texture },
   tAir: { value: null as any },
   tSky: { value: null as any },
+  tHalo: { value: null as any },
+  uHot: { value: 0 },
   tN: { value: grain },
   uSkyN: { value: new V3() },
   uSkyS: { value: new V3() },
@@ -138,6 +141,13 @@ export const air = {
   view: new THREE.WebGLRenderTarget(256, 64, { type: THREE.HalfFloatType, depthBuffer: false }),
   v: pass(ATMOSPHERE_FRAG, U),
   k: '',
+  // 岩漿的餘光：還有地方燙的時候才烤，冷了就整段跳過
+  halo: new THREE.WebGLRenderTarget(256, 128, {
+    type: THREE.HalfFloatType,
+    depthBuffer: false,
+    wrapS: THREE.RepeatWrapping,
+  }),
+  h: pass(HALO_FRAG, U),
   update() {
     const k =
       [U.uAtm.value.x, U.uAtm.value.y, U.uAtm.value.z, U.uAir.value].map(v => v.toFixed(3)).join() +
@@ -149,6 +159,13 @@ export const air = {
       renderer.setRenderTarget(null);
     }
     U.tAir.value = this.rt.texture;
+    U.uHot.value = scars.used && scars.hotRow.includes(1) ? 1 : 0;
+    if (U.uHot.value) {
+      U.uHurt.value = 1;
+      U.tHalo.value = null;
+      blit(this.h, this.halo);
+      U.tHalo.value = this.halo.texture;
+    }
     const n = U.uSkyN.value.copy(U.uCam.value).negate().normalize(),
       s = U.uSkyS.value.copy(U.uSun.value);
     s.addScaledVector(n, -s.dot(n));

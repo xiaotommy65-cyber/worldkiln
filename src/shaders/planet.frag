@@ -1,4 +1,4 @@
-precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;uniform float uDet,uPit,uWear;${GRAIN}${RAMP}${AIR}${SKY}
+precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;uniform float uDet,uPit,uWear;${GRAIN}${RAMP}${EMBER}${AIR}${SKY}
 ${TRI}
 const mat3 R2=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6),R3=mat3(.6,0.,.8,.64,.6,-.48,-.48,.8,.36);
 // 坑洞比網格挖得更深：坑口焦土隆起一圈。uPit 是 0 時和原本的深度一樣
@@ -66,9 +66,12 @@ if(uWear>0.)g+=(texture2D(tC,uv).ba-.5)*uWear; // 沖刷過的星球：坡度烤
  al=mix(al,ash,smoothstep(.04,.62,d.r));al*=1.-uFrac*.35;
  fz*=(1.-smoothstep(.04,.3,ht.r))*(1.-.75*smoothstep(.2,.8,d.r));water*=1.-fz;if(fz>0.){float vein=1.-smoothstep(0.,.045,abs(vn(p*17.)-.5));al=mix(al,mix(vec3(.50,.70,.86),vec3(.86,.94,1.),n1*.6+n3*.5)*(1.-.45*vein),fz*.94);}
  float sd=dot(p,uSun),nd=max(dot(N,uSun),0.);nd=mix(nd,max(sd,0.),nr*.22)*smoothstep(-.06,.16,sd);
- vec2 so=vec2(dot(uSun,E)/(6.2831853*s),dot(uSun,No)/3.14159265)*.0135/max(sd,.18);float sh=1.-.72*texture2D(tC,vUv+so+vec2(uCloudRot,0.)).r*uCloud;sh*=pit; // 雲影沿太陽方向偏移
+ vec3 we=vec3(0.);float gone=1.;for(int i=0;i<${NW};i++){if(i>=uAny.z)break;vec4 w=uWB[i];if(w.w<=0.)continue;float m=vn(p*9.+float(i)*7.),x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/w.w+(m-.5)*2.2+(n1-.5)*.9;
+  // 前緣被亂流扯得參差、有濃有淡，並且照亮底下的地形，才不會像畫上去的一條線
+  we+=w.rgb*(exp(-x*x*3.)*(.12+2.2*m*m*m)+(x<0.?.26*exp(x*.42)*(.2+1.3*m*n1):0.));gone*=1.-min(length(w.rgb)*.72,1.)*smoothstep(.5,-1.5,x);} // gone：雲被推走了，地上的雲影也要跟著淡掉
+ vec2 so=vec2(dot(uSun,E)/(6.2831853*s),dot(uSun,No)/3.14159265)*.0135/max(sd,.18);float sh=1.-.72*texture2D(tC,vUv+so+vec2(uCloudRot,0.)).r*uCloud*gone;sh*=pit; // 雲影沿太陽方向偏移
 #if REAL
- sh=pit*(1.-.86*smoothstep(.05,.75,texture2D(tC,vUv+so*.8+vec2(uCloudRot,0.)).r)*uCloud);
+ sh=pit*(1.-.86*smoothstep(.05,.75,texture2D(tC,vUv+so*.8+vec2(uCloudRot,0.)).r)*uCloud*gone);
  // 山影：從這一點朝太陽走，看遠處的山有沒有高過光線
  if(gas<.5&&sd>-.03&&sd<.5){vec2 o=vec2(dot(uSun,E),dot(uSun,No));float l=max(length(o),.02),sl=max(sd,0.)/l,m=0.,z=a.a*.026,lo=max(log2(length(fwidth(p))*${GFX.map / 6.3}),0.);o*=vec2(.15915494/s,.31830989)/l;for(int i=1;i<7;i++){float x=.0034+.0011*float(i*i);m=max(m,(textureLod(tA,uv+o*x,lo).a*.026-z-sl*x-.0003)/(.0022+x*.10));}sh*=1.-.85*clamp(m,0.,1.)*smoothstep(.5,.35,sd);}
 #endif
@@ -105,9 +108,8 @@ if(uWear>0.)g+=(texture2D(tC,uv).ba-.5)*uWear; // 沖刷過的星球：坡度烤
  // 開片：完整度越低，全球裂紋越亮
  if(uFrac+uCrit>0.){float n0=vn(p*2.6+3.),m=smoothstep(n0*.95,n0*.95+.22,uFrac*1.18),ln=m*(1.-smoothstep(0.,.022+.062*uFrac+.24*uCrit,ck));
  e+=vec3(1.5,.5,.09)*ln*(.95+.4*sin(uTime*2.2+n0*22.))*(.5+uFrac)*(1.+uCrit*5.);e+=vec3(1.6,.7,.25)*uCrit*uCrit*.8;}
- for(int i=0;i<${NW};i++){if(i>=uAny.z)break;vec4 w=uWB[i];if(w.w<=0.)continue;float m=vn(p*9.+float(i)*7.),x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/w.w+(m-.5)*2.2+(n1-.5)*.9;
-  // 前緣被亂流扯得參差、有濃有淡，並且照亮底下的地形，才不會像畫上去的一條線
-  e+=w.rgb*(exp(-x*x*3.)*(.12+2.2*m*m*m)+(x<0.?.26*exp(x*.42)*(.2+1.3*m*n1):0.))*(.3+1.6*al);}
+ e+=we*(.3+1.6*al);
+ if(uHot>0.)c+=(al*2.4+.045*uAir)*ember(vUv)*(1.-smoothstep(.0,.35,ht.r))*mix(.3,1.,smoothstep(1.1,1.8,length(uCam))); // 夜裡的火口把附近的地形照亮；岩漿本身不加，貼地飛時收斂，才不會整片發白
  for(int i=0;i<${NL};i++){if(i>=uAny.w)break;if(uLB[i].r+uLB[i].b<=0.)continue;vec3 L=uLA[i].xyz-vP;float q=dot(L,L);c+=(al+.02)*uLB[i]*max(dot(N,L/sqrt(q)),0.)/(1.+q*uLA[i].w);}
  c+=e;
  c+=vec3(.45,1.,.8)*exp(-pow((p.y-uHeal)/.022,2.))*2.6;
