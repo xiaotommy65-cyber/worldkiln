@@ -22,7 +22,7 @@ const TITAN = hex('#b9ad9a'),
   CERAMIC = hex('#1b1e21'),
   BONE = hex('#ebe5d8'),
   FIRE = hex('#ff4f14'),
-  LAMP = hex('#8d8a82'), // 縫裡的光：暖白，很暗
+  LAMP = hex('#1f7fd6'), // 縫裡的光：湛藍
   ETCH = 'rgba(236,228,212,.72)'; // 刻在零件上的線
 
 const arc = (x: number, y: number, r: number, a = 0, b = TAU) => {
