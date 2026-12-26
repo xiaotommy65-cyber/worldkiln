@@ -43,6 +43,7 @@ export { ARMS } from '../data/arms';
 export * from './melee';
 export * from './grapple';
 export * from './rift';
+export * from './fist';
 export * from './voyage';
 export * from './ruin';
 export { Cracker, plan } from './crack';

@@ -13,6 +13,7 @@ import { bus } from './bus';
 import { cockpit } from './cockpit';
 import { blade } from './blade';
 import { dof } from './dof';
+import { fist } from './fist';
 import { foes, whereIs } from './foes';
 import { aimAt, hitAt, input, ray } from './input';
 import { U, world } from './planet';
@@ -91,6 +92,7 @@ export const shot = new (class {
       game.mode === 'play' &&
       !ship.stun &&
       !blade.act &&
+      !fist.k &&
       ['orbit', 'flight'].includes(rig.mode)
     );
   }

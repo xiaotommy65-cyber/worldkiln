@@ -870,8 +870,13 @@ export class SoundManager {
     await Promise.all([lane(), lane()]);
     await files;
   }
-  async _synth(n: string) {
-    const b = await (synth as any)[n]();
+  /** 額外的合成音（name → 算出來的函式）：用到才算。已經有錄音的跳過 */
+  async make(set: Record<string, () => Promise<AudioBuffer>>) {
+    if (!window.OfflineAudioContext) return;
+    for (const n in set) if (!this.source[n]) await this._synth(n, set[n]);
+  }
+  async _synth(n: string, build: () => Promise<any> = () => (synth as any)[n]()) {
+    const b = await build();
     if (this.source[n] === 'file') return;
     let m = 1e-4;
     for (let k = 0; k < b.numberOfChannels; k++) for (const x of b.getChannelData(k)) m = Math.max(m, Math.abs(x));

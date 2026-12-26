@@ -23,6 +23,7 @@ import { flight } from './flight';
 import { WEAPONS, missiles, pinch } from './weapons';
 import { foes } from './foes';
 import { exodus } from './exodus';
+import { fist } from './fist';
 import { grapple } from './grapple';
 import { rift } from './rift';
 import { lance } from './lance';
@@ -314,6 +315,7 @@ export function advance(rd: number) {
   lance.update(dt, rd);
   grapple.update(dt, rd);
   rift.update(dt, rd);
+  fist.update(dt, rd);
   for (let i = entities.length - 1; i >= 0; i--) if (entities[i](dt, rd) === false) entities.splice(i, 1);
   missiles.update(dt);
   pinch.update(rd);

@@ -25,6 +25,7 @@ const SHOT: Record<string, number> = {
     lance: 0,
     grapple: 12,
     rift: 0,
+    fist: 16,
   },
   LIGHT = ['laser', 'gatling', 'blade'];
 const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = {
@@ -46,6 +47,10 @@ const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = 
   'rift.lock': e => [8, 24, 10 + e.lv * 8],
   'rift.sheathe': 16,
   'rift.split': e => (e.e ? [Math.round(24 + 16 * e.e), 26, Math.round(12 + 10 * e.e)] : 18),
+  'fist.grab': [16, 20, 34],
+  'fist.crush': [8, 14, 8, 14, 60],
+  'fist.tight': e => [10, 24, 16 + e.lv * 10],
+  'fist.hit': e => [30, 16, Math.round(36 + 24 * e.e)],
   'foe.down': e => (e.foe.D.big ? [20, 20, 50] : [12, 14, 24]),
   'shield.hit': [26, 20, 14],
   'shield.down': [60, 40, 90],
