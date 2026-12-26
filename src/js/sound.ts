@@ -621,6 +621,7 @@ export const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
     'lance_charge',
     'lance_charge_overdrive',
     'grapple_strain',
+    'fist_charge',
   ],
   // 錄音檔做得一樣響，但遊戲裡的音量是照合成音調的（大爆炸響、警報輕）。這裡拉開一半的差距。
   // 大爆炸頂多 1.1 倍左右，層次靠把小聲音往下放，否則疊起來會破音。沒列的一律 0.7
@@ -652,6 +653,13 @@ export const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
     morph: 0.55,
     warn: 1.35,
     siren: 0.44,
+    fist_squeeze: 0.95,
+    fist_crush: 0.9,
+    fist_tear: 0.95,
+    fist_hit: 0.95,
+    fist_blowout: 1,
+    metal_hit_light: 0.8,
+    metal_hit_heavy: 0.95,
   },
   // 這幾顆錄音的力氣幾乎都在超低音，手機喇叭放不出來。解開時分成兩段：[160 Hz 以下、240 Hz 以上] 各乘幾倍。
   // 搭檔重做的檔案進來後，把那一列刪掉
@@ -662,6 +670,14 @@ export const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
     flag_cannon: [1, 2.25],
     quake: [0.7, 1.23],
     tidal_wave: [1, 4.6],
+    fist_grab: [0.85, 1.6],
+    fist_hit: [1, 1.3],
+    fist_blowout: [0.9, 1.3],
+    metal_groan: [0.4, 4],
+    metal_groan_2: [0.6, 1.7],
+    metal_groan_3: [0.35, 5],
+    metal_hit_heavy: [0.65, 2.2],
+    metal_hit_heavy_2: [0.75, 1.5],
   },
   // 常出現的聲音各有三版錄音輪著放，連續打才不會像複製貼上：[錄音, 和主檔一樣大聲要乘幾倍]
   TAKES: Record<string, [string, number][]> = {
@@ -688,6 +704,18 @@ export const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
     boost: [
       ['boost_2', 0.98],
       ['boost_3', 0.95],
+    ],
+    metal_hit_light: [
+      ['metal_hit_light_2', 0.5],
+      ['metal_hit_light_3', 0.7],
+    ],
+    metal_hit_heavy: [
+      ['metal_hit_heavy_2', 1.15],
+      ['metal_hit_heavy_3', 0.75],
+    ],
+    metal_groan: [
+      ['metal_groan_2', 1.05],
+      ['metal_groan_3', 1.5],
     ],
   },
   // 提醒玩家的聲音：響的時候配樂也退一步，才不會被蓋掉
@@ -836,6 +864,16 @@ export class SoundManager {
     'ui_hover',
     'ui_error',
     'ui_toggle',
+    'fist_grab',
+    'fist_squeeze',
+    'fist_crush',
+    'fist_charge',
+    'fist_hit',
+    'fist_blowout',
+    'fist_tear',
+    'metal_hit_light',
+    'metal_hit_heavy',
+    'metal_groan',
   ];
   constructor(dir = './sfx/') {
     this.dir = dir;

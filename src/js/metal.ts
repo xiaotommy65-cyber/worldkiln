@@ -1,7 +1,8 @@
 /* ───────────── 金屬聲 ─────────────
-   鐵拳用的一組合成音：扣住、擠壓、捏斷、撕裂、重擊。第一次拿起鐵拳才算（sfx.make），開場不受影響。
-   名稱固定，專屬錄音到了就把同名的檔案放進 sfx/、名字加進 sound.ts 的 EXTRA，會自動蓋過這裡。
+   鐵拳用的一組合成音：扣住、擠壓、捏斷、撕裂、重擊。平常用 sfx/ 裡同名的錄音；
+   錄音沒載到（例如雙擊開檔）才在第一次拿起鐵拳時算這一組頂替（sfx.make）。
    作法：金屬板受力是「黏住、滑開、黏住」，一下一下不規則地敲在一排互不成倍數的共鳴上，聽起來才像鋼板，不像鈴。 */
+import * as Sim from '../sim/index';
 import { rnd } from './core';
 import { SR, synth as S } from './sound';
 
@@ -71,7 +72,7 @@ export const METAL: Record<string, () => Promise<AudioBuffer>> = {
     out(0.95, 2, (c, x, o) => {
       groan(c, o, 0, 0.42, 34, 70, 236, 2);
       groan(c, o, 0.3, 0.5, 55, 150, 372, 2.4);
-      [0, 0.19, 0.38, 0.55].forEach((t, i) => {
+      Sim.ARMS.fist.bite.forEach((t, i) => {
         crunch(c, x, t, 0.5 + 0.16 * i);
         clang(c, o, t + 0.01, 236 + 41 * i, 0.26, 0.5, 6);
       });

@@ -26,6 +26,8 @@ import { WEAPONS } from './weapons';
 import { hitAt, input, ray } from './input';
 import { vfx } from './vfx';
 
+/** 這個名字現在播的是錄音，不是合成的頂替音 */
+const taped = (n: string) => sfx.source[n] === 'file';
 const A = Sim.ARMS.fist,
   ICE: [number, number, number] = [0.5, 1.5, 2.9],
   // 蓄力：右拳收到腰後、左手往前探；出拳：整個人從腰擰出去；抓著：左手舉在前面
@@ -149,7 +151,8 @@ export const fist = new (class extends Sim.Knuckle {
           },
           rip: o => {
             this.star('fistHit', o.T, 0.6 * foes.a, -1);
-            sfx.play('fist_tear', { gain: 1, prio: true });
+            // 錄音在 0.58 秒才整片扯斷，畫面這時已經扯下來了：從斷開前一點開始放
+            sfx.play('fist_tear', { gain: 1, prio: true, exact: true, offset: taped('fist_tear') ? 0.46 : 0 });
           },
           block: w => {
             foes.sparks(w as any, 10, ICE);
@@ -201,7 +204,8 @@ export const fist = new (class extends Sim.Knuckle {
           thru: n => {
             const p = new V3().copy(toWorld(n) as any);
             vfx.play('fistHit', () => ({ p, d: p, s: 0.8 * nearK(p) }));
-            sfx.play('fist_blowout', { gain: 1, prio: true });
+            // 錄音開頭的靜默，拳頭停住時已經演過了
+            sfx.play('fist_blowout', { gain: 1, prio: true, exact: true, offset: taped('fist_blowout') ? 0.07 : 0 });
           },
           crash: (o, ground) => {
             const w = new V3().copy(o.P as any);
@@ -332,14 +336,14 @@ export const fist = new (class extends Sim.Knuckle {
     p.lerp(c, 0.35 * cockpit.k);
     U.uTipC.value.set(...plasmaC(0.4 + 0.5 * e, 0.4 + 0.3 * e));
     U.uTip.value.set(p.x - c.x, p.y - c.y, p.z - c.z, 0.009 * z * z);
-    // 專屬錄音 fist_charge 到了就用它；還沒有時拿切割環的嗡聲頂
-    const own = sfx.source.fist_charge === 'file';
-    this.snd = sfx.hold(this.snd, own ? 'fist_charge' : 'cutter', { loop: true, gain: 0.1, rate: own ? 0.9 : 0.5 });
-    this.snd?.set?.(own ? 1 + 0.1 * e : 1 + 0.44 * e);
-    this.snd?.vol?.(0.08 + 0.1 * e);
+    // 沒載到專屬錄音時拿切割環的嗡聲頂
+    const own = taped('fist_charge');
+    this.snd = sfx.hold(this.snd, own ? 'fist_charge' : 'cutter', { loop: true, gain: 0.1, rate: own ? 1 : 0.5 });
+    this.snd?.set?.(1 + (own ? 0.16 : 0.44) * e);
+    this.snd?.vol?.((own ? 0.14 : 0.08) + (own ? 0.13 : 0.1) * e);
     this.low = sfx.hold(this.low, 'blackhole', { loop: true, gain: 0.1, rate: 0.8 });
     this.low?.set?.(1 + 0.17 * e);
-    this.low?.vol?.(0.08 + 0.12 * e);
+    this.low?.vol?.((0.08 + 0.12 * e) * (own ? 0.6 : 1)); // 錄音自己就有低鳴
     if (!CALM) fx.shake = Math.max(fx.shake, 0.02 + 0.04 * e);
   }
   /* ── 機體 ── */

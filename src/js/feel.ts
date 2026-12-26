@@ -151,6 +151,7 @@ bus.table({
   'flag.part'() {
     fx.punch(0.8, 0.1, 0.16, HOT);
     sfx.play('burst', { gain: 1, prio: true });
+    sfx.own('metal_groan', { gain: 0.8, prio: true }, () => {});
   },
   'flag.jam': () => fx.punch(0.6, 0.08, 0.1, HOT),
   'flag.fire'() {

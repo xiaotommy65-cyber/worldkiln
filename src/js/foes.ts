@@ -470,18 +470,18 @@ export const foes = new (class extends Sim.Squad {
     super.hurt(o, d, thru);
     if (d >= 40) return;
     if (d >= 8) {
-      if (clock - this.clinked < 0.07) return;
+      if (clock - this.clinked < 0.09) return;
       this.clinked = clock;
       if (o.D.moon) dirt(o.w, false);
-      else
-        sfx.play('rack', {
-          gain: 0.6,
-          rate: rnd(1.15, 1.42),
-          offset: sfx.source.rack === 'file' ? 0.37 : 0.24,
-          dur: 0.17,
-          tag: 'clink',
-          at: o.w,
-        });
+      else {
+        // 小型機是薄鋼板的脆響，大型機與旗艦是厚裝甲的悶響
+        const big = o.D.big || o.D.part;
+        sfx.own(
+          big ? 'metal_hit_heavy' : 'metal_hit_light',
+          { gain: big ? 0.45 : 0.4, rate: rnd(0.95, 1.12), tag: 'clink', at: o.w },
+          () => sfx.play('rack', { gain: 0.6, rate: rnd(1.15, 1.42), offset: 0.24, dur: 0.17, tag: 'clink', at: o.w }),
+        );
+      }
     } else if (!o.D.moon && d > this.dt * 50) this.seared = 0.12;
   }
   // 每幀一次
