@@ -82,10 +82,11 @@ export const tuner = {
     }
   },
 };
-// 固定流程：靜止 5 秒 → 顯示卡實測 → 快速縮放 4 秒 → 轟炸 9 秒 → 躍遷到下一顆行星 → 抵達後 2 秒 → 低空 5 秒 → 小行星帶 5 秒 → 換到隔壁恆星系 → 飛回來。低空之後也實測一次。
+// 固定流程：靜止 5 秒 → 介面 2 秒（3D 停著不畫，只看瀏覽器自己要花多少）→ 顯示卡實測 → 快速縮放 4 秒 → 轟炸 9 秒 → 躍遷到下一顆行星 → 抵達後 2 秒 → 低空 5 秒 → 小行星帶 5 秒 → 換到隔壁恆星系 → 飛回來。低空之後也實測一次。
 // 記錄每一幀的實際間隔、繪圖指令數，以及換星系前後的著色器、模型與貼圖數量
 export const bench = {
   report: undefined as any,
+  prep: 0,
   mem: undefined as any,
   z0: undefined as any,
   home: undefined as any,
@@ -97,11 +98,21 @@ export const bench = {
   ph: undefined as any,
   f: undefined as any,
   on: false,
+  /** 這段時間 3D 不畫，畫面停在上一張 */
+  bare: false,
   /** 設定裡的「測試這台裝置」：著色器備好、畫面穩定後自動開始 */
   async auto(warm: Promise<unknown>) {
     await lab.open();
-    await warm.catch(() => {});
-    for (let i = 0; i < 40 && !(gpu.full || !gpu.side); i++) await new Promise(r => setTimeout(r, 500));
+    warm.catch(() => {});
+    // 著色器還在編的時候量，數字會偏慢。第一次開可能要編一兩分鐘，之後瀏覽器會記住
+    const t0 = performance.now();
+    for (let i = 0; i < 240 && !gpu.full; i++) {
+      lab.say(
+        `正在準備著色器（${renderer.info.programs!.length} 支，${Math.round(i / 2)} 秒）。第一次會比較久，請不要切到別的程式。`,
+      );
+      await new Promise(r => setTimeout(r, 500));
+    }
+    this.prep = (performance.now() - t0) / 1000;
     await new Promise(r => setTimeout(r, 2000));
     this.run();
     if (!this.on) lab.done('', $('#tmsg').textContent!);
@@ -151,6 +162,12 @@ export const bench = {
     if (this.all > 240) return this.end('測試超時，已取消');
     if (this.ph === '靜止') {
       if (this.t > 5) {
+        this.bare = true;
+        this.next('介面');
+      }
+    } else if (this.ph === '介面') {
+      if (this.t > 2) {
+        this.bare = false;
         probe.start('軌道');
         this.next('實測');
       }
@@ -238,7 +255,7 @@ export const bench = {
     rig.thr = 0.35;
   },
   end(err?: any) {
-    this.on = false;
+    this.on = this.bare = false;
     renderer.info.autoReset = true;
     $('#tbench').disabled = false;
     const G = gpu.time(false);
@@ -259,7 +276,7 @@ export const bench = {
         `解析度：內部 ${r.width}×${r.height}，螢幕 ${s.x}×${s.y}，畫質${GFX.name}，倍率 ${this.s0.toFixed(2)} → ${scale.toFixed(2)}`,
         `流暢度：螢幕每秒更新 ${pace.hz} 次，目標 ${Math.round(pace.goal())}（設定「${{ auto: '跟著螢幕', 60: '約 60', 30: '約 30' }[pace.pref]}」${pace.lock ? '，撐不住已自動降低' : ''}）`,
       ];
-    for (const p of ['靜止', '縮放', '轟炸', '躍遷', '抵達', '低空', '小行星帶', '換星系', '回程']) {
+    for (const p of ['靜止', '介面', '縮放', '轟炸', '躍遷', '抵達', '低空', '小行星帶', '換星系', '回程']) {
       const a = F.filter((f: string[]) => f[0] === p)
         .map((f: any) => f[1])
         .sort((a: number, b: number) => a - b);
@@ -294,8 +311,9 @@ export const bench = {
       e = this.stock(),
       t = F.filter((f: string[]) => f[0] === '換星系' || f[0] === '回程');
     out.push(
-      `繪圖指令：每幀最多 ${Math.max(...F.map((f: any) => f[4]))} 道，平均 ${(F.reduce((a: any, f: any) => a + f[4], 0) / F.length).toFixed(0)} 道`,
-      `換星系時新增的著色器：${t.length ? t[t.length - 1][5] - t[0][5] : 0} 支${gpu.full ? '' : '（背景編譯還沒做完或不支援）'}`,
+      `繪圖指令：每幀最多 ${Math.max(...F.map((f: any) => f[4]))} 道，平均 ${(F.reduce((a: any, f: any) => a + f[4], 0) / F.filter((f: any) => f[4]).length).toFixed(0)} 道`,
+      `換星系時新增的著色器：${t.length ? t[t.length - 1][5] - t[0][5] : 0} 支`,
+      `著色器準備：${gpu.side ? '背景編譯' : '不支援背景編譯，趁空檔一支一支編'}，${gpu.full ? '測試前已全部備好' : '測試時還沒備好'}（等了 ${this.prep.toFixed(0)} 秒）`,
       `模型 ${m.geo} → ${e.geo}，貼圖 ${m.tex} → ${e.tex}`,
     );
     const d = tuneDiff();
@@ -303,7 +321,8 @@ export const bench = {
     this.report = out.join('\n');
     if (lab.el) {
       const lim = 1350 / pace.goal(),
-        k = Math.round((100 * F.filter((f: any) => f[1] < lim).length) / F.length);
+        G3 = F.filter((f: any) => f[0] !== '介面'),
+        k = Math.round((100 * G3.filter((f: any) => f[1] < lim).length) / G3.length);
       lab.done(
         this.report,
         `${k >= 97 ? '跑得很順' : k >= 85 ? '大致順，偶爾會頓' : '這台有點吃力'}：${k}% 的畫面趕得上每秒 ${Math.round(pace.goal())} 張。按「複製報告」貼給 Claude。`,

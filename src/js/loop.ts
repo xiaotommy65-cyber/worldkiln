@@ -418,6 +418,7 @@ function frame(now: number) {
   }
   hud.tick(rd);
   shutter.draw();
+  if (late.tuner.now?.bench.bare) return late.tuner.now.bench.tick(raw * 1000, performance.now() - c0);
   if (map.on) return; // 星圖是蓋滿畫面的不透明 2D 畫布，底下的 3D 不必畫
   const D = late.drone.now?.drone;
   if (D?.on) D.frame(shakeCam, rd);
