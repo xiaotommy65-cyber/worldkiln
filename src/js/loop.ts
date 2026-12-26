@@ -58,6 +58,8 @@ export let scale = (() => {
   })(),
   fitD = 3.4; // 入軌時離地球大小的星球多遠；實際用 fit()
 let vast = 1; // 佔滿畫面的大星球：每個像素都要算地表，先把內部解析度降一點，不等掉幀
+/** 清晰度最多到多少。站在地面上細節多、又不必畫太空，標準畫質跑得順就讓它畫到最清楚 */
+const best = () => (GFX === QUALITY.mid && late.ground.now?.ground.on ? 1 : GFX.scale);
 addEventListener('pagehide', () => {
   if (forced || benching()) return;
   try {
@@ -240,6 +242,12 @@ export const perf = {
       return;
     }
     if (forced) return;
+    if (scale > best()) {
+      scale = best();
+      this.due = true;
+      this.wait = 2;
+      return;
+    }
     if (this.calm > 10) this.low = 48;
     if (this.calm > 60) this.hold = 5;
     if (this.fps < low && scale > 0.45) {
@@ -257,9 +265,9 @@ export const perf = {
         this.wait = 2;
       }
       this.from = null;
-    } else if (this.calm >= this.hold && scale < GFX.scale) {
+    } else if (this.calm >= this.hold && scale < best()) {
       this.from = null;
-      scale = Math.min(GFX.scale, scale * 1.12);
+      scale = Math.min(best(), scale * 1.12);
       this.due = true;
       this.wait = 2;
       this.calm = this.held = 0;

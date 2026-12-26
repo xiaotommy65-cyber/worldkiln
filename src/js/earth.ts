@@ -238,17 +238,21 @@ const leafy = () => {
     n: number[] = [],
     uv: number[] = [],
     x: number[] = [],
-    C = 15;
+    C = 22;
   for (let i = 0; i < C; i++) {
     const y = 1 - (2 * (i + 0.5)) / C,
       a = i * 2.39996,
       r = Math.sqrt(1 - y * y),
-      k = i % 5 === 4 ? 0.12 : 0.27,
-      c = new V3(Math.cos(a) * r * k, 0.62 + y * 0.26, Math.sin(a) * r * k),
-      d = new V3(Math.cos(a) * r + rnd(i) - 0.5, y * 0.7 + rnd(i + 40) * 0.5, Math.sin(a) * r + rnd(i + 80) - 0.5).normalize(),
+      k = i % 6 === 5 ? 0.1 : 0.2 + 0.1 * rnd(i + 160),
+      c = new V3(Math.cos(a) * r * k, 0.62 + y * 0.27, Math.sin(a) * r * k),
+      d = new V3(
+        Math.cos(a) * r + rnd(i) - 0.5,
+        y * 0.7 + rnd(i + 40) * 0.5,
+        Math.sin(a) * r + rnd(i + 80) - 0.5,
+      ).normalize(),
       u = new V3(d.z, 0, -d.x).normalize(),
       v = new V3().crossVectors(d, u),
-      s = 0.21 + rnd(i + 120) * 0.08,
+      s = 0.14 + rnd(i + 120) * 0.09,
       o = p.length / 3;
     for (const [e, f] of [
       [-1, -1],
@@ -256,7 +260,10 @@ const leafy = () => {
       [1, 1],
       [-1, 1],
     ]) {
-      const q = c.clone().addScaledVector(u, e * s).addScaledVector(v, f * s);
+      const q = c
+        .clone()
+        .addScaledVector(u, e * s)
+        .addScaledVector(v, f * s);
       p.push(q.x, q.y, q.z);
       const m = q.setY(q.y - 0.48).normalize();
       n.push(m.x, m.y, m.z);
@@ -267,6 +274,18 @@ const leafy = () => {
   return merge([
     [slab(p, n, uv, x), 0],
     [trunk(0.55), 1],
+  ]);
+};
+/** 停在路邊的車：車身與車艙 */
+const car = () => {
+  const cab = new THREE.BoxGeometry(1.55, 0.62, 2.3).translate(0, 1.14, 0.15),
+    p = cab.attributes.position;
+  for (let i = 0; i < p.count; i++)
+    if (p.getY(i) > 1.2) p.setXYZ(i, p.getX(i) * 0.84, p.getY(i), 0.15 + (p.getZ(i) - 0.15) * 0.68);
+  cab.computeVertexNormals();
+  return merge([
+    [new THREE.BoxGeometry(1.85, 0.62, 4.5).translate(0, 0.56, 0), 0],
+    [cab, 1],
   ]);
 };
 /** 石頭：把球面敲出稜角 */
@@ -317,7 +336,14 @@ function leaves() {
       const t = i / 34,
         l = (1 - t * 0.75) * 30 + 5;
       for (const s of [-1, 1])
-        line(x0 + Math.sin(a) * len * t, y0 + len * t, a + s * (0.75 + 0.3 * r()), l * (0.7 + 0.5 * r()), 3.4, v * (0.6 + 0.8 * r()) * (0.75 + 0.5 * t));
+        line(
+          x0 + Math.sin(a) * len * t,
+          y0 + len * t,
+          a + s * (0.75 + 0.3 * r()),
+          l * (0.7 + 0.5 * r()),
+          3.4,
+          v * (0.6 + 0.8 * r()) * (0.75 + 0.5 * t),
+        );
     }
   }
   g.restore();
@@ -325,13 +351,20 @@ function leaves() {
   g.beginPath();
   g.rect(S, 0, S, S);
   g.clip();
-  for (let i = 0; i < 620; i++) {
-    const a = r() * 6.283,
-      d = Math.sqrt(r()) * (0.6 + 0.4 * Math.abs(Math.sin(a * 2.5 + 1))) * S * 0.46,
-      v = 35 + (i / 620) * 130 + r() * 60;
+  // 一簇由幾小撮葉子組成，撮與撮之間透空；先畫的在後面、比較暗
+  const tuft = Array.from({ length: 15 }, (_, i) => [i * 2.4, Math.sqrt(i / 15) * S * 0.37, S * (0.07 + 0.05 * r())]);
+  for (let i = 0; i < 900; i++) {
+    const [ta, td, tr] = tuft[(r() * 15) | 0],
+      b = r() * 6.283,
+      e = Math.sqrt(r()) * tr * 1.25,
+      px = Math.cos(ta) * td + Math.cos(b) * e,
+      py = Math.sin(ta) * td + Math.sin(b) * e,
+      a = Math.atan2(py, px),
+      d = Math.min(Math.hypot(px, py), S * 0.47),
+      v = 25 + (i / 900) * 120 + r() * 80 + (e / tr) * 20;
     g.fillStyle = `rgb(${v},${v},${v})`;
     g.beginPath();
-    g.ellipse(S * 1.5 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, 11 + r() * 5, 5 + r() * 3, r() * 6.283, 0, 6.283);
+    g.ellipse(S * 1.5 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, 7 + r() * 4, 3 + r() * 2, r() * 6.283, 0, 6.283);
     g.fill();
   }
   g.restore();
@@ -397,7 +430,7 @@ export const earth = {
           minFilter: THREE.LinearMipmapLinearFilter,
           wrapS: THREE.RepeatWrapping,
           wrapT: THREE.RepeatWrapping,
-          anisotropy: Math.min(LOW ? 2 : 4, GFX.aniso),
+          anisotropy: Math.min(LOW ? 2 : 8, renderer.capabilities.getMaxAnisotropy()),
         }),
         cast: new THREE.WebGLRenderTarget(LOW ? 1024 : 1536, LOW ? 1024 : 1536, near),
       });
@@ -507,6 +540,7 @@ export const earth = {
     prop(pine(), { TREE: 1 }, [13, LOW ? 40 : MID ? 60 : 84, 1100, 1], this.kinds.tree, 38, null, 22);
     prop(leafy(), { TREE: 2 }, [12, LOW ? 40 : MID ? 60 : 84, 1900, 1], this.kinds.tree, 40, null, 22);
     prop(stone(), {}, [15, LOW ? 30 : 48, 1500, 1], this.kinds.stone, 24, null, 20);
+    prop(car(), { CAR: 1 }, [HOUSE.lot[0] / 2, LOW ? 20 : 36, 2300, 1], this.kinds.stone, 24, null, 12);
     // 機甲的影子也畫進同一張
     const hull = new THREE.Mesh(
       ship.hull.geometry,

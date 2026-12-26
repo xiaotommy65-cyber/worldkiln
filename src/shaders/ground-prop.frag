@@ -11,7 +11,9 @@ void main(){vec3 v=vP-cameraPosition;
 #define GAP 8.
 #endif
  // 擋在鏡頭和機甲中間的房子、樹：變成網點，看得到機甲
- {vec3 m=uMe+vec3(0.,11.,0.)-cameraPosition;float L=length(m),t=dot(v,m)/L,r=length(v-m*(t/L));if(t<L-7.&&r<GAP){float k=smoothstep(GAP,GAP*.53,r)*smoothstep(L-7.,L-16.,t)*1.1;ivec2 q=ivec2(gl_FragCoord.xy)&3;if(k>float((q.x*5+q.y*9+(q.x^q.y)*3)&15)/16.+.03)discard;}}
+ {vec3 m=uMe+vec3(0.,11.,0.)-cameraPosition;float L=length(m),t=dot(v,m)/L,r=length(v-m*(t/L));if(t<L-7.&&r<GAP){float k=smoothstep(GAP,GAP*.8,r)*smoothstep(L-7.,L-16.,t)*1.1;
+k=max(k,1.1*smoothstep(L*.75,L*.55,t)); // 貼在鏡頭前面的整片拿掉，網點反而更礙眼
+ ivec2 q=ivec2(gl_FragCoord.xy)&3;if(k>float((q.x*5+q.y*9+(q.x^q.y)*3)&15)/16.+.03)discard;}}
 #endif
  vec3 n=normalize(vN),al,em=vec3(0.),add=vec3(0.);float D=length(v),gls=0.,ao=1.,lit=1.,wrap=0.;vec3 d=v/D,V=-d,jt=vec3(0.);
 #ifdef TOWN
@@ -36,25 +38,28 @@ void main(){vec3 v=vP-cameraPosition;
   if(y<5.){al=vec3(.17,.165,.16)*(.6+.7*g);float sg=step(4.05,y)*step(y,4.85)*step(.35,hs(ivec2(i)+bid,8).x);vec2 hs2=hs(ivec2(i.x,0)+bid,8);al=mix(al,mix(vec3(.05,.12,.22),vec3(.32,.06,.03),hs2.y),sg);em+=mix(uCityC,vec3(.5,.8,1.),step(.5,hs2.y))*sg*.35*step(.6,fract(hs2.y*7.))*(1.-br);}
   al=mix(al,wall*(q.y>m.y+hw.y?.22:.55),rev);
   // 玻璃後面的房間：算出視線先碰到哪面牆，走過去時裡面會跟著動
-  float on=step(.74,h.x)*(1.-br),bl=step(q.y,m.y+hw.y-hw.y*2.*floor(h.y*5.)/5.*step(.35,h.y)*step(5.,y));vec3 room=vec3(.040,.047,.055);
+  float on=step(.74,h.x)*(1.-br),bl=step(q.y,m.y+hw.y-hw.y*2.*floor(h.y*5.)/5.*step(.35,h.y)*step(5.,y));bl=mix(.72,bl,fd);vec3 room=vec3(.040,.047,.055);
   if(fd>.2&&glass>.01){vec3 rd=vec3(dT*vec2(1.)/S,di/5.5),p0=vec3(q,0.),tt=(step(0.,rd)-vec3(p0.xy,0.))/(abs(rd)+1e-4)*sign(rd+1e-5);tt.xy=abs(tt.xy);tt.z=1./rd.z;float t=min(tt.x,min(tt.y,tt.z));vec3 pp=p0+rd*t;vec3 c1=mix(vec3(.30,.27,.23),vec3(.22,.25,.28),h.y);
    c1*=t==tt.y?(rd.y>0.?1.25:.45):t==tt.z?.8*(.55+.6*step(.42,hs(ivec2(pp.xy*vec2(5.,4.))+bid,6).x)):.65;room=mix(room,c1*(.10+.12*(1.-pp.z)),fd);em+=uCityC*c1*glass*on*(.9+.8*step(.93,pp.y))*(1.1-.6*pp.z)*fd;}
   else em+=uCityC*glass*on*.12;
-  room=mix(vec3(.42,.40,.36)*(.7+.3*g),room,bl);em*=mix(.35,1.,bl);al=mix(al,room,glass);gls=glass*(1.-br);jt=vec3(h.x-.5,h.y-.5,h.x-h.y);
+  room=mix(vec3(.29,.275,.25)*(.7+.3*g),room,bl);em*=mix(.35,1.,bl);al=mix(al,room,glass);gls=glass*(1.-br);jt=vec3(h.x-.5,h.y-.5,h.x-h.y);
   lit=mix(1.,pane(q+rl,m,hw,aw+.02),glass*fd*step(.05,dot(uSun,n)));
   if(vU.y>.5&&y>H-2.5)em+=uCityC*.9*(1.-br); // 高塔頂端一圈燈
   ao=(smoothstep(-6.,26.,y)*.55+.45)*mix(1.,.35,rev);
  }
  if(br>0.){vec4 R=texture(tM,vec3((abs(n.y)>.5?vP.xz:X?vP.zy:vP.xy)/9.,3.));al=mix(al,vec3(.20,.185,.165)*(.25+1.4*R.w),br*.9);n=normalize(n+br*vec3(R.x-.5,0.,R.y-.5)*1.6);em*=1.-br;}
+#elif defined(CAR)
+ {vec3 pt=vK.x<.35?vec3(.42):vK.x<.55?vec3(.03):vK.x<.70?vec3(.16,.17,.18):vK.x<.80?vec3(.30,.03,.02):vK.x<.90?vec3(.03,.08,.20):vec3(.36,.24,.05);bool top=vK.w>.5;vec2 z=abs(vL.xz);al=pt;gls=.35;
+ if(top&&n.y<.8){al=vec3(.02,.025,.03);gls=1.;}else if(!top){float wh=min(length(vec2(vL.y-.36,z.y-1.42))-.36,1.);if(z.x>.9&&wh<0.){al=vec3(.015)+.12*step(wh,-.15);gls=0.;}al*=smoothstep(.2,.5,vL.y)*.7+.3;if(z.y>2.2&&abs(vL.y-.68)<.09&&z.x>.55)al=vL.z<0.?vec3(.8):vec3(.45,.02,.01);}}
 #elif defined(TREE)
  wrap=.45;float sp=vK.x;
  if(vK.w>.5){al=vec3(.085,.062,.045)*(.6+.8*fract(vL.y*23.+vU.x*3.));ao=.6;}
  else{vec4 t=texture2D(tLf,vU);if(t.a*(1.+D*.0016)<.42)discard;if(!gl_FrontFacing&&TREE==1)n=-n*vec3(1.,-1.,1.);
-  vec3 lf=mix(uLeaf,vec3(dot(uLeaf,vec3(.4,.5,.1)))*vec3(1.25,1.05,.5),.35+.4*vK.y);al=lf*(.55+.8*sp)*(.30+1.5*t.r);
+  vec3 lf=mix(uLeaf,vec3(dot(uLeaf,vec3(.4,.5,.1)))*vec3(1.12,1.05,.55),.25+.45*vK.y);al=lf*(.55+.8*sp)*(.12+1.75*t.r);
 #if TREE==1
   al*=.75;ao=(.35+.65*smoothstep(0.,.8,fract(vU.y*.9999)))*(.55+.5*vL.y);
 #else
-  al*=1.25;ao=clamp(.25+length(vL-vec3(0.,.5,0.))*1.6,.3,1.)*(.6+.4*vL.y);
+  al*=.80;ao=clamp(.25+length(vL-vec3(0.,.5,0.))*1.6,.3,1.)*(.6+.4*vL.y);
 #endif
   add=al*uSunC*pow(max(dot(d,uSun),0.),3.)*.35;} // 逆光時葉子透光
 #else
@@ -63,7 +68,11 @@ void main(){vec3 v=vP-cameraPosition;
  float nl=max((dot(n,uSun)+wrap)/(1.+wrap),0.);
  float sh=texture2D(tS,vP.xz/(CELL*RING)).z;if(D<520.)sh*=shd(vP+n*.5);
  vec3 c=al*(uSunC*nl*sh*lit+uAmb*(.55+.45*n.y)*ao+uSunC*vec3(.075,.066,.052)*(1.-.5*n.y)*ao*max(uSun.y,.3))+em+add*sh;
+#if defined(TOWN)||defined(CAR)
+ if(gls>0.){vec3 R=reflect(d,normalize(n+jt*.022));float fr=.055+.945*pow(1.-max(dot(n,V),0.),5.);
 #ifdef TOWN
- if(gls>0.){vec3 R=reflect(d,normalize(n+jt*.022));float fr=.055+.945*pow(1.-max(dot(n,V),0.),5.);if(vK.x>=.36&&vK.x<.60)fr=fr*.8+.16;vec3 sk=airCol(vec3(R.x,abs(R.y),R.z));sk=mix(sk*.28,sk,smoothstep(-.02,.30,R.y+(hs(ivec2(floor(R.xz*14.)),4).x-.5)*.3));c+=gls*(sk*fr+uSunC*sh*pow(max(dot(R,uSun),0.),900.)*3.);}
+ if(vK.x>=.36&&vK.x<.60)fr=fr*.8+.16;
+#endif
+ vec3 sk=airCol(vec3(R.x,abs(R.y),R.z));sk=mix(sk*.28,sk,smoothstep(-.02,.30,R.y+(hs(ivec2(floor(R.xz*14.)),4).x-.5)*.3));c+=gls*(sk*fr+uSunC*sh*pow(max(dot(R,uSun),0.),900.)*3.);}
 #endif
  gl_FragColor=vec4(haze(c,v,vP.y),1.);}

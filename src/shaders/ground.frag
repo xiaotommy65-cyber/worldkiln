@@ -15,9 +15,9 @@ void main(){vec3 v=vP-cameraPosition;float D=length(v);vec3 V=-v/D;vec2 p=vP.xz;
  for(int i=0;i<2;i++){vec4 G=uGr[i];vec4 t=texture2D(tN,vec2(G.z*p.x-G.w*p.y,G.w*p.x+G.z*p.y)/G.x);vec2 s=t.gb*ro*G.y/G.x;g+=vec2(G.z*s.x+G.w*s.y,-G.w*s.x+G.z*s.y);if(i==0)n1=t.a;else n2=t.a;hi+=(t.r-.5)*(i==0?.5:.6);}
  float st=length(g),rk=smoothstep(uMix.x,uMix.x+.42,st+(n1-.5)*.55);
  // 顏色的大勢來自太空看到的那張圖
- vec4 C=texture2D(tC,fu+(vec2(n1,n2)-.5)*.0032);vec3 al=C.rgb*C.rgb;float lu=dot(al,vec3(.3,.6,.1)),mx=max(al.r,max(al.g,al.b)),sat=(mx-min(al.r,min(al.g,al.b)))/(mx+.01);al=max(al,.004);
+ vec4 C=texture2D(tC,fu+(vec2(n1,n2)-.5)*.0032);vec3 al=C.rgb*C.rgb;float lu=dot(al,vec3(.3,.6,.1)),mx=max(al.r,max(al.g,al.b)),sat=(mx-min(al.r,min(al.g,al.b)))/(mx+.01);al=max(mix(vec3(lu),al,.82),.004);
  // 這裡鋪什麼：亮又沒有顏色的是雪，偏綠的是草，暖色的是沙，其他照這顆星球的底（uSkin.x）
- float snow=smoothstep(.34,.52,lu)*smoothstep(.42,.22,sat),green=uSkin.y*smoothstep(-.02,.012,al.g-al.r*.94)*(1.-snow),shore=0.,rd=0.,ct=smoothstep(.12,.45,F.z)*(1.-C.a)*smoothstep(.40,.24,big+(n1-.5)*.1);
+ float snow=smoothstep(.34,.52,lu)*smoothstep(.42,.22,sat),green=uSkin.y*smoothstep(-.02,.012,al.g-al.r*.94)*(1.-snow),shore=0.,rd=0.,ct=smoothstep(.20,.58,F.z)*(1.-C.a)*smoothstep(.32,.18,big+(n1-.5)*.1);
 #ifdef SEA
  shore=smoothstep(7.,2.,vB+(n1-.5)*7.)*(1.-rk);
 #endif
@@ -43,7 +43,7 @@ void main(){vec3 v=vP-cameraPosition;float D=length(v);vec3 V=-v/D;vec2 p=vP.xz;
   bool alongX=ed.y<ed.x;float s1=alongX?p.x:p.y,cross=alongX?ed.y:ed.x,far=alongX?ed.x:ed.y,ln=0.;float fl=smoothstep(900.,250.,D);
   if(far>8.5)ln=smoothstep(.16+aw,.16,abs(cross))*step(.45,fract(s1/7.));else if(far>4.6&&far<7.4)ln=step(.5,fract(cross/1.15))*step(cross,3.7)*smoothstep(500.,120.,D);
   ln=max(ln,smoothstep(.10+aw,.10,abs(cross-3.55))*step(8.5,far)*.7);
-  vec3 lot=mix(vec3(.20,.195,.185),vec3(.13,.13,.128),id.x)*(.8+.4*id.y);if(id.x>.80)lot=uLeaf*1.7+.012;vec2 sl=abs(fract(p/1.6)-.5);float joint=smoothstep(.47,.495,max(sl.x,sl.y))*smoothstep(130.,40.,D);
+  vec3 lot=mix(vec3(.20,.195,.185),vec3(.13,.13,.128),id.x)*(.8+.4*id.y);if(id.x>.80)lot=mix(vec3(.055,.062,.022),vec3(.085,.075,.030),n2*step(.001,uLeaf.g))*(.6+1.1*n1);vec2 sl=abs(fract(p/1.6)-.5);float joint=smoothstep(.47,.495,max(sl.x,sl.y))*smoothstep(130.,40.,D);
   vec3 pv=mix(lot,vec3(.27,.262,.25)*(1.-.45*joint),walk);pv=mix(pv,vec3(.050,.051,.054),rd);pv=mix(pv,vec3(.36,.355,.34),curb);pv*=M.w*1.5+.28;pv=mix(pv,vec3(.58,.56,.50)*(.5+M.w),ln*fl*rd*.85*smoothstep(.22,.42,M.w+n1*.2));
   pv*=mix(1.,.62,smoothstep(1.6,.0,abs(R-3.2))*rd*(.4+n2)); // 路邊積的灰
   // 房子只立到九百公尺，更遠的用屋頂的顏色代替，從高處看才是一整片城市

@@ -1,5 +1,5 @@
 // 地上的東西：房子與高塔（TOWN）、樹（TREE 1 針葉、2 闊葉與灌木）、岩石。每一塊地長什麼由編號決定，走到哪都一樣，不必存
-attribute float aK;attribute vec2 aI;uniform float uFar;uniform vec4 uLt;uniform sampler2D tK;uniform vec3 uMe;uniform vec4 uKind;varying vec3 vP,vN,vL;varying vec2 vU;flat varying vec4 vK;flat varying vec4 vS;
+attribute float aK;attribute vec2 aI;uniform float uFar;uniform vec4 uLt;uniform sampler2D tK;uniform vec3 uMe;uniform vec4 uKind;uniform float uLot;varying vec3 vP,vN,vL;varying vec2 vU;flat varying vec4 vK;flat varying vec4 vS;
 #ifdef DEPTH
 uniform mat4 uShM;
 #endif
@@ -23,6 +23,9 @@ void main(){float L=uLt.x;vec2 k=aI,c0=floor(uAt/L)+k;ivec2 id=ivec2(c0);vec2 r=
  vec4 h=cellAt(ivec2(floor(at/CELL)));float ct=h.z;if(r.x>=smoothstep(.10,.75,ct)*uKind.x||h.x<1.5)return;
  float far=uFar,ds=max(abs(at.x-uAt.x),abs(at.y-uAt.y)),gr=smoothstep(far,far*.88,ds);
  float H=(uKind.y+uKind.z*r.y*r.y*(.35+ct))*gr,W=uKind.w*(.68+.32*r2.x),D=uKind.w*(.68+.32*r2.y);vec4 K=texelFetch(tK,id&(int(uLt.w)-1),0);if(skip(vec3(at.x,h.x+H*.5,at.y),(K.x>0.?H*1.5:H*.5)+W,W*.8))return;
+#ifndef DEPTH
+ if(max(abs(cameraPosition.x-at.x)-W*.5,abs(cameraPosition.z-at.y)-D*.5)<5.&&cameraPosition.y<h.x+H+4.)return; // 鏡頭鑽進這棟裡：整棟不畫
+#endif
  // 上半截往內縮；屋頂上擺機房、冷卻塔，高塔多一根天線
  float tier=step(.42,r3.x)*step(24.,H),sp=mix(1.,.42+.38*r3.y,tier);vec2 sh=hs(id,int(uLt.z)+33),in2=mix(vec2(.62),vec2(.82),sh);vec3 p=position,q,s=vec3(W,H*sp,D),o=vec3(0.);float y0=0.,top=H;
  if(aK>.5&&aK<1.5){if(tier<.5)return;s=vec3(W*in2.x,H*(1.-sp),D*in2.y);y0=H*sp;o.xz=(sh-.5)*.12*uKind.w;}
@@ -32,8 +35,19 @@ void main(){float L=uLt.x;vec2 k=aI,c0=floor(uAt/L)+k;ivec2 id=ivec2(c0);vec2 r=
   q.y*=mix(1.,.10,sq);q.xz+=dir*yy*H*.42*sin(e*2.4)*(1.-.4*sq);q.xz*=1.+.35*sq*(r3.y+.2)*step(.01,yy);q.xz+=(hs(ivec2(p.xz*8.)+id,5)-.5)*W*.35*sq*step(.5,yy);q.xz+=sin(uT*61.+r.x*9.)*.35*e*(1.-e);vN=normalize(vN+vec3(0.,sq,0.));}
  vK=vec4(r3,ct,br);vU=vec2(H,L>100.?1.:0.);
  vP=vec3(at.x,h.x-4.,at.y)+q+vec3(0.,min(yy*8.,1.)*4.,0.);
+#elif defined(CAR)
+ // 路邊停的車：格子是一塊地的一半，單數的停直街、雙數的停橫街
+ bool sv=(id.x&1)==0;vec2 ln=floor(c0*.5+.25)*uLot;float sd=r3.x<.5?-1.:1.;at=sv?vec2(ln.x+sd*2.75,at.y+(r3.y-.5)*12.):vec2(at.x+(r3.y-.5)*12.,ln.y+sd*2.75);
+ vec2 o=abs(fract(at/uLot+.5)-.5)*uLot;if((sv?o.y:o.x)<8.5||r.x>.62)return;float ds=length(at-uAt),far=uFar;vec4 h=cellAt(ivec2(floor(at/CELL)));if(ds>far||h.z<.42||h.x<2.||skip(vec3(at.x,h.x,at.y),4.,2.))return;
+ vec3 f=fine(at),p=position;float gr=smoothstep(far,far*.85,ds),t=length(at-uMe.xz),pu=smoothstep(6.,3.5,t)*step(abs(uMe.y-f.x),10.);p.y*=1.-.72*pu;p*=gr*(.94+.12*r2.y);vN=normal;if(!sv){p.xz=vec2(p.z,-p.x);vN.xz=vec2(vN.z,-vN.x);}
+ vL=position;vK=vec4(r2,r.y,aK);vP=vec3(at.x,f.x+.12,at.y)+p;
 #else
- at+=(r-.5)*L*.85;float ds=length(at-uAt),far=uFar;if(ds>far)return;ivec2 cc=ivec2(floor(at/CELL));vec4 h=cellAt(cc);if(h.z>.10||h.x<1.||skip(vec3(at.x,h.x+uKind.y*.5,at.y),uKind.y+14.,uKind.y*.5))return;float s0=length(vec2(cellAt(cc+ivec2(1,0)).x-h.x,cellAt(cc+ivec2(0,1)).x-h.x))/CELL;
+ at+=(r-.5)*L*.85;float ds=length(at-uAt),far=uFar;if(ds>far)return;ivec2 cc=ivec2(floor(at/CELL));vec4 h=cellAt(cc);bool st=false;
+#if defined(TREE)&&TREE==2
+ // 城裡的行道樹：挪到人行道上，避開路口
+ if(h.z>.42){vec2 l=floor(at/uLot+.5)*uLot,o=at-l;st=abs(o.x)<6.&&abs(o.y)>9.;if(st)at.x=l.x+(o.x<0.?-5.4:5.4);else if(abs(o.y)<6.&&abs(o.x)>9.){st=true;at.y=l.y+(o.y<0.?-5.4:5.4);}}
+#endif
+ if((h.z>.10&&!st)||h.x<1.||skip(vec3(at.x,h.x+uKind.y*.5,at.y),uKind.y+14.,uKind.y*.5))return;float s0=length(vec2(cellAt(cc+ivec2(1,0)).x-h.x,cellAt(cc+ivec2(0,1)).x-h.x))/CELL;
  vec2 w=hs(ivec2(floor(at/170.)),77);float wood=smoothstep(.25,.7,textureLod(tN,at/1300.,2.).a*1.3-.28+(w.x-.5)*.2),big=r2.y*r2.y;
 #ifdef TREE
  // 低處是闊葉與灌木，往高處換成針葉；林子邊緣的樹矮
@@ -46,7 +60,7 @@ void main(){float L=uLt.x;vec2 k=aI,c0=floor(uAt/L)+k;ivec2 id=ivec2(c0);vec2 r=
 #else
  float ok=.35*uKind.x*(.3+s0);
 #endif
- if(r2.x>ok)return;vec3 f=fine(at);float y=f.x+f.y*bump(at,0.),S=max(uKind.y*(.55+.9*big),1.6)*smoothstep(far,far*.8,ds),a=r3.x*6.2831853,ca=cos(a),sa=sin(a);
+ if(st)ok=.55*uKind.x;if(r2.x>ok)return;if(st)big=.05+.25*r2.y;vec3 f=fine(at);float y=f.x+f.y*bump(at,0.),S=max(uKind.y*(.55+.9*big),1.6)*smoothstep(far,far*.8,ds),a=r3.x*6.2831853,ca=cos(a),sa=sin(a);
  vec3 p=position;
 #ifndef TREE
  p*=.55+.9*vec3(r3.y,r2.y,fract(r3.y*7.3)); // 每塊石頭長寬高不同

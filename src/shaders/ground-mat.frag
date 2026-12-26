@@ -49,8 +49,8 @@ void main(){vec2 p=vUv,w=vec2(fb(p,4,900,4),fb(p,4,950,4))-.5;float h=0.,a=.5;
   float u=fb(p+w*.05,5,81,4),r=1.-abs(2.*fb(vec2(p.x+w.x*.15,p.y),10,82,4)-1.);r=pow(r,3.);h=.3+r*.30+u*.35+no(p,256,83)*.05;a=.50+(u-.5)*.12+(r-.4)*.07+(no(p,512,84)-.5)*.05;}
 #else
  { // 路面：細碎的骨材、裂縫、補丁與油漬
-  float g=no(p,512,91)*.6+no(p,256,92)*.4,st=fb(p+w*.08,5,93,6);vec2 d;vec4 c=cell(p+w*.05,ivec2(7),94,d);float ck=smoothstep(.030,.008,c.y)*step(.45,fb(p,6,95,3)),pt=step(.80,hw(ivec2(floor(p*8.)),8,96).x)*step(.06,min(fract(p.x*8.),fract(p.y*8.)))*step(max(fract(p.x*8.),fract(p.y*8.)),.94);
-  h=.5+(g-.5)*.16-ck*.4-pt*.05;a=.46+(g-.5)*.20+(st-.5)*.45-ck*.26-pt*.09;}
+  float g=no(p,512,91)*.6+no(p,256,92)*.4,st=fb(p+w*.08,5,93,6);vec2 d;vec4 c=cell(p+w*.05,ivec2(7),94,d);float ck=smoothstep(.022,.006,c.y)*smoothstep(.52,.62,fb(p,6,95,3)),pt=step(.80,hw(ivec2(floor(p*8.)),8,96).x)*step(.06,min(fract(p.x*8.),fract(p.y*8.)))*step(max(fract(p.x*8.),fract(p.y*8.)),.94);
+  h=.5+(g-.5)*.16-ck*.25-pt*.05;a=.46+(g-.5)*.20+(st-.5)*.45-ck*.15-pt*.09;}
 #endif
  gl_FragColor=vec4(h,a,0.,1.);}
 #endif
