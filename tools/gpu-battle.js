@@ -29,7 +29,7 @@ window.gbuild = async sha => {
   return (await got(RAW + 'src/index.html')).replace('<!--@head-->', () => `<style>${f('.css')}</style>`).replace('<!--@main-->', () => `<script type="module">${f('.js').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}</script>`);
 };
 window.heavy = async (seeds = 3, every = 1 / 6, secs = 6, show) => {
-  const sleep = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 150 && !(window.WORLDKILN?.post && WORLDKILN.univ?.focus); i++) await sleep(200);
+  const sleep = ms => new Promise(r => { const t = performance.now() + ms, c = new MessageChannel(); c.port1.onmessage = () => (performance.now() >= t ? (c.port1.close(), r()) : c.port2.postMessage(0)); c.port2.postMessage(0); }); /* 分頁在背景時 setTimeout 會被放慢到一秒一次 */ for (let i = 0; i < 150 && !(window.WORLDKILN?.post && WORLDKILN.univ?.focus); i++) await sleep(200);
   const W = WORLDKILN, gl = W.renderer.getContext(), TX = gl.getExtension('EXT_disjoint_timer_query_webgl2'), u = W.univ, V = W.camera.position.constructor, scene = W.world.parent;
   W.hold = true; await sleep(300); W.store.off = true; W.gpu.lost = true; W.gpu.tm = null; W.perf.tick = () => {};
   const adv = s => { for (let i = 0; i < Math.round(s * 60); i++) W.advance(1 / 60); }, stat = a => { const b = a.slice().sort((x, y) => x - y); return [b[b.length >> 1], b[(b.length * .9) | 0], b[b.length - 1]].map(x => +x.toFixed(1)); };
