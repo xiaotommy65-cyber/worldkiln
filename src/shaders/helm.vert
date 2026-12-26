@@ -1,7 +1,7 @@
 // 頭盔顯示：每一筆是一小塊四角形，屬於某一組（uG 位置、大小、濃淡，uR 轉角與點亮進度）；第 7 種是包著駕駛員的刻度環，跟著真的方向轉
 precision highp float;
 attribute vec4 aB,aK,aP,aE;
-uniform vec4 uG[10],uR[10];uniform float uH[10],uV[16],uJ,uTime;uniform vec2 uS;uniform mat4 uVP;uniform mat3 uM[3];
+uniform vec4 uG[12],uR[12];uniform float uH[12],uV[16],uJ,uTime;uniform vec2 uS;uniform mat4 uVP;uniform mat3 uM[3];
 varying vec2 vP;varying vec4 vK,vA,vE;varying float vO,vF,vT,vB,vS,vH;
 void main(){
  int g=int(aK.w+.5);vec4 G=uG[g],R=uR[g];vK=aK;vA=aP;vE=aE;

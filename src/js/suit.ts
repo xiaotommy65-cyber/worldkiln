@@ -3,7 +3,15 @@
    kit.ts 與 forge.ts 的每一個材質變數（--k*、--g*）在這裡都有同名同尺寸的發光線條版，掛在 body.suit 底下。
    規矩和面罩一樣：核心純白、外緣湛藍；實心發亮＝主要行動，實心白＝目前選取，只有線框＝其他。
    第一次戴上時才畫。文字與動畫在 ui.css 的 body.suit。 */
-import { PI, TAU, clamp } from './core';
+import { $, PI, TAU, clamp } from './core';
+import { foes } from './foes';
+import { guide } from './guide';
+import { input } from './input';
+import { charger } from './weapons';
+import { game } from './state';
+import { univ } from './universe';
+import { hud } from './hud';
+import { helm } from './helm';
 
 type Ctx = CanvasRenderingContext2D;
 const ICE = '#f3faff',
@@ -237,6 +245,9 @@ const wrap = (cv: HTMLCanvasElement, w: number, h: number, dp: number) => {
   return c;
 };
 
+/** 收起時只剩選單鍵；碰到這裡面的任何一個都算還在用 */
+const DRAWER = '#time,#worlds,#nb,#nav,#pFar',
+  STAY = 6; // 展開後幾秒沒碰就收
 export const suit = {
   on: false,
   want: false,
@@ -266,6 +277,73 @@ export const suit = {
     this.want = v;
     if (v) this.make().then(() => this.put());
     else this.put();
+  },
+  // ── 平常把用不到的都收起來 ──
+  // calm：時間、行星列、導航、變形、視角、飛往都收著，只留選單鍵，點一下展開、再點才是選單
+  // pick：武器轉輪醒著；foe：附近有敵人，鎖定鍵才出現；hurt：星球剛受傷，完整度與人口亮出來
+  calm: false,
+  out: 0,
+  pick: 0,
+  hurt: 0,
+  gun: -1,
+  was: 100,
+  mem: {} as Record<string, boolean>,
+  told: false,
+  /** 第一次收起來時說一聲，之後不再說 */
+  tell() {
+    this.told = true;
+    try {
+      if (localStorage.getItem('worldkiln.calm')) return;
+      localStorage.setItem('worldkiln.calm', '1');
+    } catch {}
+    hud.tip!('按上方的選單鍵展開其他按鍵，再按一次是選單', true);
+  },
+  init() {
+    addEventListener(
+      'pointerdown',
+      e => {
+        const t = e.target as Element;
+        if (!this.on || !t.closest) return;
+        if (t.closest('#arms,#rail')) this.pick = 2.6;
+        if (this.out > 0 && t.closest(DRAWER)) this.out = STAY;
+      },
+      true,
+    );
+  },
+  /** 選單鍵：收著就先展開，回傳 true 表示這一下已經用掉 */
+  knock() {
+    if (!this.on || !this.calm) return false;
+    this.out = STAY;
+    this.flag('calm', (this.calm = false));
+    return true;
+  },
+  flag(k: string, v: boolean) {
+    if (this.mem[k] !== v) document.body.classList.toggle(k, (this.mem[k] = v));
+  },
+  tick(rd: number) {
+    const f = univ.focus,
+      I = f ? game.integrity : 100;
+    if (I < this.was - 0.01) this.hurt = 3;
+    else this.hurt = Math.max(0, this.hurt - rd);
+    this.was = I;
+    if (!this.on) return;
+    // 一開火就收，不擋畫面
+    const busy = input.down || charger().on;
+    this.out = Math.max(0, busy ? Math.min(this.out, 0.2) : this.out - rd);
+    if (game.weapon !== this.gun) {
+      if (this.gun >= 0) this.pick = 2;
+      this.gun = game.weapon;
+    }
+    this.pick = Math.max(0, busy ? Math.min(this.pick, 0.3) : this.pick - rd);
+    // 沒有星球、星球毀了、還在教學：要用到導航，一直開著
+    this.calm = !(this.out > 0 || !f || game.mode === 'dead' || guide.i >= 0);
+    this.flag('calm', this.calm);
+    if (this.calm && !this.told && !busy && helm.t > 4) this.tell();
+    this.flag('pick', this.pick > 0 || !this.calm);
+    this.flag('foe', !!(foes.busy || foes.lock));
+    this.flag('hurt', this.hurt > 0);
+    this.flag('whole', I > 99.9);
+    $('#bMenu').setAttribute('aria-expanded', String(!this.calm));
   },
   put() {
     if (this.on !== this.want) document.body.classList.toggle('suit', (this.on = this.want));

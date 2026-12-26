@@ -606,6 +606,7 @@ export const cockpit = new (class {
   update(rd: number) {
     this.k = clamp(this.k + ((this.want() ? 1 : -1) * rd) / (CALM ? 0.05 : 0.34), 0, 1);
     suit.wear(this.on && this.kind === 2 && !ui.title);
+    suit.tick(rd);
     helm.update(rd, this.k > 0.45 && this.kind === 2 && this.want(), [this.sx.x, this.sy.x]);
     if (this.k <= 0) {
       ship.hull.visible = ship.flame.visible = true;
