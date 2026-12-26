@@ -18,6 +18,7 @@ import { soon } from './moves';
 import { entities } from './range';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
+import { helm } from './helm';
 import { flight } from './flight';
 import { WEAPONS, missiles, pinch } from './weapons';
 import { foes } from './foes';
@@ -296,6 +297,7 @@ export function advance(rd: number) {
   U.uSun.value.copy(SUN).applyQuaternion(_q);
   U.uCam.value.copy(camera.position).applyQuaternion(_q);
   foes.update(dt, rd);
+  helm.track(rd);
   music.update(rd);
   exodus.update(dt);
   react.update(dt, univ.focus, () => game.mode === 'play');
