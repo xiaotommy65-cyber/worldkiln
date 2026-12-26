@@ -3,6 +3,7 @@
    窗框依畫面比例重新搭建：直向手機的窗下緣剛好在搖桿上方，操控台就是搖桿所在的那一塊。
    從窗裡看出去的艦艏、機甲手臂與步槍是同一個機體網格，只留下看得到的骨頭，所以舉槍、後座、揮刀都是真的動作。 */
 import { loft } from './facet';
+import { BONES } from './bones';
 import * as THREE from './three';
 import { CALM, PI, TUNE, V3, clamp, lerp, sstep } from './core';
 import { game } from './state';
@@ -13,7 +14,6 @@ import { store } from './store';
 import { rig, univ } from './universe';
 import { motion } from './motion';
 import { mecha } from './mecha';
-import { BONES } from './bones';
 import { ship } from './ship';
 import { rack } from './rack';
 import { blade } from './blade';

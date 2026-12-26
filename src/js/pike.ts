@@ -2,11 +2,11 @@
    獨立的一支槍，不用機體零件拼。造型只有一份，寫在 lance-model.ts，展示頁與遊戲共用：
    這裡把它轉成機體的材質與邊線資料，用機體同一支著色器畫，手上、第一人稱、飛出去的都是這一支。
    槍頭分成幾塊會動的零件，角度由 pikePose() 決定：o 是展開程度 0–3，整數就是第幾段。 */
+import { BONES } from './bones';
 import * as THREE from './three';
 import { V3, clamp, lerp } from './core';
 import { spring, sprung } from './spring';
 import { scene } from './render';
-import { BONES } from './bones';
 import { PIKE } from './pike-spec';
 import { armoryKit, armoryMat, armoryPool } from './solid';
 import { facet } from './facet';
@@ -106,7 +106,7 @@ export const pike = {
     this.eye = this.mesh(cockpit.body, {
       uB: { value: this.M },
       uPl: this.glow,
-      uKeep: { value: new Float32Array(32).fill(1) },
+      uKeep: { value: new Float32Array(BONES).fill(1) },
       uFk: { value: new THREE.Vector2(1, 1) },
     });
     cockpit.body.add(this.eye);
