@@ -5,8 +5,8 @@ import { loft } from './facet';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { PI, TAU, V3, clamp, lerp, rnd, rvec, sstep, tangent } from './core';
-import { NOISE, RAMP } from './glsl';
-import { GLOW, SUN, camera, scene, setStage } from './render';
+import { RAMP } from './glsl';
+import { GLOW, SUN, camera, fxTex, scene, setStage } from './render';
 import { U } from './planet';
 import { K, _q, burst, fx, parts, rocks, toWorld } from './fx';
 import { Crowd, PICK, SKIP } from './crowd';
@@ -411,14 +411,15 @@ export const ropes = new Pool(() => {
         uTail: { value: 0 },
         uN: { value: 1 },
         uTime: U.uTime,
+        tF: fxTex.flow,
       },
       vertexShader: `attribute float aI;uniform vec3 uS,uH,uM;uniform float uR,uF,uZ,uTime;varying vec2 q;varying float vD,vI;
 vec3 path(float t){float e=1.-pow(1.-t,2.2),r=uR+(uF-uR)*pow(1.-t,1.9);return normalize(mix(uS,uH,e)+uM*4.*e*(1.-e)*(1.+.12*sin(uTime*1.7+t*6.)))*r;}
 void main(){float t=position.y;vec3 p=path(t),n=normalize(path(t+.004)-path(t-.004)),e=normalize(cross(n,vec3(.31,.93,.19))),f=cross(n,e);float k=fract(aI*.618+.13),o=step(7.5,aI),h=aI*2.399+t*mix(15.,7.,o)*(1.+.3*k)-uTime*mix(3.4,1.6,o),fat=pow(sin(3.14159*clamp(t,.02,1.)),.7);
  float R=uZ*(aI<.5?0.:mix(.030+.050*k,.12+.10*k,o))*(fat+.10)*(1.+.35*sin(t*23.+uTime*2.+aI*4.));p+=(e*cos(h)+f*sin(h))*R;vec3 v=cameraPosition-p;vD=length(v);vI=aI;
  float w=uZ*(aI<.5?.30:mix(.034+.030*k,.022,o))*(.30+.70*fat);w=max(w,vD*.0016);q=vec2(position.x*2.,t);gl_Position=projectionMatrix*viewMatrix*vec4(p+normalize(cross(n,v))*position.x*w,1.);}`,
-      fragmentShader: `precision highp float;varying vec2 q;varying float vD,vI;uniform float uHead,uTail,uTime,uN;${NOISE}${RAMP}
-void main(){float x=abs(q.x),t=q.y,n=vn(vec3(q.x*1.4+vI*7.,t*34.-uTime*5.,vI*3.)),m=vn(vec3(q.x*3.+vI*5.,t*110.-uTime*13.,uTime));float a=smoothstep(uHead,uHead-.05,t+(n-.5)*.05)*smoothstep(uTail-.02,uTail+.06,t+(n-.5)*.08)*smoothstep(.16*uN,.75*uN,vD)*smoothstep(0.,.08,t);if(a<.004)discard;
+      fragmentShader: `precision highp float;varying vec2 q;varying float vD,vI;uniform float uHead,uTail,uTime,uN;uniform sampler2D tF;${RAMP}
+void main(){float x=abs(q.x),t=q.y,n=texture2D(tF,vec2(t*3.4-uTime*.5,q.x*.10+vI*.37)).g,m=texture2D(tF,vec2(t*9.-uTime*1.1,q.x*.16+vI*.61+(n-.5)*.1)).r;float a=smoothstep(uHead,uHead-.05,t+(n-.5)*.05)*smoothstep(uTail-.02,uTail+.06,t+(n-.5)*.08)*smoothstep(.16*uN,.75*uN,vD)*smoothstep(0.,.08,t);if(a<.004)discard;
  if(vI<.5){gl_FragColor=vec4(hot(.30)*exp(-x*x*5.)*smoothstep(1.,.7,x)*.055*(.4+n)*a,1.);return;}
  float gap=smoothstep(.26,.60,n*.65+m*.35),c=exp(-x*x*(4.+5.*m))*gap;float T=.24+.62*c*(.55+.6*m)+.16*smoothstep(.86,1.,t);gl_FragColor=vec4(hot(T)*c*(vI>7.5?.42:.62)*smoothstep(1.,.75,x)*a,1.);}`,
     }),
