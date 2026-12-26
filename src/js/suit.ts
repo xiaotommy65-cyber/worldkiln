@@ -289,6 +289,7 @@ export const suit = {
   was: 100,
   mem: {} as Record<string, boolean>,
   told: false,
+  shot: false,
   /** 第一次收起來時說一聲，之後不再說 */
   tell() {
     this.told = true;
@@ -327,14 +328,19 @@ export const suit = {
     else this.hurt = Math.max(0, this.hurt - rd);
     this.was = I;
     if (!this.on) return;
-    // 一開火就收，不擋畫面
+    // 開火或蓄力的那一刻就收，不擋畫面；按著時自己再展開的不算
     const busy = input.down || charger().on;
-    this.out = Math.max(0, busy ? Math.min(this.out, 0.2) : this.out - rd);
+    if (busy && !this.shot) {
+      this.out = Math.min(this.out, 0.2);
+      this.pick = Math.min(this.pick, 0.3);
+    }
+    this.shot = busy;
+    this.out = Math.max(0, this.out - rd);
     if (game.weapon !== this.gun) {
       if (this.gun >= 0) this.pick = 2;
       this.gun = game.weapon;
     }
-    this.pick = Math.max(0, busy ? Math.min(this.pick, 0.3) : this.pick - rd);
+    this.pick = Math.max(0, this.pick - rd);
     // 沒有星球、星球毀了、還在教學：要用到導航，一直開著
     this.calm = !(this.out > 0 || !f || game.mode === 'dead' || guide.i >= 0);
     this.flag('calm', this.calm);
@@ -346,7 +352,10 @@ export const suit = {
     $('#bMenu').setAttribute('aria-expanded', String(!this.calm));
   },
   put() {
-    if (this.on !== this.want) document.body.classList.toggle('suit', (this.on = this.want));
+    if (this.on === this.want) return;
+    document.body.classList.toggle('suit', (this.on = this.want));
+    // 剛戴上先讓人看到鍵都在，再收：按完「視角」馬上消失會找不到
+    if (this.on) this.out = Math.max(this.out, 2.5);
   },
   /** 選單與星圖的底：暗色的面罩內側，圍著舷窗畫刻度。參數與回傳值和 kit.wall 相同，版面不必分兩套 */
   wall(cv: HTMLCanvasElement, o: any) {

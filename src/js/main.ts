@@ -54,6 +54,7 @@ import { vfx } from './vfx';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
 import { helm } from './helm';
+import { suit } from './suit';
 import { flight } from './flight';
 import { pike } from './pike';
 import { rack } from './rack';
@@ -178,6 +179,7 @@ window.WORLDKILN = {
   deck,
   cockpit,
   helm,
+  suit,
   foes,
   fort,
   moon,
