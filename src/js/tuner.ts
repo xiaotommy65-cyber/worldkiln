@@ -87,6 +87,7 @@ export const tuner = {
 export const bench = {
   report: undefined as any,
   prep: 0,
+  play: 0,
   mem: undefined as any,
   z0: undefined as any,
   home: undefined as any,
@@ -131,6 +132,7 @@ export const bench = {
     this.home = univ.star;
     this.z0 = camera.position.length();
     this.mem = this.stock();
+    this.play = 0;
     probe.out = [];
     renderer.info.autoReset = false; // 整幀一起數，平常每畫一趟就歸零
     renderer.info.reset();
@@ -159,7 +161,8 @@ export const bench = {
     this.all += ms / 1000;
     this.f.push([this.ph, ms, c, this.all, renderer.info.render.calls, renderer.info.programs!.length]);
     renderer.info.reset();
-    if (this.all > 240) return this.end('測試超時，已取消');
+    if (!this.ph.endsWith('實測')) this.play += ms / 1000; // 慢的機器光是實測就要好幾分鐘，不算進時限
+    if (this.play > 240) return this.end('測試超時，已取消');
     if (this.ph === '靜止') {
       if (this.t > 5) {
         this.bare = true;
