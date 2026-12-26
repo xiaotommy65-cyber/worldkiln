@@ -1,12 +1,14 @@
 /* ───────────── 把星球、敵人、機體的現況接給靶場 ───────────── */
 import { emit } from './bus';
 import * as Sim from '../sim/index';
+import { HITS } from '../data/hits';
 import { TUNE, V3 } from './core';
 import { game } from './state';
 import { camera } from './render';
 import { scars, surf, world } from './planet';
 import { _q, burst, fx, wells } from './fx';
 import { swarm } from './swarm';
+import { vfx } from './vfx';
 import { damage } from './damage';
 import { rig, univ } from './universe';
 import { port } from './range';
@@ -20,11 +22,28 @@ import { sfx } from './sound';
 const big = (w: any, o: any) =>
   o?.sparks >= 90 && swarm.hit(w, o.sparks, o.v ?? 1, o.s ?? 1, o.col ?? [2.4, 1.3, 0.45]);
 
+/** 特效工廠的爆炸雲：看坑多大選大小、看火花的顏色選冷熱。長槍有自己的配方，光刃沒有爆炸 */
+const cloud = (n: any, h: Parameters<(typeof live)['hit']>[2]) => {
+  const r = h.st.r,
+    f = h.fx as any;
+  if (!f?.fire || r < 0.03 || h === HITS.lance || h === HITS.stab) return false;
+  const small = r < 0.055;
+  if (!vfx.ready || !vfx.room(small ? 16 : 9)) return false;
+  const c = f.col;
+  vfx.ground(
+    small ? 'hitSmall' : c && c[2] > c[0] ? 'hitCold' : 'hitFire',
+    n,
+    small ? r * 6 : Math.min(1.5, 0.25 + r * 4.4),
+  );
+  return true;
+};
 /** 打在地面的那一下，只有畫面 */
 export const strike: (typeof live)['hit'] = (n, w, h, axis) => {
   h.waves!.forEach(o => fx.wave(n, o));
   fx.light(n, h.light);
-  burst(w, { ...h.fx, axis } as any);
+  const f = h.fx as any;
+  // 有了雲，火團與煙的粒子只留少許點綴
+  burst(w, cloud(n, h) ? { ...f, axis, fire: f.fire * 0.35, smoke: (f.smoke || 0) * 0.3 } : { ...f, axis });
   big(w, h.fx);
   fx.punch(...(h.punch as [any, any, any]));
 };

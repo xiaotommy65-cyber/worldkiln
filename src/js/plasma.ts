@@ -5,7 +5,7 @@
    帶子的寬度方向在頂點著色器才算，所以拍照的無人機從別的角度看也不會變形。 */
 import * as THREE from './three';
 import { TAU, lerp, sstep } from './core';
-import { setStage } from './render';
+import { fxTex, setStage } from './render';
 import type { P3 } from '../sim/math';
 import PLASMA_FRAG from '../shaders/plasma.frag';
 import PLASMA_VERT from '../shaders/plasma.vert';
@@ -39,23 +39,17 @@ const N = 32,
   _u = new THREE.Vector3(),
   _v = new THREE.Vector3();
 
-const grey = (v: number) => {
-  const t = new THREE.DataTexture(new Uint8Array([v, v, v, 255]), 1, 1);
-  t.needsUpdate = true;
-  return t as THREE.Texture;
-};
-
 export const plasma = new (class {
   /** 這一幀已經用掉幾條 */
   n = 0;
+  /** 上一幀用了幾條：快滿時新的小特效就不加 */
+  was = 0;
   uT = { value: 0 };
   uR = { value: Array.from({ length: N }, () => new THREE.Vector4()) };
   /** xyz：躺在垂直於它的平面上（全 0 是面向鏡頭）；w：進度。只對下一條 strip() 有效 */
   x = new THREE.Vector4();
   uX = { value: Array.from({ length: N }, () => new THREE.Vector4()) };
   uK = { value: new Float32Array(N) };
-  tF = { value: grey(110) };
-  tB = { value: grey(0) };
   p = new Float32Array(N * (SEG + 1) * 8);
   t = new Float32Array(N * (SEG + 1) * 6);
   mesh: Mesh3;
@@ -90,8 +84,8 @@ export const plasma = new (class {
           uR: this.uR,
           uX: this.uX,
           uK: this.uK,
-          tF: this.tF,
-          tB: this.tB,
+          tF: fxTex.flow,
+          tB: fxTex.blast,
           uSunV: { value: new THREE.Vector3(1, 0, 0) },
         },
         vertexShader: PLASMA_VERT,
@@ -102,6 +96,7 @@ export const plasma = new (class {
   }
   /** 每幀開頭叫一次；rd 是真實時間，停格時光還在流 */
   clear(rd = 0) {
+    this.was = this.n;
     this.n = 0;
     this.mesh.visible = false;
     this.uT.value = (this.uT.value + rd) % 300;
