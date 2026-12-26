@@ -102,7 +102,7 @@ const tool = (src: string, defines: any = {}) => pass(LIB + src, E, { defines })
       minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter,
       wrapS: THREE.RepeatWrapping,
       wrapT: THREE.RepeatWrapping,
-      anisotropy: mip ? Math.min(4, GFX.aniso) : 1,
+      anisotropy: mip ? Math.min(2, GFX.aniso) : 1,
     }) as RT;
 
 /* 讀回顯示卡算好的數字，不讓畫面停下來等 */
@@ -152,17 +152,22 @@ function rings(n: number, levels: number) {
 function merge(parts: [any, number][]) {
   const p: number[] = [],
     n: number[] = [],
-    k: number[] = [];
-  for (const [g0, id] of parts) {
-    const g = g0.index ? g0.toNonIndexed() : g0;
+    k: number[] = [],
+    x: number[] = [];
+  for (const [g, id] of parts) {
+    const o = k.length,
+      c = g.attributes.position.count;
     p.push(...g.attributes.position.array);
     n.push(...g.attributes.normal.array);
-    for (let i = 0; i < g.attributes.position.count; i++) k.push(id);
+    for (let i = 0; i < c; i++) k.push(id);
+    if (g.index) for (const i of g.index.array) x.push(o + i);
+    else for (let i = 0; i < c; i++) x.push(o + i);
   }
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3));
   g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(k), 1));
+  g.setIndex(x);
   return g;
 }
 const box = () => {
@@ -175,15 +180,16 @@ const box = () => {
 };
 const tree = () =>
   merge([
-    [new THREE.CylinderGeometry(0.03, 0.045, 0.3, 5).translate(0, 0.13, 0), 1],
+    [new THREE.CylinderGeometry(0.03, 0.045, 0.3, 5, 1, true).translate(0, 0.13, 0), 1],
     [new THREE.ConeGeometry(0.3, 0.52, 7).translate(0, 0.46, 0), 0],
-    [new THREE.ConeGeometry(0.21, 0.45, 7).translate(0, 0.78, 0), 0],
+    [new THREE.ConeGeometry(0.21, 0.45, 7, 1, true).translate(0, 0.78, 0), 0],
   ]);
 const stone = () => merge([[new THREE.IcosahedronGeometry(1, 0).scale(1, 0.72, 1), 2]]);
 
 interface Prop {
   mesh: Mesh3;
   cast: Mesh3;
+  veil: Mesh3;
   n: number;
 }
 type Lots = Sim.Lots & { hit: Map<string, [number, number]>; tex: THREE.DataTexture; at: string };
@@ -257,11 +263,11 @@ export const earth = {
         return m;
       };
     // 地
-    E.uNN.value = LOW ? 80 : MID ? 104 : 128;
-    E.uS0.value = LOW ? 2 : 1.5;
+    E.uNN.value = LOW ? 72 : 96;
+    E.uS0.value = LOW ? 2.5 : 2;
     this.land = add(
       new THREE.Mesh(
-        rings(E.uNN.value, LOW ? 10 : 9),
+        rings(E.uNN.value, 9),
         new THREE.ShaderMaterial({ uniforms: E, vertexShader: LIB + LAND_V, fragmentShader: LIB + LAND_F }),
       ),
       2,
@@ -280,9 +286,14 @@ export const earth = {
       3,
     );
     // 房子、高塔、樹、石頭
-    const prop = (geo: any, defines: any, lot: readonly number[], kind: any, near: number, tex: any) => {
-      const mk = (n: number, depth: boolean) => {
-        const g = geo.clone();
+    const prop = (geo: any, defines: any, lot: readonly number[], kind: any, near: number, tex: any, veil: number) => {
+      const mk = (n: number, depth: boolean, veil = false) => {
+        const g = geo.clone(),
+          k: [number, number][] = [];
+        for (let i = 0; i < n * n; i++) k.push([(i % n) - n / 2, ((i / n) | 0) - n / 2]);
+        // 由近到遠排，近的先畫，後面被擋住的就不必算顏色
+        k.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+        g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(k.flat()), 2));
         g.instanceCount = n * n;
         return new THREE.Mesh(
           g,
@@ -291,16 +302,17 @@ export const earth = {
               ...E,
               uLt: { value: new THREE.Vector4(lot[0], n, lot[2], lot[3]) },
               uKind: { value: kind },
+              uFar: { value: (lot[0] * lot[1]) / 2 },
               tK: { value: tex },
             },
-            defines: depth ? { ...defines, DEPTH: 1 } : defines,
+            defines: { ...defines, ...(depth && { DEPTH: 1 }), ...(veil && { NEAR: 1 }) },
             vertexShader: LIB + PROP_V,
             fragmentShader: depth ? 'void main(){gl_FragColor=vec4(1.);}' : LIB + PROP_F,
             side: depth ? THREE.DoubleSide : THREE.FrontSide,
           }),
         );
       };
-      const p = { mesh: add(mk(lot[1], false), 1), cast: add(mk(near, true), 0, this.cast), n: lot[1] };
+      const p = { mesh: add(mk(lot[1], false), 1), cast: add(mk(near, true), 0, this.cast), veil: add(mk(veil, false, true), 1), n: lot[1] }; // veil：可能擋住機甲的那幾個
       this.props.push(p);
       return p;
     };
@@ -311,10 +323,10 @@ export const earth = {
       tree: new THREE.Vector4(),
       stone: new THREE.Vector4(),
     };
-    prop(b, { TOWN: 1 }, LOW ? [40, 30, 300, 64] : HOUSE.lot, this.kinds.house, 14, this.house.tex);
-    prop(b, { TOWN: 1 }, TOWER.lot, this.kinds.tower, 6, this.tower.tex);
-    prop(tree(), { TREE: 1 }, [13, LOW ? 40 : MID ? 60 : 84, 1100, 1], this.kinds.tree, 38, null);
-    prop(stone(), {}, [15, LOW ? 30 : 48, 1500, 1], this.kinds.stone, 24, null);
+    prop(b, { TOWN: 1 }, LOW ? [40, 30, 300, 64] : HOUSE.lot, this.kinds.house, 14, this.house.tex, 10);
+    prop(b, { TOWN: 1 }, TOWER.lot, this.kinds.tower, 6, this.tower.tex, 4);
+    prop(tree(), { TREE: 1 }, [13, LOW ? 40 : MID ? 60 : 84, 1100, 1], this.kinds.tree, 38, null, 22);
+    prop(stone(), {}, [15, LOW ? 30 : 48, 1500, 1], this.kinds.stone, 24, null, 20);
     // 機甲的影子也畫進同一張
     const hull = new THREE.Mesh(
       ship.hull.geometry,
@@ -418,7 +430,7 @@ export const earth = {
     E.uEarth.value.set(...soil.rock).multiplyScalar(0.8 + el);
     this.kinds.tree.set(...(soil.tree || [0, 1, 1]), 0);
     this.kinds.stone.set(...soil.stone, 0, 0);
-    this.props[2].mesh.visible = this.props[2].cast.visible = !!soil.tree;
+    this.props[2].mesh.visible = this.props[2].cast.visible = this.props[2].veil.visible = !!soil.tree;
     const D: any = { ...(soil.sea && { SEA: 1 }), ...(soil.hot && { HOT: 1 }) },
       m = this.land.material;
     if (Object.keys(m.defines || {}).join() !== Object.keys(D).join()) {
