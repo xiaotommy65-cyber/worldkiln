@@ -4,7 +4,7 @@
 // 成品：rg 坡度、b 高度（低的地方暗）、a 深淺（乘在太空地圖的顏色上，0.5 是不變）
 varying vec2 vUv;
 #if STEP==1
-uniform highp sampler2D tH;
+uniform sampler2D tH;
 void main(){ivec2 c=ivec2(gl_FragCoord.xy);int n=textureSize(tH,0).x;
 #define H(i,j) texelFetch(tH,(c+ivec2(i,j))&(n-1),0).x
  vec2 g=vec2(H(1,0)-H(-1,0),H(0,1)-H(0,-1))*2.+vec2(H(1,1)-H(-1,1)+H(1,-1)-H(-1,-1),H(1,1)-H(1,-1)+H(-1,1)-H(-1,-1));vec4 t=texelFetch(tH,c,0);
