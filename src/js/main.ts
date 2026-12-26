@@ -14,7 +14,7 @@ import * as Sim from '../sim/index';
 import { $, GFX, PLANETS, Q, TUNE } from './core';
 import { game } from './state';
 import { bake, camera, eye, post, renderer, shakeCam } from './render';
-import { U, air, deck, detail, scars, surf, world, land } from './planet';
+import { U, air, deck, detail, scars, skins, surf, world, land } from './planet';
 import { fx, parts, rocks, toLocal, toWorld } from './fx';
 import { swarm } from './swarm';
 import { damage } from './damage';
@@ -246,6 +246,7 @@ window.WORLDKILN = {
   },
   WEAPONS,
   surf,
+  skins,
   store,
   packScar,
   unpackScar,
@@ -302,6 +303,7 @@ requestAnimationFrame(t => {
   begin(t);
   $('#boot').classList.add('off');
   setTimeout(() => {
+    gpu.eager = !!testing;
     const warm = gpu.warm();
     if (testing) late.tuner.load().then(m => m.bench.auto(warm));
     models.start();

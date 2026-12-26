@@ -1,4 +1,16 @@
-precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;uniform float uDet,uPit,uWear;${GRAIN}${RAMP}${EMBER}${AIR}${SKY}
+precision highp float;${UNI}varying vec2 vUv;varying vec3 vP;uniform float uDet,uPit,uWear;
+// 特製版（planet.ts 的 skins）：現在一定用不到的部分在編譯時就拿掉，算出來一模一樣
+#ifdef QUIET
+#define uHurt 0.
+#define uAny ivec4(0)
+#define uPit 0.
+#define uHot 0.
+#define uFrac 0.
+#define uCrit 0.
+#define dent(u) vec3(0.)
+#define glow(u) vec2(0.)
+#endif
+${GRAIN}${RAMP}${EMBER}${AIR}${SKY}
 ${TRI}
 const mat3 R2=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6),R3=mat3(.6,0.,.8,.64,.6,-.48,-.48,.8,.36);
 // 坑洞比網格挖得更深：坑口焦土隆起一圈。uPit 是 0 時和原本的深度一樣
@@ -33,9 +45,21 @@ void ground(){
  vec2 uv=vUv+pv,du=uv+(vec2(n1,n2)-.5)*vec2(.0021/s,.0042);
  float gas=step(abs(uLook.w-4.),.5),cty=step(6.5,uLook.w);if(gas>.5){vec3 q=p*vec3(5.,16.,5.);uv.x+=(vn(q+vec3(uTime*.05,0.,0.))-.5)*.012+(vn(q*3.1-vec3(uTime*.09,0.,0.))-.5)*.004;uv.y+=(vn(q*1.7+vec3(0.,uTime*.04,9.))-.5)*.003;} // 氣態星：雲帶緩緩流動
  // 近看細節：三種尺度疊加；同一份坡度也拿來推歪低解析度的地圖，海岸線與色塊邊緣才不會糊成一團
- float nr=uLook.z*smoothstep(NEAR,1.5,length(uCam)),dv=.5,m1=.5,m2=.5,m3=.5;vec3 dg=vec3(0.);vec4 t1=vec4(0.,0.,0.,.5),t2=t1,t3=t1;
+
+#ifdef AFAR
+ const float nr=0.;float dv=.5
+#else
+ float nr=uLook.z*smoothstep(NEAR,1.5,length(uCam)),dv=.5
+#endif
+ ,m1=.5,m2=.5,m3=.5;vec3 dg=vec3(0.);vec4 t1=vec4(0.,0.,0.,.5),t2=t1,t3=t1;
  float ft=foot(p);if(nr>.01&&cty>.5){t2=trl(p,p,23.,ft,m2);t3=trl(p,p,97.,ft,m3);dg=t2.xyz*.5+t3.xyz*.5;dv=t2.w*.5+t3.w*.5;}else if(nr>.01){vec3 q=R2*R3*p;{float mm,k=smoothstep(.40,.60,vn(p*4.3+3.));if(k<1.)t1=trl(p,p,7.,ft,m1);if(k>0.){vec4 t=trl(q,q,5.3,ft,mm);t.xyz=t.xyz*(R2*R3);t1=mix(t1,t,k);m1=mix(m1,mm,k);}}q=R2*p;t2=trl(q,q,37.,ft,m2);t2.xyz=t2.xyz*R2;q=R3*p;t3=trl(q,q,190.,ft,m3);t3.xyz=t3.xyz*R3;dg=t1.xyz+t2.xyz*.8+t3.xyz*.6;dv=t1.w*.4+t2.w*.35+t3.w*.25;uv+=vec2(dot(t2.xyz+t1.xyz*.6,E)/(6.2831853*s),dot(t2.xyz+t1.xyz*.6,No)/3.14159265)*${GFX.map>2048?'.00055':'.0011'}*nr*(1.-gas)*(1.-step(5.5,uLook.w)*.85);}
- float cl=gas*smoothstep(2.6,1.35,length(uCam));vec4 a=texture2D(tA,uv,cl*3.2),b=texture2D(tB,uv);if(nr>.01){float k=smoothstep(.34,.66,b.g+(m2-.5)*(uWear>0.?.16:.35));b.g=mix(b.g,mix(k,min(b.g,k),uLava),nr*(1.-gas));}vec3 d=dent(du);vec2 ht=glow(du);
+
+#ifdef AFAR
+ const float cl=0.;
+#else
+ float cl=gas*smoothstep(2.6,1.35,length(uCam));
+#endif
+ vec4 a=texture2D(tA,uv,cl*3.2),b=texture2D(tB,uv);if(nr>.01){float k=smoothstep(.34,.66,b.g+(m2-.5)*(uWear>0.?.16:.35));b.g=mix(b.g,mix(k,min(b.g,k),uLava),nr*(1.-gas));}vec3 d=dent(du);vec2 ht=glow(du);
  float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);d*=keep;ht*=keep;
  vec3 d0=dent(uv);float dl=.0032,h0=a.a*.034-dig(d0);vec2 g=vec2(hh(uv+vec2(dl/(6.2831853*s),0.))-h0,hh(uv+vec2(0.,dl/3.14159265))-h0)/dl;
 if(uWear>0.)g+=(texture2D(tC,uv).ba-.5)*uWear; // 沖刷過的星球：坡度烤的時候就算好了，比拿高度相減細得多
