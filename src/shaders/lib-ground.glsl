@@ -1,5 +1,5 @@
 // 地面場景共用：格子的亂數、平滑取樣、天空與空氣。單位公尺，x 往東、z 往南、海面 y=0
-precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DShadow;
+precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DShadow;precision highp sampler2DArray;
 const float CELL=16.,RING=1024.,FC=160.,FN=512.;
 uniform sampler2D tF,tR,tN;uniform vec3 uSun,uHz,uZn,uWarm;uniform vec2 uAt,uWin;uniform float uT,uFog;uniform vec4 uGr[2];
 // 整數雜湊：每一家的顯示卡、和 CPU 上的 sim/ground.ts 算出來都一樣，撞得到的房子才會是看得到的那棟

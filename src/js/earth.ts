@@ -5,13 +5,14 @@
       走動時只畫新露出來的那幾排，不必搬動，也沒有邊界。
    3. shade：坡度、山影、谷底多暗。
    4. grain：近處可重複的凹凸。
+   5. stuff：草、土、沙、岩、雪、路面六種材質，一種一張，第一次降落時畫好。
    腳要踩得準，所以把腳下一小塊讀回來給 sim/ground.ts 的 Footing，算法和著色器同一條。
    畫的時候整片地只有一次繪圖；房子、高塔、樹、石頭各一次，長在哪由編號決定，不必存。 */
 import * as THREE from './three';
 import * as Sim from '../sim/ground'; // 直接拿，不走 index：這一塊用到才下載
 import { GFX, QUALITY, V3 } from './core';
 import { FSQ_V } from './glsl';
-import { blit, pass, renderer } from './render';
+import { blit, fxTex, pass, renderer } from './render';
 import { U } from './planet';
 import { skyU } from './universe';
 import { ship } from './ship';
@@ -21,6 +22,7 @@ import type { Soil } from '../data/ground';
 import LIB from '../shaders/lib-ground.glsl';
 import FIELD from '../shaders/ground-field.frag';
 import GRAIN from '../shaders/ground-grain.frag';
+import STUFF from '../shaders/ground-mat.frag';
 import HEIGHT from '../shaders/ground-height.frag';
 import SHADE from '../shaders/ground-shade.frag';
 import LAND_V from '../shaders/ground.vert';
@@ -37,6 +39,8 @@ const N = 1024,
   CAST = 250;
 const LOW = GFX === QUALITY.low,
   MID = GFX === QUALITY.mid;
+/** 地表材質一張幾格 */
+const STUFFS = LOW || MID ? 512 : 1024;
 const v3 = () => ({ value: new V3() }),
   v4 = () => ({ value: new THREE.Vector4() });
 /** 地面各層共用的輸入 */
@@ -44,6 +48,8 @@ export const E = {
   tF: { value: null as any },
   tR: { value: null as any },
   tN: { value: null as any },
+  tM: { value: null as any },
+  tH: { value: null as any },
   tC: { value: null as any },
   tS: { value: null as any },
   tSh: { value: null as any },
@@ -61,6 +67,7 @@ export const E = {
   uFog: { value: 1e-4 },
   uMe: v3(),
   uMix: v4(),
+  uSkin: v4(),
   uRock: v3(),
   uSand: v3(),
   uDeep: v3(),
@@ -87,6 +94,9 @@ export const E = {
   uLift: v4(),
   uMid: { value: new THREE.Vector2() },
   uCarve: v3(),
+  // 樹葉、塵土的圖
+  tLf: { value: null as any },
+  tBl: fxTex.blast,
   // 天空
   uInv: { value: new THREE.Matrix4() },
   tS0: skyU.t0,
@@ -149,17 +159,19 @@ function rings(n: number, levels: number) {
   g.setIndex(idx);
   return g;
 }
-/** 把幾個簡單形狀併成一個，每塊帶編號 aK（樹葉 0、樹幹 1、石頭 2） */
+/** 把幾個簡單形狀併成一個，每塊帶編號 aK（樹葉 0、樹幹 1；房子 0 下半截、1 上半截、2 以上是屋頂的東西） */
 function merge(parts: [any, number][]) {
   const p: number[] = [],
     n: number[] = [],
     k: number[] = [],
+    uv: number[] = [],
     x: number[] = [];
   for (const [g, id] of parts) {
     const o = k.length,
       c = g.attributes.position.count;
     p.push(...g.attributes.position.array);
     n.push(...g.attributes.normal.array);
+    uv.push(...g.attributes.uv.array);
     for (let i = 0; i < c; i++) k.push(id);
     if (g.index) for (const i of g.index.array) x.push(o + i);
     else for (let i = 0; i < c; i++) x.push(o + i);
@@ -167,27 +179,171 @@ function merge(parts: [any, number][]) {
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
   g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(k), 1));
   g.setIndex(x);
   return g;
 }
-const box = () => {
-  const a = new THREE.BoxGeometry(1, 0.5, 1).translate(0, 0.25, 0),
-    b = new THREE.BoxGeometry(1, 0.5, 1).translate(0, 0.75, 0);
+/** 沒有底面的方塊，底在 y=0 */
+const lid = () => {
+  const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  g.setIndex([...g.index!.array].filter((_, i) => i < 18 || i >= 24));
+  return g;
+};
+const box = () => merge([0, 1, 2, 3, 4].map(k => [lid(), k] as [any, number]));
+const rnd = (n: number) => Sim.hash2(n, n * 7 + 3, 55)[0];
+/** 照頂點位置、法線、貼圖座標、索引做一塊 */
+const slab = (p: number[], n: number[], uv: number[], x: number[]) => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+  g.setIndex(x);
+  return g;
+};
+const trunk = (h: number) => new THREE.CylinderGeometry(0.018, 0.034, h, 5, 1, true).translate(0, h / 2 - 0.02, 0);
+/** 針葉樹：一層層裙子似的枝葉，貼上畫好的枝條，邊緣是透空的 */
+const pine = () => {
+  const p: number[] = [],
+    n: number[] = [],
+    uv: number[] = [],
+    x: number[] = [],
+    A = 7,
+    L = 6;
+  for (let l = 0; l < L; l++) {
+    const t = l / (L - 1),
+      top = 1.02 - t * 0.68,
+      low = top - 0.2 - t * 0.09,
+      r = 0.085 + t * 0.2,
+      o = p.length / 3;
+    for (let i = 0; i <= A; i++) {
+      const a = ((i % A) / A) * Math.PI * 2 + l * 1.7,
+        w = 0.8 + 0.45 * rnd(l * 9 + (i % A)),
+        c = Math.cos(a),
+        s = Math.sin(a);
+      p.push(c * 0.012, top, s * 0.012, c * r * w, low + 0.05 * (w - 1), s * r * w);
+      for (let k = 0; k < 2; k++) n.push(c * 0.75, 0.66, s * 0.75);
+      uv.push(i & 1 ? 0.49 : 0.01, 0.99, i & 1 ? 0.49 : 0.01, 0.01);
+      if (i < A) x.push(o + i * 2, o + i * 2 + 2, o + i * 2 + 1, o + i * 2 + 1, o + i * 2 + 2, o + i * 2 + 3);
+    }
+  }
   return merge([
-    [a, 0],
-    [b, 0],
+    [slab(p, n, uv, x), 0],
+    [trunk(0.5), 1],
   ]);
 };
-const tree = () =>
-  merge([
-    [new THREE.CylinderGeometry(0.03, 0.045, 0.3, 5, 1, true).translate(0, 0.13, 0), 1],
-    [new THREE.ConeGeometry(0.3, 0.52, 7).translate(0, 0.46, 0), 0],
-    [new THREE.ConeGeometry(0.21, 0.45, 7, 1, true).translate(0, 0.78, 0), 0],
+/** 闊葉樹與灌木：十幾片貼著葉簇的面圍成一團，法線一律朝外，受光才像一整團樹冠 */
+const leafy = () => {
+  const p: number[] = [],
+    n: number[] = [],
+    uv: number[] = [],
+    x: number[] = [],
+    C = 15;
+  for (let i = 0; i < C; i++) {
+    const y = 1 - (2 * (i + 0.5)) / C,
+      a = i * 2.39996,
+      r = Math.sqrt(1 - y * y),
+      k = i % 5 === 4 ? 0.12 : 0.27,
+      c = new V3(Math.cos(a) * r * k, 0.62 + y * 0.26, Math.sin(a) * r * k),
+      d = new V3(Math.cos(a) * r + rnd(i) - 0.5, y * 0.7 + rnd(i + 40) * 0.5, Math.sin(a) * r + rnd(i + 80) - 0.5).normalize(),
+      u = new V3(d.z, 0, -d.x).normalize(),
+      v = new V3().crossVectors(d, u),
+      s = 0.21 + rnd(i + 120) * 0.08,
+      o = p.length / 3;
+    for (const [e, f] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]) {
+      const q = c.clone().addScaledVector(u, e * s).addScaledVector(v, f * s);
+      p.push(q.x, q.y, q.z);
+      const m = q.setY(q.y - 0.48).normalize();
+      n.push(m.x, m.y, m.z);
+      uv.push(0.755 + e * 0.24, 0.5 + f * 0.49);
+    }
+    x.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  return merge([
+    [slab(p, n, uv, x), 0],
+    [trunk(0.55), 1],
   ]);
-const stone = () => merge([[new THREE.IcosahedronGeometry(1, 0).scale(1, 0.72, 1), 2]]);
+};
+/** 石頭：把球面敲出稜角 */
+const stone = () => {
+  const g = new THREE.IcosahedronGeometry(1, 1),
+    p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const v = new V3(p.getX(i), p.getY(i), p.getZ(i)),
+      h = Sim.hash2(Math.round(v.x * 50), Math.round(v.y * 50) * 97 + Math.round(v.z * 50), 8)[0];
+    v.multiplyScalar(0.72 + 0.5 * h);
+    v.y = Math.min(v.y * 0.75, 0.5);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return merge([[g, 2]]);
+};
+/** 枝葉的圖：左半是針葉的枝條（上面接樹幹、下面是枝梢），右半是一簇闊葉。紅色是深淺，透明的地方不畫 */
+function leaves() {
+  const c = document.createElement('canvas'),
+    S = 256;
+  c.width = S * 2;
+  c.height = S;
+  const g = c.getContext('2d')!;
+  let k = 1;
+  const r = () => rnd(k++);
+  g.lineCap = 'round';
+  const line = (x: number, y: number, a: number, l: number, w: number, v: number) => {
+    g.strokeStyle = `rgb(${v},${v},${v})`;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.sin(a) * l, y + Math.cos(a) * l);
+    g.stroke();
+  };
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, S, S);
+  g.clip();
+  g.fillStyle = '#2c2c2c';
+  g.fillRect(0, 0, S, S * 0.3);
+  for (let b = 0; b < 26; b++) {
+    const x0 = r() * S,
+      a = (r() - 0.5) * 0.7,
+      y0 = r() * S * 0.35,
+      len = S * (0.62 + 0.36 * r()) - y0,
+      v = 50 + r() * 120;
+    for (let i = 0; i < 34; i++) {
+      const t = i / 34,
+        l = (1 - t * 0.75) * 30 + 5;
+      for (const s of [-1, 1])
+        line(x0 + Math.sin(a) * len * t, y0 + len * t, a + s * (0.75 + 0.3 * r()), l * (0.7 + 0.5 * r()), 3.4, v * (0.6 + 0.8 * r()) * (0.75 + 0.5 * t));
+    }
+  }
+  g.restore();
+  g.save();
+  g.beginPath();
+  g.rect(S, 0, S, S);
+  g.clip();
+  for (let i = 0; i < 620; i++) {
+    const a = r() * 6.283,
+      d = Math.sqrt(r()) * (0.6 + 0.4 * Math.abs(Math.sin(a * 2.5 + 1))) * S * 0.46,
+      v = 35 + (i / 620) * 130 + r() * 60;
+    g.fillStyle = `rgb(${v},${v},${v})`;
+    g.beginPath();
+    g.ellipse(S * 1.5 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, 11 + r() * 5, 5 + r() * 3, r() * 6.283, 0, 6.283);
+    g.fill();
+  }
+  g.restore();
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 1;
+  return t;
+}
 
 interface Prop {
+  /** 由近到遠的格子，每幀只把畫面裡的那些交給顯示卡 */
+  all: Float32Array;
+  L: number;
   mesh: Mesh3;
   cast: Mesh3;
   veil: Mesh3;
@@ -234,9 +390,19 @@ export const earth = {
         shade: half(N, true),
         grain: half(512, true),
         env: half(128, false, 64),
+        lay: half(STUFFS),
+        stuff: new THREE.WebGLArrayRenderTarget(STUFFS, STUFFS, 6, {
+          depthBuffer: false,
+          generateMipmaps: true,
+          minFilter: THREE.LinearMipmapLinearFilter,
+          wrapS: THREE.RepeatWrapping,
+          wrapT: THREE.RepeatWrapping,
+          anisotropy: Math.min(LOW ? 2 : 4, GFX.aniso),
+        }),
         cast: new THREE.WebGLRenderTarget(LOW ? 1024 : 1536, LOW ? 1024 : 1536, near),
       });
     Object.assign(R.height.texture, near);
+    Object.assign(R.lay.texture, near);
     const d = (R.cast.depthTexture = new THREE.DepthTexture(R.cast.width, R.cast.height));
     d.type = THREE.UnsignedIntType;
     d.compareFunction = THREE.LessEqualCompare;
@@ -294,7 +460,9 @@ export const earth = {
         for (let i = 0; i < n * n; i++) k.push([(i % n) - n / 2, ((i / n) | 0) - n / 2]);
         // 由近到遠排，近的先畫，後面被擋住的就不必算顏色
         k.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
-        g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(k.flat()), 2));
+        const at = new THREE.InstancedBufferAttribute(new Float32Array(k.flat()), 2);
+        at.setUsage(THREE.DynamicDrawUsage);
+        g.setAttribute('aI', at);
         g.instanceCount = n * n;
         return new THREE.Mesh(
           g,
@@ -309,7 +477,7 @@ export const earth = {
             defines: { ...defines, ...(depth && { DEPTH: 1 }), ...(veil && { NEAR: 1 }) },
             vertexShader: LIB + PROP_V,
             fragmentShader: depth ? 'void main(){gl_FragColor=vec4(1.);}' : LIB + PROP_F,
-            side: depth ? THREE.DoubleSide : THREE.FrontSide,
+            side: depth || defines.TREE ? THREE.DoubleSide : THREE.FrontSide,
           }),
         );
       };
@@ -318,10 +486,15 @@ export const earth = {
         cast: add(mk(near, true), 0, this.cast),
         veil: add(mk(veil, false, true), 1),
         n: lot[1],
-      }; // veil：可能擋住機甲的那幾個
+        L: lot[0],
+        all: null as any,
+      };
+      p.all = p.mesh.geometry.attributes.aI.array.slice();
+      // veil：可能擋住機甲的那幾個
       this.props.push(p);
       return p;
     };
+    E.tLf.value = leaves();
     const b = box();
     this.kinds = {
       house: new THREE.Vector4(...HOUSE.kind),
@@ -331,7 +504,8 @@ export const earth = {
     };
     prop(b, { TOWN: 1 }, LOW ? [40, 30, 300, 64] : HOUSE.lot, this.kinds.house, 14, this.house.tex, 10);
     prop(b, { TOWN: 1 }, TOWER.lot, this.kinds.tower, 6, this.tower.tex, 4);
-    prop(tree(), { TREE: 1 }, [13, LOW ? 40 : MID ? 60 : 84, 1100, 1], this.kinds.tree, 38, null, 22);
+    prop(pine(), { TREE: 1 }, [13, LOW ? 40 : MID ? 60 : 84, 1100, 1], this.kinds.tree, 38, null, 22);
+    prop(leafy(), { TREE: 2 }, [12, LOW ? 40 : MID ? 60 : 84, 1900, 1], this.kinds.tree, 40, null, 22);
     prop(stone(), {}, [15, LOW ? 30 : 48, 1500, 1], this.kinds.stone, 24, null, 20);
     // 機甲的影子也畫進同一張
     const hull = new THREE.Mesh(
@@ -412,7 +586,11 @@ export const earth = {
     set(E.uZn, i => Math.pow(a[i], 1.35) * 0.5 * air);
     set(E.uHz, i => (a[i] * 0.5 + 0.42) * 0.78 * air * (1 - low * [0.02, 0.1, 0.2][i]));
     set(E.uWarm, i => c.getComponent(i) * [1, 0.66, 0.36][i] * (0.35 + 0.75 * low) * air);
-    set(E.uAmb, i => 0.045 + E.uZn.value.getComponent(i) * 0.95 + E.uHz.value.getComponent(i) * 0.36);
+    // 天光：照天色，但拉回一半的灰。雲、霧和地面反光都是白的，全用天藍的話影子會變成藍色塑膠
+    set(E.uAmb, i => 0.04 + E.uZn.value.getComponent(i) * 0.8 + E.uHz.value.getComponent(i) * 0.4);
+    const A = E.uAmb.value,
+      g = A.x * 0.3 + A.y * 0.55 + A.z * 0.15;
+    set(E.uAmb, i => A.getComponent(i) * 0.45 + g * 0.55);
     E.uAirK.value = air;
     E.uCl.value = soil.cloud * air;
     E.uShade.value = soil.cloud * air;
@@ -422,6 +600,7 @@ export const earth = {
     E.uLift.value.set(soil.lift, 460, soil.town, soil.sea ? 0 : (soil.floor ?? 0.3));
     E.uCarve.value.set(...soil.carve);
     E.uMix.value.set(...soil.bare, soil.carve[2]);
+    E.uSkin.value.set(soil.skin, soil.bare[2], 0, 0);
     const K = [0, 0, 0] as [number, number, number];
     for (const [u, v] of [
       [E.uRock, soil.rock],
@@ -436,7 +615,7 @@ export const earth = {
     E.uEarth.value.set(...soil.rock).multiplyScalar(0.8 + el);
     this.kinds.tree.set(...(soil.tree || [0, 1, 1]), 0);
     this.kinds.stone.set(...soil.stone, 0, 0);
-    this.props[2].mesh.visible = this.props[2].cast.visible = this.props[2].veil.visible = !!soil.tree;
+    for (const p of this.props.slice(2, 4)) p.mesh.visible = p.cast.visible = p.veil.visible = !!soil.tree;
     const D: any = { ...(soil.sea && { SEA: 1 }), ...(soil.hot && { HOT: 1 }) },
       m = this.land.material;
     if (Object.keys(m.defines || {}).join() !== Object.keys(D).join()) {
@@ -462,6 +641,7 @@ export const earth = {
         }),
       );
     }
+    if (!E.tM.value) this.lay();
     E.tN.value = this.rt.grain.texture;
     blit(this.t.field, this.rt.field);
     blit(this.t.map, this.rt.map);
@@ -476,6 +656,20 @@ export const earth = {
     this.on = true;
     return spot;
   },
+  /** 畫六種地表材質：先畫高低與深淺，再從高低算坡度 */
+  lay() {
+    const R = this.rt;
+    for (let i = 0; i < 6; i++) {
+      const a = tool(STUFF, { LAY: i, STEP: 0 }),
+        b = tool(STUFF, { STEP: 1 });
+      blit(a, R.lay);
+      E.tH.value = R.lay.texture;
+      blit(b, R.stuff, i);
+      a.dispose();
+      b.dispose();
+    }
+    E.tM.value = R.stuff.texture;
+  },
   leave() {
     this.on = false;
   },
@@ -483,6 +677,7 @@ export const earth = {
   regen() {
     if (!this.on) return;
     for (const k of ['grain', 'field', 'map', 'env']) blit(this.t[k], this.rt[k]);
+    this.lay();
     this.move(this.mid[0] * Sim.CELL, this.mid[1] * Sim.CELL, true);
   },
   /** 細高度圖跟著走：只補新露出來的幾排 */
@@ -570,6 +765,41 @@ export const earth = {
     } else void this.read(x, z);
     for (const L of [this.house, this.tower]) this.wreck(L, x, z);
     this.blow(rd);
+  },
+  /** 每種景物只留下畫面裡看得到的格子。cam 是這一幀的鏡頭 */
+  cull(cam: any) {
+    const m = VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements,
+      Y = cam.position.y,
+      k = Math.hypot(cam.projectionMatrix.elements[0], 1);
+    for (const p of this.props) {
+      if (!p.mesh.visible) continue;
+      const g = p.mesh.geometry,
+        a = g.attributes.aI,
+        d = a.array,
+        x0 = (Math.floor(E.uAt.value.x / p.L) + 0.5) * p.L,
+        z0 = (Math.floor(E.uAt.value.y / p.L) + 0.5) * p.L,
+        r = p.L + 14;
+      let n = 0;
+      for (let i = 0; i < p.all.length; i += 2) {
+        const x = x0 + p.all[i] * p.L,
+          z = z0 + p.all[i + 1] * p.L,
+          X = m[0] * x + m[8] * z + m[12],
+          W = m[3] * x + m[11] * z + m[15];
+        // 不知道那裡多高，所以上下各看一點：兩點都在同一邊外面才丟掉
+        const xa = X + m[4] * (Y - 900),
+          xb = X + m[4] * (Y + 700),
+          wa = W + m[7] * (Y - 900),
+          wb = W + m[7] * (Y + 700),
+          s = r * k;
+        if ((wa < -r && wb < -r) || (xa - wa > s && xb - wb > s) || (-xa - wa > s && -xb - wb > s)) continue;
+        d[n++] = p.all[i];
+        d[n++] = p.all[i + 1];
+      }
+      g.instanceCount = n / 2;
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, n);
+      a.needsUpdate = true;
+    }
   },
   /** 影子：太陽方向的正交投影，跟著機甲，對齊到貼圖的格子才不會抖 */
   shadow(x: number, y: number, z: number) {
@@ -696,4 +926,5 @@ export const earth = {
     g.aP.needsUpdate = g.aQ.needsUpdate = g.aC.needsUpdate = true;
   },
 };
-const ZERO = new THREE.Camera();
+const ZERO = new THREE.Camera(),
+  VP = new THREE.Matrix4();

@@ -10,6 +10,8 @@ export interface Soil {
   carve: [number, number, number];
   /** 坡多陡才露出岩石；露多少；草多綠 */
   bare: [number, number, number];
+  /** 地表鋪什麼（ground-mat.frag 的編號）：1 碎石土、2 沙、4 雪、5 硬地面。有草的星球會照地圖的顏色自己長草 */
+  skin: 1 | 2 | 4 | 5;
   rock: [number, number, number];
   sand?: [number, number, number];
   deep?: [number, number, number];
@@ -32,6 +34,7 @@ const terra: Soil = {
   lift: 2900,
   carve: [1, 150, 1],
   bare: [0.55, 0.85, 1],
+  skin: 1,
   rock: [0.19, 0.165, 0.14],
   sand: [0.46, 0.38, 0.26],
   deep: [0.006, 0.045, 0.085],
@@ -69,6 +72,7 @@ export const SOIL: Record<string, Soil> = {
     cloud: 0.8,
   },
   ice: {
+    skin: 4,
     lift: 2600,
     base: 0.34,
     carve: [1, 150, 0.9],
@@ -80,6 +84,7 @@ export const SOIL: Record<string, Soil> = {
     cloud: 0.45,
   },
   rock: {
+    skin: 1,
     lift: 2700,
     base: 0.36,
     carve: [0.45, 130, 1.1],
@@ -91,6 +96,7 @@ export const SOIL: Record<string, Soil> = {
     cloud: 0,
   },
   crystal: {
+    skin: 1,
     lift: 2600,
     base: 0.34,
     carve: [0.6, 160, 1.4],
@@ -102,6 +108,7 @@ export const SOIL: Record<string, Soil> = {
     cloud: 0.25,
   },
   metro: {
+    skin: 5,
     lift: 900,
     base: 0.3,
     carve: [0.1, 25, 0.25],
@@ -113,6 +120,7 @@ export const SOIL: Record<string, Soil> = {
     cloud: 0.4,
   },
   iron: {
+    skin: 1,
     lift: 2700,
     base: 0.38,
     carve: [0.5, 150, 1.2],
@@ -137,6 +145,7 @@ export const SOIL: Record<string, Soil> = {
     cloud: 0.6,
   },
   hollow: {
+    skin: 1,
     lift: 2200,
     base: 0.34,
     carve: [0.7, 150, 1.2],

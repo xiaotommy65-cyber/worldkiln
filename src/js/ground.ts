@@ -642,6 +642,8 @@ export const ground = {
     post.motion(cam, rd, C.uRush.value.w);
     E.uInv.value.copy(cam.projectionMatrix).multiply(cam.matrixWorldInverse).invert();
     ship.shade();
+    cam.updateMatrixWorld();
+    earth.cull(cam);
     earth.shadow(m.x, m.y, m.z);
     post.render(earth.scene, cam, rd);
   },
