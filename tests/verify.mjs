@@ -1109,16 +1109,13 @@ const PARTS = {
     ok(!marks.length, '天上的標籤不壓在儀表、武器與按鍵上', marks.slice(0, 5).join('、')); await p.setViewportSize({ width: 393, height: 873 }); await ev(() => { if (WORLDKILN.rig.mode === 'flight') WORLDKILN.univ.toggle(); }); await until(ORBIT, 60); await adv(.5);
     // 戰鬥中成就先收著，敵人清掉才跳
     const held = await ev(() => { const W = WORLDKILN, f = W.foes, V = W.camera.position.constructor; f.clear(); document.querySelector('#toasts').textContent = ''; W.ui.busy = false; W.ui.q = []; const o = f.add('jet', new V(0, 0, -2), 0); o.st = 'hold'; o.cd = o.dc = 99; W.ui.feat(W.FEATS[0]); return [f.busy, document.querySelectorAll('#toasts .patch').length]; }); await p.waitForTimeout(900); held.push(await p.locator('#toasts .patch').count()); await ev(() => WORLDKILN.foes.clear()); const late = await p.waitForFunction(() => document.querySelector('#toasts .patch'), null, { timeout: 60000 }).then(() => 1, () => 0); ok(held.join() === 'true,0,0' && late === 1, '直向手機：有敵人時成就先收著，清光敵人才跳出來', held.concat(late).join('、'));
-    // 蓄力中斷：選單、星圖、拍照、切走，長槍不能自己擲出去、抓鉤不能自己砸出去、次元斬不能自己收刀
-    const cdp = await p.context().newCDPSession(p), thrown = []; await ev(() => { window.flung = 0; for (const k of ['grapple.fling', 'rift.sheathe']) WORLDKILN.bus.on(k, () => flung++); });
-    for (const id of ['lance', 'grapple', 'rift']) { await ev(id => { const W = WORLDKILN; W.hud.arm(W.WEAPONS.findIndex(w => w.id === id)); }, id); await adv(1);
-    // 蓄力中斷：選單、星圖、拍照、切走，長槍不能自己擲出去、抓鉤不能自己砸出去
-    const cdp = await p.context().newCDPSession(p), thrown = []; await ev(() => { window.flung = 0; WORLDKILN.bus.on('grapple.fling', () => flung++); });
-    for (const id of ['lance', 'grapple', 'fist']) { await ev(id => { const W = WORLDKILN; W.hud.arm(W.WEAPONS.findIndex(w => w.id === id)); }, id); await adv(1);
+    // 蓄力中斷：選單、星圖、拍照、切走，長槍不能自己擲出去、抓鉤不能自己砸出去、次元斬不能自己收刀、鐵拳不能自己揮出去
+    const cdp = await p.context().newCDPSession(p), thrown = []; await ev(() => { window.flung = 0; for (const k of ['grapple.fling', 'rift.sheathe', 'fist.hit']) WORLDKILN.bus.on(k, () => flung++); });
+    for (const id of ['lance', 'grapple', 'rift', 'fist']) { await ev(id => { const W = WORLDKILN; W.hud.arm(W.WEAPONS.findIndex(w => w.id === id)); }, id); await adv(1);
     for (const [name, off, on] of [['選單', () => WORLDKILN.ui.open('set'), () => WORLDKILN.ui.close()], ['星圖', () => WORLDKILN.map.open(true), () => WORLDKILN.map.open(false)], ['拍照', () => document.querySelector('#bShot').click(), () => document.querySelector('#cx').click()], ['切走', () => { dispatchEvent(new Event('blur')); }, () => { }]]) {
       const n0 = await ev(id => id === 'lance' ? WORLDKILN.store.s.w.lance || 0 : flung, id), b = await p.locator('#bFire').boundingBox(); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + 40, y: b.y + 40, id: 5 }] }); await until(`W.${id}.on`, 5); await adv(1.2); const was = await ev(id => WORLDKILN[id].on, id); await ev(off); if (name === '拍照') await p.waitForFunction(() => document.body.classList.contains('shoot')); await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await adv(.2); await ev(on); await adv(1.5);
       if (!was) thrown.push(id + name + '：沒蓄到力'); if (await ev(([id, n]) => WORLDKILN[id].on || (id === 'lance' ? WORLDKILN.store.s.w.lance || 0 : flung) !== n, [id, n0])) thrown.push(id + name + '：自己擲出去'); } }
-    ok(!thrown.length, '長槍、抓鉤或次元斬蓄力到一半開選單、星圖、拍照或切走，都是取消而不是出手', thrown.join('、'));
+    ok(!thrown.length, '長槍、抓鉤、次元斬或鐵拳蓄力到一半開選單、星圖、拍照或切走，都是取消而不是出手', thrown.join('、'));
     // 返回鍵提醒之後又打開星圖：再按返回只關星圖，不離開遊戲
     const tipped = () => p.waitForFunction(() => history.state !== 'worldkiln', null, { timeout: 60000 }); await ev(() => history.back()); await tipped(); await p.tap('#bMap'); await p.waitForFunction(() => WORLDKILN.map.on); const layer = await ev(() => history.state); await ev(() => history.back()); await p.waitForFunction(() => !WORLDKILN.map.on, null, { timeout: 60000 }).catch(() => { }); ok(layer === 'worldkiln' && !await ev(() => WORLDKILN.map.on), '返回鍵提醒後打開星圖，再按返回只關掉星圖，不會離開遊戲', String(layer));
     // 抵達特殊恆星：直向手機看亮面，寬螢幕維持背光
