@@ -47,8 +47,10 @@ export function unroll(s: string) {
     for (let d = 1; d; j++) d += s[j] === '{' ? 1 : s[j] === '}' ? -1 : 0;
     const body = s.slice(a, j - 1);
     out += s.slice(p, m.index);
+    out += `if(uAny.${m[2]}>0){`; // 一個都沒有時只問一次
     for (let k = 0; k < +m[1]; k++)
       out += `if(${k}<uAny.${m[2]})for(int once${k}=0;once${k}<1;once${k}++){${body.replaceAll('[i]', `[${k}]`).replaceAll('float(i)', k + '.')}}`;
+    out += '}';
     p = re.lastIndex = j;
   }
   return out + s.slice(p);

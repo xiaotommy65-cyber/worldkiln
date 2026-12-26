@@ -182,13 +182,14 @@ export const air = {
     if (s.lengthSq() < 1e-6) s.set(0.31, 0.2, 0.93).cross(n); // 太陽正好在星球正後方或背後：往哪邊都一樣
     s.normalize();
     U.tSky.value = null;
-    blit(this.v, this.view);
+    blit(this.v, this.view, 0, true);
     renderer.setRenderTarget(null);
     U.tSky.value = this.view.texture;
     // 離遠了改用粗一點的球：三角形只剩幾個像素大時，抗鋸齒會把每條邊重複著色，UHD 770 上貴 1.4 毫秒
     const d = U.uCam.value.length();
     if (d > 2.9) globe.geometry = ball[1];
     else if (d < 2.7) globe.geometry = ball[0];
+    globe.material = skins.pick(d);
   },
 }; // fy：破壞場貼圖的第 0 列是北極，取樣時上下對調
 // 每顆星球的貫穿孔與冰霜（存在 planet.st，離開再回來仍在）
@@ -244,11 +245,34 @@ export const surf = {
     }
   },
 };
-const planetMat = new THREE.ShaderMaterial({
-  uniforms: U,
-  vertexShader: PLANET_VERT,
-  fragmentShader: unroll(PLANET_FRAG),
-});
+const skin = (defines: Record<string, number>) =>
+  new THREE.ShaderMaterial({ uniforms: U, defines, vertexShader: PLANET_VERT, fragmentShader: unroll(PLANET_FRAG) });
+const planetMat = skin({});
+/* 地表著色器什麼都會畫：坑洞、震波、結冰、近看的細節……就算現在用不到，手機的顯示卡也得替每個點把位子留著，因此變慢。
+   所以另外備三支拿掉用不到的部分，結果逐點相同。備好（gpu.ts 的 stock）才換上，沒備好就用原本那支，不會為了換而停住。
+   QUIET 沒有受傷、沒有任何爆炸；AFAR 離得遠，近看的細節還沒出現 */
+export const skins = {
+  all: [planetMat, skin({ QUIET: 1 }), skin({ AFAR: 1 }), skin({ QUIET: 1, AFAR: 1 })],
+  ok: [true, false, false, false],
+  /** 關掉只為了比較（lab.ts） */
+  on: true,
+  pick(d: number) {
+    const v = (l: any, f: (x: any) => boolean) => l.value.some(f),
+      w = (x: any) => x.w > 0,
+      quiet =
+        !scars.used &&
+        !U.uHot.value &&
+        !U.uFrac.value &&
+        !U.uCrit.value &&
+        !v(U.uBore, w) &&
+        !v(U.uFz, w) &&
+        !v(U.uWB, w) &&
+        !v(U.uLB, x => x.x + x.z > 0),
+      far = d >= 2.7;
+    const L = [(quiet ? 1 : 0) + (far ? 2 : 0), far ? 2 : 0];
+    return this.all[this.on ? (L.find(i => this.ok[i]) ?? 0) : 0];
+  },
+};
 const cloudMat = new THREE.ShaderMaterial({
   uniforms: U,
   defines: VOL ? { VOL } : {},

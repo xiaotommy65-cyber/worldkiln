@@ -4,9 +4,11 @@
 import * as THREE from './three';
 import { $, PLANETS, typeOf } from './core';
 import { bakeMat, camera, canvas, post, quad, renderer, scene } from './render';
-import { air, detail } from './planet';
+import { air, detail, skins } from './planet';
 import { store } from './store';
-import { EXO, far, rig, skyBake, univ } from './universe';
+import { EXO, far, rig, skyBake, stars, systemOf, univ } from './universe';
+import { ui } from './ui';
+import { map } from './map';
 import { ship } from './ship';
 import { dof } from './dof';
 import { cockpit } from './cockpit';
@@ -38,9 +40,34 @@ export const gpu = {
     return s;
   },
   ready: (m: any) => (renderer.properties.get(m) as any).currentProgram?.isReady(),
+  has: (m: any) => !!(renderer.properties.get(m) as any).currentProgram,
+  /* 不能在背景編譯的裝置（手機的 Chrome 常見）沒辦法問「編好了沒」，太早用會整個停住等它：換星系時停過 0.35 秒。
+     所以一次只送一支，隔幾幀再送下一支，送出後再隔幾幀才用 */
+  late: new WeakMap<object, number>(),
+  gap: 0,
+  drop(M: any[]) {
+    let ok = true;
+    this.gap--;
+    for (const m of M) {
+      if (!this.has(m)) {
+        ok = false;
+        if (this.gap > 0) continue;
+        this.send([new THREE.Mesh(quad.geometry, m)]);
+        this.late.set(m, 10);
+        this.gap = 4;
+        continue;
+      }
+      const n = this.late.get(m) || 0;
+      if (n) {
+        this.late.set(m, n - 1);
+        ok = false;
+      }
+    }
+    return ok;
+  },
   // 這型星球的這幾層編好了嗎？還沒送出就送出
   baked(p: any, ks: any) {
-    if (!this.side) return true;
+    if (!this.side) return this.drop(ks.map((k: any) => bakeMat(typeOf(p).surface, k)));
     return ks
       .map((k: any) => {
         const m = bakeMat(typeOf(p).surface, k);
@@ -98,7 +125,7 @@ export const gpu = {
   },
   // 武器與特效的著色器先在背景編譯好，第一次開火、第一次切視角時才不會頓一下
   async warm(now?: any) {
-    if (!now && !renderer.extensions.has('KHR_parallel_shader_compile')) return; // 不支援背景編譯的裝置先編反而會卡住開始畫面
+    if (!now && !this.side) return this.drip();
     for (const p of [asteroids, gates, bombs, shells, holes, rods, hoops, piles, ropes, lances])
       if (!p.idle.length) p.put(p.get());
     await this.extra();
@@ -116,9 +143,46 @@ export const gpu = {
     await Promise.all(w);
     if (!now) this.stock();
   },
+  /** 效能測試的準備階段：不必等玩家開選單，直接編 */
+  eager: false,
+  made: 0,
+  /** 不能在背景編譯時：趁開始畫面、選單、星圖開著，一次編一支。編的那一下畫面會頓，所以飛行與戰鬥中不做 */
+  async drip() {
+    const calm = async () => {
+        do await new Promise(r => setTimeout(r, this.eager ? 30 : 150));
+        while (this.lost || !(this.eager || ui.on || map.on));
+      },
+      make = async (o: any) => {
+        if (!o.material || this.has(o.material)) return;
+        await calm();
+        this.send([o]);
+        this.made++;
+      },
+      Q = (m: any) => new THREE.Mesh(quad.geometry, m);
+    for (const [i, m] of skins.all.entries()) {
+      await make(Q(m));
+      if (i) skins.ok[i] = true;
+    }
+    // 眼前的恆星系、附近幾個，最後才是其他型
+    const near = [univ.star, ...stars.near(univ.gal, 6).map((x: any) => x.s)].flatMap((s: any) => systemOf(s)),
+      T = new Set([...near, ...PLANETS].map((p: any) => (p.surface ?? typeOf(p).surface) as number));
+    for (const t of T) for (const k of [0, 1, 2, 3]) await make(Q(bakeMat(t, k)));
+    await calm();
+    for (const p of [asteroids, gates, bombs, shells, holes, rods, hoops, piles, ropes, lances])
+      if (!p.idle.length) p.put(p.get());
+    const L: any[] = [];
+    scene.traverse(o => L.push(o));
+    for (const k in EXO) L.push(Q((EXO as any)[k].m));
+    for (const o of L) await make(o);
+    this.full = true;
+  },
   // 各種星球的烘焙著色器趁空檔一種一種編好，之後躍遷到沒去過的星球種類也不必等。一次只編一種，免得搶走太多時間
   async stock() {
     if (!this.side) return;
+    const S = skins.all.slice(1);
+    this.send(S.map(m => new THREE.Mesh(quad.geometry, m)));
+    while (!S.every(m => this.ready(m))) await new Promise(r => setTimeout(r, 60));
+    skins.ok.fill(true);
     const T = [...new Set([...univ.planets, ...PLANETS].map(p => (p.surface ?? typeOf(p).surface) as number))];
     for (const t of T) {
       const L = [0, 1, 2, 3].map(k => bakeMat(t, k)).filter(m => !(renderer.properties.get(m) as any).currentProgram);
