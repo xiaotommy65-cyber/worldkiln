@@ -12,7 +12,8 @@ export { ROOT };
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 // 測的一定是最新的 src/：每次執行都重新組裝到暫存資料夾。verify.mjs 一次開很多個行程，由它組裝一次，其餘共用（WK_DIST）
-export const DIST = process.env.WK_DIST || path.join(ROOT, '.cache', 'test');
+export const DIST = process.env.WK_DIST || path.join(ROOT, '.cache', 'run', String(process.pid));
+if (!process.env.WK_DIST) process.on('exit', () => fs.rmSync(DIST, { recursive: true, force: true })); // 每次執行各用各的資料夾，兩個工具同時跑才不會互相蓋掉
 if (!process.env.WK_DIST) await build(DIST, { raw: !!process.env.RAW }).catch(e => { console.error(e.message); process.exit(1); });
 export const singleFile = async () => { const f = path.join(ROOT, '.cache', 'single.html'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, await single()); return f; };
 
@@ -38,6 +39,12 @@ const DICE = seed => { let a = seed; Math.random = () => { a = (a + 0x6d2b79f5) 
 
 // 記下最後 12 次按下、放開、點擊：時間與按到什麼。測試中斷時印出來
 const PAWS = () => { const L = window.PAWS = []; for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'click']) addEventListener(t, e => { L.push(`${Math.round(e.timeStamp)} ${t}${e.isTrusted ? '' : '（補送）'} ${e.target.closest?.('[id]')?.id || e.target.nodeName}`); if (L.length > 12) L.shift(); }, true); };
+
+/** 用 blind 開的網頁拍一張：只畫這一張，其餘時間不畫，所以快很多。拍照用的工具都走這裡 */
+export async function photo(p, file) {
+  await p.evaluate(() => { window.DRAW = 1; return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => { window.DRAW = 'still'; r(); }))); });
+  await p.screenshot({ path: file, ...file.endsWith('.jpg') ? { type: 'jpeg', quality: 88 } : {} }); await p.evaluate(() => { window.DRAW = 0; });
+}
 
 export async function start({ query = '?q=low', width = 960, height = 600, sfxDir = null, file = '', root = DIST, sw = false, init = null, blind = false, real = false, ...ctxOpt } = {}) {
   if (!query.includes('start=')) query += (query ? '&' : '?') + 'start=0'; // 預設跳過開始畫面與教學
