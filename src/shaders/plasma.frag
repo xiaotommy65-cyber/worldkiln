@@ -28,7 +28,7 @@ void main(){float k=vR.x,h=vR.w,s=q.x,y=q.y,t=vR.z,L=vK.x,e=max(1.-y*y,0.),a=1.,
  else if(k<8.5){ // 噴發的雲：模擬好的連續畫面，兩格之間淡入，再用細紋理咬出解析度以外的細節
   float f=clamp(vK.y,0.,.999)*31.,i=floor(f);vec2 u=clamp(vec2(y*.5+.5,1.-s),.006,.994);vec2 dx=dFdx(u)/8.,dy=dFdy(u)/8.;float T=vK.z>.5?4.:0.;
   #define CELL(n) textureGrad(tB,vec2((mod(n,8.)+u.x)/8.,1.-(T+floor(n/8.)+u.y)/8.),vec2(dx.x,-dx.y),vec2(dy.x,-dy.y)).rgb
-  vec3 b=mix(CELL(i),CELL(min(i+1.,31.)),f-i),n=F(u*1.1+o-vec2(0.,uT*.02)),m=F(u*3.1+o*1.3+(n.g-.5)*.12);float w=n.g*.5+m.g*.4+m.r*.1,H=max(b.r*1.25-(1.-w)*.45*(1.-b.r),0.);
+  vec3 b=mix(CELL(i),CELL(min(i+1.,31.)),f-i);if(max(b.r,b.g)<.012)discard;vec3 n=F(u*1.1+o-vec2(0.,uT*.02)),m=F(u*3.1+o*1.3+(n.g-.5)*.12);float w=n.g*.5+m.g*.4+m.r*.1,H=max(b.r*1.25-(1.-w)*.45*(1.-b.r),0.);
   al=smoothstep(.10,.95,b.g*1.35-(1.-w)*.55*(1.-b.g*.6));float lit=b.b*(.55+.9*w);
   c=tint(t<0.?t*(.3+H):min(t*(.05+H*H*1.0),2.))*H*H*(.2+1.5*w*w)*1.15*smoothstep(-.05,.35,abs(t));vec3 sm=mix(vec3(.035,.042,.055),vec3(.52,.50,.49),clamp(lit*lit*2.2,0.,1.));c+=sm*al*(.25+.75*uSunV.x);al*=vR.y;if(vK.z<.5){float g=smoothstep(0.,.05,s);c*=g;al*=g;}}
  else if(k<9.5){ // 貼地推開的塵：前緣濃、後面散，被太陽照亮
