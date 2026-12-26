@@ -95,6 +95,7 @@
 
 ## 新增內容
 - **星球、事件、星系地標、星雲、陣營、武器變異、無線電台詞、模型、曲子**：在 `src/data/` 對應的檔案加一筆，不必改引擎，欄位說明在檔案開頭或型別定義。`surface` 只能選現有十二種地表畫法（8 以上要寫 `near`）；事件的 `do` 只能用 `react.ts` 的 `ACTS`。新的星球上線後把 id 補到 `galaxy.ts` 的 `OLD`，之後再加別的才不會改到它。
+- **城市**：`src/data/cities.ts` 加積木、市區或文明，再把文明的 id 寫進 `planets.ts` 的 `town`。文明用整顆星的種子挑，所以同一型的 `town` 增減會讓既有星球換一座城。
 - **敵人**：`src/data/foes.ts` 的 `KINDS`、`SQUADS`；`foes.ts` 的 `HULLS` 加造型（機頭朝 -Z）；`sim/foes.ts` 的 `think()` 寫動作，出手的狀態登記在 `STRIKING`。
 - **武器**：
   1. `weapons.ts` 的 `WEAPONS` 加一列，時間與威力寫 `src/data/arms.ts`、`hits.ts`。

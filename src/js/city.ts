@@ -71,6 +71,7 @@ const mesh = new THREE.Mesh(
 );
 mesh.frustumCulled = false;
 mesh.visible = false;
+mesh.renderOrder = -2; // 比地面先畫：被樓擋住的地面就不必算，地面的著色器比樓貴得多
 body.add(mesh);
 
 const eye = new V3(),
