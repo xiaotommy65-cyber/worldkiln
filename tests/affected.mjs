@@ -124,6 +124,7 @@ const data = {
 const shaders = {
   'lib-air lib-noise lib-ramp lib-sky lib-grain': LOOK + ' photo wards',
   'swarm': LOOK + ' collapse lean',
+  dof: 'cine render',
   'comet lib-nebula': LOOK + ' photo',
   'lib-metal ship prop': LOOK + ' ship mecha models lean',
   'lib-plasma plasma': LOOK + ' lance lean',

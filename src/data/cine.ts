@@ -128,7 +128,7 @@ export const CINE: Record<string, Record<string, Frame>> = {
       blur: 0.22,
       focus: 1,
       f: 0.9,
-      tall: { az: 17, el: -13, d: 0.96, look: 0.68, fov: 1.08 },
+      tall: { az: 17, el: -25, d: 0.96, look: 0.68, fov: 1.08 },
     },
     burst: {
       T: 0.3,
@@ -140,7 +140,7 @@ export const CINE: Record<string, Record<string, Frame>> = {
       free: 1,
       look: 0.5,
       f: 1.4,
-      tall: { az: 17, el: -13, d: 1.02, look: 0.62 },
+      tall: { az: 17, el: -26, d: 1.02, look: 0.66 },
     },
     back: {
       az: 38,

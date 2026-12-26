@@ -33,6 +33,8 @@ export const mecha = new (class {
   declare L: M4;
   declare aim: number;
   loose = 1; // 錯拍跟隨的份量
+  bored = 0; // 站著不動多久了
+  fidget = 0;
   hold = [0, 0]; // 左右手握得多緊：-1 整個張開、0 自然半握、1 握拳
   wind = 0; // 舉槍前收臂還剩幾秒
   declare muz: V3;
@@ -1062,6 +1064,10 @@ export const mecha = new (class {
       o.tw += yw * 0.14 * idle;
       o.wy += yw * 0.06 * idle;
     }
+    // 閒了十秒左右就動一動；一有動作立刻接過去
+    this.bored = idle > 0.9 && !moves.cur && !CALM ? this.bored + rd : 0;
+    if (this.bored > 9) moves.play('rest', this.fidget++);
+    else if (idle < 0.5) moves.stop('rest');
     if (flight.burn > 0.02 && !A) mix(THRUST.fwd, flight.burn * 0.75);
     // 推搖桿移動：全身順著那個方向，衝刺越久姿勢越完整；舉槍時收小，槍口才不會飄
     const mv = flight.mv,
@@ -1114,7 +1120,15 @@ export const mecha = new (class {
       o.tp += 0.14;
       o.re += 0.4;
     }
-    if (kick) o.gz += kick * 0.006 + Math.sin(t * 61) * 0.0012 * kick;
+    if (kick) {
+      // 開火的震動從武器傳到肩膀與腰，雙腿撐開頂住
+      const s = Math.sin(t * 61) * kick;
+      o.gz += kick * 0.006 + s * 0.0012;
+      o.tp += kick * 0.05 + s * 0.012;
+      o.wx += kick * 0.03 - s * 0.008;
+      o.ax += kick * 0.1;
+      o.bx -= kick * 0.1;
+    }
     if (W.stun) {
       o.hy += Math.sin(t * 7) * 0.25 * W.stun;
       o.tw += Math.sin(t * 5.3) * 0.2 * W.stun;
