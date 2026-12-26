@@ -144,7 +144,8 @@ export const bench = {
     this.cpu = cpu;
     lab.tick(this.all, this.ph);
     if (document.hidden) return this.end('分頁被切到背景，測試已取消');
-    this.t += ms / 1000;
+    // 第一幀的時間從按下按鈕之前算起，報告也不收它；慢機器可能一幀就好幾秒，算進去「靜止」會整段消失
+    if (this.f.length) this.t += ms / 1000;
     this.all += ms / 1000;
     this.f.push([this.ph, ms, c, this.all, renderer.info.render.calls, renderer.info.programs!.length]);
     renderer.info.reset();
