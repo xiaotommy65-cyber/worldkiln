@@ -33,7 +33,7 @@ const js = {
   'motion moves': 'motion mecha rack foes lance',
   cockpit: 'flight mecha view lean',
   flight: 'flight pulse latch thumbs view gyro',
-  latch: 'latch thumbs gyro',
+  latch: 'guide latch thumbs gyro',
   // 武器與敵人
   weapons: 'weapons arsenal rack lean foes',
   arms: 'weapons arsenal rack foes lean',
@@ -42,6 +42,7 @@ const js = {
   'replay encode witness': 'replay camera',
   rack: 'rack arsenal weapons',
   'pike pike-spec lance-model lance plasma pillar': 'lance rack mecha replay lean',
+  'grapple tether': 'grapple weapons rack foes moon lean',
   ink: 'collapse replay render',
   'sway hits': 'grip feel flight foes thumbs latch lean',
   blade: 'foes mecha lance',
@@ -49,6 +50,7 @@ const js = {
   'flagship fort': 'fort foes lean',
   moon: 'moon universe lean save',
   react: 'react feel collapse',
+  omens: 'react render',
   exodus: 'exodus react',
   'damage ruin shutter': 'camera collapse weapons arsenal foes save replay',
   // 聲音
@@ -60,9 +62,10 @@ const js = {
   touch: 'touch thumbs fingers phone latch',
   gyro: 'gyro photo',
   'keys forge': 'touch phone thumbs fingers lance menu',
-  'hud gauge notices': 'touch phone menu weapons course fit',
+  'hud gauge notices': 'guide touch phone menu weapons course fit',
   'ui bay kit armory back': 'menu touch phone arsenal course fit',
   patches: 'menu',
+  guide: 'guide menu',
   lab: 'tuner menu',
   'tuner late': 'tuner photo menu mend',
   drone: 'photo gyro replay fit',
@@ -88,6 +91,7 @@ const sim = {
   drone: 'photo',
   link: 'photo',
   melee: 'foes lance mecha',
+  grapple: 'grapple foes fort moon',
   mods: 'arsenal weapons',
   'moon moonskin': 'moon universe save',
   nav: 'course wards',
@@ -102,8 +106,8 @@ const sim = {
   wards: 'wards seed course',
 };
 const data = {
-  arms: 'weapons arsenal rack foes',
-  hits: 'weapons arsenal collapse',
+  arms: 'weapons arsenal rack foes grapple',
+  hits: 'weapons arsenal collapse grapple',
   mods: 'arsenal weapons',
   events: 'react',
   planets: 'react seed render exotic',
@@ -118,7 +122,7 @@ const data = {
   shots: 'photo replay camera',
 };
 const shaders = {
-  'lib-air lib-noise lib-ramp lib-sky': LOOK + ' photo wards',
+  'lib-air lib-noise lib-ramp lib-sky lib-grain': LOOK + ' photo wards',
   'swarm': LOOK + ' collapse lean',
   'comet lib-nebula': LOOK + ' photo',
   'lib-metal ship prop': LOOK + ' ship mecha models lean',
@@ -142,6 +146,7 @@ add(shaders, f => ['frag', 'vert', 'glsl'].map(e => `src/shaders/${f}.${e}`));
 const RULES = [
   [/^src\/.*\.d\.ts$|^src\/sim\/tsconfig\.json$|^tsconfig\.json$/, NONE], // 只影響型別檢查
   [/^src\/[\w-]*phone[\w-]*\.css$/, 'phone touch thumbs menu fit'],
+  [/^src\/guide\.css$/, 'guide feel'],
   [/^src\/.*\.css$/, 'touch phone menu weapons photo fit'],
   [/^src\/index\.html$/, 'touch phone menu weapons photo pwa files fit'],
   [/^src\/pwa\//, 'pwa'],

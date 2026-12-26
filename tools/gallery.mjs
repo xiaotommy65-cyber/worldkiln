@@ -8,7 +8,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 const DIR = path.join(ROOT, '.shots', 'gallery'); fs.mkdirSync(DIR, { recursive: true });
 const SHOT = { // 拍攝時間（模擬秒）：出手、命中、冷卻後（近拍，再拍背面）；沒列的武器用預設值
   default: [.45, 1.3, 7], laser: [2.6, 5, 10], missile: [.7, 1.4, 7], asteroid: [.95, 1.5, 7], antimatter: [1.05, 1.4, 8], blackhole: [2.6, 4.7, 10], rod: [.36, .72, 6], cutter: [.75, 2, 7], freeze: [.6, 1.7, 5],
-  gatling: [.8, 2.2, 7], quake: [1.9, 4.4, 9], flare: [1.3, 2.9, 9], drones: [1.6, 6, 14], lance: [1.6, 3.2, 8],
+  gatling: [.8, 2.2, 7], quake: [1.9, 4.4, 9], flare: [1.3, 2.9, 9], drones: [1.6, 6, 14], lance: [1.6, 3.2, 8], grapple: [1.4, 2.7, 3.5],
 };
 
 
@@ -19,7 +19,7 @@ async function one(id) {
   await p.evaluate(() => { WORLDKILN.hold = true; document.body.classList.add('bare'); WORLDKILN.world.parent.children.find(o => o.renderOrder === 8).material.visible = false; }); await adv(.5);
   const w = await p.evaluate(id => { const i = WORLDKILN.WEAPONS.findIndex(w => w.id === id); return i < 0 ? null : { i, name: WORLDKILN.WEAPONS[i].name }; }, id), out = { id, name: w?.name };
   if (w) {
-    const T = SHOT[id] || SHOT.default; const held = ['laser', 'gatling', 'lance'].includes(id); await p.evaluate(i => WORLDKILN.hud.arm(i), w.i); await p.mouse.move(430, 270); await p.evaluate(() => { WORLDKILN.shotN = WORLDKILN.toLocal(WORLDKILN.pick(430, 270)); }); await p.mouse.down(); await adv(1 / 60); if (!held) await p.mouse.up();
+    const T = SHOT[id] || SHOT.default; const held = ['laser', 'gatling', 'lance', 'grapple'].includes(id); await p.evaluate(i => WORLDKILN.hud.arm(i), w.i); await p.mouse.move(430, 270); await p.evaluate(() => { WORLDKILN.shotN = WORLDKILN.toLocal(WORLDKILN.pick(430, 270)); }); await p.mouse.down(); await adv(1 / 60); if (!held) await p.mouse.up();
     let t = 0; out.worst = 0; for (let k = 0; k < 3; k++) { out.worst = Math.max(out.worst, await p.evaluate(s => { let m = 0; for (let i = 0; i < s; i += 1 / 60) { const a = performance.now(); WORLDKILN.advance(1 / 60); m = Math.max(m, performance.now() - a); } return m; }, T[k] - t)); t = T[k]; if (k === 1 && held) { await snap(k); await p.mouse.up(); } else if (k < 2) await snap(k); }
     const look = (s, d) => p.evaluate(([s, d]) => { const W = WORLDKILN, n = W.toWorld(W.shotN); W.camera.position.copy(n).multiplyScalar(s).applyAxisAngle(new n.constructor(0, 1, 0), .32).setLength(d); W.advance(1 / 60); W.advance(1 / 60); }, [s, d]);
     await look(1, 1.75); await snap(2); await look(-1, 2.3); await snap(3);

@@ -64,7 +64,8 @@ export interface Planet extends Orbit {
   rot: number;
   tough: number;
   v: number;
-  st: { integrity: number; alive: number; dead: boolean; snap: unknown; [k: string]: unknown };
+  /** ev：在這顆星球上發生過、不會再來一次的事件 */
+  st: { integrity: number; alive: number; dead: boolean; snap: unknown; ev?: string[]; [k: string]: unknown };
 }
 
 // 銀河密度：指數盤 × 對數螺旋臂 ＋ 核球（與天空著色器同一公式）
@@ -284,9 +285,9 @@ function make(star: Star, id: string, name: string, a: number, r: Rand, o: Parti
   p.st.alive = p.pop;
   return p;
 }
-/* 從 base 型改型的抽籤表。最早的三種機率固定、排在最前面；之後加的分剩下的機會，加再多也不會擠掉它們。
+/* 從 base 型改型的抽籤表。上過線的都列在 OLD，機率固定、照這個順序排在最前面；之後加的分剩下的機會，加再多也不會擠掉它們。新的一批上線後，把它們的 id 補在 OLD 最後面。
    其餘照 id 排序，所以結果和 PLANETS 的順序無關 */
-const OLD = ['ocean', 'crystal', 'metro'];
+const OLD = ['ocean', 'crystal', 'metro', 'eye', 'haze', 'hollow', 'iron'];
 export function odds(base: string): [id: string, chance: number][] {
   const L = TYPES.map((t): [string, number] => [t.id, t.from?.[base] || 0]).filter(x => x[1] > 0),
     old = OLD.flatMap(id => L.filter(x => x[0] === id)),
@@ -328,6 +329,7 @@ function become(p: Planet, T: number, r: Rand) {
   p.ring = r() < (D.ring || 0);
   p.kind = (p.ring && D.ringName) || D.name;
   p.tough = D.tough || 1;
+  if (D.lock) p.tilt = 0;
   p.st.alive = p.pop;
 }
 /** 一顆恆星的所有行星。saved(第幾顆) 回傳存檔裡的型態 id */
@@ -408,6 +410,8 @@ function homeSystem(s: Star, r: Rand): Planet[] {
     }),
   ];
 }
+/** 潮汐鎖定的星球：轉到地表的 +X 正對恆星。x、z 是它在軌道上的位置 */
+export const faceSun = (x: number, z: number) => Math.atan2(z, -x);
 // 克卜勒方程 M=E−e·sinE：Danby 初值 ＋ 牛頓法
 export function anomaly(p: Orbit, t: number): number {
   const m = (p.M0 + (TAU * t) / p.T) % TAU;

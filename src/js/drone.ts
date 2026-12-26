@@ -7,6 +7,7 @@
    運鏡的數學在 src/sim/drone.ts，焦段與時間在 src/data/shots.ts。 */
 import SKY_BAKE_FRAG from '../shaders/sky-bake.frag';
 import * as THREE from './three';
+import { unwind } from './weapons';
 import * as Sim from '../sim/index';
 import { $, GFX, QUALITY, V3, clamp, sstep } from './core';
 import { game, pilot } from './state';
@@ -23,7 +24,6 @@ import { ship } from './ship';
 import { cockpit } from './cockpit';
 import { music } from './music';
 import { input, reticle } from './input';
-import { lance } from './lance';
 import { ember } from './ruin';
 import { hud } from './hud';
 import { chime, ui } from './ui';
@@ -197,7 +197,7 @@ export const drone = {
     if (!['orbit', 'flight'].includes(rig.mode)) return hud.tip('抵達之後才能放出無人機');
     this.build();
     this.was = { time: game.time, fpv: cockpit.on };
-    if (lance.on) lance.cancel(); // 放無人機是中斷，不是放手擲槍
+    unwind(); // 放無人機是中斷，不是放手出招
     input.down = input.look = input.boost = input.wb = false;
     input.keys = {};
     hand.m.clear();

@@ -13,7 +13,8 @@ import { ship } from './ship';
 import { sfx } from './sound';
 import { input } from './input';
 import { hud } from './hud';
-import { LOW, TALL, guide, ui } from './ui';
+import { LOW, TALL, ui } from './ui';
+import { guide } from './guide';
 import { map } from './map';
 import { course } from './course';
 import { instant } from './keys';
@@ -102,21 +103,22 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
     instant('#pFar', () => flight.pilot());
     instant('#pLock', () => latch.toggle());
   },
-  // 一行提示，兩秒後消失；同一句不會連續出現
+  // 一行提示，兩秒後消失（長的照字數多留一會兒）；同一句不會連續出現
   tip(s: any, now?: boolean) {
     // now：回應玩家剛按下的操作，蓋過還在顯示的那一句
-    if (this.tq && !now) return;
+    if ((this.tq || guide.i >= 0) && !now) return; // 開場引導時一次只說一句
     if (now) document.querySelectorAll('.toast.tip').forEach(e => e.remove());
     clearTimeout(this.tq);
-    const e = document.createElement('div');
+    const e = document.createElement('div'),
+      ms = Math.max(2200, String(s).length * 130);
     e.className = 'toast tip';
     e.textContent = s;
     $('#toasts').append(e);
     this.tq = setTimeout(() => {
       this.tq = 0;
-    }, 4000);
-    setTimeout(() => e.classList.add('off'), 2200);
-    setTimeout(() => e.remove(), 2700);
+    }, ms + 1800);
+    setTimeout(() => e.classList.add('off'), ms);
+    setTimeout(() => e.remove(), ms + 500);
   },
   jump() {
     const t = course.goal();

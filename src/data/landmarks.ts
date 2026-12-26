@@ -5,6 +5,19 @@ import type { Landmark } from '../sim/landmark';
    type 是星球 id。玩家打過的星球維持當時的型態。欄位說明在 src/sim/landmark.ts。 */
 export const LANDMARKS: Landmark[] = [
   {
+    // 最近的一處，四種怪星都在；恆星與行星的名字照原本生成的，沒有改
+    id: 'four',
+    star: '0:-1223:2:1492:8',
+    name: '紺-2817',
+    note: '一個恆星系裡擠了四種怪星：剩鐵核的、天空會燒的、裡面是空的、永遠半明半暗的。',
+    planets: {
+      0: { type: 'iron' },
+      2: { type: 'eye' },
+      3: { type: 'haze' },
+      5: { type: 'hollow' },
+    },
+  },
+  {
     id: 'ferry',
     star: '0:-1222:3:1491:9',
     name: '長明渡',

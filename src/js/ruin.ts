@@ -308,6 +308,7 @@ export const ruin = new (class extends Sim.Ruin {
       frost: [],
       run: null,
       moon: 0,
+      ev: [],
     });
     moon.reset();
     emit('planet.reborn', { planet: p });

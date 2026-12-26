@@ -28,6 +28,7 @@ const SHOT: Record<string, [number, number[]]> = {
   flare: [0.7, [3, 1.5, 0.5]],
   drones: [0.45, [1, 2.2, 2.4]],
   lance: [0.6, [1, 2.2, 3]],
+  grapple: [0.45, [0.6, 1.5, 2.6]],
 };
 bus.table({
   'weapon.fire'({ id }) {
@@ -55,6 +56,17 @@ bus.table({
       if (lv === 3) sfx.play('quake', { gain: 0.3, rate: 0.7 });
     });
     fx.punch(0.14 + 0.08 * lv, lv > 1 ? 0.035 : 0, 0);
+  },
+  // 抓鉤：咬住的一頓、每繃緊一段的金屬聲、放手那一下
+  'grapple.latch': ({ kind }) => fx.punch(kind === 'rock' ? 0.24 : 0.34, 0.045, 0),
+  'grapple.tight'({ lv }) {
+    sfx.play('rack', { gain: 0.42 + 0.12 * lv, rate: [1.4, 1.35, 1.1, 0.8][lv] });
+    if (lv === 3) sfx.play('quake', { gain: 0.26, rate: 0.75 });
+    fx.punch(0.12 + 0.07 * lv, lv > 1 ? 0.03 : 0, 0);
+  },
+  'grapple.fling'({ e, mass }) {
+    fx.jab = Math.max(fx.jab, 0.5 + 0.17 * e);
+    fx.punch(0.22 + 0.12 * e + 0.08 * mass, 0.02, 0.02);
   },
   // 有錄音時，接槍的聲音由 lance 提早放，「喀鏘」才會剛好落在手上
   'lance.back': () => sfx.source.lance_catch === 'file' || sfx.play('rack', { gain: 0.45, rate: 1.7 }),

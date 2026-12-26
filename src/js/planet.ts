@@ -4,7 +4,7 @@ import * as THREE from './three';
 import { GFX, PI, QUALITY, V3, clamp, sstep } from './core';
 import { SUN, blit, mapOpt, pass, renderer, scene } from './render';
 import { ScarField } from './scars';
-import { BORES, FROST } from '../sim/index';
+import { BORES, FROST, prng } from '../sim/index';
 import AIR_BAKE_FRAG from '../shaders/air-bake.frag';
 import ATMOSPHERE_FRAG from '../shaders/atmosphere.frag';
 import LIMB_FRAG from '../shaders/limb.frag';
@@ -73,6 +73,18 @@ export const detail = {
     U.tG.value = this.rt[tex].texture;
   },
 };
+// 地表雜訊的格點（lib-grain.glsl）：固定的亂數，每台裝置都一樣
+const grain = (() => {
+  const N = 32,
+    d = new Uint8Array(N * N * N * 4),
+    r = prng(1234567);
+  for (let i = 0; i < d.length; i++) d[i] = r() * 256;
+  const t = new THREE.Data3DTexture(d, N, N, N);
+  t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+})();
 export const scars = new ScarField();
 export const U = {
   tA: { value: land.on[0].texture },
@@ -81,6 +93,9 @@ export const U = {
   tG: { value: detail.rt[0].texture },
   tAir: { value: null as any },
   tSky: { value: null as any },
+  tN: { value: grain },
+  uSkyN: { value: new V3() },
+  uSkyS: { value: new V3() },
   tD: { value: scars.scar.t },
   tH: { value: scars.heat.t },
   uSun: { value: SUN.clone() },
@@ -109,6 +124,7 @@ export const U = {
   uPit: { value: 0 },
   uWear: { value: 0 },
   uRing: { value: 0 },
+  uHurt: { value: 0 },
   uLook: { value: new THREE.Vector4(1, 1, 1, 0) },
   uAny: { value: new THREE.Vector4() },
   uVol: { value: 0 },
@@ -133,6 +149,11 @@ export const air = {
       renderer.setRenderTarget(null);
     }
     U.tAir.value = this.rt.texture;
+    const n = U.uSkyN.value.copy(U.uCam.value).negate().normalize(),
+      s = U.uSkyS.value.copy(U.uSun.value);
+    s.addScaledVector(n, -s.dot(n));
+    if (s.lengthSq() < 1e-6) s.set(0.31, 0.2, 0.93).cross(n); // 太陽正好在星球正後方或背後：往哪邊都一樣
+    s.normalize();
     U.tSky.value = null;
     blit(this.v, this.view);
     renderer.setRenderTarget(null);
@@ -246,6 +267,8 @@ globe.onBeforeRender = () => {
       return i;
     },
     w = (v: any) => v.w > 0;
+  U.uHurt.value = scars.used ? 1 : 0;
+  clouds.geometry.drawRange.count = U.uCloud.value > 0 || scars.used ? Infinity : 0; // 沒有雲也沒有落塵：整層透明，不必畫
   U.uPit.value = scars.used && U.uLook.value.w !== 4 ? GFX.pit : 0; // 沒被炸過的星球與沒有地面的氣態星整段跳過
   U.uAny.value.set(
     top(U.uBore.value, w),
@@ -287,6 +310,9 @@ interface RingUShape {
   tG: any;
   tAir: any;
   tSky: any;
+  tN: any;
+  uSkyN: any;
+  uSkyS: any;
   tD: any;
   tH: any;
   uSun: any;
@@ -315,6 +341,7 @@ interface RingUShape {
   uPit: any;
   uWear: any;
   uRing: any;
+  uHurt: any;
   uLook: any;
   uAny: any;
   uVol: any;

@@ -13,9 +13,10 @@ import { ship } from './ship';
 import { cockpit } from './cockpit';
 import { flight } from './flight';
 import { rack } from './rack';
-import { WEAPONS } from './weapons';
+import { WEAPONS, charger, unwind } from './weapons';
 import { blade } from './blade';
 import { foes, whereIs } from './foes';
+import { grapple } from './grapple';
 import { lance } from './lance';
 import { sfx } from './sound';
 import { askRebuild } from './ruin';
@@ -138,8 +139,9 @@ export const mid = () => [innerWidth / 2, innerHeight / 2 - ui.lift],
 export function press() {
   input.down = true;
   input.cd = 0;
-  // 長槍還沒回到手上就先點了：記住 0.12 秒，一回來就出手
-  if (WEAPONS[game.weapon].id === 'lance' && lance.busy) soon.put(() => !input.down && fire() !== false, 0.12);
+  // 長槍還沒回到手上、抓鉤還沒收好就先點了：記住 0.12 秒，一好就出手
+  if (['lance', 'grapple'].includes(WEAPONS[game.weapon].id) && charger().busy)
+    soon.put(() => !input.down && fire() !== false, 0.12);
   hud.quiet();
 }
 canvas.addEventListener('pointerdown', (e: any) => {
@@ -177,7 +179,7 @@ const release = (e: any) => {
 addEventListener('pointerup', release);
 addEventListener('pointercancel', release);
 addEventListener('blur', () => {
-  if (lance.on) lance.cancel(); // 來電、切走不是放手，不要自己擲出去
+  unwind(); // 來電、切走不是放手，不要自己出招
   input.down = input.look = input.wb = false;
   input.keys = {};
   hand.m.clear();
@@ -224,6 +226,7 @@ export function fire() {
   }
   if (game.mode !== 'play' || !game.weapon) return;
   if (w.id === 'lance') return lance.begin(); // 按下只是開始蓄力，放開時才決定怎麼出手
+  if (w.id === 'grapple') return grapple.begin();
   const f = foes.find(input.x, input.y),
     h = f ? whereIs(f) : hitAt(input.x, input.y);
   if (h) {
@@ -352,14 +355,15 @@ export const thrust = {
         return `<path class="t" d="${d}"/><path class="v" pathLength="1" d="${d}"/>`;
       })
       .join('');
-    const d = `M${at(-PI / 2 - 0.5)}A47 47 0 0 1 ${at(-PI / 2 + 0.5)}`; // 長槍的蓄力：準心上方一段弧
+    const d = `M${at(-PI / 2 - 0.5)}A47 47 0 0 1 ${at(-PI / 2 + 0.5)}`; // 長槍、抓鉤的蓄力：準心上方一段弧
     this.e.innerHTML += `<g><path class="t" d="${d}"/><path class="v" pathLength="1" d="${d}"/></g>`;
     this.v = [...this.e.querySelectorAll('.v')];
     this.g = this.e.querySelector('g');
   },
   tick(rd: number) {
     const q = flight.qn,
-      ch = lance.on && !lance.tap,
+      C = charger(),
+      ch = C.on && !C.tap,
       on =
         (ch || (ship.mech && ship.m >= 1 && q < 2.999)) &&
         !ui.on &&
@@ -374,7 +378,7 @@ export const thrust = {
     this.e.style.opacity = (this.k * 0.85).toFixed(2);
     this.g.style.display = ch ? '' : 'none';
     this.v.forEach((p: any, i: number) => {
-      const f = i > 2 ? lance.e / 3 : clamp(q - i, 0, 1);
+      const f = i > 2 ? C.e / 3 : clamp(q - i, 0, 1);
       p.style.strokeDasharray = `${f.toFixed(3)} 2`;
       p.style.opacity = f < 1 ? 0.5 : 1;
     });
