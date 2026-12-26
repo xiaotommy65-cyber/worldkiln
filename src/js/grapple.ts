@@ -402,7 +402,7 @@ export const grapple = new (class {
       sfx.play('asteroid', { gain: 0.85 + 0.12 * o.e, rate: 1.15 - 0.1 * o.e, at: w, prio: true });
       return;
     }
-    star(w, (0.7 + 0.25 * o.e) * foes.a, 1.8);
+    star(w, (0.7 + 0.25 * o.e) * foes.a);
     foes.sparks(w as any, 40 + 16 * o.lv);
     fx.punch(0.5 + 0.18 * o.e, 0.06 + 0.02 * o.lv, CALM ? 0 : 0.05, [0.75, 0.9, 1.1]);
     sfx.play('burst', { gain: 1, rate: 1 - 0.07 * o.e, at: w, prio: true });
