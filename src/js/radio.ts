@@ -46,7 +46,7 @@ bus.table({
     for (const [k, id] of LINES) if (left + lost > k && left <= k) radio.hear(id);
   },
   'planet.flee': () => radio.hear('flee'),
-  'planet.disaster': () => game.alive > 0 && radio.hear('quake'),
+  'planet.disaster': ({ event }) => game.alive > 0 && radio.hear(event.id in CALLS ? event.id : 'quake'),
   'planet.critical': () => lived() && radio.hear('end'),
   'planet.dead': () => lived() && radio.hear('gone'),
   'planet.reborn': () => lived() && radio.hear('back'),

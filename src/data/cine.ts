@@ -83,6 +83,12 @@ export const CINE: Record<string, Record<string, Frame>> = {
     fly: fly({ az: -18, el: -10, d: 1.05, fov: 1.08, look: 0.55, T: 1.8 }),
   },
   drones: { fire: { az: 0, el: -9, d: 1.14, fov: 1.05, T: 1.2, f: 0.9 } },
+  // 抓鉤：甩的時候退開看得到整圈；甩滿三段放手才演
+  grapple: {
+    hold: { az: 6, el: -9, d: 1.12, fov: 1.05, roll: 2, f: 0.7 },
+    sling: big({ az: 46, el: -14, d: 0.85, roll: -5, look: 0.3, T: 0.35, slow: [0.4, 0.2] }),
+    fly: fly({ az: 48, el: -9, d: 0.9, fov: 1.06, look: 0.52, T: 1.4, tall: { az: 17, d: 1.1, look: 0.64 } }),
+  },
   /* 長槍：1–3 是蓄力的三段，一段比一段低、比一段近。滿三段放開後是一套完整的分鏡：
      側面拍甩臂（焦點在機體）→ 離手時跟著槍甩過去（焦點拉到星球）→ 越過肩膀等它引爆 → 引爆時往後讓 → 接槍 */
   lance: {

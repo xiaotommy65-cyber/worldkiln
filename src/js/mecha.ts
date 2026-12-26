@@ -17,6 +17,7 @@ import { motion } from './motion';
 import { flight } from './flight';
 import { pike } from './pike';
 import { rack } from './rack';
+import { grapple } from './grapple';
 import { LANCE, lance } from './lance';
 
 export const mecha = new (class {
@@ -1032,6 +1033,7 @@ export const mecha = new (class {
     if (lance.w > 0.01) for (const k in LANCE.wind) o[k] += LANCE.wind[k] * lance.w * (fp ? 0.4 : 1);
     if (lance.open > 0.01) for (const k in LANCE.brace) o[k] += LANCE.brace[k] * lance.open * (fp ? 0.4 : 1);
     if (lance.r > 0.01) for (const k in LANCE.call) o[k] += LANCE.call[k] * lance.r * (fp ? 0.4 : 1);
+    grapple.pose(o, fp ? 0.4 : 1);
     // 全身轉向目標：骨盆、腰、胸各分一點，頭完全看過去
     const yw = clamp(Math.atan2(-tgt.x, -tgt.z), -1.25, 1.25),
       pt = Math.asin(clamp(tgt.y, -1, 1));

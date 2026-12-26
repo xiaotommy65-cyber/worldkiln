@@ -51,10 +51,10 @@ const bakeU = {
   uCell: { value: 0.006 },
 };
 // 每型星球的每一層各編一支：全部塞在同一支時，Windows 的驅動要編兩三分鐘，拆開只要一兩秒。
-// 第 2 層（雲）只有海洋星與沒有雲的荒岩星不同，其他型共用
+// 第 2 層（雲）只有海洋星、甲烷星、晨昏星與沒有雲的那幾種（都用荒岩星的）不同，其他型共用
 const bakeMats: Record<string, any> = {};
 export function bakeMat(t: any, k: any) {
-  if (k === 2 && t !== 5 && t !== 3) t = 0;
+  if (k === 2) t = t === 8 || t === 10 ? 3 : [3, 5, 9, 11].includes(t) ? t : 0;
   return (bakeMats[t + '.' + k] ||= pass(BAKE_FRAG, bakeU, { defines: { BAKE: 1, uType: t, uPass: k } }));
 }
 // 分條帶烘焙：s/n 指定第幾條，讓一張大貼圖分攤到多個影格

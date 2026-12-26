@@ -36,7 +36,15 @@ export const back = {
         }
         if (ui.title) return;
         hud.tip('再按一次返回就離開遊戲', true);
-        setTimeout(push, 2500);
+        // 提醒之後又碰了遊戲，就是不走了：馬上墊回去，否則這時打開星圖再按返回會直接離開
+        const t = setTimeout(stay, 2500),
+          E = ['pointerdown', 'keydown'];
+        function stay() {
+          clearTimeout(t);
+          for (const e of E) removeEventListener(e, stay, true);
+          push();
+        }
+        for (const e of E) addEventListener(e, stay, true);
       });
     on = true;
     push();

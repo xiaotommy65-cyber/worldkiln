@@ -19,6 +19,7 @@ const TEXT: { [K in keyof GameEvents]?: string | ((e: GameEvents[K]) => string |
   'flag.charge': '旗艦主砲蓄力，打它的砲口，或在發射前閃開',
   'flag.jam': '主砲被打斷了，趁現在集中火力',
   'planet.disaster': e => (e.first ? e.event.tip : undefined),
+  'planet.sense': e => e.hint || e.note,
   'planet.flee': '居民開始撤離',
   'moon.seen': '打碎衛星，它會砸在星球上',
   'moon.break': '衛星碎裂，正在墜向星球',
