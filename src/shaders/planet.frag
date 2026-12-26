@@ -29,7 +29,7 @@ void ground(){
    if(dd>2.*D){if(D>=1.)discard;gl_FragColor=vec4(hot(.62+.38*h)*(.7+.7*k)*(.5+h*1.6),1.);return;}
    float man=smoothstep(.02,.16,dd),cor=smoothstep(.55,.8,dd)*smoothstep(1.45,1.2,dd);vec3 wl=mix(vec3(.05,.038,.032)*(.5+k)*(1.-dd*6.),hot(.42+.26*k+.36*cor+.25*h)*(.55+.7*k+cor),man)+hot(h*.7)*h*.5;gl_FragColor=vec4(max(wl,0.),1.);return;}
   rim=max(rim,smoothstep(R*2.1,R,rr)*(.35+.65*uBoreD[i].y));}
- float fz=0.;for(int i=0;i<6;i++){if(i>=uAny.y)break;vec4 o=uFz[i];if(o.w<=0.)continue;float x=acos(clamp(dot(p,o.xyz),-1.,1.))+(vn(p*13.)-.5)*.13+(n1-.5)*.035;fz=max(fz,smoothstep(o.w,o.w-.07,x));}if(p.y>uHeal)fz=0.;
+ float fz=0.,fn=uAny.y>0?(vn(p*13.)-.5)*.13+(n1-.5)*.035:0.;for(int i=0;i<6;i++){if(i>=uAny.y)break;vec4 o=uFz[i];if(o.w<=0.)continue;float x=acos(clamp(dot(p,o.xyz),-1.,1.))+fn;fz=max(fz,smoothstep(o.w,o.w-.07,x));}if(p.y>uHeal)fz=0.;
  vec2 uv=vUv+pv,du=uv+(vec2(n1,n2)-.5)*vec2(.0021/s,.0042);
  float gas=step(abs(uLook.w-4.),.5),cty=step(6.5,uLook.w);if(gas>.5){vec3 q=p*vec3(5.,16.,5.);uv.x+=(vn(q+vec3(uTime*.05,0.,0.))-.5)*.012+(vn(q*3.1-vec3(uTime*.09,0.,0.))-.5)*.004;uv.y+=(vn(q*1.7+vec3(0.,uTime*.04,9.))-.5)*.003;} // 氣態星：雲帶緩緩流動
  // 近看細節：三種尺度疊加；同一份坡度也拿來推歪低解析度的地圖，海岸線與色塊邊緣才不會糊成一團
@@ -105,7 +105,7 @@ if(uWear>0.)g+=(texture2D(tC,uv).ba-.5)*uWear; // 沖刷過的星球：坡度烤
  // 開片：完整度越低，全球裂紋越亮
  if(uFrac+uCrit>0.){float n0=vn(p*2.6+3.),m=smoothstep(n0*.95,n0*.95+.22,uFrac*1.18),ln=m*(1.-smoothstep(0.,.022+.062*uFrac+.24*uCrit,ck));
  e+=vec3(1.5,.5,.09)*ln*(.95+.4*sin(uTime*2.2+n0*22.))*(.5+uFrac)*(1.+uCrit*5.);e+=vec3(1.6,.7,.25)*uCrit*uCrit*.8;}
- for(int i=0;i<${NW};i++){if(i>=uAny.z)break;vec4 w=uWB[i];if(w.w<=0.)continue;float m=vn(p*9.+float(i)*7.),x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/w.w+(m-.5)*2.2+(n1-.5)*.9;
+ for(int i=0;i<${NW};i++){if(i>=uAny.z)break;vec4 w=uWB[i];if(w.w<=0.)continue;float x=(acos(clamp(dot(p,uWA[i].xyz),-1.,1.))-uWA[i].w)/w.w;if(x>3.3||max(w.r,max(w.g,w.b))*exp(x*.42)<.006)continue;float m=vn(p*9.+float(i)*7.);x+=(m-.5)*2.2+(n1-.5)*.9;
   // 前緣被亂流扯得參差、有濃有淡，並且照亮底下的地形，才不會像畫上去的一條線
   e+=w.rgb*(exp(-x*x*3.)*(.12+2.2*m*m*m)+(x<0.?.26*exp(x*.42)*(.2+1.3*m*n1):0.))*(.3+1.6*al);}
  for(int i=0;i<${NL};i++){if(i>=uAny.w)break;if(uLB[i].r+uLB[i].b<=0.)continue;vec3 L=uLA[i].xyz-vP;float q=dot(L,L);c+=(al+.02)*uLB[i]*max(dot(N,L/sqrt(q)),0.)/(1.+q*uLA[i].w);}

@@ -28,6 +28,25 @@ uniform vec4 uWA[${NW}],uWB[${NW}],uLA[${NL}],uBH[3],uBore[8],uFz[6];uniform vec
 vec2 fy(vec2 u){return vec2(u.x,1.-u.y);}
 vec3 dent(vec2 u){return uHurt>0.?textureLod(tD,fy(u),0.).rgb:vec3(0.);}
 vec2 glow(vec2 u){return uHurt>0.?textureLod(tH,fy(u),0.).rg:vec2(0.);}`;
+/* 把「只跑前 uAny 個」的迴圈攤開成一段一段，結果完全一樣。用變數當編號去讀 uniform 陣列，在 Intel 顯示卡上很慢：
+   猛轟時震波、光源、坑洞同時有好幾個，攤開後地表與雲合計每格省約 2.7 毫秒（UHD 770）。
+   continue 仍然有效，因為每一段都包成只跑一次的迴圈 */
+export function unroll(s: string) {
+  const re = /for\(int i=0;i<(\d+);i\+\+\)\{if\(i>=uAny\.([xyzw])\)break;/g;
+  let out = '',
+    p = 0;
+  for (let m; (m = re.exec(s));) {
+    const a = re.lastIndex;
+    let j = a;
+    for (let d = 1; d; j++) d += s[j] === '{' ? 1 : s[j] === '}' ? -1 : 0;
+    const body = s.slice(a, j - 1);
+    out += s.slice(p, m.index);
+    for (let k = 0; k < +m[1]; k++)
+      out += `if(${k}<uAny.${m[2]})for(int once${k}=0;once${k}<1;once${k}++){${body.replaceAll('[i]', `[${k}]`).replaceAll('float(i)', k + '.')}}`;
+    p = re.lastIndex = j;
+  }
+  return out + s.slice(p);
+}
 // 三平面投影取細節貼圖：回傳高度與世界方向的坡度，沒有接縫也沒有極點。幾乎看不到的方向直接不取樣，平均只取一到兩次；
 // 模糊層級自己算（長短軸取中間值），不靠昂貴的非等向取樣。
 // 放在 if 裡的要用 trl：先在外面用 foot(p) 算好，轉過角度的座標算出來也一樣

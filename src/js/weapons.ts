@@ -2,7 +2,7 @@ import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { PI, TAU, V3, clamp, lerp, rnd, rvec, sstep, tangent } from './core';
 import { game } from './state';
-import { NOISE, RAMP } from './glsl';
+import { GRAIN, NOISE, RAMP } from './glsl';
 import { link, prong } from './tether';
 import { GLOW, SUN, camera, post, scene } from './render';
 import { U } from './planet';
@@ -304,6 +304,7 @@ const SHELLS = 12,
   shellU = {
     c1: { value: Array.from({ length: SHELLS }, () => new V3()) },
     c2: { value: Array.from({ length: SHELLS }, () => new V3()) },
+    tN: U.tN, // 查地表那張雜訊小貼圖：衝擊球常蓋滿畫面，現場算雜訊時兩顆就要 6 毫秒（UHD 770）
   },
   blasts = new Crowd(
     [new THREE.SphereGeometry(1, 64, 40)],
@@ -312,7 +313,7 @@ const SHELLS = 12,
       side: THREE.DoubleSide,
       uniforms: shellU,
       vertexShader: `${PICK}varying vec3 vN,vV,vO;flat varying int vK;void main(){${SKIP}vK=int(aK.z+.5);vO=position;vec4 w=instanceMatrix*vec4(position,1.);vN=normalize(mat3(instanceMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `precision highp float;varying vec3 vN,vV,vO;varying float vA;flat varying int vK;uniform vec3 c1[${SHELLS}],c2[${SHELLS}];${NOISE}void main(){float uT=vA,f=1.-abs(dot(normalize(vN),normalize(vV))),n=fbm(vO*4.+uT*2.,5),w=smoothstep(.52,.6,n)*smoothstep(.7,.6,n);float a=pow(f,2.4)*1.3+w*.8+.08;float o=pow(1.-uT,1.7);gl_FragColor=vec4(mix(c1[vK],c2[vK],clamp(f+uT*.5,0.,1.))*a*o+vec3(1.)*pow(1.-uT,18.)*.9,1.);}`,
+      fragmentShader: `precision highp float;varying vec3 vN,vV,vO;varying float vA;flat varying int vK;uniform vec3 c1[${SHELLS}],c2[${SHELLS}];${GRAIN}void main(){float uT=vA,f=1.-abs(dot(normalize(vN),normalize(vV))),n=fbm(vO*4.+uT*2.,5),w=smoothstep(.52,.6,n)*smoothstep(.7,.6,n);float a=pow(f,2.4)*1.3+w*.8+.08;a*=min(1.,abs(dot(normalize(vN),normalize(vV)))/(fwidth(f)*1.5+1e-5));float o=pow(1.-uT,1.7);gl_FragColor=vec4(mix(c1[vK],c2[vK],clamp(f+uT*.5,0.,1.))*a*o+vec3(1.)*pow(1.-uT,18.)*.9,1.);}`,
     }),
     SHELLS,
     5,

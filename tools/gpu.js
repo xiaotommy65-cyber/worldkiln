@@ -1,5 +1,6 @@
 // 在真顯示卡上比較著色器：貼進遊戲網頁裡執行（不是 Node 程式）。做法與陷阱寫在 RENDERING.md 第 7 節。
 // 用法：開 ?q=high&start=0&foes=0，載入這支後
+//   注意：只換著色器文字，程式裡才做的處理（glsl.ts 的 unroll）不會套用；要比整版請用 gpu-battle.js
 //   await gpuBoot('near', '分支的提交編號')   擺好鏡頭（orbit、near、low），載入那個提交的地表與雲著色器
 //   gpuBoot('storm')                          連續猛轟到一半停住（亂數固定），接著 await split() 逐一藏起每樣東西，看各佔多少
 //   queue([['名字', s => 改過的地表著色器], …]); await step()   每次呼叫最多跑 38 秒，沒跑完就再呼叫一次
