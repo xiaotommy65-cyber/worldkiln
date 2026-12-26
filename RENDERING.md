@@ -116,6 +116,8 @@
 
 ## 7. 量測
 
+連續轟炸時的成本用 `tools/gpu-battle.js` 在真顯示卡上量，兩個提交整支程式一起比；軟體渲染會誤判（特效第二批在雲端多 15–19%，UHD 770 上沒有變慢）。
+
 設定裡的「測試這台裝置」（`lab.ts`）用訪客身分跑完整流程。「顯示卡實測」是同一張畫面連畫多次再除，手機也量得到；「用完就丟」與「色彩減半」是還沒採用的候選，等真機數字決定。
 
 效能測試的報告會加上顯示卡各階段耗時，用的是 [`EXT_disjoint_timer_query_webgl2`](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/)。[多數手機瀏覽器不開放](https://caniuse.com/mdn-api_ext_disjoint_timer_query_webgl2)，量不到時報告會寫明，不影響其他數字。
