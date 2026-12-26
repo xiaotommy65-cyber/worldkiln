@@ -12,4 +12,4 @@ void main(){float r=dot(q,q),k=vC.w,f=1.-vA;if(r>1.)discard;vec3 c=vC.rgb;bool c
     vec3 b=CELL(i);if(k>1.5)b=mix(b,CELL(min(i+1.,31.)),F-i); // 火燒得快，看不出跳格，少讀一次
     if(b.g<.01)discard;float a=b.g*smoothstep(1.,.7,r);
     if(k<1.5){float h=clamp((b.r*1.1+b.g*.55)*(1.25-1.2*vA),0.,1.25);vec3 z=mix(vec3(.10,.035,.02),mix(vec3(1.05,.26,.045),vec3(1.25,.95,.62),smoothstep(.55,1.15,h)),smoothstep(.08,.55,h));if(cold)z=vec3(z.b,mix(z.g,z.r,.4),z.r);gl_FragColor=vec4(c*z*(.2+1.5*h*h)*a*f*.8,a*f*.7);}
-    else{a*=f*min(vA*8.,1.)*.6;gl_FragColor=vec4(c*(.45+3.2*b.b*b.b)*a,a);}}
+    else{a*=f*min(vA*8.,1.)*.48;gl_FragColor=vec4(c*(.45+3.2*b.b*b.b)*a,a);}}
