@@ -954,7 +954,8 @@ const PARTS = {
   },
 
   async save() {
-    const g = await open(), { p, ev, adv, fire, until, snap } = g; await g.hold(); const again = async (q = '?q=low&start=0') => { await ev(() => WORLDKILN.store.save()); await p.waitForTimeout(400); await p.goto(new URL(p.url()).origin + '/' + q); await p.waitForFunction(() => window.WORLDKILN, null, { timeout: 60000 }); await g.hold(); };
+    // 重開要等整顆星球重新烤好，GitHub 忙的時候超過一分鐘（量到 60 到 73 秒），所以肯等三分鐘
+    const g = await open(), { p, ev, adv, fire, until, snap } = g; await g.hold(); const again = async (q = '?q=low&start=0') => { await ev(() => WORLDKILN.store.save()); await p.waitForTimeout(400); await p.goto(new URL(p.url()).origin + '/' + q); await p.waitForFunction(() => window.WORLDKILN, null, { timeout: 180000 }); await g.hold(); };
     await fire('3', 480, 300); await adv(2); await fire('6', 560, 260); await adv(2); await fire('8', 420, 360); await adv(12);
     const rt = await ev(() => { const im = WORLDKILN.scars.snapshot(), z = WORLDKILN.packScar(im), b = WORLDKILN.unpackScar(z).data; let bad = 0; for (let i = 0; i < b.length; i++) if (b[i] !== im.data[i]) bad++; return { bad, kb: z.length / 1024 }; }); ok(rt.bad === 0 && rt.kb < 700, '傷痕壓縮後可完整還原', `${rt.kb.toFixed(0)} KB（原始 2048 KB）`);
     { const r = await ev(async () => { const W = WORLDKILN, p = W.univ.focus, im = W.scars.snapshot(), z = W.packScar(im); p.st.snap = im; p.st.integrity = 90; W.store.later(p); const sync = p.st.snap === im; for (let i = 0; i < 200 && !p.st.snap.z; i++) await new Promise(r => setTimeout(r, 20)); const b = p.st.snap.z, same = !!b && b.length === z.length && z.every((v, i) => v === b[i]) && W.store.pl.get(p.key).snap === b; const im2 = W.scars.snapshot(), im3 = W.scars.snapshot(); p.st.snap = im2; W.store.later(p); p.st.snap = im3; W.store.put(p); const now = p.st.snap; await new Promise(r => setTimeout(r, 400)); return { sync, same, newest: p.st.snap === now && !!now.z }; });
