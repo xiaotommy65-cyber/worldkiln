@@ -14,15 +14,23 @@ interface Face {
   ring: number;
   /** 鍵帽：顏色、往內凹多深、亮面強度；不給就只畫座 */
   cap?: { c: RGB; dish: number; gloss: number; in: number };
+  /** 圈的金屬顏色，不給就是鋼 */
+  metal?: RGB;
+  /** 圈上滾花的齒數 */
+  knurl?: number;
+  /** 圈與鍵帽之間的凹縫透出來的光 */
+  lit?: RGB;
+  /** 左上與右下切角多大 */
+  cut?: number;
 }
-const hex = (h: string) => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2) as RGB,
+export const hex = (h: string) => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2) as RGB,
   ss = (a: number, b: number, x: number) => (x = Math.min(1, Math.max(0, (x - a) / (b - a)))) * x * (3 - 2 * x);
 const DARK = hex('#2a3236'),
   STEEL = hex('#7d888a'),
   WELL = hex('#07090a'),
-  DP = Math.min(3, Math.max(2, devicePixelRatio || 2)); // 照螢幕的細緻度畫，多的看不出來
+  DPR = Math.min(3, Math.max(2, devicePixelRatio || 2)); // 照螢幕的細緻度畫，多的看不出來
 
-function paint({ w, h, r, ring, cap }: Face) {
+export function paint({ w, h, r, ring, cap, metal = STEEL, knurl = 0, lit, cut = 0 }: Face, DP = DPR) {
   const cv = document.createElement('canvas'),
     W = (cv.width = Math.round(w * DP)),
     H = (cv.height = Math.round(h * DP)),
@@ -41,11 +49,15 @@ function paint({ w, h, r, ring, cap }: Face) {
         ax = Math.abs(px) - hx + R,
         ay = Math.abs(py) - hy + R,
         l = Math.sqrt(Math.max(ax, 0) ** 2 + Math.max(ay, 0) ** 2),
-        d = R - l - Math.min(Math.max(ax, ay), 0); // 離邊緣多遠，往內為正
+        bev = cut ? (hx + hy - cut - Math.abs(px + py)) * Math.SQRT1_2 : 1e3; // 離切角的斜邊多遠
+      let d = R - l - Math.min(Math.max(ax, ay), 0); // 離邊緣多遠，往內為正
+      const diag = bev < d;
+      if (diag) d = bev;
       if (d < -0.35) continue;
       let gx = ax > 0 && l ? (Math.sign(px) * ax) / l : 0,
         gy = ay > 0 && l ? (Math.sign(py) * ay) / l : 0;
       if (ax <= 0 && ay <= 0) ax > ay ? (gx = Math.sign(px)) : (gy = Math.sign(py));
+      if (diag) gx = gy = Math.sign(px + py) * Math.SQRT1_2;
       sd = (sd * 16807) % 2147483647;
       const grain = 1 + (sd / 2147483647 - 0.5) * 0.05;
       let c = WELL,
@@ -56,11 +68,17 @@ function paint({ w, h, r, ring, cap }: Face) {
         brushed = 0;
       if (ring && (!cap || d < cap.in - 0.6)) {
         if (d < ring) {
-          c = STEEL;
+          c = metal;
           slope = d < 1.3 ? 0.95 : d > ring - 1.1 ? -0.9 : 0.12;
           gloss = 0.5;
           brushed = 1;
           k = 0.42;
+          // 滾花：圈的外緣一齒一齒，光打上去才有明暗
+          if (knurl && d > 0.9 && d < ring - 1.4) {
+            const t = Math.sin(Math.atan2(py, px) * knurl);
+            slope += t * 0.55;
+            k *= 0.86 + 0.24 * t;
+          }
         } else k = 0.5 + 0.5 * ss(ring, ring + 5, d) * (py > 0 ? 1.6 : 0.4);
       } else if (cap) {
         const q = d - cap.in;
@@ -81,8 +99,11 @@ function paint({ w, h, r, ring, cap }: Face) {
         cold = ss(0.72, 1, fx * 0.5 + fy * 0.72 + fz * 0.48) * gloss * 0.55,
         con = brushed && (Math.cos(2 * (Math.atan2(py, px) + 2.2)) ** 2) ** 3 * 0.5, // 拉絲金屬的放射狀反光
         sky = 0.82 - (0.36 * py) / hy; // 上亮下暗，平的地方才有體積
+      // 縫裡的光：細細一條，往兩邊的金屬上漫一點
+      const gap = lit && cap ? Math.exp(-(((d - (ring + cap.in) / 2) / 0.75) ** 2)) + 0.13 * Math.exp(-Math.abs(d - (ring + cap.in) / 2) / 2.6) : 0; // prettier-ignore
       for (let q = 0; q < 3; q++) {
         const v =
+          (lit ? lit[q] * gap : 0) +
           c[q] * k * (0.2 + 1.35 * dif) * sky * grain +
           soft * [0.5, 0.52, 0.52][q] +
           cold * [0.2, 0.3, 0.36][q] +
@@ -110,7 +131,7 @@ const FACES: Record<string, () => HTMLCanvasElement> = {
   '--gj': () => {
     const c = paint(disc(124, 5)),
       x = c.getContext('2d')!;
-    x.scale(DP, DP);
+    x.scale(DPR, DPR);
     x.translate(62, 62);
     x.fillStyle = 'rgba(241,245,244,.62)';
     for (let i = 0; i < 4; i++) {
@@ -126,7 +147,7 @@ const FACES: Record<string, () => HTMLCanvasElement> = {
   '--gn': () => {
     const c = paint(disc(70, 0, { c: hex('#333c40'), dish: 0.55, gloss: 0.34, in: 0 })),
       x = c.getContext('2d')!;
-    x.scale(DP, DP);
+    x.scale(DPR, DPR);
     x.translate(35, 35);
     for (const [r, s] of [
       [13.4, 'rgba(0,0,0,.55)'],

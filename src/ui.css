@@ -84,30 +84,27 @@ body.title .hud,body.menu .hud,body.menu #title>*{opacity:0;visibility:hidden}
  #toasts{top:172px;width:max-content}
  #end{top:auto;bottom:72px;transform:translate(-24px,0);width:min(360px,calc(100vw - 80px))}#end.on{transform:none}}
 
-/* 頭盔視角：文字的位置由 helm.ts 給，這裡只管長相。純白的字、湛藍的邊光，危險才轉橘。
+/* 頭盔視角：文字的位置由 helm.ts 給，這裡只管長相。暖白的字、深色描邊，危險才轉橘。
    原本的儀表盤、鎖定框、護盾弧、推進格都由面罩自己畫，不要重複 */
-#helm{inset:0;z-index:3;transition:none}#helm p{position:absolute;left:0;top:0;width:0;display:flex;flex-direction:column;align-items:center;white-space:nowrap;color:#f3faff;text-shadow:0 0 2px rgba(0,8,20,.9),0 0 9px rgba(20,95,255,.85);will-change:transform,opacity}
+#helm{inset:0;z-index:3;transition:none}#helm p{position:absolute;left:0;top:0;width:0;display:flex;flex-direction:column;align-items:center;white-space:nowrap;color:#f4efe5;text-shadow:0 0 2px rgba(0,0,0,.9),0 1px 8px rgba(0,0,0,.75);will-change:transform,opacity}
 #helm b{font:27px/25px var(--num);font-variant-numeric:tabular-nums}#helm span{font:13px/17px var(--txt);opacity:.86}
 #helm .hot,#helm .hot b{color:#ffb394;text-shadow:0 0 2px #1a0400,0 0 9px rgba(255,80,20,.8)}
 #helm #hTgt{align-items:flex-start}#helm #hTgt.l{align-items:flex-end}#helm #hTgt b{font:18px/21px var(--head)}
 body.helm :is(#gauge,#flk,#shd,#thr,#sight){visibility:hidden}body.helm #tele{transform-origin:0 50%}
-body.helm :is(#intg,#pname,.row b){text-shadow:0 0 2px rgba(0,8,20,.9),0 0 10px rgba(20,95,255,.8)}
 @media(max-width:760px),(max-height:620px){#helm b{font-size:23px;line-height:21px}#helm #hTgt b{font-size:16px;line-height:19px}}
 @media(max-width:760px) and (orientation:portrait){body.helm #radio{left:calc(80px + var(--sl));bottom:calc(250px + var(--sb))}}
 
-/* 頭盔裡的按鍵與選單（suit.ts）：只換材質與顏色，不動位置、大小、點擊範圍 */
-body.suit{--ink:#021226;--bone:#f3faff;--fire:#5db4ff;--dim:rgba(208,231,255,.76)}
+/* 頭盔裡的按鍵與選單（suit.ts）：只換材質與顏色，不動位置、大小、點擊範圍。金屬與陶瓷自己有明暗，文字不發光 */
+body.suit{--bone:#f2ede3;--dim:rgba(236,228,214,.7);--ink:#14110d}
 body.suit :is(#nb,#pad,#time) button,body.suit :is(#bArms,.world,#bFire,#stick,#rail){animation:suiton .95s linear}@keyframes suiton{0%,46%{opacity:0}52%{opacity:.9}58%{opacity:.15}66%{opacity:1}72%{opacity:.5}80%,100%{opacity:1}}
-body.suit .pk .cap{filter:none;text-shadow:0 0 8px rgba(40,125,255,.95)}body.suit #nb .pk .cap svg,body.suit #pad .pk .cap svg{filter:drop-shadow(0 0 3px rgba(60,145,255,.9));color:var(--bone)}body.suit #pad .pk[aria-pressed=true] .cap,body.suit.mech #nb #bMech .cap,body.suit.mech #bMech,body.suit #mside .pl.next :is(b,small){color:var(--bone)}body.suit #pad .pk[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 14px 3px rgba(70,155,255,.8)}
-body.suit #bFire .cap{text-shadow:none}body.suit #bFire{filter:drop-shadow(0 0 7px rgba(40,125,255,.75))}body.suit #bFire.dn{box-shadow:0 0 0 3px #e2f2ff,0 0 22px 8px rgba(80,165,255,.7)}body.suit #bFire::after{background:radial-gradient(closest-side,transparent 78%,var(--wc,#dff1ff) 90%,transparent 100%)}
-body.suit #stick i{filter:drop-shadow(0 0 5px rgba(40,125,255,.7))}body.suit #stick.on i{filter:drop-shadow(0 0 7px rgba(90,170,255,.95)) brightness(1.3)}
-body.suit #arms .arm:not([aria-pressed=true]) img{filter:grayscale(1) sepia(1) hue-rotate(172deg) saturate(2.4) brightness(1.35)}
-body.suit .world{background:rgba(3,12,28,.7);box-shadow:0 0 0 1px rgba(150,205,255,.6)}body.suit .world[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 11px 3px rgba(50,135,255,.9)}body.suit #worlds .set::before{background:rgba(140,195,255,.6)}
-body.suit #jumps{background:linear-gradient(#040d1b 82%,transparent)}body.suit #tune{background:#050e1c;box-shadow:-1px 0 0 rgba(176,216,255,.8),-14px 0 34px rgba(0,20,60,.7)}body.suit :is(#sheet,#map) :is(b,h2,h3,[role=tab]){text-shadow:0 0 12px rgba(40,125,255,.5)}body.suit :is(.card[aria-pressed=true],#jumps [aria-current=true],[aria-selected=false]) b,body.suit #jumps [aria-current=true]{text-shadow:none}
-body.suit #mside .pl.next{background:linear-gradient(90deg,rgba(60,145,255,.42),transparent)}body.suit #rail{filter:grayscale(1) sepia(1) hue-rotate(172deg) saturate(3) brightness(1.3);opacity:.6}
-body.suit #dial{filter:drop-shadow(0 0 4px rgba(40,125,255,.9))}
+body.suit #pGo .cap svg,body.suit #bSlash .cap svg{color:var(--bone)}body.suit.mech #nb #bMech .cap,body.suit.mech #bMech{color:var(--bone)}body.suit .pk,body.suit #stick,body.suit #bFire{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
+body.suit #nb .pk.dn,body.suit #pad .pk.dn{box-shadow:0 0 0 2px #f6ecd8,0 0 14px 3px rgba(255,226,180,.45);filter:none}
+body.suit #nb #bJump:not(:disabled){text-shadow:none;color:#1a0b04}body.suit #nb #bJump svg{filter:none}
+@media(max-height:480px) and (orientation:landscape),(max-width:760px) and (orientation:portrait){body.suit #nb :is(#bJump,#bFly,#bMap){gap:0;padding-bottom:4px}body.suit #nb :is(#bJump,#bFly,#bMap) svg{width:17px;height:17px}body.suit #nb :is(#bJump,#bFly,#bMap) span{line-height:14px}}
+body.suit .world{background:conic-gradient(from 200deg,#5c554a,#d3c7b2 22%,#837a6b 38%,#2a2723 62%,#756c5e 82%,#5c554a)}
+body.suit #jumps{background:linear-gradient(#101213 82%,transparent)}
 /* 選單從中間一條光往上下展開，和面罩開機同一個動作 */
-body.suit #sheet[open] #slab{animation:suitopen .3s cubic-bezier(.2,.8,.2,1)}@keyframes suitopen{from{clip-path:inset(49.5% 0);filter:brightness(3)}35%{clip-path:inset(46% 0)}to{clip-path:inset(0)}}
+body.suit #sheet[open] #slab{animation:suitopen .3s cubic-bezier(.2,.8,.2,1)}@keyframes suitopen{from{clip-path:inset(49.5% 0);filter:brightness(2)}35%{clip-path:inset(46% 0)}to{clip-path:inset(0)}}
 
 /* 頭盔的乾淨畫面：用不到的全部收起來（什麼時候亮由 suit.ts 的 tick 決定）。只淡出、不改位置，展開時每顆鍵都在老地方 */
 body.suit :is(#worlds,#nt,#rail,.arm,#bArms,#pLock,#pFar,#bMech,#bView,#bJump,#bFly,#bMap,#time button){transition:opacity .22s,visibility .22s,transform .09s cubic-bezier(.2,.8,.3,1)}
