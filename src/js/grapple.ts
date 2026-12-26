@@ -259,7 +259,7 @@ export const grapple = new (class {
     if (rock) {
       rock.visible = rock.tail.visible = false;
       rock.u.uD.value.set(0, 0, 0);
-      rock.u.uI.value = 0.7;
+      rock.tail.a = 0.7;
       // 剛撕下來的地殼，顏色跟著星球
       const c = o.crust!;
       rock.u.uK.value = c.ember;
@@ -349,7 +349,7 @@ export const grapple = new (class {
       dir.normalize();
       g.u.uD.value.copy(dir);
       g.lookAt(P.x + dir.x, P.y + dir.y, P.z + dir.z);
-      g.u.uI.value = sstep(0, 0.12, thrown);
+      g.tail.a = sstep(0, 0.12, thrown);
     }
     g.tail.visible = fly;
     g.rock.rotateOnAxis(spin, dt * 3);

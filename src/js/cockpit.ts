@@ -3,6 +3,7 @@
    窗框依畫面比例重新搭建：直向手機的窗下緣剛好在搖桿上方，操控台就是搖桿所在的那一塊。
    從窗裡看出去的艦艏、機甲手臂與步槍是同一個機體網格，只留下看得到的骨頭，所以舉槍、後座、揮刀都是真的動作。 */
 import { loft } from './facet';
+import { BONES } from './bones';
 import * as THREE from './three';
 import { CALM, PI, TUNE, V3, clamp, lerp, sstep } from './core';
 import { game } from './state';
@@ -104,7 +105,7 @@ export const cockpit = new (class {
       uFd: { value: this.fd },
       uE: { value: new THREE.Matrix3() },
       uShOn: { value: 0 },
-      uKeep: { value: new Float32Array(32) },
+      uKeep: { value: new Float32Array(BONES) },
       uProj: { value: new THREE.Matrix4() },
     };
     this.body = new THREE.Mesh(
@@ -116,7 +117,7 @@ export const cockpit = new (class {
         vertexShader: src.vertexShader
           .replace(
             'void main(){',
-            'uniform float uKeep[32];uniform mat4 uProj;void main(){if(uKeep[int(aB+.5)]<.5){gl_Position=vec4(2.,2.,2.,1.);return;}',
+            `uniform float uKeep[${BONES}];uniform mat4 uProj;void main(){if(uKeep[int(aB+.5)]<.5){gl_Position=vec4(2.,2.,2.,1.);return;}`,
           )
           .replace('vW=w.xyz-cameraPosition', 'vW=w.xyz')
           .replace('projectionMatrix*viewMatrix*w', 'uProj*w'),

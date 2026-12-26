@@ -68,14 +68,17 @@ export class Director {
     this.n = n;
     this.since = 0;
   }
-  /** 現在的鏡頭：從哪裡看、位置、看向命中點的比例、焦段 */
-  get view(): FilmPose & { anchor: string } {
-    const { anchor, a, b, len } = FILM.shots[this.n],
+  /** 現在的鏡頭：從哪裡看、位置、看向命中點的比例、焦段。tall：畫面是直的 */
+  view(tall = false): FilmPose & { anchor: string } {
+    const s = FILM.shots[this.n],
+      { anchor, len } = s,
+      [a, b] = (tall && s.tall) || [s.a, s.b],
       x = clamp(this.since / len, 0, 1),
       u = 1 - Math.pow(1 - x, 1.7);
     return {
       anchor,
       p: a.p.map((v, i) => lerp(v, b.p[i], u)) as FilmPose['p'],
+      at: a.at && b.at && [lerp(a.at[0], b.at[0], u), lerp(a.at[1], b.at[1], u)],
       hit: lerp(a.hit, b.hit, u),
       mm: lerp(a.mm, b.mm, u),
     };
