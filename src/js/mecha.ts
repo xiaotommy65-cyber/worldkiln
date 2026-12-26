@@ -83,7 +83,7 @@ export const mecha = new (class {
       (J as any)['ks' + k] = G((J as any).pel, (s as any) * 0.031, 0.007, 0);
       (J as any)['kr' + k] = G((J as any).pel, (s as any) * 0.014, 0.004, 0.016);
       (J as any)['fi' + k] = G((J as any)['ha' + k], 0, -0.0138, 0.0004);
-      (J as any)['fj' + k] = G((J as any)['fi' + k], 0, -0.0058, 0);
+      (J as any)['ti' + k] = G((J as any)['fi' + k], 0, -0.0058, 0);
       (J as any)['tu' + k] = G((J as any)['ha' + k], (s as any) * -0.0072, -0.007, -0.003);
       (J as any)['to' + k] = G((J as any)['an' + k], 0, -0.015, -0.014);
     }
@@ -112,7 +112,7 @@ export const mecha = new (class {
       (J as any).haR,
       (J as any).anL,
       (J as any).anR,
-      ...['kf', 'ks', 'kr', 'to', 'fi', 'fj', 'tu'].flatMap(n => [(J as any)[n + 'L'], (J as any)[n + 'R']]),
+      ...['kf', 'ks', 'kr', 'to', 'fi', 'ti', 'tu'].flatMap(n => [(J as any)[n + 'L'], (J as any)[n + 'R']]),
     ];
     this.PA = { 20: 0, 21: 0, 22: 0, 23: 4, 24: 5 };
     // 展開順序：軀幹先撐開、腿、手臂，再裝上光環與武器，最後才露出頭
