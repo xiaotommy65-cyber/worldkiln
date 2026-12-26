@@ -3,7 +3,7 @@
 import * as Sim from '../sim/index';
 import { $, V3 } from './core';
 import { game } from './state';
-import { camera } from './render';
+import { camera, eye as view } from './render';
 import { viewU } from './space';
 import { AU, G2W, LIGHT, LY, rig, univ } from './universe';
 import { belt } from './belt';
@@ -302,7 +302,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
         // 被巨行星擋住的也不標
         hid ||= univ.veiled(t, d);
       }
-      o.project(camera);
+      o.project(view.cam);
       const back = o.z > 1;
       let x = o.x,
         y = o.y;

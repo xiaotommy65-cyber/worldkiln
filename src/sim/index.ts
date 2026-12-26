@@ -9,6 +9,7 @@ export * from './bus';
 export * from './math';
 export * from './galaxy';
 export * from './wards';
+export { girth, close, snug } from './size';
 export * from './nebula';
 export * from './comet';
 export { landmarkOf } from './landmark';

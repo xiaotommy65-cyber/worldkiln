@@ -21,7 +21,7 @@ import { sfx } from './sound';
 import { ruin } from './ruin';
 import { aimAt, ray } from './input';
 import { TALL } from './ui';
-import { fitD } from './loop';
+import { fit } from './loop';
 import MOON_FRAG from '../shaders/moon.frag';
 import MOON_VERT from '../shaders/moon.vert';
 
@@ -344,7 +344,7 @@ export const moon = new (class {
     if (!this.L.length) return;
     this.staged = !soft;
     for (const M of this.L) {
-      M.place(c, fitD, TALL.matches, SUN);
+      M.place(c, fit(), TALL.matches, SUN);
       if (M.st !== 'fall') M.m.u.uB0.value.copy(M.p);
     }
   }

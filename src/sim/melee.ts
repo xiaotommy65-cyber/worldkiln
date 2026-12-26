@@ -46,17 +46,17 @@ export function rend(R: Range, n: Vec3, each: (p: Vec3) => void) {
   for (let j = 0; j < 5; j++) {
     const p = n.clone(),
       d = tangent(n).applyAxisAngle(n, a0 + (j / 5) * TAU + rnd(-0.25, 0.25));
-    go(p, d, 0.17);
+    go(p, d, 0.17 * R.fine);
     for (let i = 0; i < 6; i++)
       R.port.later(0.05 + i * 0.075, () => {
         R.port.dig(
           p,
-          { r: 0.024 - i * 0.002, depth: 0.75, jag: 0.8, dark: 1.4, axis: d.clone(), k: 2.6, heat: 0.22 },
+          { r: (0.024 - i * 0.002) * R.fine, depth: 0.75, jag: 0.8, dark: 1.4, axis: d.clone(), k: 2.6, heat: 0.22 },
           0.03,
         );
         each(p);
         d.applyAxisAngle(p, rnd(-0.35, 0.35));
-        go(p, d, 0.07);
+        go(p, d, 0.07 * R.fine);
       });
   }
 }
@@ -247,7 +247,7 @@ export class Sabre {
       for (const to = lerp(-S.h, S.h, y); A.f <= to; A.f += 0.0165) {
         const p = 1 - 0.75 * Math.pow(Math.abs(A.f) / S.h, 3),
           q = this.at(A.f);
-        sum(A.R, R.cut(q, { r: S.r * p, depth: 0.95, heat: 1, jag: 0.42, dark: 2.3 }));
+        sum(A.R, R.cut(q, { r: S.r * p, depth: 0.95, heat: 1, jag: 0.42, dark: 2.3 }, 0.0165));
         this.port.scratch(q);
       }
     if (y >= 1 && !A.hit) {
@@ -331,8 +331,8 @@ export class Charge {
   k = 0;
   e = 0;
   lv = 0;
-  /** 第二段以上：擲出前收縮的那一下 */
-  sq: { t: number; n: Aim | null; e: number } | null = null;
+  /** 放開到離手之間：甩手臂，第二段以上光也跟著收縮 */
+  sq: { t: number; T: number; n: Aim | null; e: number } | null = null;
   begin() {
     this.on = true;
     this.t = this.k = this.e = this.lv = 0;
@@ -370,11 +370,11 @@ export class Charge {
     this.lv = Math.max(0, this.lv - 1);
     return true;
   }
-  /** 放開。蓄了兩段以上先收縮一下，否則立刻出手 */
+  /** 放開。段數越高，離手前收得越久 */
   release(n: Aim | null) {
-    if (this.e < 2) return null;
     this.on = false;
-    return (this.sq = { t: ARMS.lance.squeeze[this.e > 2.999 ? 1 : 0], n, e: this.e });
+    const T = ARMS.lance.squeeze[Math.max(0, Math.floor(this.e + 1e-6) - 1)];
+    return (this.sq = { t: T, T, n, e: this.e });
   }
 }
 /** 短刺：一道短促的穿刺，直接命中瞄準的地方 */
@@ -432,7 +432,7 @@ export class Javelin extends Strike {
     super(R, n || new Vec3());
     const L = ARMS.lance.foe;
     this.lv = Math.floor(e + 1e-6);
-    this.A = new Vec3().copy(R.port.gunner.bow());
+    this.A = new Vec3().copy(R.port.gunner.hand()); // 從手上離開，不是從槍尖
     this.P = this.A.clone();
     this.L = this.A.clone();
     this.hurt = (L.hurt + L.more * k) * (1 + 0.3 * (e > 1 ? e - 1 : 0));
@@ -453,7 +453,7 @@ export class Javelin extends Strike {
     this.t = this.x = 0;
     this.show.land(this, w);
     this.R.impact(n, HITS.stab);
-    this.b = this.R.port.bore(n, 0.012);
+    this.b = this.R.port.bore(n, 0.012 * this.R.fine);
   }
   private back(w: P3) {
     this.st = 'back';
@@ -481,7 +481,7 @@ export class Javelin extends Strike {
       if (this.lv > 2 && R.ok) rend(R, this.hit!, this.show.crack);
       this.show.burst(this, w);
       if (!R.ok) return this.end('off');
-      this.b.r = Math.max(this.b.r, 0.024 * R.port.size);
+      this.b.r = Math.max(this.b.r, 0.024 * R.port.size * R.fine);
       this.b.d = Math.max(this.b.d, 0.5 + 0.35 * this.k);
       this.back(w.clone().multiplyScalar(1.02));
     }
@@ -502,7 +502,7 @@ export class Javelin extends Strike {
     if (!Q) {
       const x = (this.x = this.grow = Math.min(1, this.t / T.fly)),
         w = (this.w = R.world(n));
-      bez(P, A, arc(A, w), w, x * x * (0.5 + 0.5 * x));
+      bez(P, A, arc(A, w), w, x * (0.45 + 0.55 * x)); // 離手時就有速度
       this.sweep();
       if (x >= 1) this.land(w);
       return;

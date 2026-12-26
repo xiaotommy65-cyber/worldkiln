@@ -5,7 +5,7 @@
 import type { P3 } from '../sim/math';
 import * as THREE from './three';
 import { PI, TAU, V3, clamp, lerp, sstep } from './core';
-import { camera, scene } from './render';
+import { eye, scene } from './render';
 import { P, plasma } from './plasma';
 
 const LINKS = 11,
@@ -92,11 +92,20 @@ export class Tether {
           .addScaledVector(v, w * slack * Math.cos(s * 7 - t * 13));
       },
       // 寬度照離鏡頭多遠算，抓遠方的衛星時才不會細到看不見，近的也不會糊成一大條
-      far = (q: V3) => clamp(camera.position.distanceTo(q), 0.05 * z, 30),
+      far = (q: V3) => clamp(eye.cam.position.distanceTo(q), 0.05 * z, 30),
       wide = (k: number) => (s: number) => k * far(at(s, _w)),
       on = 1 - cut;
-    plasma.strip(P.RING, on * (0.75 + 0.15 * e), 0, wide(0.0042 + 0.0006 * e), at, 61);
-    plasma.strip(P.FLOW, on * (0.26 + 0.13 * e), 0.05, wide(0.007 + 0.0015 * e), at, 62);
+    // 細絲在起點會淡掉，所以頭尾各畫一條，合起來整條都亮
+    const core = wide(0.0065 + 0.001 * e);
+    plasma.strip(P.ARC, on * (1.4 + 0.3 * e), 1, core, at, 61);
+    plasma.strip(
+      P.ARC,
+      on * (1.4 + 0.3 * e),
+      1,
+      s => core(1 - s),
+      (s, q) => at(1 - s, q),
+      62,
+    );
     // 第二段起，繩子上竄著幾道細電弧
     if (e > 1)
       plasma.strip(

@@ -31,3 +31,15 @@ export const run = (s: any, draw: any, end: any = () => {}) =>
     end(s);
     return false;
   });
+
+/** 星球越大，同一發炮火的波紋、火光與碎屑越小 */
+export const shrink = {
+  wave: (o: any) => ({ ...o, max: (o.max ?? 0.6) * range.fine, w: Math.max(0.006, (o.w ?? 0.05) * range.fine) }),
+  light: (o: any) => ({ ...o, h: (o?.h ?? 0.25) * range.fine, f: (o?.f ?? 9) / range.fine ** 2 }),
+  fx: (o: any) => ({
+    ...o,
+    v: (o.v ?? 1) * range.fine,
+    s: (o.s ?? 1) * range.fine,
+    glow: (o.glow ?? 0) * range.fine,
+  }),
+};

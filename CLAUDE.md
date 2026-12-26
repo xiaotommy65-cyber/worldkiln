@@ -36,6 +36,7 @@
 | `npm test -- 分段…` | 驗收測試；不加分段跑全部。`test:smoke` 是 core 與 render |
 | `npm run gallery -- 代號…` | 把武器、星球、恆星、機體拼成 `.shots/gallery.png`。改了外觀就跑，自己先看過 |
 | `npm run shots` | 桌機、直向、橫向一次拍齊。改了介面就跑 |
+| `node tools/film.mjs 段落…` | 連拍一整段過程（抵達、躍遷、低空、毀滅、重播…），直向與橫向各一排。改鏡頭或過場前後都要跑，`--vs 舊版資料夾` 上下對照 |
 | `npm run cost -- 場景 --vs 舊版資料夾` | 比較繪圖成本與畫面差異。改著色器前後要跑，單獨跑 |
 | `npm start` | 使用者電腦上用：開遊戲與展示間。在那裡工作先讀 `DESKTOP.md` |
 | `python3 tools/bundle-fonts.py` | 介面用到新的字時重跑，組裝時會警告 |
@@ -52,6 +53,7 @@
 - **寫檢查要等條件，不要等秒數**：用 `waitForFunction` 等到那件事發生（至少肯等一分鐘），量「沒有在做某事」就數幀。本機過、GitHub 沒過時，用 `WK_SLOW=1 npm test -- 分段 另外兩段` 模擬慢機器（全部擠在一個核心，要湊三段一起跑才夠慢）。
 - GitHub 上內容一樣、已經通過的分段會直接沿用：先在分支跑完整測試（nightly.yml，各分支可以同時跑），全過再推 `main`，兩三分鐘就驗收完。每晚那次一律全部重跑。
 - 地表烘焙的結果存在 `.cache/bakes/`（`bakes.mjs`），著色器或參數不同會自己重算；懷疑它時設 `NOCACHE=1`。
+- 拍照用的工具一律 `start({ blind: true })` 加 `photo()`：只畫要拍的那一張，快一倍。
 - 雲端只有軟體渲染，FPS 沒有參考價值，流暢度要請使用者跑遊戲內的效能測試。
 - 預設 `wear=0` 不做地形沖刷；改到它跑 `wear`，要看畫面用 `WEAR=2`（當場算完）跑 `render`、`core`。
 
@@ -64,18 +66,20 @@
 - 傷痕像素改了要擴大髒矩形再 `flush()`，直接改陣列畫面不會變。寫坑洞用 `scars.stamp`（當場）或 `scars.blast`（背景算、分幾幀疊，大坑一律用它）；離開星球或存檔前先 `scars.drain()`，快照由 `univ.settle()` 收尾。
 - 顯示卡資源隨時會被收走：新增用 GPU 烤出來、之後不再重畫的貼圖，要在 `univ.regen()` 補重畫。用 `Pool` 建的新著色器要加進 `gpu.warm()`，否則第一次出現會卡。
 - 拍照中（`drone.on`）畫圖前會把 `camera`、`rig.pos`、`univ.focus` 暫時換成無人機的，畫完還原。照鏡頭位置算、又會留到畫圖時才用的東西，要在 `drone.frame()` 補算一次，否則從無人機看會錯位。
+- 畫圖用的鏡頭是 `eye.cam`（武器鏡頭會換掉它），操作與規則用 `camera`。算螢幕位置、面向鏡頭的光帶用前者。
 - `bake.frag` 每型每層各編一支（`bakeMat`），不要併回一支：Windows 的驅動會編兩三分鐘。
 - 著色器裡 `pow` 的底數先夾在 0 以上：一個 NaN 像素會被光暈擴散成整片黑。`tri()` 換軸時兩個座標要一起換。切門檻的雜訊用 `fbr()`，用 `fbm()` 會出現方方的邊，但地形不要改用它。
 - 要內部尺寸讀 `viewU.uRes`，不要讀畫布。計時用傳進來的 `rd`，`frame()` 可能跳過某次更新。
 - 畫面中央用 `mid()`、準心用 `aimAt()`、飛行中瞄準用 `hitAt`，不要自己寫 `innerHeight/2` 或直接用 `pick`：直向手機的星球會往上讓。介面位置要先除以 `ui.z`。
 - 恆星用 `univ.suns`，不要假設只有一顆在原點；`info(s).R` 是不可靠近的半徑，行星軌道一律用 `R0` 推算。要記住或用 `===` 比對的恆星先過 `oneStar()`。
+- 武器以外的運鏡放 `camwork.ts`：只用倍率與角度疊在 `orbit`、`flight` 上面，不寫死距離，玩家一動手就讓開。畫面平移一律走 `reframe()`，不要自己呼叫 `setViewOffset`。
 - 遠方行星最多十二顆（行星八、伴星三），由 `far` 一起畫，`p.mesh` 只是記位置的空物件。改數量要連 `far-planet.frag`、`tracks.vert` 的陣列一起改。
 - 伴星（`p.host` 是它的巨行星）排在 `univ.planets` 最後面，`a`、`e`、`inc` 是相對於巨行星的：要位置用 `kepler()`，不要直接用 `orbitAt()`；要照順序列出來用 `Sim.tourOf()`。巨行星與伴星離得近，「最近的天體」可能不是腳下那顆，要問腳下用 `univ.held()`。
 
 - **地形沖刷**：河谷在 `sim/erode.ts` 算、`wear.ts` 排隊、`bake.frag` 的 `relief()` 畫。`eroder` 只准用加減乘除、`Math.floor`、`Math.sqrt`，否則不同裝置會長出不同的河；它的雜訊和 `lib-noise.glsl` 是同一條，兩邊要一起改。`bake.frag` 第 3 層（人口、傷痕用）不能讀沖刷結果。地表貼圖一律經過 `land.on`，坡度在雲圖的 B、A。
 
 ## 坑：機體與動作
-- 星艦與機甲是同一個網格、32 根骨頭，編號寫在網格裡，不要重排；機甲的零件一定排在星艦之後（`ship.cut`）。裝甲是閒的時候分段建的（`ship.idle()`），要用到完整造型先呼叫 `ship.arm()`。
+- 星艦與機甲是同一個網格，骨頭數量在 `bones.ts`（著色器都讀它，手機上限約 46 根），編號寫在網格裡，不要重排，新的接在後面；機甲的零件一定排在星艦之後（`ship.cut`）。裝甲是閒的時候分段建的（`ship.idle()`），要用到完整造型先呼叫 `ship.arm()`。
 - 武器起點一律用 `ship.bow()` 與 `ship.pod()`，兩種形態才都對。
 - 新模型要經過 `facet.add`／`facet.set`，才有倒角、磨損與接縫的資料。
 - 動作只加在 `moves.ts` 的招式表，由 `motion` 的彈簧去追，不要另外寫平滑靠近。
@@ -100,6 +104,7 @@
   1. `weapons.ts` 的 `WEAPONS` 加一列，時間與威力寫 `src/data/arms.ts`、`hits.ts`。
   2. `sim/shots.ts` 寫一個 `Strike`（星球沒了就 `return this.end('off')`）；`tests/sim.mjs` 的 `ACTS` 加一筆。
   3. `armory.ts` 加同 id 的模型，`rack.ts` 的 `RACK` 加一列，`tools/gallery.mjs` 的 `SHOT` 加拍攝時間。
+     機位在 `src/data/cine.ts` 的 `CINE` 加一筆（沒寫就不運鏡），橫向、直向都拍過再定。
   4. 改 `weapons` 與 `menu` 分段的數量；超過 14 把要在 `hud.keys` 補快捷鍵。
 - **特效**：`src/data/vfx.ts` 加一筆配方，十種零件疊起來，不必寫著色器；用 `vfx.play()`、`vfx.ground()` 播，持續的每幀 `vfx.draw()`。先在 `?vfx=代號` 看過再接武器。原料貼圖由 `tools/bake-vfx.py` 產生。
 - **成就**：`FEATS` 加一列，`patches.ts` 加同 id 的臂章，否則圖鑑打不開。

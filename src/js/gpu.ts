@@ -8,6 +8,7 @@ import { air, detail } from './planet';
 import { store } from './store';
 import { EXO, far, rig, skyBake, univ } from './universe';
 import { ship } from './ship';
+import { dof } from './dof';
 import { cockpit } from './cockpit';
 import { pike } from './pike';
 import { asteroids, bombs, gates, holes, hoops, rods, shells } from './weapons';
@@ -110,6 +111,7 @@ export const gpu = {
     const w = [renderer.compileAsync(scene, camera), renderer.compileAsync(g, camera, scene)];
     cockpit.build(ship.mech ? 1 : 0);
     w.push(renderer.compileAsync(cockpit.scene, cockpit.cam), renderer.compileAsync(cockpit.mask, cockpit.cam));
+    w.push(dof.warm(camera) as Promise<any>);
     renderer.setRenderTarget(rt);
     await Promise.all(w);
     if (!now) this.stock();

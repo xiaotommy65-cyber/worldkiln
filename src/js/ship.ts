@@ -2,6 +2,7 @@
    原創造型：音叉狀雙艏（光束在兩叉之間聚焦）＋艦身中段的環形窯爐＋兩側彈艙。
    艦艇位置由鏡頭推算（鏡頭座標系內的固定偏移＋慣性延遲），所以切換渲染原點時不會抖動。 */
 import { emit } from './bus';
+import { BONES } from './bones';
 import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { CALM, GFX, PI, TAU, TUNE, V3, clamp, lerp, rnd, rvec, sstep, typeOf } from './core';
@@ -15,11 +16,14 @@ import { store } from './store';
 import { FOV, rig, skyU, univ } from './universe';
 import { belt } from './belt';
 import { moves } from './moves';
-import { facet, loft } from './facet';
+import { Plating } from './armor';
+import { facet } from './facet';
+import { hullParts } from './hull';
 import { motion } from './motion';
 import { mecha } from './mecha';
 import { range } from './range';
 import { cockpit } from './cockpit';
+import { camwork } from './camwork';
 import { flight } from './flight';
 import { pike } from './pike';
 import { rack } from './rack';
@@ -29,7 +33,7 @@ import { foes, whereIs } from './foes';
 import { lance } from './lance';
 import { sfx } from './sound';
 import { aimAt, hitAt, input, ray } from './input';
-import { LOW, ui } from './ui';
+import { LOW, TALL, ui } from './ui';
 import { arc, bez } from '../sim/index';
 import SHIP_FRAG from '../shaders/ship.frag';
 export { arc, bez }; // 純邏輯在 src/sim，不碰畫面
@@ -89,11 +93,7 @@ export const ship = new (class {
       m4 = new THREE.Matrix4(),
       e = new THREE.Euler(),
       q = new THREE.Quaternion(),
-      v = new V3(),
-      r = (
-        s => () =>
-          (s = (s * 16807) % 2147483647) / 2147483647
-      )(4242);
+      v = new V3();
     let pn = 0,
       later: (() => void)[] | null = null; // 機甲的零件先排隊，由 arm() 慢慢算
     const add = (g: any, mat: number, x: any, y: any, z: any, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
@@ -112,95 +112,9 @@ export const ship = new (class {
         k = (add as any).fine;
       later ? later.push(() => facet.add(S, FC, k)) : facet.add(S, FC, k);
     };
-    const box = new THREE.BoxGeometry(1, 1, 1),
-      cyl = (a: any, b: any, h: any, n = 12, o = false) => new THREE.CylinderGeometry(a, b, h, n, 1, o),
-      H = PI / 2;
-    add(cyl(0.013, 0.021, 0.17, 8), 0, 0, 0, 0.055, H);
-    add(cyl(0.021, 0.015, 0.05, 8), 0, 0, 0, 0.155, H);
-    add(cyl(0.008, 0.013, 0.05, 8), 1, 0, 0, -0.05, H); // 主梁
-    bn = 1;
-    add(new THREE.TorusGeometry(0.064, 0.0105, 8, 40), 0, 0, 0, 0.045);
-    add(new THREE.TorusGeometry(0.0525, 0.0034, 6, 40), 2, 0, 0, 0.045); // 環形窯爐
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * TAU;
-      add(box, i % 4 ? 9 : 1, Math.cos(a) * 0.0755, Math.sin(a) * 0.0755, 0.045, 0, 0, a, 0.007, 0.01, 0.026);
-    }
-    for (let i = 0; i < 4; i++) {
-      const a = i * H + H / 2;
-      add(box, 0, Math.cos(a) * 0.037, Math.sin(a) * 0.037, 0.045, 0, 0, a, 0.044, 0.007, 0.016);
-    }
-    for (const s of [-1, 1]) {
-      // 音叉雙艏、彈艙、散熱翼
-      const k = s > 0 ? 1 : 0;
-      bn = 2 + k;
-      add(box, 0, s * 0.021, 0, -0.012, 0, s * 0.1, 0, 0.03, 0.014, 0.05);
-      add(box, 9, s * 0.0285, 0, -0.098, 0, -s * 0.03, 0, 0.0095, 0.018, 0.15); // 9 號是拋光金屬
-      add(box, 1, s * 0.0285, 0.0105, -0.1, 0, -s * 0.03, 0, 0.0065, 0.004, 0.13);
-      add(box, 2, s * 0.0225, 0, -0.11, 0, -s * 0.03, 0, 0.0022, 0.006, 0.11);
-      add(new THREE.ConeGeometry(0.0085, 0.04, 6), 9, s * 0.0262, 0, -0.192, -H);
-      add(new THREE.OctahedronGeometry(0.0052), 2, s * 0.0225, 0, -0.176);
-      bn = 4 + k;
-      add(box, 0, s * 0.093, -0.002, 0.055, 0, 0, 0, 0.024, 0.022, 0.082);
-      add(box, 1, s * 0.093, 0.0105, 0.058, 0, 0, 0, 0.018, 0.003, 0.066);
-      for (let i = 0; i < 3; i++) add(cyl(0.0028, 0.0028, 0.006, 8), 2, s * 0.093 + (i - 1) * 0.0068, -0.002, 0.013, H);
-      bn = 23 + k;
-      add(box, 0, s * 0.093, -0.0015, 0.0088, 0, 0, 0, 0.0235, 0.0205, 0.0026);
-      add(box, 6, s * 0.093, -0.0085, 0.0073, 0, 0, 0, 0.0235, 0.003, 0.001);
-      add(cyl(0.0014, 0.0014, 0.024, 6), 5, s * 0.093, 0.0092, 0.0092, 0, 0, H);
-      bn = 6 + k;
-      const F = (m: number, l: number, d: number, rz: number, z: number) =>
-        add(
-          loft([
-            [0, 0.0022, d, 0.3],
-            [l * 0.45, 0.0018, d * 0.86, 0.3, 0, l * 0.12],
-            [l, 0.0006, d * 0.16, 0.3, 0, l * 0.42],
-          ]),
-          m,
-          s * 0.024,
-          -0.014,
-          z,
-          0.0,
-          0,
-          -s * rz,
-        );
-      F(1, 0.098, 0.021, 1.95, 0.092);
-      F(0, 0.074, 0.014, 2.28, 0.112);
-      F(6, 0.056, 0.0085, 1.62, 0.12);
-      add(cyl(0.008, 0.008, 0.03, 8), 5, s * 0.024, -0.014, 0.105, H);
-    }
-    bn = 0;
-    add(cyl(0.011, 0.016, 0.05, 6), 0, 0, 0.029, 0.085, H);
-    add(box, 4, 0, 0.0385, 0.068, 0.25, 0, 0, 0.017, 0.0055, 0.012);
-    add(box, 0, 0, 0.05, 0.1, -0.5, 0, 0, 0.0024, 0.03, 0.012); // 艦橋
-    [
-      [0, 0.017, 1],
-      [-0.019, -0.011, 1],
-      [0.019, -0.011, 1],
-    ].forEach(([x, y, k], i) => {
-      bn = 20 + i;
-      add(cyl(0.0085, 0.0085, 0.012, 10), 5, x, y, 0.174, H);
-      add(cyl(0.01 * k, 0.0155 * k, 0.034, 14, true), 0, x, y, 0.193, H);
-      add(new THREE.CircleGeometry(0.0112 * k, 14), 3, x, y, 0.19);
-    });
-    bn = 0;
-    for (let i = 0; i < 90; i++) {
-      const a = r() * TAU,
-        z = -0.03 + r() * 0.2,
-        R = 0.0165 + 0.003 * r();
-      add(
-        box,
-        r() < 0.12 ? 1 : 0,
-        Math.cos(a) * R,
-        Math.sin(a) * R,
-        z,
-        0,
-        0,
-        a,
-        0.004 + 0.004 * r(),
-        0.003 + 0.008 * r(),
-        0.004 + 0.016 * r(),
-      );
-    }
+    const K = new Plating(add);
+    hullParts(K, add, i => (bn = i));
+    K.done();
     const own = P.length / 3; // 到這裡為止是星艦的零件，後面全是機甲的裝甲
     const g = new THREE.BufferGeometry(),
       fill = (O: Uint8Array) => {
@@ -229,7 +143,14 @@ export const ship = new (class {
       const O = yield* mecha.shade(P, FC.N, BN, own, rest);
       g.dispose(); // 同一個模型換上完整的資料，舊的先從顯示卡收掉
       fill(O);
-      spans(facet.prune(g, (i: any) => (BN[i] === 9 || BN[i] === 26) && (M[i] < 1.5 || M[i] > 3.5))); // 胸口與左肩疊了很多層，蓋住的面不用畫
+      // 完全被蓋住的面不用畫。胸、頭、肩甲自己不會彎，裡外都能剔；四肢彎起來會露出骨架，只剔外甲
+      const still = [9, 10, 26, 27];
+      spans(
+        facet.prune(g, (i: number) => {
+          const m = Math.round(M[i]);
+          return i >= own && (still.includes(BN[i]) ? m < 2 || m > 3 : BN[i] !== 19 && (m < 2 || m === 6 || m === 10));
+        }),
+      );
     })();
     this.u = {
       ...lightU,
@@ -252,7 +173,7 @@ export const ship = new (class {
       new THREE.ShaderMaterial({
         uniforms: this.u,
         side: THREE.DoubleSide,
-        vertexShader: `attribute float aM,aB,aO;attribute vec3 aN,aG;attribute vec4 aE;uniform mat4 uB[32];uniform float uEdge;uniform mat4 uShM;varying float vM,vB,vA;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;void main(){vM=aM;vB=aB;vA=aO;vO=position;vE=aE;mat3 r=mat3(modelMatrix)*mat3(uB[int(aB+.5)]);vN=r*aN;vG=r*aG;vec3 p=position;if(aM>7.5&&aM<8.5)p.y=-.019+(p.y+.019)*uEdge;vec4 l=uB[int(aB+.5)]*vec4(p,1.);vS=(uShM*l).xyz;vec4 w=modelMatrix*l;vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
+        vertexShader: `attribute float aM,aB,aO;attribute vec3 aN,aG;attribute vec4 aE;uniform mat4 uB[${BONES}];uniform float uEdge;uniform mat4 uShM;varying float vM,vB,vA;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;void main(){vM=aM;vB=aB;vA=aO;vO=position;vE=aE;mat3 r=mat3(modelMatrix)*mat3(uB[int(aB+.5)]);vN=r*aN;vG=r*aG;vec3 p=position;if(aM>7.5&&aM<8.5)p.y=-.019+(p.y+.019)*uEdge;vec4 l=uB[int(aB+.5)]*vec4(p,1.);vS=(uShM*l).xyz;vec4 w=modelMatrix*l;vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
         fragmentShader: SHIP_FRAG,
       }),
     );
@@ -304,7 +225,7 @@ export const ship = new (class {
         uniforms: this.u,
         ...GLOW,
         side: THREE.DoubleSide,
-        vertexShader: `attribute vec3 aD;attribute float aT,aB,aJ;uniform float uTh,uFt;uniform vec3 uVn;uniform mat4 uB[32];varying vec3 vO;varying float vT,vH;void main(){vO=position;vT=aT;float h=mix(uTh,uFt,min(aJ,1.));vH=uTh;if(aJ>1.5){h=max(0.,dot(normalize(mat3(uB[int(aB+.5)])*aD+1e-6),uVn)-.12);vH=min(h*1.6,1.4);}gl_Position=projectionMatrix*modelViewMatrix*uB[int(aB+.5)]*vec4(position+aD*aT*(.012+h*mix(.17,.12,min(aJ,1.))),1.);if(h<.02&&aJ>.5)gl_Position=vec4(2.,2.,2.,1.);}`,
+        vertexShader: `attribute vec3 aD;attribute float aT,aB,aJ;uniform float uTh,uFt;uniform vec3 uVn;uniform mat4 uB[${BONES}];varying vec3 vO;varying float vT,vH;void main(){vO=position;vT=aT;float h=mix(uTh,uFt,min(aJ,1.));vH=uTh;if(aJ>1.5){h=max(0.,dot(normalize(mat3(uB[int(aB+.5)])*aD+1e-6),uVn)-.12);vH=min(h*1.6,1.4);}gl_Position=projectionMatrix*modelViewMatrix*uB[int(aB+.5)]*vec4(position+aD*aT*(.012+h*mix(.17,.12,min(aJ,1.))),1.);if(h<.02&&aJ>.5)gl_Position=vec4(2.,2.,2.,1.);}`,
         fragmentShader: `precision highp float;varying vec3 vO;varying float vT,vH;uniform float uTime;uniform sampler2D tF;void main(){float t=clamp(vT,0.,1.),y=(vO.x+vO.y*1.7+vO.z*.6)*9.;vec3 g=texture2D(tF,vec2(t*.16-uTime*.9,y)).rgb,f=texture2D(tF,vec2(t*.3-uTime*1.7,y*2.+(g.g-.5)*.2)).rgb;float v=f.r*(.5+g.g),d=pow(.5+.5*cos(t*30.+.6),4.)*exp(-t*4.5)*min(vH,1.);gl_FragColor=vec4((mix(vec3(1.1,1.6,1.8),vec3(.10,.34,.85),smoothstep(0.,.7,t+(.5-g.g)*.3))*(.10+2.3*v*v)+vec3(1.2,1.5,1.6)*d*.5)*(1.-t)*(1.-t)*(.05+vH*(.6+vH*.2)),1.);}`,
       }),
     );
@@ -366,7 +287,7 @@ export const ship = new (class {
           new THREE.ShaderMaterial({
             uniforms: this.u,
             side: THREE.DoubleSide,
-            vertexShader: `attribute float aM,aB;uniform mat4 uB[32],uShM;uniform float uEdge;void main(){vec3 p=position;if(aM>7.5&&aM<8.5)p=vec3(9.);gl_Position=uShM*uB[int(aB+.5)]*vec4(p,1.);}`,
+            vertexShader: `attribute float aM,aB;uniform mat4 uB[${BONES}],uShM;uniform float uEdge;void main(){vec3 p=position;if(aM>7.5&&aM<8.5)p=vec3(9.);gl_Position=uShM*uB[int(aB+.5)]*vec4(p,1.);}`,
             fragmentShader: `void main(){gl_FragColor=vec4(1.-gl_FragCoord.z);}`,
           }),
         );
@@ -478,7 +399,7 @@ export const ship = new (class {
       X = motion,
       W = X.w,
       R = rig;
-    this.rs = alt == null ? 1 : clamp(alt * 0.42, 0.034, 1);
+    this.rs = alt == null ? 1 : clamp(alt * 0.42, 0.026, 1);
     this.ch *= Math.exp(-rd * 4);
     this.th += (thr * (1 - W.brake) * (1 - W.stun * 0.8) - this.th) * (1 - Math.exp(-rd * (thr > this.th ? 7 : 4)));
     const nose = flight.nose(q); // 直飛途中轉頭看風景時，機體仍朝著目標
@@ -534,26 +455,29 @@ export const ship = new (class {
           (y * 0.075 + v * 0.09 + wx * 0.24 + mv.x * go * (mv.x > 0 && LOW.matches ? 0.5 : 1)) * nw +
           Math.sin(t * 0.7) * 0.0025,
         lerp(-0.168 - c * 0.012, lerp(-0.135, -0.215, this.fly), e) -
-          p * 0.045 +
+          p * 0.045 -
+          flight.low * (1 - c) * lerp(0.055, 0.03, e) +
           wy * 0.17 +
           mv.y * go * (mv.y < 0 ? c * 1.3 - 0.55 : c * 0.8 + 0.1) -
           W.coil * 0.045 +
           W.turn * 0.05 +
           Math.sin(t * 1.1) * lerp(0.002, 0.004, e) +
           spin * 0.045,
-        -1.05 - this.th * 0.05 - u * 0.055 * I - W.dash * 0.05 + W.coil * 0.12 - X.jump[2].x * 1.6,
+        -1.05 - this.th * 0.05 - u * 0.055 * I - W.dash * 0.05 + W.coil * 0.12 - X.jump[2].x * 1.6 - camwork.surge(),
       )
       .add(this._h.set(X.jump[0].x * nw, X.jump[1].x, 0));
-    // 不管往哪裡噴，整台機體都留在畫面裡
-    if (e > 0) {
+    // 不管往哪裡噴、鏡頭轉多快，整台機體都留在畫面裡
+    {
       const o = this.off,
         z = -o.z * 2 * Math.tan((FOV * PI) / 360),
         a = z * camera.aspect,
         lift = 0.5 - ui.lift / innerHeight,
-        h = ((s * 0.357) / z) * 0.54,
+        h = ((s * lerp(0.26, 0.357, e)) / z) * 0.54,
         w = Math.min(0.42, (h * 1.05) / camera.aspect);
-      o.x = lerp(o.x, (soft(0.5 + o.x / a, w, 1 - w) - 0.5) * a, e);
-      o.y = lerp(o.y, (lift - soft(lift - o.y / z, h, 1 - h)) * z, e);
+      o.x = (soft(0.5 + o.x / a, w, 1 - w) - 0.5) * a;
+      o.y = (lift - soft(lift - o.y / z, h, 1 - h)) * z;
+      // 直向手機毀滅後：標題在下半部，機體上移到殘骸前面當剪影
+      if (TALL.matches) o.y += 0.11 * z * camwork.aside;
     }
     this.off.multiplyScalar(this.rs);
     this.g.position.copy(camera.position).add(this.off.applyQuaternion(q));
