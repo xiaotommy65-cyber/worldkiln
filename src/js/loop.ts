@@ -3,7 +3,7 @@ import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { Q, CALM, GFX, PI, QUALITY, TUNE, V3, clamp, gfxPref, lerp, sstep, typeOf } from './core';
 import { game } from './state';
-import { NOLOOK, SUN, camera, post, renderer, scene, shakeCam } from './render';
+import { NOLOOK, SUN, camera, orbit, post, renderer, scene, shakeCam } from './render';
 import { U, air, deck, ring, ringU, scars, surf, world } from './planet';
 import { _q, fx, parts, rocks } from './fx';
 import { swarm } from './swarm';
@@ -35,6 +35,7 @@ import { hud } from './hud';
 import { TALL, ui } from './ui';
 import { guide } from './guide';
 import { bay } from './bay';
+import { camwork, reframe } from './camwork';
 import { map } from './map';
 import { shutter } from './shutter';
 import { stick } from './touch';
@@ -77,17 +78,14 @@ export function resize(refit?: any) {
     renderer.setSize(w, h, false);
   }
   camera.aspect = w / h;
-  const lf = (ui.lift = TALL.matches ? Math.round(h * 0.085) : 0);
-  if (lf) camera.setViewOffset(w, h, 0, lf, w, h);
-  else {
-    camera.clearViewOffset();
-    camera.updateProjectionMatrix();
-  }
+  ui.lift = TALL.matches ? Math.round(h * 0.085) : 0;
+  reframe();
   const s = renderer.getDrawingBufferSize(new THREE.Vector2());
   post.size(Math.round((s.x * pr) / op), Math.round((s.y * pr) / op), s.x, s.y);
   const t = Math.tan((FOV * PI) / 360) * Math.min(1, camera.aspect),
     old = fitD;
   fitD = Math.sqrt(1 + 1 / Math.pow(0.86 * t, 2));
+  orbit.maxDistance = Math.max(9, fitD * 1.9); // 直向手機的 fitD 有 7，毀滅後要退得夠遠
   if (refit && rig.mode === 'orbit') camera.position.setLength((camera.position.length() * fitD) / old);
 }
 addEventListener('resize', () => {
@@ -273,6 +271,7 @@ export function advance(rd: number) {
   clock += rd;
   ruin.update(dt, rd);
   if (game.time) shutter.update(rd);
+  if (camwork.frame(ruin.t, rd)) reframe();
   univ.update(dt, rd);
   models.update(rd);
   if (univ.focus) world.rotation.set(0, univ.focus.rot, univ.focus.tilt, 'ZYX');

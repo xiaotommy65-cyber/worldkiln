@@ -20,6 +20,7 @@ import { motion } from './motion';
 import { mecha } from './mecha';
 import { range } from './range';
 import { cockpit } from './cockpit';
+import { camwork } from './camwork';
 import { flight } from './flight';
 import { pike } from './pike';
 import { rack } from './rack';
@@ -29,7 +30,7 @@ import { foes, whereIs } from './foes';
 import { lance } from './lance';
 import { sfx } from './sound';
 import { aimAt, hitAt, input, ray } from './input';
-import { LOW, ui } from './ui';
+import { LOW, TALL, ui } from './ui';
 import { arc, bez } from '../sim/index';
 import SHIP_FRAG from '../shaders/ship.frag';
 export { arc, bez }; // 純邏輯在 src/sim，不碰畫面
@@ -534,26 +535,29 @@ export const ship = new (class {
           (y * 0.075 + v * 0.09 + wx * 0.24 + mv.x * go * (mv.x > 0 && LOW.matches ? 0.5 : 1)) * nw +
           Math.sin(t * 0.7) * 0.0025,
         lerp(-0.168 - c * 0.012, lerp(-0.135, -0.215, this.fly), e) -
-          p * 0.045 +
+          p * 0.045 -
+          flight.low * (1 - c) * lerp(0.055, 0.03, e) +
           wy * 0.17 +
           mv.y * go * (mv.y < 0 ? c * 1.3 - 0.55 : c * 0.8 + 0.1) -
           W.coil * 0.045 +
           W.turn * 0.05 +
           Math.sin(t * 1.1) * lerp(0.002, 0.004, e) +
           spin * 0.045,
-        -1.05 - this.th * 0.05 - u * 0.055 * I - W.dash * 0.05 + W.coil * 0.12 - X.jump[2].x * 1.6,
+        -1.05 - this.th * 0.05 - u * 0.055 * I - W.dash * 0.05 + W.coil * 0.12 - X.jump[2].x * 1.6 - camwork.surge(),
       )
       .add(this._h.set(X.jump[0].x * nw, X.jump[1].x, 0));
-    // 不管往哪裡噴，整台機體都留在畫面裡
-    if (e > 0) {
+    // 不管往哪裡噴、鏡頭轉多快，整台機體都留在畫面裡
+    {
       const o = this.off,
         z = -o.z * 2 * Math.tan((FOV * PI) / 360),
         a = z * camera.aspect,
         lift = 0.5 - ui.lift / innerHeight,
-        h = ((s * 0.357) / z) * 0.54,
+        h = ((s * lerp(0.26, 0.357, e)) / z) * 0.54,
         w = Math.min(0.42, (h * 1.05) / camera.aspect);
-      o.x = lerp(o.x, (soft(0.5 + o.x / a, w, 1 - w) - 0.5) * a, e);
-      o.y = lerp(o.y, (lift - soft(lift - o.y / z, h, 1 - h)) * z, e);
+      o.x = (soft(0.5 + o.x / a, w, 1 - w) - 0.5) * a;
+      o.y = (lift - soft(lift - o.y / z, h, 1 - h)) * z;
+      // 直向手機毀滅後：標題在下半部，機體上移到殘骸前面當剪影
+      if (TALL.matches) o.y += 0.11 * z * camwork.aside;
     }
     this.off.multiplyScalar(this.rs);
     this.g.position.copy(camera.position).add(this.off.applyQuaternion(q));
