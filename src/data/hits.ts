@@ -161,6 +161,15 @@ export const HITS: Record<string, HitSpec> = {
     light: { h: 0.12, c: [1.8, 4, 6], d: 0.25, f: 14 },
     punch: [0.3, 0.03, 0],
   },
+  // 次元斬裂開後，裂谷沿線炸開的那幾處：冷光，沒有火球
+  rift: {
+    st: { r: 0.042, depth: 0.9, jag: 0.6, dark: 2.1, rays: 9, rayLen: 1.2, heat: 0.1 },
+    base: 0.35,
+    fx: { sparks: 60, fire: 0, smoke: 10, debris: 24, land: 6, v: 1.5, s: 0.9, glow: 0.12, col: [0.7, 1.4, 2.4] },
+    waves: [{ d: 0.9, max: 0.42, w: 0.014, c: [0.35, 0.9, 1.5] }],
+    light: { h: 0.14, c: [2, 4, 7], d: 0.4, f: 12 },
+    punch: [0.22, 0, 0],
+  },
   // 重力抓鉤砸在地面：這是一塊地殼、完全沒甩的份量，重量與段數由 grapple.ts 的 flingHit() 放大
   fling: {
     st: { r: 0.1, depth: 1, jag: 0.58, dark: 2, rays: 15, rayLen: 1.35, k: 1.35 },

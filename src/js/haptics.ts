@@ -24,6 +24,7 @@ const SHOT: Record<string, number> = {
     flare: 26,
     lance: 0,
     grapple: 12,
+    rift: 0,
   },
   LIGHT = ['laser', 'gatling', 'blade'];
 const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = {
@@ -40,6 +41,11 @@ const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = 
   'grapple.tight': e => [10, 26, 14 + e.lv * 9],
   'grapple.fling': e => Math.round(16 + 8 * e.e + 6 * e.mass),
   'grapple.hit': e => (e.ground ? 0 : [24, 18, Math.round(30 + 20 * e.e)]),
+  // 次元斬：壓到誰輕輕一跳；收刀一聲脆的，安靜，裂開才是重的
+  'rift.mark': 7,
+  'rift.lock': e => [8, 24, 10 + e.lv * 8],
+  'rift.sheathe': 16,
+  'rift.split': e => (e.e ? [Math.round(24 + 16 * e.e), 26, Math.round(12 + 10 * e.e)] : 18),
   'foe.down': e => (e.foe.D.big ? [20, 20, 50] : [12, 14, 24]),
   'shield.hit': [26, 20, 14],
   'shield.down': [60, 40, 90],

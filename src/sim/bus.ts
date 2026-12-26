@@ -29,6 +29,11 @@ export interface GameEvents {
   'grapple.tight': { lv: number };
   'grapple.fling': { e: number; mass: number };
   'grapple.hit': { e: number; ground: boolean };
+  /** 次元斬：線又壓到一架（n 是第幾架）、蓄滿第 lv 段、收刀、裂開（n 是線上有幾架） */
+  'rift.mark': { n: number };
+  'rift.lock': { lv: number };
+  'rift.sheathe': { e: number };
+  'rift.split': { e: number; n: number; ground: boolean };
   /** 大爆炸打在地面：n 是球面方向，w 是世界座標 */
   'planet.hit': { n: P3; w: P3; h: HitSpec };
   /** 星球受傷：這次少了多少完整度、死了多少人、還剩多少完整度；deep 是真的削掉了地殼 */

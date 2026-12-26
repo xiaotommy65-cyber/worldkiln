@@ -62,6 +62,7 @@ import { foes } from './foes';
 import { exodus } from './exodus';
 import { fort } from './fort';
 import { grapple } from './grapple';
+import { rift } from './rift';
 import { lance } from './lance';
 import { moon } from './moon';
 import { react } from './react';
@@ -255,6 +256,7 @@ window.WORLDKILN = {
   blade,
   lance,
   grapple,
+  rift,
   pike,
 
   crescent,

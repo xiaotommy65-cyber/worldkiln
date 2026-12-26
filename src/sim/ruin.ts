@@ -27,7 +27,7 @@ export type Toll = keyof typeof TOLL;
 export const toll = (arm: string, surface: number): Toll =>
   arm === 'antimatter' || arm === 'blackhole'
     ? `collapse_${arm}`
-    : arm === 'lance' || arm === 'blade' || surface === 2 || surface === 6
+    : arm === 'lance' || arm === 'blade' || arm === 'rift' || surface === 2 || surface === 6
       ? 'collapse_shatter'
       : 'collapse';
 export class Ruin {

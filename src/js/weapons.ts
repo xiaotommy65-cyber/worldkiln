@@ -14,6 +14,7 @@ import { arc, beamIce, ship } from './ship';
 import { foes } from './foes';
 import { drones, flare, gatling, quake } from './arms';
 import { grapple } from './grapple';
+import { rift } from './rift';
 import { lance } from './lance';
 import { sfx } from './sound';
 import ACCRETION_FRAG from '../shaders/accretion.frag';
@@ -1023,9 +1024,22 @@ export const WEAPONS = [
     fire: () => grapple.begin(),
     icon: '<path d="M4 28 14.500 17.500"/><path d="M5.500 23.500l3 3M9 20l3 3"/><path d="M13 14.500l4.500 4.500"/><path d="M15 12c-1.500-5 2-9 8-9l-1.500 3.500c-2.500.3-3.800 2-3.500 4.500zM20 17c5 1.500 9-2 9-8l-3.500 1.500c-.3 2.500-2 3.800-4.500 3.500z" fill="currentColor"/><circle cx="25" cy="7" r="2"/>',
   },
+  {
+    id: 'rift',
+    kind: '特裝',
+    short: '次元斬',
+    gist: '畫一條線切開一切',
+    desc: '按住拉一條線，時間變慢；放開收刀，線上的敵艦不論遠近一起裂開，星球裂出峽谷。輕點是短短一刀。',
+    name: '次元斬',
+    hold: 0,
+    ret: 0.12,
+    fire: () => rift.begin(),
+    icon: '<path d="M2.500 23.500 29.500 8.500"/><path d="M8 14.500a9 9 0 0 1 14.500-5.200L8.700 17z" fill="currentColor"/><path d="M24.500 17.500A9 9 0 0 1 10 22.700L23.800 15"/><path d="M5 9l2 1.500M27 23l-2-1.500"/>',
+  },
 ];
 /** 現在拿的武器如果是「按住蓄力、放開出手」的，是哪一個。開火鍵的外圈、滑到 ✕ 取消、早按都問它 */
-export const charger = () => (WEAPONS[game.weapon].id === 'grapple' || grapple.on ? grapple : lance);
+export const charger = () =>
+  Object.entries({ grapple, rift }).find(([id, c]) => WEAPONS[game.weapon].id === id || c.on)?.[1] || lance;
 /** 蓄力被選單、星圖、拍照或切走打斷：取消，不是放手出招 */
 export const unwind = () => {
   const c = charger();
