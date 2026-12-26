@@ -36,6 +36,9 @@ export const mecha = new (class {
   declare L: M4;
   declare aim: number;
   loose = 1; // 錯拍跟隨的份量
+  bored = 0; // 站著不動多久了
+  fidget = 0;
+  hold = [0, 0]; // 左右手握得多緊：-1 整個張開、0 自然半握、1 握拳
   wind = 0; // 舉槍前收臂還剩幾秒
   declare muz: V3;
   declare F: any;
@@ -72,19 +75,21 @@ export const mecha = new (class {
       [-1, 'L'],
       [1, 'R'],
     ]) {
-      (J as any)['up' + k] = G((J as any).chest, (s as any) * 0.05, 0.072);
+      // 鎖骨：手往前伸、往上舉時，整個肩膀跟著送出去
+      const c = ((J as any)['cl' + k] = G((J as any).chest, (s as any) * 0.018, 0.072));
+      (J as any)['up' + k] = G(c, (s as any) * 0.032);
       (J as any)['fo' + k] = G((J as any)['up' + k], 0, -0.052);
-      (J as any)['pa' + k] = G((J as any).chest, (s as any) * 0.05, 0.072);
+      (J as any)['pa' + k] = G(c, (s as any) * 0.032);
       (J as any)['ha' + k] = G((J as any)['fo' + k], 0, -0.055);
+      (J as any)['fi' + k] = G((J as any)['ha' + k], 0, -0.0138, 0.0004);
+      (J as any)['ti' + k] = G((J as any)['fi' + k], 0, -0.0058);
+      (J as any)['tu' + k] = G((J as any)['ha' + k], -(s as any) * 0.0072, -0.007, -0.003);
       (J as any)['th' + k] = G((J as any).pel, (s as any) * 0.021, -0.008);
       (J as any)['sh' + k] = G((J as any)['th' + k], 0, -0.074);
       (J as any)['an' + k] = G((J as any)['sh' + k], 0, -0.084);
       (J as any)['kf' + k] = G((J as any).pel, (s as any) * 0.014, 0.004, -0.014);
       (J as any)['ks' + k] = G((J as any).pel, (s as any) * 0.031, 0.007, 0);
       (J as any)['kr' + k] = G((J as any).pel, (s as any) * 0.014, 0.004, 0.016);
-      (J as any)['fi' + k] = G((J as any)['ha' + k], 0, -0.0138, 0.0004);
-      (J as any)['ti' + k] = G((J as any)['fi' + k], 0, -0.0058, 0);
-      (J as any)['tu' + k] = G((J as any)['ha' + k], (s as any) * -0.0072, -0.007, -0.003);
       (J as any)['to' + k] = G((J as any)['an' + k], 0, -0.015, -0.014);
     }
     (J as any).blade = G((J as any).haL, 0, -0.006, -0.004, 1.05);
@@ -568,12 +573,33 @@ export const mecha = new (class {
     x.crossVectors(y, z);
     q.setFromRotationMatrix(m.makeBasis(x, y, z));
     // q：上臂的朝向（艦體座標）；qc：胸口的朝向
-    U.quaternion.slerp(q2.copy(qc).invert().multiply(q), w);
+    U.quaternion.slerp(
+      q2
+        .copy(qc)
+        .multiply(J['cl' + k].quaternion)
+        .invert()
+        .multiply(q),
+      w,
+    );
     f.rotation.x = lerp(f.rotation.x, bend, w);
     q.multiply(this._r.setFromAxisAngle(this._s.set(1, 0, 0), bend))
       .invert()
       .multiply(Q);
     h.quaternion.slerp(q, w);
+  }
+  /* 手指：招式有指定就照招式，握著武器時握緊，空手時半握；揮刀的那隻手握拳 */
+  grip(R: any, sm: (n: number) => number) {
+    ['L', 'R'].forEach((k, i) => {
+      const far = k === 'R' && rack.id === 'lance' ? rack.hide : 0,
+        on = R[k] && !(moves.free(k) > 0.5) ? 1 - far : 0,
+        to = moves.fist(k) ?? (lance.w > 0.5 && k === 'L' ? -0.8 : lance.r > 0.4 && k === 'R' ? -1 : on * 0.75),
+        h = (this.hold[i] += (to - this.hold[i]) * sm(to > this.hold[i] ? 26 : 14)),
+        a = h > 0 ? h * 0.62 : h * 0.42,
+        J = this.J;
+      J['fi' + k].rotation.x = a;
+      J['ti' + k].rotation.x = a * 1.25;
+      J['tu' + k].rotation.x = a * 0.8;
+    });
   }
   /* 每幀：把「站姿＋武器架勢＋正在出的招＋身體的慣性」加成每個關節的目標角度，交給彈簧去追；
      再讓雙手去握武器、把艦上零件掛到武器該在的地方，最後算成骨頭矩陣。
@@ -653,6 +679,7 @@ export const mecha = new (class {
     for (const k in R.s) o[k] += R.s[k] * sw;
     if (lance.w > 0.01) for (const k in LANCE.wind) o[k] += LANCE.wind[k] * lance.w * (fp ? 0.4 : 1);
     if (lance.open > 0.01) for (const k in LANCE.brace) o[k] += LANCE.brace[k] * lance.open * (fp ? 0.4 : 1);
+    if (lance.r > 0.01) for (const k in LANCE.call) o[k] += LANCE.call[k] * lance.r * (fp ? 0.4 : 1);
     grapple.pose(o, fp ? 0.4 : 1);
     // 全身轉向目標：骨盆、腰、胸各分一點，頭完全看過去
     const yw = clamp(Math.atan2(-tgt.x, -tgt.z), -1.25, 1.25),
@@ -686,6 +713,10 @@ export const mecha = new (class {
       o.tw += yw * 0.14 * idle;
       o.wy += yw * 0.06 * idle;
     }
+    // 閒了十秒左右就動一動；一有動作立刻接過去
+    this.bored = idle > 0.9 && !moves.cur && !CALM ? this.bored + rd : 0;
+    if (this.bored > 9) moves.play('rest', this.fidget++);
+    else if (idle < 0.5) moves.stop('rest');
     if (flight.burn > 0.02 && !A) mix(THRUST.fwd, flight.burn * 0.75);
     // 推搖桿移動：全身順著那個方向，衝刺越久姿勢越完整；舉槍時收小，槍口才不會飄
     const mv = flight.mv,
@@ -738,7 +769,15 @@ export const mecha = new (class {
       o.tp += 0.14;
       o.re += 0.4;
     }
-    if (kick) o.gz += kick * 0.006 + Math.sin(t * 61) * 0.0012 * kick;
+    if (kick) {
+      // 開火的震動從武器傳到肩膀與腰，雙腿撐開頂住
+      const s = Math.sin(t * 61) * kick;
+      o.gz += kick * 0.006 + s * 0.0012;
+      o.tp += kick * 0.05 + s * 0.012;
+      o.wx += kick * 0.03 - s * 0.008;
+      o.ax += kick * 0.1;
+      o.bx -= kick * 0.1;
+    }
     if (W.stun) {
       o.hy += Math.sin(t * 7) * 0.25 * W.stun;
       o.tw += Math.sin(t * 5.3) * 0.2 * W.stun;
@@ -762,6 +801,17 @@ export const mecha = new (class {
     J.upR.rotation.set(r.rX, r.rv, r.rz_);
     J.foR.rotation.set(r.re, 0, 0);
     J.haR.rotation.set(r.rw, r.rt, 0);
+    // 鎖骨：照上臂現在指的方向（上一幀的，差一幀看不出來）把肩膀往前送、往上提
+    for (const [k, sx] of [
+      ['L', -1],
+      ['R', 1],
+    ] as const) {
+      const d = this._a.set(0, -1, 0).applyQuaternion(J['up' + k].quaternion),
+        c = J['cl' + k].rotation;
+      c.y += (sx * clamp(-d.z * 0.34, -0.2, 0.34) - c.y) * sm(18);
+      c.z += (sx * clamp((d.y + 0.55) * 0.3, 0, 0.42) - c.z) * sm(18);
+    }
+    this.grip(R, sm);
     J.thL.rotation.set(r.ax, r.av, -r.az);
     J.shL.rotation.set(Math.min(0.04, r.ak), 0, 0);
     J.anL.rotation.set(clamp(-r.af, -1.1, 0.5), 0, r.az * 0.5);
@@ -827,7 +877,7 @@ export const mecha = new (class {
     qw.multiply(eu([r.gp - p * 0.06, r.gb + y * 0.08, r.gc - v * 0.1], T.q));
     const WM = this.F.W.compose(P, qw, T.one),
       loose = (1 - W.stun) * (1 - W.coil * 0.7) * (1 - W.warp * 0.7),
-      hl = R.L ? (1 - moves.free('L')) * loose * (cut ? 0 : 1) * (1 - lance.w) : 0, // 蓄力擲槍時左手伸向目標
+      hl = R.L ? (1 - moves.free('L')) * loose * (cut ? 0 : 1) * (1 - lance.w) * (1 - rack.hide) : 0, // 蓄力擲槍時左手伸向目標
       hr = R.R ? (1 - moves.free('R')) * loose : 0,
       mn = R.R ? 'R' : 'L',
       hm = R.R ? hr : hl;
@@ -868,6 +918,8 @@ export const mecha = new (class {
       const e = E.setFromQuaternion(J['up' + k].quaternion, 'XZY');
       J['pa' + k].rotation.set(clamp(e.x, -1.4, 1.6) * 0.32, 0, lerp(sx * a, clamp(e.z, -0.9, 1.2) * 0.42, 0.5));
     }
+    const tw = CALM ? 0 : moves.twirl();
+    if (tw) WM.multiply(T.m.makeRotationX(tw));
     this.edge = (this.edge || 0) + ((cut ? 1 : 0) - (this.edge || 0)) * sm(cut ? 30 : 9);
     J.root.updateMatrixWorld(true);
     // ── 零件掛上去 ──
@@ -888,6 +940,10 @@ export const mecha = new (class {
       if (pa != null) {
         M.copy(this.M[pa]);
         this.turn(i, M);
+        continue;
+      }
+      if (i > 7 && !this.B[i]) {
+        M.makeScale(0, 0, 0);
         continue;
       }
       const w = i > 0 && i < 8 ? rack.now[i] : this.B[i].matrixWorld,

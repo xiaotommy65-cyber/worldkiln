@@ -5,7 +5,7 @@
 import type { P3 } from '../sim/math';
 import * as THREE from './three';
 import { PI, TAU, V3, clamp, lerp, sstep } from './core';
-import { camera, scene } from './render';
+import { eye, scene } from './render';
 import { P, plasma } from './plasma';
 
 const LINKS = 11,
@@ -92,7 +92,7 @@ export class Tether {
           .addScaledVector(v, w * slack * Math.cos(s * 7 - t * 13));
       },
       // 寬度照離鏡頭多遠算，抓遠方的衛星時才不會細到看不見，近的也不會糊成一大條
-      far = (q: V3) => clamp(camera.position.distanceTo(q), 0.05 * z, 30),
+      far = (q: V3) => clamp(eye.cam.position.distanceTo(q), 0.05 * z, 30),
       wide = (k: number) => (s: number) => k * far(at(s, _w)),
       on = 1 - cut;
     // 細絲在起點會淡掉，所以頭尾各畫一條，合起來整條都亮

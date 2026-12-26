@@ -7,7 +7,7 @@ import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { CALM, GFX, PI, TAU, TUNE, V3, clamp, lerp, rnd, rvec, sstep, typeOf } from './core';
 import { game, pilot } from './state';
-import { GLOW, SUN, camera, fxTex, renderer, scene, setStage } from './render';
+import { GLOW, SUN, camera, eye, fxTex, renderer, scene, setStage } from './render';
 import { U, scars } from './planet';
 import { lightU } from './space';
 import { K, fx, parts, rocks, toLocal, toWorld } from './fx';
@@ -399,7 +399,7 @@ export const ship = new (class {
       X = motion,
       W = X.w,
       R = rig;
-    this.rs = alt == null ? 1 : clamp(alt * 0.42, 0.034, 1);
+    this.rs = alt == null ? 1 : clamp(alt * 0.42, 0.026, 1);
     this.ch *= Math.exp(-rd * 4);
     this.th += (thr * (1 - W.brake) * (1 - W.stun * 0.8) - this.th) * (1 - Math.exp(-rd * (thr > this.th ? 7 : 4)));
     const nose = flight.nose(q); // 直飛途中轉頭看風景時，機體仍朝著目標
@@ -632,8 +632,14 @@ export const laser = {
   /** 落點：一顆翻騰的白熱光點，地面隔一下噴起一股。cam 越近畫得越小，低空才不會糊滿畫面 */
   heat(w: V3 | null, foc: number, dt: number) {
     if (!w || dt <= 0) return;
-    const s = lerp(0.12, 1, sstep(0.1, 1.6, camera.position.distanceTo(w)));
-    vfx.draw('beamHit', foc, { p: w.clone(), d: w.clone().normalize(), s, a: this.pow, dt });
+    const s = lerp(0.12, 1, sstep(0.1, 1.6, eye.cam.position.distanceTo(w)));
+    vfx.draw('beamHit', foc, {
+      p: w.clone(),
+      d: w.clone().normalize(),
+      s: s * range.fine,
+      a: this.pow,
+      dt,
+    });
     if ((this.boil -= dt) > 0 || !vfx.room(16)) return;
     this.boil = 0.2;
     vfx.ground('beamBoil', toLocal(w), s * (0.8 + 0.6 * foc + rnd(0, 0.3)));

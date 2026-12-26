@@ -3,13 +3,13 @@ import * as Sim from '../sim/index';
 import { PI, TAU, V3, clamp, lerp, rnd, rvec, sstep, tangent } from './core';
 import { game } from './state';
 import { NOISE, RAMP } from './glsl';
+import { GLOW, SUN, camera, eye, post, scene } from './render';
 import { link, prong } from './tether';
-import { GLOW, SUN, camera, post, scene } from './render';
 import { U } from './planet';
 import { K, fx, parts, rocks, toLocal, toWorld } from './fx';
 import { Crowd, PICK, SKIP } from './crowd';
 import { Pool } from './pool';
-import { ARMS, entities, range, run, spot } from './range';
+import { ARMS, entities, range, run, shrink, spot } from './range';
 import { arc, beamIce, ship } from './ship';
 import { foes } from './foes';
 import { drones, flare, gatling, quake } from './arms';
@@ -370,14 +370,15 @@ export const pinch = {
 };
 export const _s = new V3();
 export function toScreen(p: any, r: number) {
-  const d = p.distanceTo(camera.position);
-  _s.copy(p).project(camera);
-  return { x: _s.x * 0.5 + 0.5, y: _s.y * 0.5 + 0.5, z: r / (2 * d * Math.tan((camera.fov * PI) / 360)) };
+  const cam = eye.cam,
+    d = p.distanceTo(cam.position);
+  _s.copy(p).project(cam);
+  return { x: _s.x * 0.5 + 0.5, y: _s.y * 0.5 + 0.5, z: r / (2 * d * Math.tan((cam.fov * PI) / 360)) };
 }
 const BANG = 0.16; // antimatter 這顆錄音的爆點在第幾秒
 function antimatter(n: any) {
   const F = n.foe,
-    z = F ? Math.max(0.12, foes.a) : 1,
+    z = F ? Math.max(0.12, foes.a) : range.near,
     g = bombs.get(),
     I = ARMS.antimatter.suck,
     o = new Sim.Antimatter(range, n);
@@ -406,7 +407,7 @@ function antimatter(n: any) {
     }
     g.scale.setScalar((1 - x * 0.7) * z);
     post.comp.uniforms.uDim.value = 1 - 0.68 * sstep(0, 0.8, x);
-    pinch.set(P, 0.42 * x * x, 0.42);
+    pinch.set(P, 0.42 * x * x, 0.42 * (F ? 1 : z));
     vfx.draw('antimatterPull', x, { p: new V3().copy(P as any), d: new V3().copy(P as any).normalize(), s: z, dt });
     for (let k = dt * 620; k > 0; k--)
       if (Math.random() < k) {
@@ -438,11 +439,11 @@ function antimatter(n: any) {
     pinch.set(P, -0.5, 0.6);
     if (F) {
       const p = new V3().copy(P as any),
-        d = p.clone().sub(camera.position).normalize();
+        d = p.clone().sub(eye.cam.position).normalize();
       vfx.play('antimatterBurst', () => ({ p, d, s: 0.6 * z }));
     } else vfx.ground('antimatterBurst', n);
     // 最外面只留一層很淡的震波
-    shell(w, F ? 0.72 * z : 1.25, F ? 1.1 : 1.7, [0.03, 0.08, 0.2], [0.05, 0.13, 0.3]);
+    shell(w, F ? 0.72 * z : 1.25 * z, F ? 1.1 : 1.7, [0.03, 0.08, 0.2], [0.05, 0.13, 0.3]);
     if (F) fx.punch(1.1, 0.12, 0.35, [0.66, 0.62, 1.2]);
   });
 }
@@ -812,7 +813,7 @@ function freeze(n: any) {
     B.M.value.copy(arc(A, w));
     B.uP.value = sstep(0, 0.06, x) * sstep(1, 0.88, x) * (0.85 + 0.15 * Math.sin(t * 50));
     B.uW.value = 0.075 / Math.max(0.4, camera.position.distanceTo(w as any));
-    fx.light(n, { h: 0.2, c: [0.25, 0.8, 1.4], d: 0.2, f: 7 });
+    fx.light(n, shrink.light({ h: 0.2, c: [0.25, 0.8, 1.4], d: 0.2, f: 7 }));
     fx.shake = Math.max(fx.shake, 0.07);
     for (let i = dt * 110; i > 0; i--)
       if (Math.random() < i) {

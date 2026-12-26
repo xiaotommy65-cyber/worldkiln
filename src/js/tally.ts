@@ -22,6 +22,7 @@ bus.table({
       r = store.run();
     r.at = Date.now();
     s.dead++;
+    if (planet.bulk === 'huge') s.giant++;
     add(s.broke, PLANETS[planet.type].id);
     if (!s.best || r.t < s.best) s.best = r.t;
     if (Object.keys(r.w).length === 1) s.solo++;

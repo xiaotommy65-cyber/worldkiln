@@ -78,6 +78,7 @@ export class Laser {
               .lerp(n, i / c)
               .normalize(),
             base,
+            A.step,
           ),
         );
       this.held = Math.max(0, this.held - dt * 2);
@@ -97,7 +98,7 @@ export class Laser {
     R.harm(h, dt * (thru ? 3.2 : 0.4 + 1.7 * this.foc));
     if (this.drill <= 0.5) return false;
     const b = (this.bore ||= R.port.bore(n, A.bore)),
-      k = R.port.size;
+      k = R.port.size * R.fine;
     b.h = 1;
     if (thru || b.d >= 1) {
       b.r = Math.min(A.wide * k, b.r + dt * 0.007);
@@ -315,7 +316,7 @@ export class Quake extends Strike {
   }
   /** 樁看起來多大：離鏡頭越近越小 */
   get size() {
-    return 0.15 * clamp(this.w.distanceTo(this.R.port.eye) / 1.5, 0.06, 1);
+    return 0.15 * this.R.near * clamp(this.w.distanceTo(this.R.port.eye) / 1.5, 0.06, 1);
   }
   private crawl(b: Crack, h: ReturnType<typeof none>) {
     const { run, R, cracks, vents } = this,
@@ -333,7 +334,7 @@ export class Quake extends Strike {
     b.s += Q.step;
     b.L -= Q.step;
     const x = clamp(b.L / 0.4, 0, 1);
-    sum(h, R.cut(b.p, { r: lerp(0.0062, 0.0094, x), depth: 0.55, heat: 1, jag: 0.35, dark: 1.7 }));
+    sum(h, R.cut(b.p, { r: lerp(0.0062, 0.0094, x), depth: 0.55, heat: 1, jag: 0.35, dark: 1.7 }, Q.step));
     if ((b.k += Q.step) > Q.gap[i] && vents.length < Q.vents[i]) {
       b.k = 0;
       vents.push({ n: b.p.clone(), s: b.s, x });
@@ -560,6 +561,7 @@ export class Flare extends Strike {
             .lerp(c, i / N)
             .normalize(),
           { r: T.r, depth: 0.3, heat: 1, jag: 0.62, dark: 2, rays: 5, rayLen: 0.5 },
+          0.017,
         ),
       );
     pr.copy(c);
@@ -581,7 +583,7 @@ export class Flare extends Strike {
   }
 }
 export const nearK = (R: Range, w: P3, a = 0.12, b = 1.2) =>
-  lerp(0.17, 1, sstep(a, b, new Vec3().copy(R.port.eye).distanceTo(w)));
+  Math.max(0.1, R.fine * lerp(0.17, 1, sstep(a * R.fine, b * R.fine, new Vec3().copy(R.port.eye).distanceTo(w))));
 
 /* 12 自律獵機群：平時在落點上空盤旋、輪流俯衝掃射；有敵人就全部撲過去。十秒後最後一次俯衝直接撞上去 */
 export interface Drone {

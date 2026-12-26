@@ -6,7 +6,7 @@ import * as Sim from '../sim/index';
 import { $, GFX, PI, Q, QUALITY, TUNE, V3, clamp, lerp, rnd, rvec, sstep } from './core';
 import { game, pilot } from './state';
 import { NOISE } from './glsl';
-import { GLOW, camera, scene, setStage } from './render';
+import { GLOW, camera, eye, scene, setStage } from './render';
 import { U } from './planet';
 import { lightU } from './space';
 import { K, parts, rocks, wells } from './fx';
@@ -1299,11 +1299,12 @@ export const foes = new (class extends Sim.Squad {
     // 螢幕位置：鎖定、準心與指示都用這一份
     const W = innerWidth,
       H = innerHeight,
-      px = H / 2 / tV;
+      see = eye.cam,
+      px = H / 2 / Math.tan((see.fov * PI) / 360);
     for (const o of this.list) {
       const w = (o.D.moon ? o.c : o.w)!,
-        v = this.vx.copy(w).project(c),
-        d = c.position.distanceTo(w);
+        v = this.vx.copy(w).project(see),
+        d = see.position.distanceTo(w);
       o.sx = (v.x * 0.5 + 0.5) * W;
       o.sy = (0.5 - v.y * 0.5) * H;
       o.sr = ((o.D.moon ? o.R : o.D.r * A)! / d) * px;

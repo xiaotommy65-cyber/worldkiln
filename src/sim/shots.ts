@@ -215,7 +215,7 @@ const drop = <T>(L: T[], o: T) => {
 export class BlackHole extends Strike {
   P = new Vec3();
   /** 目標方向、離星球中心多遠、存在了幾成 */
-  H = 1.235;
+  H: number;
   x = 0;
   /** 打敵人時，黑洞留在戰場裡的那一點，跟著玩家走 */
   C: Vec3 | null;
@@ -230,13 +230,14 @@ export class BlackHole extends Strike {
     private open: () => void,
   ) {
     super(R, n);
+    this.H = 1 + 0.235 * R.near;
     this.t = -ARMS.blackhole.wind;
     this.A = new Vec3().copy(R.port.gunner.bow());
     this.C = n.foe ? R.into(n.foe.w) : null;
   }
   /** 看起來多大 */
   get size() {
-    return this.C ? clamp(this.R.foes.a, 0.16, 1) : 1;
+    return this.C ? clamp(this.R.foes.a, 0.16, 1) : this.R.near;
   }
   protected override end(how: 'hit' | 'off') {
     drop(this.R.port.wells, this.well);
@@ -276,7 +277,7 @@ export class BlackHole extends Strike {
     // 對著敵人或衛星放的懸在半空，只吞它們，不會挖到底下的星球
     if (this.tick > T.tick && dt > 0 && !C) {
       const b = this.tick * T.burn;
-      R.port.blast(n, { r: 0.05 + 0.17 * x, depth: 0.035, heat: 0.36 + 0.24 * x, jag: 0.6, dark: 1.7 }, h =>
+      R.blow(n, { r: 0.05 + 0.17 * x, depth: 0.035, heat: 0.36 + 0.24 * x, jag: 0.6, dark: 1.7 }, h =>
         R.by(this.arm, () => R.harm(h, b)),
       );
       this.tick = 0;
@@ -397,7 +398,7 @@ export class Cutter extends Strike {
     const h = none();
     for (; this.a < this.to; this.a += T.step)
       for (const s of [this.a, -this.a])
-        sum(h, R.cut(this.at(s), { r: T.r, depth: 0.95, heat: 1, jag: 0.45, dark: 2.3 }));
+        sum(h, R.cut(this.at(s), { r: T.r, depth: 0.95, heat: 1, jag: 0.45, dark: 2.3 }, T.step));
     R.harm(h, dt * T.burn);
     return true;
   }
@@ -443,7 +444,7 @@ export class Freeze extends Strike {
   private tick = 0;
   constructor(R: Range, n: Aim) {
     super(R, n);
-    this.f = R.port.freeze(n, ARMS.freeze.r);
+    this.f = R.port.freeze(n, ARMS.freeze.r * R.fine);
     this.r0 = this.f.r;
   }
   step(dt: number) {

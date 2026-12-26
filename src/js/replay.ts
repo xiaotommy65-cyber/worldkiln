@@ -35,7 +35,7 @@ import { store } from './store';
 import { fmt, hud } from './hud';
 import { map } from './map';
 import { chime, ui } from './ui';
-import { advance, fitD, perf, resize } from './loop';
+import { advance, fit, perf, resize } from './loop';
 import { drone } from './drone';
 import { witness } from './witness';
 import { Recorder, pick, type Cue } from './encode';
@@ -116,7 +116,7 @@ export const replay = {
     this.w.copy(toWorld(this.n));
     for (let i = 0; i < 20 && eye.dot(this.w) < 0.6; i++) eye.addScaledVector(this.w, 0.2).normalize();
     eye.y = clamp(eye.y, -0.8, 0.8);
-    camera.position.copy(eye).setLength(fitD);
+    camera.position.copy(eye).setLength(fit());
     camera.up.copy(Y);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld(true);
