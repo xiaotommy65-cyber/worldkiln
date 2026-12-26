@@ -10,6 +10,8 @@
    畫的時候整片地只有一次繪圖；房子、高塔、樹、石頭各一次，長在哪由編號決定，不必存。 */
 import * as THREE from './three';
 import * as Sim from '../sim/ground'; // 直接拿，不走 index：這一塊用到才下載
+import { Sown, shrink } from '../sim/sprout';
+import type { Kind, Land } from '../sim/sprout';
 import { GFX, QUALITY, V3 } from './core';
 import { FSQ_V } from './glsl';
 import { blit, fxTex, pass, renderer } from './render';
@@ -374,9 +376,9 @@ function leaves() {
 }
 
 interface Prop {
-  /** 由近到遠的格子，每幀只把畫面裡的那些交給顯示卡 */
-  all: Float32Array;
+  /** 一格幾公尺；哪幾格真的長了東西 */
   L: number;
+  sown: Sown;
   mesh: Mesh3;
   cast: Mesh3;
   veil: Mesh3;
@@ -486,7 +488,16 @@ export const earth = {
       3,
     );
     // 房子、高塔、樹、石頭
-    const prop = (geo: any, defines: any, lot: readonly number[], kind: any, near: number, tex: any, veil: number) => {
+    const prop = (
+      what: Kind,
+      geo: any,
+      defines: any,
+      lot: readonly number[],
+      kind: any,
+      near: number,
+      tex: any,
+      veil: number,
+    ) => {
       const mk = (n: number, depth: boolean, veil = false) => {
         const g = geo.clone(),
           k: [number, number][] = [];
@@ -520,9 +531,9 @@ export const earth = {
         veil: add(mk(veil, false, true), 1),
         n: lot[1],
         L: lot[0],
-        all: null as any,
+        sown: new Sown({ kind: what, L: lot[0], seed: lot[2], k: at4(kind) }),
       };
-      p.all = p.mesh.geometry.attributes.aI.array.slice();
+      for (const m of [p.mesh, p.cast, p.veil]) m.userData.all = m.geometry.attributes.aI.array.slice();
       // veil：可能擋住機甲的那幾個
       this.props.push(p);
       return p;
@@ -535,12 +546,12 @@ export const earth = {
       tree: new THREE.Vector4(),
       stone: new THREE.Vector4(),
     };
-    prop(b, { TOWN: 1 }, LOW ? [40, 30, 300, 64] : HOUSE.lot, this.kinds.house, 14, this.house.tex, 10);
-    prop(b, { TOWN: 1 }, TOWER.lot, this.kinds.tower, 6, this.tower.tex, 4);
-    prop(pine(), { TREE: 1 }, [13, LOW ? 40 : MID ? 60 : 84, 1100, 1], this.kinds.tree, 38, null, 22);
-    prop(leafy(), { TREE: 2 }, [12, LOW ? 40 : MID ? 60 : 84, 1900, 1], this.kinds.tree, 40, null, 22);
-    prop(stone(), {}, [15, LOW ? 30 : 48, 1500, 1], this.kinds.stone, 24, null, 20);
-    prop(car(), { CAR: 1 }, [HOUSE.lot[0] / 2, LOW ? 20 : 36, 2300, 1], this.kinds.stone, 24, null, 12);
+    prop('town', b, { TOWN: 1 }, LOW ? [40, 30, 300, 64] : HOUSE.lot, this.kinds.house, 14, this.house.tex, 10);
+    prop('town', b, { TOWN: 1 }, TOWER.lot, this.kinds.tower, 6, this.tower.tex, 4);
+    prop('pine', pine(), { TREE: 1 }, [13, LOW ? 40 : MID ? 60 : 84, 1100, 1], this.kinds.tree, 38, null, 22);
+    prop('leafy', leafy(), { TREE: 2 }, [12, LOW ? 40 : MID ? 60 : 84, 1900, 1], this.kinds.tree, 40, null, 22);
+    prop('stone', stone(), {}, [15, LOW ? 30 : 48, 1500, 1], this.kinds.stone, 24, null, 20);
+    prop('car', car(), { CAR: 1 }, [HOUSE.lot[0] / 2, LOW ? 20 : 36, 2300, 1], this.kinds.stone, 24, null, 12);
     // 機甲的影子也畫進同一張
     const hull = new THREE.Mesh(
       ship.hull.geometry,
@@ -583,6 +594,7 @@ export const earth = {
       8,
     );
   },
+  lie: { patch: null, map: null, n: 256, cell: 320, lot: HOUSE.lot[0], noise: null } as Land,
   /** 這一帶的縮小地圖（256 格見方，一格 320 公尺），找附近的城市、山、海用 */
   map: null as Float32Array | null,
   land: null as any,
@@ -658,6 +670,8 @@ export const earth = {
     }
     this.foot.sea = !!soil.sea;
     this.foot.patch = null;
+    this.map = null;
+    for (const p of this.props) p.sown.clear();
     for (const L of [this.house, this.tower]) {
       L.hit.clear();
       L.at = '';
@@ -672,6 +686,7 @@ export const earth = {
           const g = new Float32Array(512 * 512);
           for (let i = 0; i < g.length; i++) g[i] = d[i * 4];
           this.foot.grain = g;
+          this.lie.noise = shrink(d, 512, 3);
         }),
       );
     }
@@ -800,39 +815,51 @@ export const earth = {
     for (const L of [this.house, this.tower]) this.wreck(L, x, z);
     this.blow(rd);
   },
-  /** 每種景物只留下畫面裡看得到的格子。cam 是這一幀的鏡頭 */
+  /** 每種景物只留下真的長了東西、而且畫面裡看得到的格子（影子那份只看長了沒）。cam 是這一幀的鏡頭 */
   cull(cam: any) {
     const m = VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements,
       Y = cam.position.y,
-      k = Math.hypot(cam.projectionMatrix.elements[0], 1);
+      k = Math.hypot(cam.projectionMatrix.elements[0], 1),
+      l = this.lie;
+    l.patch = this.foot.patch;
+    l.map = this.map;
     for (const p of this.props) {
-      if (!p.mesh.visible) continue;
-      const g = p.mesh.geometry,
-        a = g.attributes.aI,
-        d = a.array,
-        x0 = (Math.floor(E.uAt.value.x / p.L) + 0.5) * p.L,
-        z0 = (Math.floor(E.uAt.value.y / p.L) + 0.5) * p.L,
-        r = p.L + 14;
-      let n = 0;
-      for (let i = 0; i < p.all.length; i += 2) {
-        const x = x0 + p.all[i] * p.L,
-          z = z0 + p.all[i + 1] * p.L,
-          X = m[0] * x + m[8] * z + m[12],
-          W = m[3] * x + m[11] * z + m[15];
-        // 不知道那裡多高，所以上下各看一點：兩點都在同一邊外面才丟掉
-        const xa = X + m[4] * (Y - 900),
-          xb = X + m[4] * (Y + 700),
-          wa = W + m[7] * (Y - 900),
-          wb = W + m[7] * (Y + 700),
-          s = r * k;
-        if ((wa < -r && wb < -r) || (xa - wa > s && xb - wb > s) || (-xa - wa > s && -xb - wb > s)) continue;
-        d[n++] = p.all[i];
-        d[n++] = p.all[i + 1];
+      const ci = Math.floor(E.uAt.value.x / p.L),
+        cj = Math.floor(E.uAt.value.y / p.L),
+        r = p.L + 14,
+        s = r * k;
+      for (const q of [p.mesh, p.cast, p.veil]) {
+        if (!q.visible) continue;
+        const g = q.geometry,
+          a = g.attributes.aI,
+          d = a.array,
+          all = q.userData.all;
+        let n = 0;
+        for (let i = 0; i < all.length; i += 2) {
+          const u = ci + all[i],
+            v = cj + all[i + 1];
+          if (!p.sown.has(l, u, v)) continue;
+          if (q !== p.cast) {
+            const x = (u + 0.5) * p.L,
+              z = (v + 0.5) * p.L,
+              X = m[0] * x + m[8] * z + m[12],
+              W = m[3] * x + m[11] * z + m[15],
+              // 不知道那裡多高，所以上下各看一點：兩點都在同一邊外面才丟掉
+              xa = X + m[4] * (Y - 900),
+              xb = X + m[4] * (Y + 700),
+              wa = W + m[7] * (Y - 900),
+              wb = W + m[7] * (Y + 700);
+            if ((wa < -r && wb < -r) || (xa - wa > s && xb - wb > s) || (-xa - wa > s && -xb - wb > s)) continue;
+          }
+          d[n++] = all[i];
+          d[n++] = all[i + 1];
+        }
+        g.instanceCount = n / 2;
+        a.clearUpdateRanges();
+        if (!n) continue;
+        a.addUpdateRange(0, n);
+        a.needsUpdate = true;
       }
-      g.instanceCount = n / 2;
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, n);
-      a.needsUpdate = true;
     }
   },
   /** 影子：太陽方向的正交投影，跟著機甲，對齊到貼圖的格子才不會抖 */
@@ -960,5 +987,23 @@ export const earth = {
     g.aP.needsUpdate = g.aQ.needsUpdate = g.aC.needsUpdate = true;
   },
 };
+/** 向量 → 照順序的四個數字（之後改向量會跟著變） */
+function at4(v: any): ArrayLike<number> {
+  return {
+    length: 4,
+    get 0() {
+      return v.x;
+    },
+    get 1() {
+      return v.y;
+    },
+    get 2() {
+      return v.z;
+    },
+    get 3() {
+      return v.w;
+    },
+  };
+}
 const ZERO = new THREE.Camera(),
   VP = new THREE.Matrix4();
