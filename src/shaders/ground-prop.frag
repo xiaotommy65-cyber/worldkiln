@@ -3,8 +3,13 @@ float shd(vec3 p){vec3 q=(uShM*vec4(p,1.)).xyz;if(uShOn<.5||max(abs(q.x-.5),abs(
 uniform vec3 uMe;
 void main(){vec3 v=vP-cameraPosition;
 #ifdef NEAR
+#ifdef TOWN
+#define GAP 17.
+#else
+#define GAP 8.
+#endif
  // 擋在鏡頭和機甲中間的房子、樹：變成網點，看得到機甲
- {vec3 m=uMe+vec3(0.,11.,0.)-cameraPosition;float L=length(m),t=dot(v,m)/L,r=length(v-m*(t/L));if(t<L-7.&&r<17.){float k=smoothstep(17.,9.,r)*smoothstep(L-7.,L-16.,t)*1.1;ivec2 q=ivec2(gl_FragCoord.xy)&3;if(k>float((q.x*5+q.y*9+(q.x^q.y)*3)&15)/16.+.03)discard;}}
+ {vec3 m=uMe+vec3(0.,11.,0.)-cameraPosition;float L=length(m),t=dot(v,m)/L,r=length(v-m*(t/L));if(t<L-7.&&r<GAP){float k=smoothstep(GAP,GAP*.53,r)*smoothstep(L-7.,L-16.,t)*1.1;ivec2 q=ivec2(gl_FragCoord.xy)&3;if(k>float((q.x*5+q.y*9+(q.x^q.y)*3)&15)/16.+.03)discard;}}
 #endif
  vec3 n=normalize(vN),V=-normalize(v),al,em=vec3(0.);float D=length(v),gls=0.,ao=1.;vec3 jt=vec3(0.);
 #ifdef TOWN
