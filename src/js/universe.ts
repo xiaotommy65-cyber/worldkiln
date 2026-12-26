@@ -1024,9 +1024,9 @@ export const univ: UnivShape = {
       s = p.st;
     U.uAtm.value.set(...(p.atm as [number, number, number]));
     {
-      const { look: L, surf, surface } = typeOf(p);
+      const { look: L, surf, surface, near = surface } = typeOf(p);
       U.uAir.value = L.air;
-      U.uLook.value.set(L.gain, L.gam, L.det * GFX.detail, surface);
+      U.uLook.value.set(L.gain, L.gam, L.det * GFX.detail, near);
       U.uDet.value = surf.bump;
       detail.pick(surf.tex);
     }
@@ -1279,7 +1279,7 @@ export const univ: UnivShape = {
     for (const p of this.planets) {
       p.prev.copy(p.pos);
       kepler(p, this.t);
-      p.rot += dt * p.spin;
+      p.rot = typeOf(p).lock ? Sim.faceSun(p.pos.x, p.pos.z) : p.rot + dt * p.spin;
     }
     this.suns = sunsOf(this.star, this.t, this.suns);
     belt.drift(dt);
@@ -1586,7 +1586,7 @@ export function niceDir(p: any) {
   s.y = 0;
   return s
     .normalize()
-    .applyAxisAngle(new V3(0, 1, 0), info(p.star).kind ? -2.68 : -1.29)
+    .applyAxisAngle(new V3(0, 1, 0), info(p.star).kind && !TALL.matches ? -2.68 : -1.29) // 特殊恆星：寬螢幕背光停靠，恆星與星球同框；直向放不下恆星，改看亮面
     .setY(0.17)
     .normalize();
 }

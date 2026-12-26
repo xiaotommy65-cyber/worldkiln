@@ -28,6 +28,7 @@ import {
   readPlanet,
   unpackScar,
   versionOf,
+  EVENTS,
 } from '../sim/index';
 export { packScar, unpackScar }; // 純邏輯在 src/sim，不碰畫面
 
@@ -260,6 +261,7 @@ export const store = new (class {
       bores: r.bores.map((b: any) => ({ n: v(b.n), r: b.r, d: b.d, h: 0 })),
       frost: r.frost.map((f: any) => ({ n: v(f.n), r: f.r, max: f.max })),
       moon: r.moon,
+      ev: r.ev || [],
     });
   }
   put(p: any) {
@@ -281,6 +283,7 @@ export const store = new (class {
         bores: (s.bores || []).map((b: any) => ({ n: a(b.n), r: b.r, d: b.d })),
         frost: (s.frost || []).map((f: any) => ({ n: a(f.n), r: f.r, max: f.max })),
         moon: s.moon || 0, // 打掉了哪幾顆衛星
+        ...(s.ev?.length && { ev: s.ev }),
         t: Date.now(),
       };
     if (r.snap) s.snap = { z: r.snap }; // 記憶體裡也只留壓縮過的，否則每顆受創星球占 2 MB
@@ -469,6 +472,7 @@ export const store = new (class {
 })();
 /* 成就配方：加一列就會出現在圖鑑並自動判定。seal 是標記上的一個字，val 收到統計 s，達到 goal 即完成 */
 const kinds = (o: any) => Object.keys(o).length;
+const WEAK = EVENTS.filter(e => e.hint).map(e => e.id);
 export const FEATS = [
   { id: 'spark', seal: '火', name: '點火', desc: '第一次開火', goal: 1, val: (s: Stats) => s.shots },
   { id: 'core', seal: '穿', name: '穿心', desc: '打穿一顆星球的地核', goal: 1, val: (s: Stats) => s.pierce },
@@ -551,6 +555,22 @@ export const FEATS = [
     val: (s: Stats) => s.clean,
   },
   { id: 'moon', seal: '月', name: '月落', desc: '把一顆衛星打下來，砸在星球上', goal: 1, val: (s: Stats) => s.moons },
+  {
+    id: 'fuse',
+    seal: '引',
+    name: '點到要害',
+    desc: '引爆一處要害：火山、反應爐、風暴眼……',
+    goal: 1,
+    val: (s: Stats) => WEAK.filter(id => s.ev[id]).length,
+  },
+  {
+    id: 'sky',
+    seal: '焚',
+    name: '燒掉天空',
+    desc: '點燃一顆甲烷星的大氣',
+    goal: 1,
+    val: (s: Stats) => s.ev['haze.ignite'] || 0,
+  },
   { id: 'belt', seal: '岩', name: '亂石穿行', desc: '飛進小行星帶', goal: 1, val: (s: Stats) => s.belt },
   {
     id: 'odd',

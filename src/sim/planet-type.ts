@@ -9,8 +9,12 @@ export interface PlanetType {
   name: string;
   /** 有環時改叫這個名字 */
   ringName?: string;
-  /** 地表畫法，bake.frag 的 uType：0 類地 1 熔岩 2 冰封 3 荒岩 4 氣態 5 海洋 6 結晶 7 都市 */
-  surface: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  /** 圖鑑裡的一句話，也是第一次抵達時的提示：這種星球要怎麼打 */
+  note: string;
+  /** 地表畫法，bake.frag 的 uType：0 類地 1 熔岩 2 冰封 3 荒岩 4 氣態 5 海洋 6 結晶 7 都市 8 裸核 9 甲烷 10 空殼 11 晨昏 */
+  surface: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+  /** 近看時照哪一種的規矩（planet.frag 只認得 0 到 7）。surface 是 8 以上的一定要寫 */
+  near?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** 大氣濃度、地表亮度、地表對比、近看細節強度、畫面對比、畫面飽和度 */
   look: { air: number; gain: number; gam: number; det: number; con: number; sat: number };
   /** bump 近看凹凸、ice 冷色反光、tex 細節貼圖（0 丘陵 1 稜線 2 街區 3 晶面） */
@@ -32,6 +36,12 @@ export interface PlanetType {
   ring?: number;
   /** 幾倍耐打，預設 1 */
   tough?: number;
+  /** 趁熱打鐵：打在冷的地面、還燒紅的地面，傷害各乘多少 */
+  forge?: [cold: number, hot: number];
+  /** 有東西擋著：在事件 by 發生以前，傷害乘 k */
+  veil?: { by: string; k: number };
+  /** 潮汐鎖定：永遠同一面（地表的 +X）朝著恆星，不自轉 */
+  lock?: boolean;
   /** 衛星：[機率門檻…]，抽到的數字小於第 i 個門檻就有 i 顆，都不小於就是門檻的個數。預設 [0.3, 0.82] */
   moons?: number[];
   /** 衛星大小倍率，預設 1 */

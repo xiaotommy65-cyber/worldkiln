@@ -3,8 +3,9 @@
    傷害都從 damage() 累積過來，所以每把武器（包括持續照射的）都會觸發。事件自己造成的傷害不再累積，不會無限連鎖。 */
 import { emit } from './bus';
 import * as Sim from '../sim/index';
-import { CALM, TAU, TUNE, V3, rnd, rvec, tangent } from './core';
-import { scars } from './planet';
+import { CALM, PI, TAU, TUNE, V3, rnd, rvec, tangent } from './core';
+import { game } from './state';
+import { scars, surf } from './planet';
 import { K, burst, fx, parts, rocks, toWorld } from './fx';
 import { damage } from './damage';
 import { store } from './store';
@@ -153,6 +154,180 @@ const ACTS: Record<string, (R: any, n: V3, a?: any) => void> = {
       }),
     );
   },
+  // 裸核：鐵脈從燒紅的地方往三個方向熔開，噴出白熱的鐵花
+  seam(R, n) {
+    sfx.play('erupt', { gain: 0.5, rate: 0.75, at: toWorld(n) });
+    sfx.play('rack', { gain: 0.6, rate: 0.5, at: toWorld(n) });
+    fx.punch(0.3, 0.03);
+    for (let b = 0; b < 3; b++) {
+      const p = n.clone(),
+        d = tangent(n).applyAxisAngle(n, (b + rnd(-0.2, 0.2)) * (TAU / 3));
+      for (let i = 0; i < 8; i++)
+        R.at(0.05 + i * 0.12, () => {
+          d.applyAxisAngle(p, rnd(-0.3, 0.3));
+          R.go(p, d, rnd(0.05, 0.075));
+          const w = toWorld(p);
+          R.dig(p, { r: 0.026 - i * 0.0015, depth: 0.6, jag: 0.35, dark: 1.3, axis: d.clone(), k: 2.8 }, 0.11);
+          R.spray(w, K.SPARK, 14, [0.5, 1.5], 0.45, [0.6, 1.5], [0.003, 0.007], [5.5, 2.9, 1.1]);
+          if (i % 2) R.spray(w, K.FIRE, 1, [0.1, 0.3], 0.1, [0.3, 0.5], [0.02, 0.035], [2.4, 1, 0.3]);
+          if (b === i % 3) fx.light(p, { h: 0.07, c: [6, 2.8, 0.9], d: 0.45, f: 22 });
+        });
+    }
+  },
+  // 甲烷：火線從落點出發，繞過整顆星球，在背面合攏；燒過的地方霧就沒了（變成什麼樣寫在事件的 leaves）
+  ignite(R, n) {
+    const T = 8,
+      run = (x: number) => PI * (1 - Math.pow(1 - x, 2.2)), // 和 fx.wave 走得一樣快
+      when = (a: number) => T * (1 - Math.pow(1 - Math.min(a / PI, 0.999), 1 / 2.2));
+    sfx.play('flare', { gain: 0.7, rate: 0.6, at: toWorld(n), prio: true });
+    sfx.play('erupt', { gain: 0.6, rate: 0.55, at: toWorld(n) });
+    fx.punch(0.6, 0.06, 0.18, [1.2, 0.7, 0.35]);
+    fx.wave(n, { d: T, max: PI, w: 0.05, c: [3.4, 1.25, 0.32] });
+    fx.wave(n, { d: T * 1.05, max: PI, w: 0.13, c: [0.9, 0.3, 0.08], delay: 0.2 });
+    for (let i = 0; i < 66; i++)
+      R.at(0.1 + i * 0.1, () => {
+        const a = run((0.1 + i * 0.1) / T);
+        for (let k = 0; k < 6; k++) {
+          const q = R.near(n, a - 0.03, a + 0.02),
+            w = toWorld(q);
+          R.spray(w, K.FIRE, 2, [0.12, 0.5], 0.14, [0.5, 1], [0.04, 0.09], [2, 0.74, 0.2]);
+          if (k < 2) R.spray(w, K.SMOKE, 1, [0.1, 0.4], 0.12, [1.4, 2.6], [0.06, 0.11], [0.07, 0.05, 0.04]);
+          if (k < 2) R.spray(w, K.SPARK, 5, [0.3, 1], 0.4, [0.6, 1.4], [0.003, 0.006], [3.4, 1.5, 0.5]);
+          if (!k && i % 3 === 0) fx.light(q, { h: 0.12, c: [5, 2, 0.6], d: 0.7, f: 10 });
+          if (!k && i % 2) R.dig(q, { r: 0.045, depth: 0.1, jag: 0.95, scorch: 0.75, heat: 0.7, dark: 2.6 }, 0.22);
+        }
+        if (i % 12 === 0) fx.punch(0.12);
+        if (i % 22 === 11) sfx.play('erupt', { gain: 0.35, rate: rnd(0.5, 0.7), at: toWorld(R.near(n, a, a + 0.01)) });
+      });
+    const C = R.towns(n, 4, 999),
+      m = Math.ceil(C.length / 45);
+    C.forEach(([c, a]: any, i: number) => {
+      if (i % m) return;
+      R.at(when(a), () => R.dig(c, { r: 0.03, depth: 0.12, heat: 0.8, scorch: 0.7, jag: 0.8, dark: 2.4 }, 0.03));
+    });
+  },
+  // 空殼：地面先往下沉、裂成一圈，再整塊掉進去。nth 越大塌得越大
+  cave(R, n, { nth = 0 } = {}) {
+    const s = Math.min(1, 0.55 + nth * 0.11);
+    sfx.play('quake', { gain: 0.6, rate: 0.75 - 0.15 * s, at: toWorld(n) });
+    fx.punch(0.2 + 0.2 * s);
+    fx.wave(n, { d: 1.6, max: 0.3 * s, w: 0.014, c: [0.4, 0.3, 0.2] });
+    R.at(0.5, () => {
+      R.dig(n, { r: 0.17 * s, depth: 1, heat: 0.35, scorch: 1, jag: 0.75, dark: 3.2 }, 0.5 + 0.5 * s);
+      sfx.own('moon_impact', { gain: 0.45, rate: 0.8, at: toWorld(n) }, () => sfx.play('asteroid', { gain: 0.35 }));
+      fx.punch(0.35 * s, 0.04);
+      R.spray(toWorld(n), K.SMOKE, 16, [0.15, 0.6], 0.3, [1.6, 3], [0.05, 0.11], [0.13, 0.105, 0.08]);
+    });
+    const N = 4 + Math.min(5, nth);
+    for (let i = 0; i < N; i++)
+      R.at(0.75 + i * 0.13, () => {
+        const q = R.near(n, 0.14 * s, 0.3 * s),
+          w = toWorld(q);
+        R.dig(q, { r: rnd(0.04, 0.07) * s, depth: 1, heat: 0.2, scorch: 1, jag: 0.85, dark: 3 }, 0.16);
+        R.spray(w, K.SMOKE, 3, [0.15, 0.5], 0.16, [1.2, 2.2], [0.035, 0.07], [0.13, 0.105, 0.08]);
+        R.rock(w, [0.4, 0.8], 0.5, 0.018, false, 0);
+        fx.punch(0.06);
+      });
+  },
+  // 空殼的最後：從落點一路塌到背面，四秒半後整顆內塌
+  implode(R, n) {
+    const T = 4.4;
+    sfx.play('quake', { gain: 0.9, rate: 0.5, prio: true });
+    sfx.play('rise', { gain: 0.6, rate: 0.7, prio: true });
+    for (let i = 0; i < 34; i++)
+      R.at((i / 34) * T, () => {
+        const x = i / 34,
+          q = R.near(n, 2.9 * x * x, 0.35 + 2.7 * x),
+          w = toWorld(q);
+        R.dig(q, { r: rnd(0.07, 0.13), depth: 1, heat: 0.3 + 0.7 * x, scorch: 1, jag: 0.8, dark: 3 }, 0.2);
+        R.spray(w, K.SMOKE, 5, [0.1, 0.5], 0.25, [1.4, 2.6], [0.05, 0.1], [0.12, 0.095, 0.075]);
+        fx.punch(0.1 + 0.16 * x);
+        if (i % 9 === 4) sfx.play('asteroid', { gain: 0.3, rate: rnd(0.6, 0.8), at: w });
+      });
+    R.at(T, () => R.hurt({ area: 0, deep: 0, kill: 0 }, 1e4));
+  },
+  // 晨昏：背面的冰蓋崩裂，水牆從背面中央推向晨昏圈，落點那一側的城市被淹
+  flood(R, n) {
+    const back = new V3(-1, 0, 0),
+      T = 5,
+      run = (x: number) => 2.15 * (1 - Math.pow(1 - x, 2.2));
+    sfx.own('ice_crack', { gain: 0.8, at: toWorld(n) }, () => sfx.play('quake', { gain: 0.5, rate: 1.5 }));
+    R.at(0.7, () => sfx.own('tidal_wave', { gain: 0.8 }, () => sfx.play('wind', { gain: 0.5, rate: 0.7 })));
+    fx.punch(0.4, 0.04);
+    R.dig(n, { r: 0.08, depth: 1, heat: 0, scorch: 0.8, jag: 0.6, dark: 1.3, rays: 9, rayLen: 3 }, 0.8);
+    fx.wave(back, { d: T, max: 2.15, w: 0.045, c: [0.75, 1.15, 1.3] });
+    fx.wave(back, { d: T, max: 2.15, w: 0.1, c: [0.2, 0.34, 0.4], delay: 0.15 });
+    for (let i = 0; i < 40; i++)
+      R.at(0.2 + i * 0.1, () => {
+        const a = run((0.2 + i * 0.1) / T);
+        for (let k = 0; k < 5; k++) {
+          const w = toWorld(R.near(back, a - 0.03, a + 0.01));
+          R.spray(w, K.SMOKE, 1, [0.12, 0.35], 0.08, [0.8, 1.6], [0.035, 0.07], [0.26, 0.33, 0.37]);
+          R.spray(w, K.SPARK, 3, [0.3, 0.8], 0.2, [0.5, 1], [0.003, 0.006], [0.8, 1.3, 1.6]);
+        }
+      });
+    for (const [c, a] of R.towns(n, 2.2, 26))
+      R.at(1.3 + a * 0.9, () => {
+        R.dig(c, { r: 0.034, depth: 0.14, heat: 0, scorch: 0.2, jag: 0.8, dark: 3 }, 0.07);
+        R.spray(toWorld(c), K.SMOKE, 2, [0.1, 0.4], 0.1, [0.8, 1.5], [0.03, 0.06], [0.26, 0.33, 0.37]);
+      });
+  },
+  // 超級火山：噴五秒，火山灰罩住天空，之後冰從兩極長過來（結冰的地面傷害 ×1.7）
+  volcano(R, n) {
+    const w0 = () => toWorld(n);
+    sfx.play('erupt', { gain: 0.9, rate: 0.6, at: w0(), prio: true });
+    sfx.play('quake', { gain: 0.8, rate: 0.6, at: w0() });
+    fx.punch(0.9, 0.09, 0.2, [1.2, 0.75, 0.45]);
+    fx.wave(n, { d: 3, max: 1.5, w: 0.03, c: [1.1, 0.6, 0.3] });
+    R.dig(n, { r: 0.1, depth: 1, jag: 0.6, dark: 2.4, rays: 11, rayLen: 1.7 }, 2.4);
+    for (let i = 0; i < 56; i++)
+      R.at(i * 0.09, () => {
+        const w = w0(),
+          k = 1 - i / 70;
+        R.spray(w, K.SMOKE, 4, [0.9 * k, 2.6 * k], 0.24, [2.2, 4], [0.06, 0.14], [0.05, 0.04, 0.036]);
+        R.spray(w, K.FIRE, 3, [0.5 * k, 1.7 * k], 0.2, [0.4, 0.8], [0.03, 0.06], [2.3, 0.75, 0.18]);
+        R.spray(w, K.SPARK, 9, [0.9 * k, 2.6 * k], 0.5, [0.9, 2], [0.004, 0.01], [5, 1.9, 0.45]);
+        if (i % 3 === 0) R.rock(w, [0.6 * k, 1.1 * k], 0.6, 0.024, i % 2 === 0, 1);
+        if (i % 6 === 0) fx.light(n, { h: 0.16, c: [7 * k, 2.6 * k, 0.7 * k], d: 0.6, f: 10 });
+        // 灰柱裡的閃電
+        if (i % 9 === 5 && !CALM) {
+          const q = R.near(n, 0.02, 0.07);
+          fx.light(q, { h: 0.3, c: [2.6, 3.2, 4.6], d: 0.16, f: 14 });
+          R.spray(toWorld(q, 1.2), K.SPARK, 6, [0, 0.3], 0.6, [0.1, 0.25], [0.003, 0.006], [2, 2.6, 4]);
+        }
+      });
+    const caps = [1, -1].map(y => surf.freeze(new V3(0, y, 0), 0.92));
+    for (let i = 0; i < 70; i++)
+      R.at(5 + i * 0.18, () => {
+        for (const f of caps) f.r = Math.max(f.r, Math.min(f.max, f.r + 0.0135));
+        // 沒有陽光也沒有收成
+        if (i % 7 === 0) R.hurt({ area: 0, deep: 0, kill: game.total * 0.012 }, 0.25);
+      });
+  },
+  // 反應爐：先是無聲的一道白光，再炸開；停電由後面接的 blackout 做
+  meltdown(R, n) {
+    const w = toWorld(n);
+    sfx.play('charge', { gain: 0.6, rate: 1.4, at: w });
+    fx.light(n, { h: 0.12, c: [6, 8, 11], d: 0.9, f: 8 });
+    R.at(0.55, () => {
+      sfx.play('burst', { gain: 0.9, rate: 0.7, at: toWorld(n), prio: true });
+      sfx.play('asteroid', { gain: 0.6, rate: 0.8, at: toWorld(n) });
+      fx.punch(0.8, 0.09, 0.4, [0.8, 0.95, 1.2]);
+      R.dig(n, { r: 0.12, depth: 1, exo: 0.6, jag: 0.6, dark: 2.6, rays: 9, rayLen: 1 }, 2.6);
+      burst(toWorld(n), {
+        sparks: 120,
+        fire: 24,
+        smoke: 26,
+        debris: 34,
+        v: 1.4,
+        s: 1.6,
+        col: [1.7, 1.9, 2.4],
+        glow: 0.8,
+      });
+      fx.wave(n, { d: 1.6, max: 1.1, w: 0.03, c: [1.5, 1.8, 2.3] });
+      fx.light(n, { h: 0.25, c: [10, 11, 14], d: 1, f: 6 });
+    });
+  },
   // 以下可以在資料裡自由組合
   crater: (R, n, { base = 0, ...o }) => R.dig(n, { r: 0.04, ...o }, base),
   wave: (_R, n, o) => fx.wave(n, { d: 1, max: 0.4, w: 0.012, c: [1, 0.7, 0.4], ...o }),
@@ -170,6 +345,8 @@ const ACTS: Record<string, (R: any, n: V3, a?: any) => void> = {
 export const react: any = Object.assign(
   new Sim.EventEngine(Sim.EVENTS, {
     hit: () => scars.last,
+    left: () => game.integrity,
+    fits: (_e, n) => scars.folk(n) > 0, // 有人住的地方就是陸地
     act: (name, n, a) => ACTS[name](react, new V3().copy(n as V3), a),
     begin(e) {
       emit('planet.disaster', { event: e, first: !store.s.ev[e.id] });
@@ -180,10 +357,14 @@ export const react: any = Object.assign(
     // 反應造成的坑：不算「剛被打中的地方」，免得撤離船與下一次反應跟著跑
     dig(n: any, o: any, base: any) {
       scars.blast(n, { heat: 1, ...o, drop: true, r: o.r * (TUNE.crater as any) }, r => {
-        this.own = true;
-        damage(r, base);
-        this.own = false;
+        this.hurt(r, base);
       });
+    },
+    // 事件直接扣的傷害，不算進下一次
+    hurt(r: Sim.Hit, base: number) {
+      this.own = true;
+      damage(r, base);
+      this.own = false;
     },
     spray(w: any, k: any, n: number, up: any, side: any, life: any, size: any, c: any) {
       for (let i = Math.ceil(n * (TUNE.parts as any)); i > 0; i--) {

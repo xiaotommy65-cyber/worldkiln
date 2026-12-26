@@ -75,8 +75,9 @@ body.over #radio{opacity:0}
 #nb{display:flex;gap:6px}#bFly,#bMap{border:0 solid;border-image:var(--kg) 26 fill/13px}#bJump kbd{opacity:1}#nb #bJump:disabled{border-image-source:var(--kd);color:var(--bone);opacity:1;filter:none}#nb button{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px}#nb svg{width:23px;height:23px}#nb button:hover{color:#fff}#nb button:disabled{opacity:.4;cursor:default}
 #nb #bJump{border:0 solid;border-image:var(--kf) 0 88 fill/0 44px;color:var(--ink);text-shadow:none;padding:0 46px 0 32px}#bJump svg{filter:none}#nb #bJump:hover{color:var(--ink);filter:brightness(1.15)}
 
-#hint{left:50%;top:66px;transform:translateX(-50%);font-size:15px;color:rgba(241,245,244,.82);white-space:nowrap;padding:8px 20px;opacity:0;border:0 solid;border-image:var(--kg) 26 fill/13px}#hint b{color:var(--bone)}
-#marks{inset:0}#marks .mk{position:absolute;left:0;top:0;display:flex;align-items:center;gap:8px;height:28px;margin:-14px 0 0 -14px;will-change:transform;white-space:nowrap}
+/* 置中；視窗不夠寬時往右讓，不蓋住左上的存活人數，再不夠就折行 */
+#hint{left:335px;right:335px;top:66px;margin:auto;width:max-content;max-width:calc(100% - 490px);font-size:15px;color:rgba(241,245,244,.82);padding:8px 20px;opacity:0;border:0 solid;border-image:var(--kg) 26 fill/13px}#hint b{color:var(--bone);white-space:nowrap}
+#marks{inset:0;z-index:4}#marks .mk{position:absolute;left:0;top:0;display:flex;align-items:center;gap:8px;height:28px;margin:-14px 0 0 -14px;will-change:transform;white-space:nowrap}
 .mk i{width:28px;height:28px;flex:none;display:grid;place-items:center}.mk i::before{content:'';width:11px;height:11px;border:1.5px solid currentColor;border-radius:50%}
 .mk.star i::before{width:7px;height:7px;transform:rotate(45deg);border-radius:0}.mk b{font:16px var(--head)}.mk small{color:var(--dim);font-size:13px;margin-left:7px}
 .mk.l{flex-direction:row-reverse}.mk.l small{margin:0 0 0 7px}#marks .mk.tg{color:#ff8a5c}#marks .mk.eye i::before{width:26px;height:26px;border:0;border-radius:0;transform:none;background:linear-gradient(currentColor 0 0) 0 0/8px 2px,linear-gradient(currentColor 0 0) 0 0/2px 8px,linear-gradient(currentColor 0 0) 100% 0/8px 2px,linear-gradient(currentColor 0 0) 100% 0/2px 8px,linear-gradient(currentColor 0 0) 0 100%/8px 2px,linear-gradient(currentColor 0 0) 0 100%/2px 8px,linear-gradient(currentColor 0 0) 100% 100%/8px 2px,linear-gradient(currentColor 0 0) 100% 100%/2px 8px;background-repeat:no-repeat;filter:drop-shadow(0 0 5px currentColor)}#marks .mk.eye small{display:inline;color:inherit}.mk.tg i::before{width:20px;height:20px;border-width:2px}.mk.mini span{display:none}#marks .mk.sky{pointer-events:none;opacity:.62;gap:2px}.mk.sky i::before{width:5px;height:5px;border-width:1px}.mk.sky b{font-size:13px;font-weight:500}.mk.sky small{display:none}.mk:hover span{display:block}
@@ -143,7 +144,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 @media(max-height:480px) and (max-width:760px){#again{font-size:0;gap:0}#again kbd{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
-/* 狀態：躍遷中收起教學、武器變暗；結算時收起會打架的東西；教學時提示該看哪裡 */
-body.warp #guide{visibility:hidden}body.warp #arms,body.warp #rail{opacity:.35}
+/* 狀態：躍遷中武器變暗；結算時收起會打架的東西 */
+body.warp #arms,body.warp #rail{opacity:.35}
 body.over #worlds,body.over #nav,body.over #arms,body.over #rail,body.over #hint,body.over #toasts,body.over #marks{opacity:0;visibility:hidden}
-body[data-step="0"] #dialg,body[data-step="4"] #bFly,body[data-step="6"] #bJump{animation:look 1.300s 3 ease-in-out}@keyframes look{50%{filter:brightness(1.500) drop-shadow(0 0 10px rgba(255,120,60,.9))}}

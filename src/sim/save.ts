@@ -96,6 +96,8 @@ export interface PlanetSave {
   frost: { n: [number, number, number]; r: number; max: number }[];
   /** 打掉了哪幾顆衛星（位元） */
   moon: number;
+  /** 發生過、不會再來一次的事件；舊存檔沒有 */
+  ev?: string[];
   /** 存檔時刻 */
   t: number;
 }
@@ -237,6 +239,9 @@ export function readPlanet(raw: unknown, steps = STEPS.planet, to = SAVE_V): Rea
   else if (o.snap !== null && o.snap !== undefined) bad.push('snap');
   if (num(o.moon, 0, 0xffff) && Number.isInteger(o.moon)) moon = o.moon;
   else if (o.moon !== undefined) bad.push('moon');
+  let ev: string[] = [];
+  if (Array.isArray(o.ev) && o.ev.length <= 16 && o.ev.every(okId)) ev = o.ev;
+  else if (o.ev !== undefined) bad.push('ev');
   const value: PlanetSave = {
     v: to,
     k: o.k as string,
@@ -260,6 +265,7 @@ export function readPlanet(raw: unknown, steps = STEPS.planet, to = SAVE_V): Rea
       bad,
     ),
     moon,
+    ...(ev.length && { ev }),
     t: num(o.t) ? o.t : 0,
   };
   return { value, bad };

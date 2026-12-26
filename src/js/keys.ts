@@ -1,7 +1,7 @@
 /* ───────────── 按鍵的手感 ─────────────
    瀏覽器的 :active 在手機上來得太晚，搖桿按著時更是完全不會出現；click 也要等放開。
    所以遊戲中的按鍵一律在手指碰到的瞬間，由這裡給反應：陷下去（.dn）、一圈光、一聲、一下微震，放開彈回來。
-   開火鍵另外有外圈（trigger）：長槍的三段蓄力、按住連射的下一發還要多久，以及滑到 ✕ 取消蓄力。 */
+   開火鍵另外有外圈（trigger）：長槍與抓鉤的三段蓄力、按住連射的下一發還要多久，以及滑到 ✕ 取消蓄力。 */
 import { $, CALM, clamp } from './core';
 import { game } from './state';
 import { bus } from './bus';
@@ -9,7 +9,7 @@ import { buzz, tap } from './haptics';
 import { input, pause } from './input';
 import { blade } from './blade';
 import { lance } from './lance';
-import { WEAPONS } from './weapons';
+import { WEAPONS, charger } from './weapons';
 import { sfx } from './sound';
 import { chime } from './ui';
 
@@ -129,12 +129,14 @@ export const trigger = {
         .querySelector('.cap')!
         .animate([{ transform: 'scale(.86)' }, { transform: 'scale(.95)', offset: 0.6 }, {}], 130);
     });
-    bus.on('lance.lock', ({ lv }) => wave(this.f, TINT[lv], 1.5 + lv * 0.12));
+    for (const k of ['lance.lock', 'grapple.tight'] as const)
+      bus.on(k, ({ lv }) => wave(this.f, TINT[lv], 1.5 + lv * 0.12));
   },
   /** 按住開火的手指移動。停在 ✕ 上放開才算取消，只是滑過去不算 */
   over(e: PointerEvent) {
     let on = false;
-    if (lance.on && lance.t > 0.3) {
+    const c = charger();
+    if (c.on && c.t > 0.3) {
       const r = this.x.getBoundingClientRect();
       on = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width / 2 + 2;
     }
@@ -145,11 +147,12 @@ export const trigger = {
   },
   /** 放開開火鍵；true＝取消了這次蓄力 */
   drop() {
-    const no = this.hot && lance.on;
+    const c = charger(),
+      no = this.hot && c.on;
     if (this.hot) this.x.classList.remove('on');
     this.hot = false;
     if (!no) return false;
-    lance.cancel();
+    c.cancel();
     chime.cue('ui_cancel', 0.5, 0.5);
     return true;
   },
@@ -163,13 +166,14 @@ export const trigger = {
   },
   busy: 0, // 還有幾秒算「正在打」
   tick(rd: number) {
-    this.busy = input.down || lance.on || blade.act ? 2 : Math.max(0, this.busy - rd);
+    const c = charger();
+    this.busy = input.down || c.on || blade.act ? 2 : Math.max(0, this.busy - rd);
     if (this.busy > 0 !== this.fight) document.body.classList.toggle('fight', (this.fight = this.busy > 0));
     if (this.gun !== game.weapon) this.face();
-    const ch = lance.on && !lance.tap,
+    const ch = c.on && !c.tap,
       w = pause(),
       // 只有按住連射、間隔夠長時才有「下一發還要多久」；點一下本來就立刻射，不必畫
-      cy = !ch && input.aim && input.down && game.weapon > 0 && w >= 0.5 && w < 60 && !lance.out && !lance.on;
+      cy = !ch && input.aim && input.down && game.weapon > 0 && w >= 0.5 && w < 60 && !lance.out && !c.on;
     if (lance.out && !this.away) this.f.classList.toggle('away', (this.away = true));
     else if (this.away && !lance.out) {
       this.f.classList.toggle('away', (this.away = false));
@@ -177,7 +181,7 @@ export const trigger = {
     }
     if (cy && input.cd > this.wait + 0.1) wave(this.f); // 又射出一發
     this.wait = cy ? input.cd : 1e9;
-    const e = ch ? lance.e : 0,
+    const e = ch ? c.e : 0,
       k = cy ? clamp(1 - input.cd / w, 0, 1) : 0,
       key = ch ? 'c' + e.toFixed(2) : cy ? 'r' + k.toFixed(2) : '';
     if (key === this.was) return;
@@ -186,7 +190,7 @@ export const trigger = {
     F.toggle('charge', ch);
     F.toggle('full', e >= 3);
     F.toggle('cycle', cy);
-    document.body.classList.toggle('charge', ch && lance.t > 0.3);
+    document.body.classList.toggle('charge', ch && c.t > 0.3);
     if (ch) {
       this.f.style.setProperty('--tint', TINT[Math.min(3, Math.floor(e) + 1)]);
       this.seg.forEach((p, i) => (p.style.strokeDasharray = `${clamp(e - i, 0, 1).toFixed(3)} 2`));
