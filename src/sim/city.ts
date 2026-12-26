@@ -108,9 +108,10 @@ export interface Land {
   yaw(x: number, y: number, z: number): number;
 }
 /** 別種星球的市區：挑人最多、彼此離得夠遠的地方 */
-function gather(c: Civ, land: Land, r: () => number): Hub[] {
+function* gather(c: Civ, land: Land, r: () => number): Generator<void, Hub[]> {
   const L: [number, Hub['n']][] = [];
   for (let i = 0; i < 7000; i++) {
+    if (i % 1400 === 1399) yield;
     const y = r() * 2 - 1,
       a = r() * TAU,
       s = Math.sqrt(1 - y * y),
@@ -210,16 +211,18 @@ class Yard {
     }
   }
   /** 依塊排好 */
-  pack(): Heap {
+  *pack(): Generator<void, Heap> {
     const n = this.T.length,
       from = new Uint32Array(TILES + 1),
       data = new Float32Array(n * STRIDE);
     for (const t of this.T) from[t + 1]++;
+    yield;
     for (let i = 0; i < TILES; i++) from[i + 1] += from[i];
     const at = from.slice();
     for (let i = 0; i < n; i++) {
       const o = at[this.T[i]]++ * STRIDE;
       for (let k = 0; k < STRIDE; k++) data[o + k] = this.L[i * STRIDE + k];
+      if (i % 8000 === 7999) yield;
     }
     return { data, from };
   }
@@ -245,7 +248,7 @@ const toward = (a: Hub['n'], b: Hub['n']): Hub['n'] => {
 const PAVE: Block[] = [{ w: 1.01, d: 1.01, h: 0.3, skin: 'metal' }];
 /** 樓與樓的間距（星球半徑的倍數） */
 const GAP = 0.0105;
-/** 蓋城。分很多步做，每步約一兩毫秒。keep 是樓房留幾成（畫質低就少畫幾棟，留下的仍在原位）；ease 是飛車數量的倍率。
+/** 蓋城。分很多步做，每步不到一兩毫秒。keep 是樓房留幾成（畫質低就少畫幾棟，留下的仍在原位）；ease 是飛車數量的倍率。
     每一格的亂數只看星球與格子編號，所以單獨一棟樓也能從種子重算出來，和旁邊有沒有蓋、畫質高低都無關 */
 export function* raise(p: World, land: Land, keep: number, ease: number): Generator<void, Town | null> {
   const civ = civOf(p);
@@ -256,7 +259,7 @@ export function* raise(p: World, land: Land, keep: number, ease: number): Genera
     own = !!civ.ground,
     some = own ? keep : Math.sqrt(keep), // 別種星球的城小，少砍一點
     U = storey(p.R),
-    hubs = own ? hubsOf(p) : gather(civ, land, r),
+    hubs = own ? hubsOf(p) : yield* gather(civ, land, r),
     tall = new Yard(),
     low = new Yard();
   yield;
@@ -320,6 +323,7 @@ export function* raise(p: World, land: Land, keep: number, ease: number): Genera
     decks = Object.fromEntries(hubs.map(h => [h.d, deck(DISTRICTS[h.d].mix)])),
     // 回傳離市中心多近（0 是市區外）
     cell = (n: Hub['n'], s: number) => {
+      work++;
       let best: Hub | null = null,
         k = 0;
       for (const h of hubs) {
@@ -352,6 +356,7 @@ export function* raise(p: World, land: Land, keep: number, ease: number): Genera
       );
       return k;
     };
+  let work = 0; // 算了幾格。滿七百格就讓一幀，慢的手機也不會卡
   if (own) {
     const rows = Math.ceil(PI / GAP);
     for (let j = 0; j < rows; j++) {
@@ -377,8 +382,11 @@ export function* raise(p: World, land: Land, keep: number, ease: number): Genera
             [q, e],
           ])
             cell(at(x, y), GAP);
+        if (work > 700) {
+          work = 0;
+          yield;
+        }
       }
-      if (j % 6 === 5) yield;
     }
   } else
     for (const h of hubs) {
@@ -391,7 +399,11 @@ export function* raise(p: World, land: Land, keep: number, ease: number): Genera
         sy = Math.sin(h.yaw),
         T = E.map((e, i) => e * cy - N[i] * sy),
         B = E.map((e, i) => e * sy + N[i] * cy);
-      for (let i = -n; i <= n; i++)
+      for (let i = -n; i <= n; i++) {
+        if (work > 700) {
+          work = 0;
+          yield;
+        }
         for (let j = -n; j <= n; j++) {
           r = prng(mix32(base, hubs.indexOf(h), i, j, 95));
           const spot = (X: number, Y: number) => {
@@ -404,6 +416,7 @@ export function* raise(p: World, land: Land, keep: number, ease: number): Genera
           if (edge < 1 && land.pop(...m) > 0.1) low.put(PAVE, m, h.yaw, g, U, r(), 0);
           cell(spot(i + (r() - 0.5) * 0.2, j + (r() - 0.5) * 0.2), g);
         }
+      }
       yield;
     }
   // 飛車：市區之間排成航道
@@ -431,7 +444,7 @@ export function* raise(p: World, land: Land, keep: number, ease: number): Genera
       );
   }
   yield;
-  const T = tall.pack();
-  yield;
-  return { civ, hubs, tall: T, low: low.pack(), cars: new Float32Array(cars) };
+  const T = yield* tall.pack(),
+    L = yield* low.pack();
+  return { civ, hubs, tall: T, low: L, cars: new Float32Array(cars) };
 }

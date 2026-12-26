@@ -19,12 +19,12 @@ void main(){vec4 at=sky(vUp)*mix(1.,.55,clamp((length(vP)-1.)*22.,0.,1.));float 
  else if(top>.5&&k<3.){vec2 r=vF.xy;al*=.80+.35*h1(floor(r*1.1)+floor(sd*97.));al*=1.-.4*step(.80,h1(floor(r*2.3)+7.))*near;}
  if(k>4.5&&k<5.5&&top>.5){float q=fract(length(vF.xy)*.42);e+=uCity*smoothstep(.10,.0,abs(q-.5))*(.12+1.1*night)*live;}
  if(k>1.5&&k<2.5&&vF.z>.90&&vE.z<.7&&sd>.35)e+=vec3(1.,.10,.05)*(.25+2.*step(.78,fract(uTime*.45+sd*9.)))*live; // 航空警示燈
- al=mix(al,vec3(.020,.017,.016)*(.6+sd),vK.w*.85);
+ al=mix(al,vec3(.020,.017,.016)*(.6+sd),vK.w*.85);float fz=max(-vE.x,0.);al=mix(al,vec3(.30,.44,.54)*(.6+.6*sd),fz*(.45+.4*top));
  // 街道深處比較暗；太陽低的時候，下半截落在隔壁樓的影子裡
  float ao=mix(.30,1.,smoothstep(-1.,7.,vF.w)),sh=mix(smoothstep(-2.,3.,vF.w-9.*(1.-smoothstep(.0,.75,up))),1.,.12),nd=max(dot(N,uSun),0.);
  vec3 sunc=mix(vec3(1.5,.55,.2),vec3(1.55,1.45,1.32),smoothstep(-.02,.35,up))*uSunC,skyl=texture2D(tAir,airUV(1.,up)).rgb*airB()*H*3.2*uSunC,R=reflect(-V,N);
  vec3 c=al*(sunc*nd*day*sh*1.9+(vec3(.013,.017,.026)*2.+skyl)*(.62+.38*dot(N,vUp))*ao+vec3(.05)*day*ao*uSunC);
- float fz=pow(1.-max(dot(N,V),0.),4.);c+=(gls*.8+.2)*(skyl*(.10+.7*fz)*ao+sunc*pow(max(dot(R,uSun),0.),60.)*day*sh*(.25+1.1*gls)*(1.-vK.w));
+ float edge=pow(1.-max(dot(N,V),0.),4.);c+=fz*vec3(.012,.03,.045)+(gls*.8+.2)*(skyl*(.10+.7*edge)*ao+sunc*pow(max(dot(R,uSun),0.),60.)*day*sh*(.25+1.1*gls)*(1.-vK.w));
  c+=al*uCity*exp(-max(vF.w,0.)*.30)*night*live*(top>.5?.25:2.4); // 街燈從底下往上照
  for(int i=0;i<${NL};i++){if(i>=uAny.w)break;if(uLB[i].r+uLB[i].b<=0.)continue;vec3 L=uLA[i].xyz-vP;float q=dot(L,L);c+=(al+.02)*uLB[i]*(.25+.75*max(dot(N,L/sqrt(q)),0.))/(1.+q*uLA[i].w);}
  c+=e+hot(vE.x*1.1)*exp(-max(vF.w,0.)*.45)*step(.02,vE.x);

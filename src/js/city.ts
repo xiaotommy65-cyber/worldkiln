@@ -59,6 +59,7 @@ const TILE = 0.14; // 一塊從中心到角落幾弧度
 const uni = {
   ...U,
   uRise: { value: 0 },
+  uGrow: { value: 1 },
   uStorey: { value: 1e-3 },
   uPx: { value: 1e-3 },
   uToneA: { value: new V3() },
@@ -85,6 +86,8 @@ export const city = {
   count: 0,
   buf: null as any,
   key: '',
+  /** 什麼時候蓋好的：樓從地面長出來，不會突然冒出一座城 */
+  born: 0,
   /** 讀回烘焙的地圖：哪裡住人、街道朝哪 */
   land: {
     pop: (x: number, y: number, z: number) => {
@@ -93,14 +96,18 @@ export const city = {
     },
     yaw: (x: number, y: number, z: number) => scars.street({ x, y, z }),
   } as Sim.Land,
-  /** 蓋城。接在讀完人口分布之後 */
+  /** 這顆星球的城蓋好了沒。蓋的時候 p 是空的，換了星球或顯示卡中斷會重來 */
+  due(p: Sim.Planet) {
+    return this.p !== p;
+  },
+  /** 蓋城。星球載完之後分很多幀做，人口分布那時已經讀回來了 */
   *build(p: Sim.Planet) {
-    this.town = null;
+    this.town = this.p = null;
     this.key = '';
+    const T = GFX.town ? yield* Sim.raise(p, this.land, GFX.town, GFX.cars / 12) : null;
     this.p = p;
-    if (!GFX.town) return;
-    const T = yield* Sim.raise(p, this.land, GFX.town, GFX.cars / 12);
-    if (this.p !== p || !T) return;
+    if (!T) return;
+    this.born = U.uTime.value;
     this.town = T;
     const g = T.civ.ground;
     uni.uStorey.value = Sim.storey(p.R);
@@ -134,6 +141,8 @@ export const city = {
       near = own ? 1.75 : 2; // 軌道上看城市靠地面畫的燈火與道路；樓房要靠近才長出來，不然遠看是一片雜點
     if (d > far) return void (mesh.visible = false);
     uni.uRise.value = sstep(near, near - 0.35, d);
+    const up = U.uTime.value - this.born;
+    uni.uGrow.value = up < 0 ? 1 : sstep(0, 1.2, up);
     uni.uPx.value = 2 / (cam.projectionMatrix.elements[5] * viewU.uRes.value.y);
     const rim = Math.acos(1 / d),
       A = Math.cos(Math.min(3.1, rim + 0.3 + TILE)),

@@ -899,7 +899,6 @@ export const univ: UnivShape = {
     }
     yield* this.paint(p, land.on);
     yield* this.census(p);
-    yield* city.build(p);
     if (p.host) yield* far.close(p.host);
     yield* scars.wipe(8);
     if (p.st.snap) {
@@ -974,11 +973,16 @@ export const univ: UnivShape = {
   step(now) {
     scars.rush = !!now; // 馬上要：不等顯示卡慢慢送回來
     if (this.tidy) return this.settle(!!now);
+    // 城市在星球載完之後才蓋，不拖慢抵達；蓋到一半又要去別顆，就先放下
+    if (this.job?.town && this.want && baked !== this.want) this.job = null;
     if (!this.job) {
       if (this.want && baked !== this.want && !(this.focus && this.focus !== this.want)) {
         if (this.wait(this.want, [0, 1, 2, 3], now)) return;
         this.job = this.load(this.want);
         this.job.big = true;
+      } else if (baked && city.due(baked)) {
+        this.job = city.build(baked);
+        this.job.town = true;
       } else if (this.low.length) {
         const i = Math.max(0, this.low.indexOf(this.want));
         if (this.wait(this.low[i], [0, 1], now)) return;
@@ -1003,6 +1007,7 @@ export const univ: UnivShape = {
     if (baked && scars.torn) {
       scars.rush = true;
       for (const _ of this.census(baked));
+      city.p = null;
     }
     skyJob.row = -1;
     skyJob.at.set(1e9, 0, 0);
