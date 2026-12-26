@@ -28,8 +28,8 @@ const js = {
   comet: 'exotic lean photo course',
   tracks: 'wards lean render',
   // 機體
-  'ship solid facet': 'camera ship mecha rack lean render models',
-  'mecha armor': 'mecha rack motion render lean',
+  'ship solid facet hull bones': 'camera ship mecha rack lean render models',
+  'mecha armor armor-legs': 'mecha rack motion render lean',
   'motion moves': 'motion mecha rack foes lance',
   cockpit: 'flight mecha view lean',
   flight: 'flight pulse latch thumbs view gyro',
