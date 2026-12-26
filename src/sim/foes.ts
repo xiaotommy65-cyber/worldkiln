@@ -77,6 +77,8 @@ export interface Foe {
   moon?: unknown;
   /** 被重力抓鉤抓著（st 是 tow）：位置由抓鉤決定（戰場座標） */
   tow?: Vec3;
+  /** 外殼被捏扁幾成（0–1） */
+  dent?: number;
 }
 export interface Bolt {
   p: Vec3;

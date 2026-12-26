@@ -19,6 +19,7 @@ import { blade } from './blade';
 import { foes, whereIs } from './foes';
 import { ink } from './ink';
 import { plasmaC } from './plasma';
+import { METAL } from './metal';
 import { sfx } from './sound';
 import { tap } from './haptics';
 import { WEAPONS } from './weapons';
@@ -80,6 +81,7 @@ export const fist = new (class extends Sim.Knuckle {
   juice = 0;
   private r = 0; // 第一人稱：手抬進畫面幾成
   private lit = false;
+  private loud = false;
   private snd: any = null;
   private low: any = null;
   private at = new V3();
@@ -143,12 +145,21 @@ export const fist = new (class extends Sim.Knuckle {
           grip: () => {
             tap([10, 20, 18]);
             fx.punch(0.24, 0.02, 0);
-            sfx.play('rack', { gain: 0.6, rate: 0.85 });
+            sfx.play('metal_groan', { gain: 0.7, at: this.g!.P });
           },
-          rip: o => this.star('fistHit', o.T, 0.6 * foes.a, -1),
+          rip: o => {
+            this.star('fistHit', o.T, 0.6 * foes.a, -1);
+            sfx.play('fist_tear', { gain: 1, prio: true });
+          },
           block: w => {
             foes.sparks(w as any, 10, ICE);
-            sfx.play('shield', { gain: 0.35, rate: 1.7, at: w });
+            sfx.play('metal_hit_light', { gain: 0.5, at: w });
+          },
+          bite: (o, n) => {
+            if (!n) sfx.play('fist_squeeze', { gain: 1, prio: true, exact: true });
+            fx.punch(0.16 + 0.1 * n, 0.02, 0);
+            tap([12 + 7 * n, 10, 8 + 4 * n]);
+            foes.sparks(o.P as any, 10 + 8 * n, [2.6, 1.9, 1.1]);
           },
           crush: o => {
             emit('fist.crush', {});
@@ -190,13 +201,14 @@ export const fist = new (class extends Sim.Knuckle {
           thru: n => {
             const p = new V3().copy(toWorld(n) as any);
             vfx.play('fistHit', () => ({ p, d: p, s: 0.8 * nearK(p) }));
-            sfx.play('quake', { gain: 0.6, rate: 0.7, prio: true });
+            sfx.play('fist_blowout', { gain: 1, prio: true });
           },
           crash: (o, ground) => {
             const w = new V3().copy(o.P as any);
             foes.sparks(w, 40 + 14 * e, [2.6, 2.4, 2.4]);
             fx.punch(0.6 + 0.15 * e, 0.06, 0.03, [0.75, 0.9, 1.1]);
-            sfx.play('burst', { gain: 1, rate: ground ? 0.8 : 1.05, at: w, prio: true });
+            sfx.play('metal_hit_heavy', { gain: 0.9, at: w, prio: true });
+            sfx.play('burst', { gain: 0.8, rate: ground ? 0.8 : 1.05, at: w, prio: true });
           },
         }),
     ));
@@ -223,6 +235,10 @@ export const fist = new (class extends Sim.Knuckle {
     vfx.play(id, () => ({ p, d, s }));
   }
   update(dt: number, rd: number) {
+    if (!this.loud && WEAPONS[game.weapon].id === 'fist') {
+      this.loud = true;
+      sfx.ready.then(() => sfx.make(METAL)); // 金屬聲第一次拿起來才算
+    }
     this.cd = Math.max(0, this.cd - dt);
     this.juice = Math.max(0, this.juice - dt);
     const have = WEAPONS[game.weapon].id === 'fist',
@@ -251,8 +267,7 @@ export const fist = new (class extends Sim.Knuckle {
           e = this.e;
         this.cancel();
         if (!quick) this.punch(e);
-        else if (this.g?.crush()) sfx.play('cutter', { gain: 0.4, rate: 0.55, dur: A.crush, prio: true });
-        else {
+        else if (!this.g?.crush()) {
           const n = this.aim();
           if (n?.foe) this.grab(n);
           else this.punch(0);
@@ -272,7 +287,7 @@ export const fist = new (class extends Sim.Knuckle {
     if (G?.st === 'crush' && dt > 0) {
       // 捏緊：外殼一路迸裂，能量往掌心流
       fx.shake = Math.max(fx.shake, 0.1 + 0.25 * G.x);
-      foes.sparks(G.P as any, 2, ICE);
+      if (Math.random() < 0.4) foes.sparks(G.P as any, 2, ICE);
     }
     this.rush = P?.st === 'rush' && !P.near ? 1 : G?.st === 'dash' ? 1 : 0;
     if (this.rush && dt > 0 && cockpit.k < 0.5) this.lines(dt);
@@ -317,11 +332,13 @@ export const fist = new (class extends Sim.Knuckle {
     p.lerp(c, 0.35 * cockpit.k);
     U.uTipC.value.set(...plasmaC(0.4 + 0.5 * e, 0.4 + 0.3 * e));
     U.uTip.value.set(p.x - c.x, p.y - c.y, p.z - c.z, 0.009 * z * z);
-    this.snd = sfx.hold(this.snd, 'cutter', { loop: true, gain: 0.1, rate: 0.5 });
-    this.snd?.set?.(0.5 + 0.22 * e);
+    // 專屬錄音 fist_charge 到了就用它；還沒有時拿切割環的嗡聲頂
+    const own = sfx.source.fist_charge === 'file';
+    this.snd = sfx.hold(this.snd, own ? 'fist_charge' : 'cutter', { loop: true, gain: 0.1, rate: own ? 0.9 : 0.5 });
+    this.snd?.set?.(own ? 1 + 0.1 * e : 1 + 0.44 * e);
     this.snd?.vol?.(0.08 + 0.1 * e);
     this.low = sfx.hold(this.low, 'blackhole', { loop: true, gain: 0.1, rate: 0.8 });
-    this.low?.set?.(0.8 + 0.14 * e);
+    this.low?.set?.(1 + 0.17 * e);
     this.low?.vol?.(0.08 + 0.12 * e);
     if (!CALM) fx.shake = Math.max(fx.shake, 0.02 + 0.04 * e);
   }
@@ -380,7 +397,7 @@ export const fist = new (class extends Sim.Knuckle {
     if (k === 'R') return 1;
     const G = this.g;
     if (!G) return moves.cur?.keys === PUNCH.keys ? 0.8 : 0.25;
-    return G.st === 'dash' ? -1 : G.st === 'crush' ? 0.3 + 0.7 * G.x : 0.3;
+    return G.st === 'dash' ? -1 : G.st === 'crush' ? 0.3 + 0.75 * (G.o.dent ?? 0) : 0.3;
   }
   /** 手腕要到哪裡：出拳、抓人的那一刻兩種視角都由這裡對準；第一人稱平時也由它把雙手擺進畫面。
       m 是 mecha；qa 是瞄準的朝向、qc 是胸口的朝向（都是艦體座標） */

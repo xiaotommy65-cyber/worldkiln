@@ -100,12 +100,11 @@ bus.table({
   // 鐵拳：扣住的一頓、捏爆、每升一段、打中
   'fist.grab'({ big }) {
     fx.punch(big ? 0.6 : 0.4, 0.06, 0);
-    sfx.play('rack', { gain: 0.9, rate: 0.62, prio: true });
-    if (big) sfx.play('burst', { gain: 0.7, rate: 0.8, prio: true });
+    sfx.play('fist_grab', { gain: big ? 1.1 : 0.9, rate: big ? 0.8 : 1, prio: true });
   },
   'fist.crush'() {
-    fx.punch(0.8, 0.09, 0.05, [0.7, 0.9, 1.1]);
-    sfx.play('shield', { gain: 0.6, rate: 1.5, prio: true });
+    fx.punch(0.95, 0.11, 0.05, [0.7, 0.9, 1.1]);
+    sfx.play('fist_crush', { gain: 1.1, prio: true });
   },
   'fist.tight'({ lv }) {
     sfx.play('rack', { gain: 0.42 + 0.13 * lv, rate: [1.3, 1.2, 0.95, 0.66][lv] });
@@ -115,7 +114,8 @@ bus.table({
   'fist.hit'({ e, foe }) {
     fx.jab = Math.max(fx.jab, 0.5 + 0.17 * e);
     if (foe) fx.punch(0.5 + 0.22 * e, 0.05 + 0.02 * e, CALM ? 0 : 0.03, [0.7, 0.9, 1.1]);
-    sfx.play('asteroid', { gain: 0.8 + 0.14 * e, rate: 1.3 - 0.16 * e, prio: true });
+    if (foe) sfx.play('fist_hit', { gain: 0.8 + 0.1 * e, rate: 1.15 - 0.1 * e, prio: true });
+    else sfx.play('asteroid', { gain: 0.8 + 0.14 * e, rate: 1.3 - 0.16 * e, prio: true });
     if (e > 1.99) sfx.give();
   },
   // 有錄音時，接槍的聲音由 lance 提早放，「喀鏘」才會剛好落在手上

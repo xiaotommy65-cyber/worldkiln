@@ -437,6 +437,8 @@ export const DRAWN = ['jet', 'mech', ...Object.keys(HULLS)]; // 要畫的每一�
 export const tier = () => (GFX === QUALITY.low ? 0 : GFX === QUALITY.mid ? 1 : 2); // 省電、標準、精緻
 export const whereIs = (o: any) => new V3().copy(o.w); // 敵人現在的渲染座標
 export const foes = new (class extends Sim.Squad {
+  /** 被捏扁的那一架在哪、扁幾成（著色器讀它） */
+  dent = new THREE.Vector4();
   declare jet: any;
   declare mech: any;
   declare bm: any;
@@ -538,11 +540,16 @@ export const foes = new (class extends Sim.Squad {
           tSh: { value: null },
           uShOn: { value: 0 },
           uLiv: { value: 0 },
+          uDent: { value: this.dent },
         },
+        defines: { DENT: 1 },
         side: THREE.DoubleSide,
         transparent: true,
-        vertexShader: `attribute float aM,aJ;attribute vec4 aP,aE;attribute vec3 aQ,aN,aG;varying float vM,vH;varying vec3 vO,vW,vQ,vN,vG;varying vec4 vE;vec3 rx(vec3 p,vec3 c,float a){p-=c;float s=sin(a),k=cos(a);return vec3(p.x,p.y*k-p.z*s,p.y*s+p.z*k)+c;}
-    void main(){vM=aM;vO=position;vH=aP.w;vQ=aQ;vE=aE;vec3 p=position,c=vec3(0.);float a=0.;if(aJ>.5&&aJ<1.5){c=vec3(-.066,.050,0.);a=aP.x;}else if(aJ>1.5&&aJ<2.5){c=vec3(.066,.050,0.);a=aP.y;}else if(aJ>2.5){c=vec3(aJ<3.5?-.024:.024,-.012,0.);a=aP.z*(aJ<3.5?1.:.72);}p=rx(p,c,a);mat3 r=mat3(modelMatrix)*mat3(instanceMatrix);vN=r*rx(aN,vec3(0.),a);vG=r*rx(aG,vec3(0.),a);
+        vertexShader: `attribute float aM,aJ;attribute vec4 aP,aE;attribute vec3 aQ,aN,aG;varying float vM,vH;varying vec3 vO,vW,vQ,vN,vG;varying vec4 vE;varying float vK;uniform vec4 uDent;vec3 rx(vec3 p,vec3 c,float a){p-=c;float s=sin(a),k=cos(a);return vec3(p.x,p.y*k-p.z*s,p.y*s+p.z*k)+c;}
+    void main(){vM=aM;vO=position;vH=aP.w;vQ=aQ;vE=aE;vec3 p=position,c=vec3(0.);float a=0.;if(aJ>.5&&aJ<1.5){c=vec3(-.066,.050,0.);a=aP.x;}else if(aJ>1.5&&aJ<2.5){c=vec3(.066,.050,0.);a=aP.y;}else if(aJ>2.5){c=vec3(aJ<3.5?-.024:.024,-.012,0.);a=aP.z*(aJ<3.5?1.:.72);}p=rx(p,c,a);mat3 r=mat3(modelMatrix)*mat3(instanceMatrix);
+    // 被機甲的手捏扁：腰先塌、四肢往中間折，外殼皺出一道道摺痕
+    vK=uDent.w*step(length((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz-uDent.xyz),length(r[0])*.02);
+    if(vK>0.){float k=vK;p.x*=1.-.62*k*exp(-p.y*p.y*90.);p.y*=1.-.34*k;p.z*=1.-.2*k;p=mix(p,p*(.075/max(length(p),.075)),k*.6);p+=k*.011*vec3(sin(position.y*97.+position.z*61.),sin(position.z*83.+position.x*47.),sin(position.x*71.+position.y*59.));}vN=r*rx(aN,vec3(0.),a);vG=r*rx(aG,vec3(0.),a);
     vec4 w=modelMatrix*instanceMatrix*vec4(p,1.);vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
         fragmentShader: FOE_FRAG,
       });
@@ -1220,6 +1227,10 @@ export const foes = new (class extends Sim.Squad {
     if (o.stag > 0 && Math.random() < dt * 22) this.sparks(w, 2);
   }
   draw() {
+    // 一次只會有一架被捏或被打扁
+    const bent = this.list.find(o => o.dent);
+    if (bent) this.dent.set(bent.w.x, bent.w.y, bent.w.z, bent.dent!);
+    else this.dent.w = 0;
     for (const kind of DRAWN) {
       const M = (this as any)[kind],
         P = M.geometry.attributes.aP,
