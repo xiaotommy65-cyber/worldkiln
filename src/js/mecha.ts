@@ -645,6 +645,8 @@ export const mecha = new (class {
     ]);
     K.done();
   }
+  /** 降落到地面時由 ground.ts 接手兩條腿，在太空是 null */
+  legs: null | { pose(o: any): void; bend(J: any): void } = null;
   /* 姿勢表：只寫和基本站姿不同的角度。軀幹 rx 前後傾 rz 側傾 w* 腰 tw/tp 胸 h* 頭；左臂 lx 前舉 lz 外張 le 肘 lw/lt 腕；右臂 rX rz_ re rw/rt；左腿 ax az ak 膝 af 踝；右腿 b* */
   P = {
     dash: {
@@ -1038,6 +1040,7 @@ export const mecha = new (class {
       );
     for (const k of ['warp', 'turn', 'coil', 'stun']) mix((this.P as any)[k], (W as any)[k]);
     moves.at(o);
+    this.legs?.pose(o); // 站在地面上：上身照步伐擺
     if (fp) mix(this.P.eye, 1); // 第一人稱：身體擺正，手臂由武器決定
     // 慣性：軀幹先傾、頭看向彎內、腿和手被甩向外側；加速時手腳往後飄，煞車時往前甩
     const g = fp ? 0.3 : 1,
@@ -1108,6 +1111,7 @@ export const mecha = new (class {
     J.thR.rotation.set(r.bx, r.bv, r.bz);
     J.shR.rotation.set(Math.min(0.04, r.bk), 0, 0);
     J.anR.rotation.set(clamp(-r.bf, -1.1, 0.5), 0, -r.bz * 0.5);
+    this.legs?.bend(J); // 腳踩在地上，膝蓋與腳踝倒推出來
     J.root.updateMatrixWorld(true);
     // ── 武器放在哪 ──
     const C = J.chest.matrixWorld,

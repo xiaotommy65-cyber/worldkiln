@@ -72,7 +72,7 @@ body.over #radio{opacity:0}
 /* 右下：航行 */
 #nav{right:26px;bottom:18px;display:flex;align-items:center;gap:20px;white-space:nowrap}
 #nt{text-align:right}#ntn{display:block;font:22px/1.2 var(--head)}#nti{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
-#nb{display:flex;gap:6px}#bFly,#bMap{border:0 solid;border-image:var(--kg) 26 fill/13px}#bJump kbd{opacity:1}#nb #bJump:disabled{border-image-source:var(--kd);color:var(--bone);opacity:1;filter:none}#nb button{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px}#nb svg{width:23px;height:23px}#nb button:hover{color:#fff}#nb button:disabled{opacity:.4;cursor:default}
+#nb{display:flex;gap:6px}#bFly,#bLand,#bMap{border:0 solid;border-image:var(--kg) 26 fill/13px}#bJump kbd{opacity:1}#nb #bJump:disabled{border-image-source:var(--kd);color:var(--bone);opacity:1;filter:none}#nb button{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px}#nb svg{width:23px;height:23px}#nb button:hover{color:#fff}#nb button:disabled{opacity:.4;cursor:default}
 #nb #bJump{border:0 solid;border-image:var(--kf) 0 88 fill/0 44px;color:var(--ink);text-shadow:none;padding:0 46px 0 32px}#bJump svg{filter:none}#nb #bJump:hover{color:var(--ink);filter:brightness(1.15)}
 
 /* 置中；視窗不夠寬時往右讓，不蓋住左上的存活人數，再不夠就折行 */

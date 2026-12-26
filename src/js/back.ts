@@ -24,6 +24,11 @@ export const back = {
           D.close();
           return push();
         }
+        const G = late.ground.now?.ground;
+        if (G?.on) {
+          G.rise();
+          return push();
+        }
         if (map.on || ui.on) {
           map.open(false);
           ui.close();

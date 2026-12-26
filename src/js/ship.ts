@@ -7,7 +7,7 @@ import * as Sim from '../sim/index';
 import { CALM, GFX, PI, TAU, TUNE, V3, clamp, lerp, rnd, rvec, sstep, typeOf } from './core';
 import { game, pilot } from './state';
 import { NOISE } from './glsl';
-import { GLOW, SUN, camera, renderer, scene, setStage } from './render';
+import { GLOW, camera, renderer, scene, setStage } from './render';
 import { U, scars } from './planet';
 import { lightU } from './space';
 import { K, fx, parts, rocks, toLocal, toWorld } from './fx';
@@ -373,7 +373,7 @@ export const ship = new (class {
       sc.add(m);
       return { rt, sc, m: m.material, cam: new THREE.Camera(), x: new V3(), y: new V3(), z: new V3() };
     })());
-    const z = S.z.copy(SUN).applyQuaternion(this._q.copy(this.g.quaternion).invert()).normalize(),
+    const z = S.z.copy(lightU.uSunW.value).applyQuaternion(this._q.copy(this.g.quaternion).invert()).normalize(),
       x = S.x
         .set(Math.abs(z.y) > 0.9 ? 1 : 0, Math.abs(z.y) > 0.9 ? 0 : 1, 0)
         .cross(z)

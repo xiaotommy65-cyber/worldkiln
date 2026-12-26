@@ -1,7 +1,7 @@
 /* ───────────── 導航介面：目的地、標記 ─────────────
    併進 hud 使用，所以裡面的 this 就是 hud */
 import * as Sim from '../sim/index';
-import { $, V3 } from './core';
+import { $, V3, typeOf } from './core';
 import { game } from './state';
 import { camera } from './render';
 import { viewU } from './space';
@@ -22,6 +22,7 @@ import { latch } from './latch';
 import { store } from './store';
 import { foes } from './foes';
 import { clock } from './loop';
+import { openGround } from './late';
 
 let listed: any[] = []; // 列在畫面上的行星
 
@@ -79,6 +80,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
   initNav() {
     $('#bJump').onclick = () => this.jump();
     $('#bFly').onclick = () => univ.toggle();
+    $('#bLand').onclick = () => openGround();
     $('#bMap').onclick = () => map.open(true);
     const hold = (el: any, on: any, off: any) => {
       el.addEventListener('pointerdown', (e: any) => {
@@ -205,6 +207,7 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
     this.set('#pFar span', flight.auto ? '取消' : '飛往');
     $('#pFar').setAttribute('aria-pressed', flight.auto);
     $('#bJump').disabled = $('#bFly').disabled = warp || m === 'dock';
+    $('#bLand').hidden = m !== 'orbit' || !f || game.mode !== 'play' || typeOf(f).surface === 4;
     if (!f) {
       const g = univ.gal;
       this.set('#vinfo', `距銀心 ${Math.round(Math.hypot(g.x, g.y, g.z)).toLocaleString('zh-TW')} 光年`);

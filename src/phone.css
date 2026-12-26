@@ -53,11 +53,11 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none;touch-action:manip
  body.over #rail,body.menu #rail{pointer-events:none}
  #pad{inset:0;gap:0}
  /* 層級：正在開火或揮刀時，用不到的介面退到後面，停手兩秒再回來；變淡時照樣按得到 */
- #time,#nav #nt,#nb :is(#bJump,#bFly,#bMap),#worlds,#nb #bView,#pad #pFar,#bZero{transition:opacity .35s,transform .09s cubic-bezier(.2,.8,.3,1)}body.fight :is(#time,#nav #nt,#nb :is(#bJump,#bFly,#bMap),#worlds:not(.open),#nb #bView,#pad #pFar){opacity:.3}
+ #time,#nav #nt,#nb :is(#bJump,#bFly,#bLand,#bMap),#worlds,#nb #bView,#pad #pFar,#bZero{transition:opacity .35s,transform .09s cubic-bezier(.2,.8,.3,1)}body.fight :is(#time,#nav #nt,#nb :is(#bJump,#bFly,#bLand,#bMap),#worlds:not(.open),#nb #bView,#pad #pFar){opacity:.3}
 
  /* 上方：時間列與導航三顆鍵，圖示下面寫名稱，不用猜 */
- #time{border-image:none;background:none;padding:0;gap:3px}#time button,#time button[aria-pressed=true],#nb :is(#bJump,#bFly,#bMap){border:0 solid;border-image:var(--gd) 34% 25% fill/15px;height:44px;color:var(--bone)}#time button{min-width:42px}#time button[aria-pressed=true]{border-image-source:var(--gb);color:var(--ink)}
- #nb :is(#bJump,#bFly,#bMap){flex-direction:column;justify-content:center;gap:1px;padding:0;width:46px}#nb :is(#bJump,#bFly,#bMap) span{display:block;font:13px/15px var(--head)}#nb :is(#bJump,#bFly,#bMap) svg{width:20px;height:20px;filter:none}#nb #bJump{width:66px;color:var(--ink);border-image-source:var(--go)}#nb #bJump:disabled{border-image-source:var(--gd)}
+ #time{border-image:none;background:none;padding:0;gap:3px}#time button,#time button[aria-pressed=true],#nb :is(#bJump,#bFly,#bLand,#bMap){border:0 solid;border-image:var(--gd) 34% 25% fill/15px;height:44px;color:var(--bone)}#time button{min-width:42px}#time button[aria-pressed=true]{border-image-source:var(--gb);color:var(--ink)}
+ #nb :is(#bJump,#bFly,#bLand,#bMap){flex-direction:column;justify-content:center;gap:1px;padding:0;width:46px}#nb :is(#bJump,#bFly,#bLand,#bMap) span{display:block;font:13px/15px var(--head)}#nb :is(#bJump,#bFly,#bLand,#bMap) svg{width:20px;height:20px;filter:none}#nb #bJump{width:66px;color:var(--ink);border-image-source:var(--go)}#nb #bJump:disabled{border-image-source:var(--gd)}
  #time #mute{display:none}#nt{display:flex;align-items:baseline;gap:8px}}
 
 /* 衝刺與「飛往」環繞時也在，兩種狀態同一套操作；煞車只有飛行時用得到 */

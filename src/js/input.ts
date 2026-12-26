@@ -26,7 +26,7 @@ import { map } from './map';
 import { hand } from './touch';
 import { latch } from './latch';
 import { gpu } from './gpu';
-import { openDrone, openReplay, openTuner } from './late';
+import { openDrone, openGround, openReplay, openTuner } from './late';
 
 interface InputShape {
   x: number;
@@ -313,6 +313,7 @@ addEventListener('keydown', e => {
     if (rig.mode !== 'flight') hud.time(game.time ? 0 : hud.lastT || 1); // 飛行中是上升，暫停按 O
   } else if (k === 'p') openTuner();
   else if (k === 'k') openDrone();
+  else if (k === 'n') openGround();
   else if (k === 'y') game.mode === 'dead' ? openReplay() : hud.tip('炸毀一顆星球之後，就能看重播');
   else if (k === 'v') ship.morph();
   else if (k === 'c') cockpit.toggle();

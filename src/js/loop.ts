@@ -258,6 +258,8 @@ let last = performance.now();
 export let clock = 0; // 畫面時間：暫停、慢動作時照走
 const _rp = new V3();
 export function advance(rd: number) {
+  const L = late.ground.now?.ground; // 站在地面上：太空這邊整個停住
+  if (L?.on) return L.tick(rd);
   const D = late.drone.now?.drone; // 拍照中：時間由無人機決定，凍結時整個世界停住
   if (D?.on && !(rd = D.tick(rd))) return;
   let ts = game.time * game.slow;
@@ -341,6 +343,18 @@ export function begin(t: number) {
   last = t;
   frame(t);
 }
+// 後製的共用設定：太空與地面都用這一份
+function grade(look: { con: number; sat: number }) {
+  const C = post.comp.uniforms,
+    g = C.uGrade.value,
+    k = 0.06;
+  C.uTime.value = clock % 10;
+  C.uBloom.value = 0.55 * (TUNE.bloom as any);
+  C.uExpo.value = TUNE.expo;
+  C.uSharp.value = lerp(0.55, 0.16, sstep(0.5, 1, scale));
+  g.x += (look.con - g.x) * k;
+  g.y += (look.sat - g.y) * k;
+}
 function frame(now: number) {
   requestAnimationFrame(frame);
   pace.feed(now);
@@ -355,7 +369,18 @@ function frame(now: number) {
     resize();
   }
   if (!WORLDKILN.hold) advance(rd);
+  const L = late.ground.now?.ground;
+  if (L?.on) {
+    clock += rd;
+    grade(L.look);
+    gpu.poll();
+    L.draw(rd);
+    perf.tick(raw, performance.now() - c0);
+    late.tuner.now?.bench.tick(raw * 1000, performance.now() - c0);
+    return;
+  }
   shakeCam.copy(camera);
+  L?.dive(shakeCam);
   sway.apply(shakeCam, rd);
   ui.view(shakeCam, rd);
   bay.update(shakeCam, rd);
@@ -389,17 +414,7 @@ function frame(now: number) {
   const C = post.comp.uniforms;
   C.uFlash.value.copy(fx.flash);
   C.uCA.value = fx.ca;
-  C.uTime.value = clock % 10;
-  C.uBloom.value = 0.55 * (TUNE.bloom as any);
-  C.uExpo.value = TUNE.expo;
-  C.uSharp.value = lerp(0.55, 0.16, sstep(0.5, 1, scale));
-  {
-    const L = univ.focus ? typeOf(univ.focus).look : NOLOOK,
-      g = C.uGrade.value,
-      k = 0.06;
-    g.x += (L.con - g.x) * k;
-    g.y += (L.sat - g.y) * k;
-  }
+  grade(univ.focus ? typeOf(univ.focus).look : NOLOOK);
   hud.tick(rd);
   shutter.draw();
   if (map.on) return; // 星圖是蓋滿畫面的不透明 2D 畫布，底下的 3D 不必畫

@@ -44,6 +44,8 @@ export const late = {
   tuner: part(() => import('./tuner')),
   /** 攝影無人機 */
   drone: part(() => import('./drone')),
+  /** 降落到地面 */
+  ground: part(() => import('./ground')),
   /** 毀滅重播 */
   replay: part(() => import('./replay')),
 };
@@ -58,6 +60,12 @@ export const openTuner = () =>
 export const openDrone = () =>
   late.drone.load().then(
     m => m.drone.open(),
+    () => emit('part.miss', {}),
+  );
+/** 降落到眼前這顆星球的地面（N 或「降落」） */
+export const openGround = () =>
+  late.ground.load().then(
+    m => m.ground.open(),
     () => emit('part.miss', {}),
   );
 /** 重播剛才的毀滅（Y 或「看重播」）。主迴圈從 late.drone 找鏡頭，所以兩塊都要載好 */

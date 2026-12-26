@@ -1,0 +1,16 @@
+/* 降落到地面：遊戲的介面收起（body.shoot，和攝影無人機同一條），只留這一層。按鈕沿用 .pk 的材質 */
+#gnd{position:fixed;inset:0;z-index:7;color:var(--bone);text-shadow:var(--sh);touch-action:none;user-select:none;-webkit-user-select:none}#gnd[hidden]{display:none}
+#gpad{position:absolute;inset:0;touch-action:none}
+#gveil{position:fixed;inset:0;z-index:9;pointer-events:none;visibility:hidden;transition:opacity .85s ease-in}
+#gstick{position:absolute;left:-62px;top:-62px;width:124px;height:124px;border-radius:50%;background:var(--gj) center/100% 100%;opacity:0;pointer-events:none;transition:opacity .15s}#gstick.on{opacity:.9}
+#gstick i{position:absolute;inset:34px;border-radius:50%;background:var(--gn) center/100% 100%}
+#ginfo,#gsay,#gkeys,#gup{zoom:var(--z,1)}
+#ginfo{position:absolute;left:calc(24px + var(--sl));top:calc(18px + var(--st));margin:0;pointer-events:none}#ginfo b{display:block;font:24px/1.25 var(--head)}#ginfo span{font-size:15px;opacity:.88}
+#gsay{position:absolute;left:0;right:0;top:calc(92px + var(--st));margin:0;padding:0 24px;text-align:center;font-size:17px;opacity:0;transition:opacity .3s;pointer-events:none}#gsay.on{opacity:1}
+#gnd #gup{position:absolute;right:calc(18px + var(--sr));top:calc(16px + var(--st));height:46px;padding:0 24px 0 30px;font-size:17px;border:0 solid;border-image:var(--kd) 0 88 fill/0 44px;color:var(--bone)}#gup:hover{filter:brightness(1.15)}
+#gkeys{position:absolute;right:calc(22px + var(--sr));bottom:calc(34px + var(--sb));width:150px;height:150px;pointer-events:none}
+#gnd #gkeys .pk{position:absolute;--d:74px;width:74px;height:74px;pointer-events:auto;touch-action:none}#gkeys [data-g=boost]{right:0;bottom:0}#gkeys [data-g=lift]{right:70px;bottom:62px}
+#gkeys .cap svg{width:26px;height:26px}#gkeys .cap span{font:14px/16px var(--head)}
+@media(hover:hover) and (pointer:fine){#gkeys{display:none}}
+#bLand[hidden]{display:none!important}
+#gmarks p{position:absolute;left:0;top:0;margin:0;width:0;display:flex;flex-direction:column;align-items:center;white-space:nowrap;pointer-events:none;opacity:.92}#gmarks p[hidden]{display:none}#gmarks b{font:16px/1.2 var(--head)}#gmarks span{font-size:13px}#gmarks i{order:3;width:2px;height:22px;margin-top:4px;background:linear-gradient(var(--bone),transparent)}#gmarks .off i{display:none}
