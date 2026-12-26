@@ -1,4 +1,4 @@
-varying vec3 vP,vN,vL;varying vec4 vK;varying vec2 vC;uniform vec3 uSunC,uAmb,uRock,uCityC,uLeaf;uniform sampler2D tS;uniform highp sampler2DShadow tSh;uniform mat4 uShM;uniform float uShOn;
+varying vec3 vP,vN,vL;varying vec4 vK;varying vec2 vC;uniform vec3 uSunC,uAmb,uRock,uCityC,uLeaf;uniform sampler2D tS;uniform sampler2DShadow tSh;uniform mat4 uShM;uniform float uShOn;
 float shd(vec3 p){vec3 q=(uShM*vec4(p,1.)).xyz;if(uShOn<.5||max(abs(q.x-.5),abs(q.y-.5))>.48)return 1.;return texture(tSh,vec3(q.xy,q.z-.003));}
 uniform vec3 uMe;
 void main(){vec3 v=vP-cameraPosition;

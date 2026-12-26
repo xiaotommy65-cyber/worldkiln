@@ -196,6 +196,7 @@ export const gpu = {
       clearTimeout(this.t);
       $('#boot').onclick = null;
       univ.regen();
+      late.ground.now?.earth.regen();
       this.warm();
       this.lost = false;
       if (!document.hidden) sfx.hide(false);

@@ -1,5 +1,5 @@
 varying vec3 vP;varying float vB,vF;uniform sampler2D tC,tS;uniform vec3 uSunC,uAmb,uRock,uSand,uDeep,uShoal,uHot;uniform vec4 uMix;uniform float uLot,uShade;
-uniform highp sampler2DShadow tSh;uniform mat4 uShM;uniform float uShOn;
+uniform sampler2DShadow tSh;uniform mat4 uShM;uniform float uShOn;
 // 房子、樹與機甲投在地上的影子
 float shd(vec3 p,float nl){vec3 q=(uShM*vec4(p,1.)).xyz;if(uShOn<.5||max(abs(q.x-.5),abs(q.y-.5))>.495)return 1.;q.z-=.0012+.002*(1.-nl);float s=0.;for(int i=0;i<4;i++)s+=texture(tSh,vec3(q.xy+(vec2(i&1,i>>1)-.5)*.0011,q.z));
  vec2 e=abs(q.xy-.5);return mix(s*.25,1.,smoothstep(.40,.49,max(e.x,e.y)));}

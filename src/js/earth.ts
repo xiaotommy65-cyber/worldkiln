@@ -312,7 +312,12 @@ export const earth = {
           }),
         );
       };
-      const p = { mesh: add(mk(lot[1], false), 1), cast: add(mk(near, true), 0, this.cast), veil: add(mk(veil, false, true), 1), n: lot[1] }; // veil：可能擋住機甲的那幾個
+      const p = {
+        mesh: add(mk(lot[1], false), 1),
+        cast: add(mk(near, true), 0, this.cast),
+        veil: add(mk(veil, false, true), 1),
+        n: lot[1],
+      }; // veil：可能擋住機甲的那幾個
       this.props.push(p);
       return p;
     };
@@ -491,7 +496,7 @@ export const earth = {
     E.uWin.value.set(b[0] * Sim.CELL, b[1] * Sim.CELL);
     const R = this.rt,
       strip = (axis: number, from: number, to: number) => {
-        for (let s = from; s < to; ) {
+        for (let s = from; s < to;) {
           const i = s & (N - 1),
             n = Math.min(to - s, N - i);
           for (const [m, rt] of [
@@ -679,7 +684,10 @@ export const earth = {
       p.y += p.vy * rd;
       p.z += p.vz * rd;
       P.set([p.x, p.y, p.z, p.s + p.g * Math.sqrt(p.t)], i * 4);
-      Q.set([u, (i * 0.618) % 1, i * 2.4 + p.t * 0.25 * (i & 1 ? 1 : -1), p.a * (1 - u) * Math.min(1, p.t * 14)], i * 4);
+      Q.set(
+        [u, (i * 0.618) % 1, i * 2.4 + p.t * 0.25 * (i & 1 ? 1 : -1), p.a * (1 - u) * Math.min(1, p.t * 14)],
+        i * 4,
+      );
       const sea = wet && p.y < 6 && this.foot.bed(p.x, p.z) < 0.5,
         c = sea ? [0.62, 0.68, 0.72] : (s.sand || s.rock).map(v => v * 0.75 + 0.1);
       C.set(c, i * 3);

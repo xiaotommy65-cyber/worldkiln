@@ -68,6 +68,7 @@ const js = {
   lab: 'tuner menu',
   'tuner late': 'tuner photo menu mend',
   drone: 'photo gyro replay fit',
+  'ground earth': 'ground',
   // 存檔與素材
   store: 'save backup mend universe course menu',
   tally: 'save menu exodus foes',
@@ -91,6 +92,7 @@ const sim = {
   link: 'photo',
   melee: 'foes lance mecha',
   grapple: 'grapple foes fort moon',
+  'ground stride': 'ground',
   mods: 'arsenal weapons',
   'moon moonskin': 'moon universe save',
   nav: 'course wards',
@@ -119,6 +121,7 @@ const data = {
   tracks: 'music models',
   radio: 'feel',
   shots: 'photo replay',
+  ground: 'ground',
 };
 const shaders = {
   'lib-air lib-noise lib-ramp lib-sky lib-grain': LOOK + ' photo wards',
@@ -131,6 +134,7 @@ const shaders = {
   'moon': LOOK + ' moon',
   'tracks far-planet': LOOK + ' wards',
   exodus: LOOK + ' exodus',
+  'ground ground-field ground-grain ground-height ground-shade ground-sky ground-prop ground-dust lib-ground': 'ground',
   ruin: LOOK + ' collapse',
   cockpit: LOOK + ' flight',
   'accretion air-bake atmosphere bake blackhole clouds detail dwarf gate limb magnetar meter particle planet post-final puff pulsar ring sky-bake sky stars sun-glow sun upscale': LOOK,

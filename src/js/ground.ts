@@ -443,13 +443,18 @@ export const ground = {
       if (!big) say('rack', 0.5, 0.55);
       earth.ring(h.x, h.y + 2, h.z, big ? 34 : 13, big ? 30 : 17, big ? 14 : 7);
       for (let i = 0; i < (big ? 12 : 4); i++)
-        earth.puff(h.x + (Math.random() - 0.5) * h.w, h.y + Math.random() * h.h * 0.8, h.z + (Math.random() - 0.5) * h.d, {
-          v: [m.vx * 0.3, 2, m.vz * 0.3],
-          s: h.w * 0.3,
-          g: 9,
-          T: 2.4,
-          a: 0.6,
-        });
+        earth.puff(
+          h.x + (Math.random() - 0.5) * h.w,
+          h.y + Math.random() * h.h * 0.8,
+          h.z + (Math.random() - 0.5) * h.d,
+          {
+            v: [m.vx * 0.3, 2, m.vz * 0.3],
+            s: h.w * 0.3,
+            g: 9,
+            T: 2.4,
+            a: 0.6,
+          },
+        );
     }
   },
   step(f: Sim.Foot, k: number) {
@@ -538,7 +543,10 @@ export const ground = {
         T = J['th' + k],
         S = J['sh' + k],
         A = J['an' + k],
-        up = _z.set(...f.n).applyQuaternion(_q.copy(ship.g.quaternion).invert()).normalize();
+        up = _z
+          .set(...f.n)
+          .applyQuaternion(_q.copy(ship.g.quaternion).invert())
+          .normalize();
       // 腳踝在骨盆座標裡的位置（模型單位）
       _a.set(f.x, f.y, f.z)
         .sub(ship.g.position)
@@ -583,7 +591,8 @@ export const ground = {
       if (Math.abs(a) < 2.4) this.yaw += a * e(1.1);
       this.pit += (-0.06 - this.pit) * e(0.6);
     }
-    if (this.state === 'fall') this.pit += (lerp(-0.1, -0.42, sstep(60, 700, m.y - earth.foot.at(m.x, m.z))) - this.pit) * e(1.6);
+    if (this.state === 'fall')
+      this.pit += (lerp(-0.1, -0.42, sstep(60, 700, m.y - earth.foot.at(m.x, m.z))) - this.pit) * e(1.6);
     if (this.state === 'rise') this.pit += (-0.5 - this.pit) * e(1.2);
     // 看的點：慢半拍跟上，起伏的地面才不會一直晃
     this.at.x += (m.x + m.vx * 0.12 - this.at.x) * e(9);
@@ -648,7 +657,10 @@ export const ground = {
     }
     const town = earth.foot.town(m.x, m.z); // 已經在城裡就不必再指城市
     for (const [i, e] of this.el!.querySelectorAll<HTMLElement>('#gmarks p').entries()) {
-      const s = this.state === 'rise' ? undefined : this.sights.find(q => q.id === e.dataset.m && !(q.id === 'town' && town > 0.4));
+      const s =
+        this.state === 'rise'
+          ? undefined
+          : this.sights.find(q => q.id === e.dataset.m && !(q.id === 'town' && town > 0.4));
       e.hidden = !s;
       if (!s) continue;
       const l = Math.hypot(s.x - m.x, s.z - m.z),

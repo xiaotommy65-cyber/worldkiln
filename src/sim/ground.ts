@@ -129,9 +129,7 @@ export function sights(d: Float32Array, n: number, cell: number, x: number, z: n
       if (d[o + 2] > 0.75) put('town', -l, a, b);
       if (d[o] > here + 220 && d[o + 2] < 0.2) put('peak', d[o] - here - l * 0.06, a, b);
     }
-  return (['town', 'peak', 'sea'] as const)
-    .filter(k => best[k])
-    .map(id => ({ id, x: best[id]![1], z: best[id]![2] }));
+  return (['town', 'peak', 'sea'] as const).filter(k => best[k]).map(id => ({ id, x: best[id]![1], z: best[id]![2] }));
 }
 
 /** 整數雜湊，和 lib-ground.glsl 的 hs() 一字不差：看得到的房子才撞得到 */
