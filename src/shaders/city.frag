@@ -10,7 +10,7 @@ void main(){vec4 at=sky(vUp)*mix(1.,.55,clamp((length(vP)-1.)*22.,0.,1.));float 
  if(top<.5&&open>.5){vec2 c=floor(w),f=fract(w);float s0=floor(sd*311.),fr=step(.16,f.x)*step(f.x,.86)*step(.26,f.y)*step(f.y,.84),fly=h1(vec2(c.y,floor(w.x/11.+sd*7.))+s0),
    flo=fly*fly*1.9,on=step(1.-vK.z*(.25+flo),h1(c+s0*1.7)),band=step(.90,h1(vec2(floor(c.y/7.),s0)));
   // 近看一格一格的窗，中等距離是一層一層亮著的樓面，再遠就是平均亮度
-  float a=mix(vK.z*mix(.34,.55*flo,mid),fr*on*(.6+.6*flo),near);al*=mix(mix(.72,mix(.86,mix(.55,1.05,step(.42,abs(fract(w.x/6.+sd*3.)-.5))),step(.4,fract(sd*5.7))),mid),mix(1.10,gls>.5?.7:.30,fr),near);al*=1.-.35*band*mid;
+  float a=mix(vK.z*mix(.24,.50*flo,mid),fr*on*(.6+.6*flo),near);al*=mix(mix(.72,mix(.86,mix(.55,1.05,step(.42,abs(fract(w.x/6.+sd*3.)-.5))),step(.4,fract(sd*5.7))),mid),mix(1.10,gls>.5?.7:.30,fr),near);al*=1.-.35*band*mid;
   float cool=step(.62,fract(sd*17.3));vec3 lc=mix(uCity,vec3(.80,.90,1.),cool*.6)*(.55+.9*h1(c+s0)*near+.45*(1.-near));
   a*=mix(.10,1.7,pow(fract(sd*29.3),2.2))*mix(.75,1.5,vF.z*vF.z); // 每棟不一樣亮：大多暗著，少數整棟通明
   e+=lc*a*(1.-band*.8)*live*(night*1.5+.05);
@@ -25,7 +25,7 @@ void main(){vec4 at=sky(vUp)*mix(1.,.55,clamp((length(vP)-1.)*22.,0.,1.));float 
  vec3 sunc=mix(vec3(1.5,.55,.2),vec3(1.55,1.45,1.32),smoothstep(-.02,.35,up))*uSunC,skyl=texture2D(tAir,airUV(1.,up)).rgb*airB()*H*3.2*uSunC,R=reflect(-V,N);
  vec3 c=al*(sunc*nd*day*sh*1.9+(vec3(.013,.017,.026)*2.+skyl)*(.62+.38*dot(N,vUp))*ao+vec3(.05)*day*ao*uSunC);
  float edge=pow(1.-max(dot(N,V),0.),4.);c+=fz*vec3(.012,.03,.045)+(gls*.8+.2)*(skyl*(.10+.7*edge)*ao+sunc*pow(max(dot(R,uSun),0.),60.)*day*sh*(.25+1.1*gls)*(1.-vK.w));
- c+=al*uCity*exp(-max(vF.w,0.)*.30)*night*live*(top>.5?.25:2.4); // 街燈從底下往上照
+ c+=al*uCity*night*live*(top>.5?.30+.25*exp(-max(vF.w,0.)*.2):2.3*exp(-max(vF.w,0.)*.35)+.12); // 街燈從底下往上照
  for(int i=0;i<${NL};i++){if(i>=uAny.w)break;if(uLB[i].r+uLB[i].b<=0.)continue;vec3 L=uLA[i].xyz-vP;float q=dot(L,L);c+=(al+.02)*uLB[i]*(.25+.75*max(dot(N,L/sqrt(q)),0.))/(1.+q*uLA[i].w);}
  c+=e+hot(vE.x*1.1)*exp(-max(vF.w,0.)*.45)*step(.02,vE.x);
  gl_FragColor=vec4(c*(1.-at.a)+at.rgb,1.);}
