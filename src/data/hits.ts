@@ -170,6 +170,15 @@ export const HITS: Record<string, HitSpec> = {
     light: { h: 0.14, c: [2, 4, 7], d: 0.4, f: 12 },
     punch: [0.22, 0, 0],
   },
+  // 電弧網的落點：很亮、很短，沒有火球；傷害多半在 arcweb.ts 沿著閃電算
+  arc: {
+    st: { r: 0.034, depth: 0.7, jag: 0.7, dark: 2.2, rays: 11, rayLen: 1.5, heat: 0.4 },
+    base: 0.5,
+    fx: { sparks: 70, fire: 0, smoke: 8, debris: 10, land: 3, v: 1.7, s: 0.8, glow: 0.1, col: [0.8, 1.6, 2.8] },
+    waves: [{ d: 0.6, max: 0.3, w: 0.01, c: [0.35, 0.9, 1.6] }],
+    light: { h: 0.2, c: [1.2, 2.4, 4.6], d: 0.25, f: 9 },
+    punch: [0.4, 0.03, 0.03, [0.7, 0.88, 1.1]],
+  },
   // 重力抓鉤砸在地面：這是一塊地殼、完全沒甩的份量，重量與段數由 grapple.ts 的 flingHit() 放大
   fling: {
     st: { r: 0.1, depth: 1, jag: 0.58, dark: 2, rays: 15, rayLen: 1.35, k: 1.35 },

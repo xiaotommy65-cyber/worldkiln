@@ -95,6 +95,8 @@ export const CINE: Record<string, Record<string, Frame>> = {
     still: { az: 4, el: -4, d: 0.86, fov: 0.95, T: 0.6, f: 2.2 },
     fly: { az: 8, el: -9, d: 1.06, fov: 1.05, T: 1.2, f: 0.9 },
   },
+  // 電弧網：讓開一步，看得到球慢慢飄進敵群
+  arc: { fire: { az: 11, el: -6, d: 0.9, roll: 2, fov: 1.04, T: 1.5, f: 1 } },
   // 鐵拳：蓄力時貼近拳頭；衝上去之後鏡頭不動，看著機體飛過去
   fist: { hold: { az: 12, el: -7, d: 0.8, roll: 3, fov: 0.97, f: 0.7, tall: { az: 10, d: 0.86 } } },
   /* 長槍：1–3 是蓄力的三段，一段比一段低、比一段近。滿三段放開後是一套完整的分鏡：

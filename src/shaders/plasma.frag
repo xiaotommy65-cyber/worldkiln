@@ -34,6 +34,10 @@ void main(){float k=vR.x,h=vR.w,s=q.x,y=q.y,t=vR.z,L=vK.x,e=max(1.-y*y,0.),a=1.,
  else if(k<9.5){ // 貼地推開的塵：前緣濃、後面散，被太陽照亮
   float r=floor(max(L*.06,1.)+.5),b=(y+1.)*.5;vec3 g=F(vec2(s*r,y*.14-vK.y*.12)+o),f=F(vec2(s*r*2.,y*.27+(g.g-.5)*.12-vK.y*.2)+o*2.);float w=g.g*.55+f.g*.38+f.r*.07;
   al=smoothstep(.12,.62,w*1.1+.4*b*b-.2)*smoothstep(0.,.5,b)*smoothstep(1.,.70,b+(g.g-.5)*.35)*.9;c=mix(vec3(.05,.055,.065),vec3(.42,.40,.38),clamp(w*1.5-.35,0.,1.)*uSunV.x)*al+tint(t)*al*w*w*w*2.*max(t,-t);al*=vR.y;}
- else{ // 一顆小太陽：翻騰的表面，邊緣往外滲光
+ else if(k<10.5){ // 一顆小太陽：翻騰的表面，邊緣往外滲光
   vec2 p=vec2(s*2.-1.,y);float r=length(p);vec3 g=F(p*.12+o+uT*.05),f=F(p*.3*(1.+.4*r*r)+o-uT*.08+(g.g-.5)*.1);float d=smoothstep(.40,.34,r+(g.g-.5)*.06);c=tint(min(t*.6+.8*f.r,2.))*d*(.35+1.1*f.r)+tint(t*.5)*exp(-r*r*9.)*max(1.-r*r,0.)*(.12+.8*f.r*g.g)+tint(t*.15)*pow(max(1.-r,0.),3.)*.3;}
+ else{ // 閃電：白熱的通道細如髮絲，亮度一節一節不均勻，外面是被照亮的空氣。vK.y 是往尾端收細幾成
+  float T=floor(uT*22.);vec3 f=F(vec2(s*L*.011+T*.137,h*.31)),g=F(vec2(s*L*.035-uT*.6,y*.12)+o);float m=1.-vK.y*s,z=(y+(f.g-.5)*.36+(f.r-.5)*.14)/max(m,.2),z2=z*z;
+  c=plasma(2.)*exp(-z2/max(.0011,px*px*.55))*(.55+1.5*f.r)+plasma(.9)*exp(-z2*110.)*(.22+.5*g.r)+plasma(.12+t*.2)*pow(e,2.5)*(.05+.22*g.g*g.r+.12*exp(-z2*14.));
+  a=smoothstep(0.,.012,s)*mix(1.,smoothstep(1.,.55,s),vK.y)*m;}
  gl_FragColor=vec4(c*a*vR.y,al);}

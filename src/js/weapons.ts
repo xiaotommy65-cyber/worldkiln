@@ -14,6 +14,7 @@ import { arc, beamIce, ship } from './ship';
 import { foes } from './foes';
 import { drones, flare, gatling, quake } from './arms';
 import { fist } from './fist';
+import { arcweb } from './arcweb';
 import { grapple } from './grapple';
 import { rift } from './rift';
 import { lance } from './lance';
@@ -1055,6 +1056,18 @@ export const WEAPONS = [
     ret: 0.16,
     fire: () => fist.begin(),
     icon: '<path d="M9 13.500V9a2.200 2.200 0 0 1 4.400 0V7.500a2.200 2.200 0 0 1 4.400 0V9a2.200 2.200 0 0 1 4.400 0v1.500a2 2 0 0 1 4 0V17c0 4-2 6-4.200 7.500V28H12v-3.500C9 22.500 6 20 5 16.500c-.6-2.200 2-3.500 4-3z"/><path d="M13.400 9v4.500M17.800 9v4.500M22.200 10.500v3M9 13.500c2 2 4.500 3 8 3"/><circle cx="16" cy="21" r="1.600" fill="currentColor"/>',
+  },
+  {
+    id: 'arc',
+    kind: '投射',
+    short: '電弧網',
+    gist: '敵人越擠電得越痛',
+    desc: '射出慢速電漿球，碰到就放電，一個接一個跳，串到越多越痛；飛到一半再按一次會當場放電。海洋與氣態巨星會讓閃電爬滿半面。',
+    name: '電弧網',
+    hold: 1.7,
+    ret: 0.22,
+    fire: (n: any) => arcweb.fire(n),
+    icon: '<circle cx="7" cy="24" r="3.500" fill="currentColor"/><path d="M10 21.500 13.500 16l2.500 2 3-7"/><circle cx="20.500" cy="8.500" r="2.500"/><path d="m22.500 10.500 1 5 2.500 1"/><circle cx="27.500" cy="19" r="2"/><path d="m16 18 1.500 6 3 .5"/><circle cx="23" cy="25.500" r="2"/><path d="M18 7 13 4"/>',
   },
 ];
 /** 現在拿的武器如果是「按住蓄力、放開出手」的，是哪一個。開火鍵的外圈、滑到 ✕ 取消、早按都問它 */

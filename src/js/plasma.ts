@@ -32,6 +32,7 @@ export const P = {
   BLAST: 8,
   DUST: 9,
   ORB: 10,
+  BOLT: 11,
 };
 const N = 32,
   SEG = 40,

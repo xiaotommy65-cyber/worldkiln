@@ -31,6 +31,7 @@ const SHOT: Record<string, [number, number[]]> = {
   grapple: [0.45, [0.6, 1.5, 2.6]],
   rift: [0.32, [0.6, 1.5, 2.8]],
   fist: [0.5, [0.6, 1.5, 2.6]],
+  arc: [0.55, [0.8, 1.8, 3.2]],
 };
 bus.table({
   'weapon.fire'({ id }) {
@@ -96,6 +97,24 @@ bus.table({
     if (e > 1) sfx.play('rod', { gain: 0.3 + 0.12 * e, rate: 0.7, prio: true });
     back(0.12 * e);
     fx.punch(0.2 + 0.2 * e + 0.03 * Math.min(6, n), e ? 0.05 : 0.02, CALM ? 0 : 0.02 + 0.02 * e, [0.7, 0.88, 1.1]);
+  },
+  // 電弧網：一聲一聲往上爬的爆裂，最後整條網一起炸開
+  'arc.hop'({ n, at }) {
+    fx.punch(0.05 + 0.012 * n, 0, 0);
+    sfx.play('arc_zap_' + (1 + (n % 3)), { gain: 0.5 + 0.02 * n, rate: 0.86 + 0.03 * n, at, tag: 'zap' + (n % 3) });
+  },
+  'arc.over'({ n, at }) {
+    fx.punch(
+      0.2 + 0.07 * Math.min(10, n),
+      n > 2 ? 0.03 + 0.004 * Math.min(12, n) : 0,
+      CALM ? 0 : 0.03,
+      [0.7, 0.88, 1.1],
+    );
+    sfx.play('arc_over', { gain: Math.min(1.15, 0.5 + 0.07 * n), rate: 1.2 - 0.03 * Math.min(12, n), at, prio: true });
+    if (n > 7) back(0.4);
+  },
+  'arc.land'({ sea, at }) {
+    sfx.play(sea ? 'arc_sea' : 'arc_strike', { gain: 1, at, prio: true });
   },
   // 鐵拳：扣住的一頓、捏爆、每升一段、打中
   'fist.grab'({ big }) {

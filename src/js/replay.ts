@@ -28,6 +28,7 @@ import { swarm } from './swarm';
 import { plasma } from './plasma';
 import { pillar } from './pillar';
 import { rift } from './rift';
+import { arcweb } from './arcweb';
 import { ink } from './ink';
 import { cockpit } from './cockpit';
 import { heading, sfx } from './sound';
@@ -315,6 +316,7 @@ export const replay = {
       port.hit(this.n, this.w, witness.h!);
       if (this.arm === 'lance') pillar(this.n, 3);
       if (this.arm === 'rift') rift.again(this.n);
+      if (this.arm === 'arc') arcweb.again(this.n);
     }
   },
   burn(rd: number) {

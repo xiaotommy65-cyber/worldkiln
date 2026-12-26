@@ -26,6 +26,7 @@ const SHOT: Record<string, number> = {
     grapple: 12,
     rift: 0,
     fist: 16,
+    arc: 20,
   },
   LIGHT = ['laser', 'gatling', 'blade'];
 const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = {
@@ -47,6 +48,10 @@ const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = 
   'rift.lock': e => [8, 24, 10 + e.lv * 8],
   'rift.sheathe': 16,
   'rift.split': e => (e.e ? [Math.round(24 + 16 * e.e), 26, Math.round(12 + 10 * e.e)] : 18),
+  // 電弧網：跳得越多越密，過載一記重的
+  'arc.hop': 6,
+  'arc.over': e => [14, 10, 14, 10, Math.min(80, 16 + 7 * e.n)],
+  'arc.land': e => (e.sea ? [30, 20, 12, 30, 10, 40, 8] : [26, 14, 12]),
   'fist.grab': [16, 20, 34],
   'fist.crush': [8, 14, 8, 14, 60],
   'fist.tight': e => [10, 24, 16 + e.lv * 10],

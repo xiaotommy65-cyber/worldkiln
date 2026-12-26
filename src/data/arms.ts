@@ -149,6 +149,32 @@ export const ARMS = {
     // 打地面往外掀的地殼：第一圈多遠、每圈隔多遠、晚多久、背面多久後掀起來
     crust: { first: 0.11, gap: 0.085, wait: 0.11, r: 0.03, base: 0.028, meet: 0.32, far: 2.4 },
   },
+  arc: {
+    time: 1.15, // 電漿球落到地面多久
+    arm: 0.16, // 離手多久之後，再按一次才會放電
+    fade: 0.38, // 閃電熄掉多久
+    air: 0.2, // 半空中放電時，幾處落點散開多遠（弧度）
+    // 地面：幾道主幹、最多幾條（含分岔）、多長、多久爬完、分岔機會、坑多寬多深多燙、整次的固定傷害
+    land: { arms: 5, most: 10, long: 0.34, step: 0.0165, time: 0.42, fork: 0.13, r: 0.0125, depth: 0.55, heat: 0.45, dark: 2.1, base: 2.6 }, // prettier-ignore
+    sea: { arms: 6, most: 14, long: 1.25, step: 0.034, time: 1.5, fork: 0.12, r: 0.02, depth: 0.12, heat: 0.12, dark: 1.2, base: 4.4 }, // prettier-ignore
+    foe: {
+      speed: 1.7, // 球飛多快：故意很慢，才有時間挑時機
+      life: 2.6,
+      touch: 0.14,
+      first: 1.35, // 放電時第一下跳多遠、之後每一下跳多遠
+      reach: 1.6,
+      lure: 0.5, // 護盾艦看起來近一半
+      crack: 1.8,
+      max: 20,
+      gap: 0.05, // 隔多久跳下一個
+      wait: 0.16, // 跳完到過載
+      run: 0.022, // 過載竄過每一個要多久
+      hurt: 24,
+      more: 5, // 每多跳一個，下一個多痛這麼多
+      over: 15, // 過載：乘上串到幾個
+      moon: 130,
+    },
+  },
   blade: {
     // 三刀：a 揮的方向、h 刀痕的半長、base 固定傷害、r 刀痕粗細
     steps: [

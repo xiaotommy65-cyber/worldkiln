@@ -17,6 +17,7 @@ import { WEAPONS, charger, unwind } from './weapons';
 import { blade } from './blade';
 import { foes, whereIs } from './foes';
 import { fist } from './fist';
+import { arcweb } from './arcweb';
 import { grapple } from './grapple';
 import { rift } from './rift';
 import { lance } from './lance';
@@ -40,6 +41,7 @@ interface InputShape {
   lx: number;
   ly: number;
   down: boolean;
+  fresh: boolean;
   look: boolean;
   still: boolean;
   over: boolean;
@@ -60,6 +62,8 @@ export const input: InputShape = {
   lx: 0,
   ly: 0,
   down: false,
+  /** 剛按下、還沒出手的那一下（按住連射的不算） */
+  fresh: false,
   look: false,
   still: false,
   over: false,
@@ -139,7 +143,7 @@ function steer(e: any) {
 export const mid = () => [innerWidth / 2, innerHeight / 2 - ui.lift],
   aimAt = () => (input.touch && (!input.down || input.aim) ? mid() : [input.x, input.y]);
 export function press() {
-  input.down = true;
+  input.down = input.fresh = true;
   input.cd = 0;
   // 長槍還沒回到手上、抓鉤還沒收好就先點了：記住 0.12 秒，一好就出手
   if (['lance', 'grapple', 'rift', 'fist'].includes(WEAPONS[game.weapon].id) && charger().busy)
@@ -221,7 +225,10 @@ export function fire() {
     soon.put(() => !input.down && fire() !== false, 0.3);
     return false;
   }
-  const w = WEAPONS[game.weapon];
+  const w = WEAPONS[game.weapon],
+    { fresh } = input;
+  input.fresh = false;
+  if (fresh && w.id === 'arc' && arcweb.pop()) return; // 電漿球還在飛：這一下是叫它放電，按住連射的不算
   if (game.mode === 'void' && game.weapon && rig.mode === 'flight') {
     hud.tip('附近沒有星球，這裡只有光束打得到東西');
     return;
