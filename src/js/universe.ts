@@ -917,10 +917,7 @@ export const univ: UnivShape = {
     const er = wear.of(p),
       n = GFX.real ? 32 : GFX.map / 512;
     washed = er ? p : null;
-    if (er) {
-      renderer.initTexture(er);
-      yield;
-    }
+    if (er) yield* wear.send(er);
     for (let k = 0; k < 3; k++) {
       const c = n * (er ? [2, 1, 4][k] : 1); // 坡度要把高度算三次，切細一點，每一幀的工作量才和以前差不多
       for (let s = 0; s < c; s++) {

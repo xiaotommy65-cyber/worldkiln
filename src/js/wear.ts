@@ -6,6 +6,9 @@ import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { GFX, Q, typeOf } from './core';
 import { crew } from './crew';
+import { renderer } from './render';
+
+const sent = new WeakSet<THREE.CubeTexture>();
 
 const MODE = +(Q.get('wear') ?? 1),
   KEEP = 3; // 留幾顆：眼前的、要去的、剛離開的
@@ -86,6 +89,43 @@ export const wear = {
     this.got.delete(j.id);
     this.got.set(j.id, t);
     return t;
+  },
+  /** 分十二次送進顯示卡：精緻檔整張有 12 MB，一次送完手機會停住 0.2 秒 */
+  *send(t: THREE.CubeTexture) {
+    if (sent.has(t)) return;
+    const gl = renderer.getContext(),
+      I = t.image as any[],
+      n = I[0].image.width,
+      h = n / 2,
+      S = renderer.state as any;
+    t.source.dataReady = false; // 先只要空位，內容自己一塊一塊送
+    renderer.initTexture(t);
+    t.source.dataReady = true; // 顯示卡中斷後，引擎會自己整張重送
+    for (let i = 0; i < 12; i++) {
+      yield;
+      const p = (renderer.properties.get(t) as any).__webglTexture;
+      if (!p) return;
+      const f = i >> 1,
+        d = I[f].image.data as Uint16Array;
+      S.activeTexture(gl.TEXTURE0);
+      S.bindTexture(gl.TEXTURE_CUBE_MAP, p);
+      S.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      S.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      S.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texSubImage2D(
+        gl.TEXTURE_CUBE_MAP_POSITIVE_X + f,
+        0,
+        0,
+        (i & 1) * h,
+        n,
+        h,
+        gl.RGBA,
+        (gl as WebGL2RenderingContext).HALF_FLOAT,
+        d.subarray((i & 1) * h * n * 4, ((i & 1) + 1) * h * n * 4),
+      );
+    }
+    sent.add(t);
+    yield;
   },
   /** 還值得等嗎：正在算或排隊中 */
   due(p: any) {
