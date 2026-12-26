@@ -11,7 +11,7 @@ import { foes } from './foes';
 import { sfx } from './sound';
 import { input } from './input';
 import { bus } from './bus';
-import { late, lateFill, lateSrc, openTuner } from './late';
+import { late, lateFill, lateSrc, openStudio, openTuner } from './late';
 import { kit } from './kit';
 import { crew } from './crew';
 import { buzz } from './haptics';
@@ -358,6 +358,11 @@ export const ui: UiShape = {
       };
     $('#bBuzz').hidden = !('vibrate' in navigator);
     $('#bTune').onclick = () => openTuner();
+    $('#bVfx').onclick = () => {
+      this.close();
+      if (this.title) this.start();
+      openStudio();
+    };
     $('#bLab').onclick = () => {
       store.save();
       sessionSet('bench');

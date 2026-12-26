@@ -68,7 +68,7 @@ export interface RangePort {
   /** 演出：命中、打在冰上、貫穿 */
   hit(n: P3, w: P3, h: HitSpec, axis?: P3): void;
   shatter(n: P3, w: P3, h: HitSpec): void;
-  through(n: P3, o: P3): void;
+  through(n: P3, o: P3, c?: number[]): void;
 }
 export interface Well {
   p: Vec3;
@@ -177,12 +177,12 @@ export class Range {
         this.impact(c.addScaledVector(tangent(c), far * rnd(0.6, 1.2)).normalize(), h);
       });
   }
-  /** 打穿整顆星球，從背面炸出來；k 是背面的威力 */
-  pierce(n: P3, k = 1) {
+  /** 打穿整顆星球，從背面炸出來；k 是背面的威力，h 是背面怎麼炸，c 是兩頭噴流的顏色 */
+  pierce(n: P3, k = 1, h: HitSpec = HITS.exit, c?: number[]) {
     const o = new Vec3().copy(n).negate();
     this.port.emit('planet.pierce', {});
-    this.impact(o, { ...HITS.exit, base: HITS.exit.base * k });
-    if (this.ok) this.port.through(n, o);
+    this.impact(o, { ...h, base: h.base * k });
+    if (this.ok) this.port.through(n, o, c);
   }
   /** 一小發的彈孔：成本要夠低才能每秒打十幾發 */
   nick(n: P3, r: number, base: number, o: Partial<Crater> = {}) {

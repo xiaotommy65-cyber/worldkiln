@@ -23,15 +23,15 @@ import { hitAt, input, ray } from './input';
 import { plasma } from './plasma';
 
 const ICE: [number, number, number] = [0.5, 1.5, 2.9];
-/** 命中的那一下：十字閃光，很快就收掉 */
+/** 命中的那一下：水平的鏡頭耀斑，很快就收掉 */
 const star = (w: any, r: number, k = 1.5) => {
   const c = new V3().copy(w),
-    [x, y] = camAxes();
+    [x] = camAxes();
   let t = 0;
   entities.push((_: number, rd: number) => {
     if ((t += rd) > 0.15) return false;
     const q = 1 - t / 0.15;
-    plasma.star(c, x, y, r * (0.5 + 0.5 * q), k * q * q, 0.05);
+    plasma.flare(c, x, r * (0.5 + 0.5 * q), k * q * q);
   });
 };
 /** 放手的動作：整個人往前甩，再拉回來 */

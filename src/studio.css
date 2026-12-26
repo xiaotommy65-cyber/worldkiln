@@ -1,0 +1,9 @@
+/* 特效工廠的預覽台：貼在畫面下緣，上面留給特效 */
+body.studio :is(.hud,#toasts,#guide,#tune){visibility:hidden!important}body.studio .hud *{visibility:hidden!important}
+#studio{position:fixed;z-index:7;left:0;right:0;bottom:0;max-width:760px;margin:0 auto;padding:10px calc(12px + var(--sr)) calc(10px + var(--sb)) calc(12px + var(--sl));background:linear-gradient(transparent,rgba(11,15,17,.86) 26%);color:var(--bone);text-shadow:var(--sh);touch-action:none;user-select:none;-webkit-user-select:none}#studio [hidden],#studio[hidden]{display:none}
+#studio header{display:flex;gap:6px;align-items:center}#studio header b{font:22px var(--head);flex:1;white-space:nowrap}
+#studio button{flex:none;height:44px;padding:0 14px;font:16px var(--head);white-space:nowrap;color:var(--bone);background:#222b2e;border:0;border-radius:6px}#studio button.dn,#studio button:hover{filter:brightness(1.25)}#studio button[aria-pressed=true]{background:#e8ebe6;color:#14191b;text-shadow:none}
+#studio .vr{display:flex;gap:6px;overflow-x:auto;margin-top:8px;touch-action:pan-x;scrollbar-width:none}
+#studio [data-r=lay] button{height:44px;font-size:15px;opacity:.55}#studio [data-r=lay] button[aria-pressed=true]{opacity:1;background:#3b4a4f;color:var(--bone)}
+#studio .kn{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 16px;margin-top:4px}#studio label{display:flex;align-items:center;gap:10px;font-size:15px}#studio label span{flex:none}#studio p{margin:0;font-size:14px;min-height:18px;user-select:text;-webkit-user-select:text;word-break:break-all}
+@media(max-height:480px) and (orientation:landscape){#studio{max-width:none}#studio [data-r=lay]{margin-top:4px}#studio header b{font-size:18px}#studio button,#studio [data-r=lay] button{height:44px}#studio .kn{grid-template-columns:repeat(4,1fr)}#studio p:empty{display:none}}

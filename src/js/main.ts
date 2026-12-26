@@ -46,7 +46,8 @@ import { entities, range, refit } from './range';
 import { ink } from './ink';
 import { mark } from './hits';
 import { sway } from './sway';
-import { plasma } from './plasma';
+import { plasma, plasmaC } from './plasma';
+import { vfx } from './vfx';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
 import { flight } from './flight';
@@ -76,7 +77,7 @@ import { shutter } from './shutter';
 import { advance, begin, fitD, pace, perf, resize, scale } from './loop';
 import { hand, pwa, stick, wheel } from './touch';
 import { gpu } from './gpu';
-import { late } from './late';
+import { late, openStudio } from './late';
 import { assets } from './assets';
 import { models } from './models';
 import { bgm } from './stream';
@@ -138,7 +139,7 @@ cockpit.on = !!store.s.fpv;
 }
 await ui.worn; // 介面的材質圖換好了才掀開
 ship.idle();
-if (Q.get('start') !== '0' && !testing) {
+if (Q.get('start') !== '0' && !testing && !Q.has('vfx')) {
   if (sessionTake('go')) {
     guide.meet();
   } else ui.enter();
@@ -207,6 +208,8 @@ window.WORLDKILN = {
   range,
   ink,
   plasma,
+  plasmaC,
+  vfx,
   sway,
   mark,
   mid,
@@ -285,6 +288,8 @@ requestAnimationFrame(t => {
     const warm = gpu.warm();
     if (testing) late.tuner.load().then(m => m.bench.auto(warm));
     models.start();
+    vfx.load();
+    if (Q.has('vfx')) openStudio(Q.get('vfx') || '');
     if (store.slow) emit('save.slow', {});
   }, 30);
 });

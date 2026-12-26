@@ -454,16 +454,10 @@ export function burst(
     const d = o(0.05, 0.45, 0.28);
     parts.emit(K.SMOKE, p.x, p.y, p.z, d.x, d.y, d.z, rnd(1.2, 3), rnd(0.05, 0.11) * s, 0.045, 0.038, 0.036);
   }
+  const cold = col[2] > col[0] * 2 && col[1] > col[0] * 1.2;
   for (let i = 0; i < debris; i++) {
     const d = o(0.55, 1.35, 0.55);
-    rocks.emit(
-      p,
-      d,
-      Math.pow(Math.random(), 2) * 0.02 * s + 0.004,
-      rnd(0.6, 1),
-      i < land,
-      col[2] > col[0] * 2 && col[1] > col[0] * 1.2,
-    );
+    rocks.emit(p, d, Math.pow(Math.random(), 2) * 0.02 * s + 0.004, rnd(0.6, 1) * (cold ? 0.5 : 1), i < land, cold);
   }
   if (glow)
     parts.emit(

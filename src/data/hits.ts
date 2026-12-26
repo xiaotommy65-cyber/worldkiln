@@ -65,6 +65,18 @@ export const HITS: Record<string, HitSpec> = {
     light: { h: 0.35, c: [16, 8, 3], d: 1, f: 4 },
     punch: [1.15, 0.11, 0.09],
   },
+  // 長槍從背面穿出：同樣的威力，但噴的是冷藍的高能粒子，火光收斂
+  lanceExit: {
+    st: { r: 0.115, depth: 1, jag: 0.6, dark: 2, rays: 17, rayLen: 1.4, heat: 0.2 },
+    base: 5.5,
+    fx: { sparks: 160, fire: 10, smoke: 30, debris: 60, land: 20, v: 2.1, s: 1.5, glow: 0.4, col: [0.5, 1.2, 2.5] },
+    waves: [
+      { d: 3, max: 3.14, w: 0.03, c: [0.3, 1, 1.9] },
+      { d: 3.8, max: 3.14, w: 0.05, c: [0.08, 0.32, 0.9], delay: 0.25 },
+    ],
+    light: { h: 0.35, c: [3, 6, 12], d: 0.8, f: 4 },
+    punch: [1.15, 0.11, 0.09],
+  },
   cut: {
     st: { r: 0.06, depth: 1, jag: 0.5, dark: 2, rays: 9, rayLen: 1 },
     base: 6,
@@ -131,12 +143,12 @@ export const HITS: Record<string, HitSpec> = {
     punch: [0.75, 0.07, 0.035, [0.6, 1, 0.95]],
   },
   lance: {
-    st: { r: 0.16, depth: 1, jag: 0.62, dark: 2.1, rays: 15, rayLen: 1.3, heat: 0.38 },
+    st: { r: 0.16, depth: 1, jag: 0.62, dark: 2.1, rays: 15, rayLen: 1.3, heat: 0.2 },
     base: 5.6,
-    fx: { sparks: 210, fire: 30, smoke: 30, debris: 34, land: 18, v: 1.9, s: 1.5, glow: 0.3, col: [0.7, 1.4, 2.7] },
+    fx: { sparks: 90, fire: 14, smoke: 30, debris: 34, land: 18, v: 1.9, s: 1.5, glow: 0.3, col: [0.7, 1.4, 2.5] },
     waves: [
-      { d: 1.5, max: 1.25, w: 0.018, c: [0.35, 1.3, 2.2] },
-      { d: 2.2, max: 1.9, w: 0.03, c: [0.4, 0.2, 1], delay: 0.14 },
+      { d: 1.5, max: 1.25, w: 0.022, c: [0.4, 1.0, 1.6] },
+      { d: 2.2, max: 1.9, w: 0.04, c: [0.1, 0.3, 0.7], delay: 0.14 },
     ],
     light: { h: 0.22, c: [2.4, 4.6, 9], d: 0.7, f: 6 },
     punch: [1.05, 0.1, 0.14, [0.55, 0.85, 1.1]],
@@ -145,7 +157,7 @@ export const HITS: Record<string, HitSpec> = {
     st: { r: 0.034, depth: 0.95, jag: 0.45, dark: 2.1 },
     base: 0.85,
     fx: { sparks: 46, fire: 6, smoke: 5, debris: 10, land: 3, v: 1.1, s: 0.6, glow: 0.2, col: [0.6, 1.5, 2.3] },
-    waves: [{ d: 0.7, max: 0.26, w: 0.014, c: [0.4, 1.2, 1.8] }],
+    waves: [{ d: 0.7, max: 0.26, w: 0.016, c: [0.35, 0.8, 1.2] }],
     light: { h: 0.12, c: [1.8, 4, 6], d: 0.25, f: 14 },
     punch: [0.3, 0.03, 0],
   },

@@ -91,9 +91,9 @@ const live: ConstructorParameters<typeof Sim.Range>[0] = {
     big(w, { sparks: 110, v: 1.2, col: [0.7, 1.6, 2.4] });
     fx.wave(n, { d: 0.9, max: h.st.r * 5, w: 0.02, c: [0.5, 1.6, 2.4] });
   },
-  through(n, o) {
-    jet(o, 2.6, 1.3);
-    jet(n, 1.3, 0.7);
+  through(n, o, c) {
+    jet(o, 2.6, 1.3, c);
+    jet(n, 1.3, 0.7, c);
     sfx.play('asteroid', { gain: 1.1, rate: 1.15, prio: true });
   },
 };
