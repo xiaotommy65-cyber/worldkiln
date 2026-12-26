@@ -247,7 +247,7 @@ const toward = (a: Hub['n'], b: Hub['n']): Hub['n'] => {
 /** 別種星球市區的路面 */
 const PAVE: Block[] = [{ w: 1.01, d: 1.01, h: 0.3, skin: 'metal' }];
 /** 樓與樓的間距（星球半徑的倍數） */
-const GAP = 0.0105;
+const SPAN = 0.0105;
 /** 蓋城。分很多步做，每步不到一兩毫秒。keep 是樓房留幾成（畫質低就少畫幾棟，留下的仍在原位）；ease 是飛車數量的倍率。
     每一格的亂數只看星球與格子編號，所以單獨一棟樓也能從種子重算出來，和旁邊有沒有蓋、畫質高低都無關 */
 export function* raise(p: World, land: Land, keep: number, ease: number): Generator<void, Town | null> {
@@ -255,6 +255,7 @@ export function* raise(p: World, land: Land, keep: number, ease: number): Genera
   if (!civ) return null;
   let r = prng(salt(p, 3));
   const base = salt(p, 4),
+    GAP = SPAN * clamp((p.R / 1.8) ** -0.4, 0.72, 1), // 巨型星球的樓比較小，街廓也要跟著小，不然全是矮扁的房子
     fat = keep ** -0.4,
     own = !!civ.ground,
     some = own ? keep : Math.sqrt(keep), // 別種星球的城小，少砍一點

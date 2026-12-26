@@ -80,7 +80,9 @@ export const tracks = new (class {
   tick(rd: number) {
     const on =
       store.s.orbits && !['warp', 'dock'].includes(rig.mode)
-        ? 0.66 - (rig.mode === 'flight' ? 0.4 * flight.low : 0)
+        ? rig.mode === 'flight'
+          ? 0.66 - 0.4 * flight.low
+          : 0.34 // 環繞時從側面看，好幾圈疊成幾條直線，亮了會搶過星球
         : 0;
     this.k += (on - this.k) * (1 - Math.exp(-rd * 4));
     if (this.k < 0.003 && !on) this.k = 0;

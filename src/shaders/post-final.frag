@@ -1,4 +1,4 @@
-precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloom,uExpo,uCA,uAsp,uTime,uDim;uniform float uSharp;uniform vec2 uGrade,uPx;uniform vec3 uFlash,uHush;uniform vec4 uLens[3],uPinch,uRush,uInk;uniform sampler2D tE;uniform float uAd,uOut,uMB;uniform mat4 uMV;
+precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloom,uExpo,uCA,uAsp,uTime,uDim;uniform float uSharp;uniform vec2 uGrade,uPx;uniform vec3 uFlash,uHush;uniform vec4 uLens[3],uPinch,uRush,uInk;uniform sampler2D tE,tDof;uniform vec2 uDof;uniform float uAd,uOut,uMB;uniform mat4 uMV;
    // AgX 色調曲線（Troy Sobotka 的作法、Benjamin Wrensch 的多項式近似）：越亮的顏色越往暖白走，不會卡在螢光色。
    // 輸出已經含螢幕的 gamma，後面不能再做一次 pow(1/2.2)。AGX＝曝光、對比次方、飽和，對著舊曲線的中間調與黑位配出來的；第四個把亮的紅推向金色，否則熔岩、太陽、火焰會變成粉紅
    
@@ -20,18 +20,14 @@ precision highp float;varying vec2 vUv;uniform sampler2D t,b;uniform float uBloo
     // 動態模糊：鏡頭轉動加上往前衝的放射狀拉伸；艦體周圍留一圈清楚
     float bl=0.;if(uMB>0.){vec4 q=uMV*vec4(uv*2.-1.,1.,1.);vec2 v=uv-(q.xy/q.w*.5+.5)+(uv-.5)*uRush.w;vec2 e=(uv-uRush.xy)*A;v*=.55*uMB*smoothstep(uRush.z*.8,uRush.z*1.5,length(e));float l=length(v*A);v*=min(1.,.035/max(l,1e-5));l=min(l,.035);bl=smoothstep(.0012,.004,l);
      if(bl>0.){float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 s=c;for(int i=0;i<${GFX.blur||1};i++)s+=min(texture2D(t,uv-v*((float(i)+j)/${GFX.blur||1}.-.5)*2.).rgb,12.);c=mix(c,s/${GFX.blur+1}.,bl);}}
+    if(uDof.x>0.){vec4 q=texture2D(tDof,uv);float s=smoothstep(.25,.75,q.a);c=mix(c,uDof.y>.5?mix(q.rgb,c,s):q.rgb+c*(1.-q.a),uDof.x);bl=max(bl,uDof.x*(uDof.y>.5?1.-s:q.a));}
     // 銳化：與四鄰平均比較，壓縮高光避免白邊
     vec3 nb=texture2D(t,uv+vec2(uPx.x,0.)).rgb+texture2D(t,uv-vec2(uPx.x,0.)).rgb+texture2D(t,uv+vec2(0.,uPx.y)).rgb+texture2D(t,uv-vec2(0.,uPx.y)).rgb;nb*=.25;c=max(c+clamp((c-nb)/(1.+nb),-.25,.25)*uSharp*(1.-bl)*(1.+c),0.);c+=texture2D(b,uv).rgb*uBloom*core;
     c=c*uExpo*uDim*mix(1.,texture2D(tE,vec2(.5)).r,uAd);if(uHush.z>0.)c*=mix(vec3(1.),vec3(.24,.29,.38),uHush.z*smoothstep(.07,.45,length((vUv-uHush.xy)*A)));vec2 v=vUv-.5;{float q=dot(v*A,v*A);c*=1.+uFlash*1.15;c+=uFlash*(.10+.95*exp(-q*9.)+3.*max(max(uFlash.r,uFlash.g)-.55,0.));}c=agx(c)*(1.-dot(v,v)*.27);
     c=clamp((c-.42)*uGrade.x+.42,0.,1.);c=clamp(mix(vec3(dot(c,vec3(.3,.59,.11))),c,uGrade.y),0.,1.);
-    // 黑白閃：整張變成墨線稿，集中線指著命中點。第一格黑底白線；第二格白底黑線，中間留電漿的青紫
-    if(uInk.z>.5){vec2 d=(vUv-uInk.xy)*A;float r=length(d),g=atan(d.y,d.x)/6.2831853+.5,ln=0.;
-     for(int i=0;i<2;i++){float N=i==0?74.:178.,x=g*N,j=mod(floor(x),N),h=fract(sin(j*12.9898+uInk.w+float(i)*7.)*43758.5453),q=fract(h*17.31),w=.5*smoothstep(.22+.5*q,1.25,r)*(i==0?1.:.8);if(h>.42)ln=max(ln,smoothstep(w,w-.09,abs(fract(x)-.5))*step(.02,w));}
-     // 墨線：和附近的平均亮度比，亮的留白、暗的塗黑，才會是線稿而不是一大片白
-     float V=dot(texture2D(t,vUv).rgb,vec3(.3,.59,.11)),M=0.;for(int i=0;i<8;i++){float q=float(i)*.7854+.3;M+=min(dot(texture2D(t,vUv+vec2(cos(q),sin(q))/A*(i%2==0?.022:.011)).rgb,vec3(.3,.59,.11)),4.);}M*=.125;
-     float dr=smoothstep(1.04,1.16,V/(M+.012))*smoothstep(.02,.07,V)+smoothstep(1.3,1.7,V),R=.07;
-     for(int i=0;i<2;i++){float N=i==0?31.:53.,x=g*N,j=mod(floor(x),N),h=fract(sin(j*78.233+uInk.w*3.+float(i))*43758.5453);R=max(R,.07+(i==0?.26:.15)*h*h*(1.-abs(fract(x)*2.-1.)));}
-     float inkv=clamp(max(max(dr,ln),smoothstep(R,R*.9,r)),0.,1.);
-     if(uInk.z<1.5)c=vec3(inkv);else{c=vec3(1.-inkv);c=mix(c,vec3(.42,.22,1.),smoothstep(R*1.75,R*1.62,r));c=mix(c,vec3(.08,.88,1.),smoothstep(R*1.2,R*1.1,r));c=mix(c,vec3(1.),smoothstep(R*.62,R*.54,r));}}
+    // 黑白閃：攝影機被恆星等級的閃光瞬間過曝，底片只剩極黑與極白。第一張只有光源燒白、其餘全黑；第二張天空整片燒白，景物剩下黑色剪影
+    if(uInk.z>.5){float r=length((vUv-uInk.xy)*A)/sqrt(min(uAsp,1.)),V=dot(texture2D(t,vUv).rgb,vec3(.3,.59,.11)),M=0.;for(int i=0;i<6;i++){float g=float(i)*1.0472+.4;M+=min(dot(texture2D(t,vUv+vec2(cos(g),sin(g))/A*.0022).rgb,vec3(.3,.59,.11)),3.);}V=min(mix(min(V,3.),M/6.,.6),M*.3);
+     float burn=exp(-r*r*90.)*1.6+exp(-r*7.)*.5,g=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+uInk.w)*43758.5453)-.5;
+     float f=uInk.z<1.5?smoothstep(.36,.74,V*(.16+1.*exp(-r*3.4))+burn):max(1.-smoothstep(.022,.085,V),smoothstep(.35,1.05,burn));c=vec3(clamp(f+g*.05,0.,1.))*vec3(.985,.995,1.);}
     if(uOut>.5){gl_FragColor=vec4(c,dot(c,vec3(.299,.587,.114)));return;}
     c+=(fract(sin(dot(gl_FragCoord.xy+uTime,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;gl_FragColor=vec4(c,1.);}

@@ -88,7 +88,6 @@ export const PLANETS: PlanetType[] = [
     R: [6, 5],
     pop: [3e5, 3e7],
     ring: 0.5,
-    tough: 2,
     moons: [0, 0.25],
     moonSize: 0.8,
   },

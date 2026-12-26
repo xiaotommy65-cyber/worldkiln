@@ -476,6 +476,67 @@ export const moves = {
         ],
       };
     },
+    // 站著沒事做：0 看著手心握拳再張開、1 轉轉肩膀與脖子、2 左右張望
+    rest(i: number) {
+      const fist = {
+          lx: 0.85,
+          ly: 0.2,
+          lz: 0.85,
+          le: 1.9,
+          lw: 0.35,
+          lt: 0.6,
+          tw: -0.16,
+          hx: 0.42,
+          hy: 0.42,
+          tp: -0.06,
+        },
+        roll = { tr: 0.2, tw: 0.2, hz: -0.32, lx: -0.45, lz: 0.62, le: 0.9, tp: 0.12 },
+        look = { hy: 0.95, tw: 0.32, wy: 0.14, hx: -0.1 },
+        K: any[][] = [
+          [
+            [0, 0],
+            [0.55, fist],
+            [2.3, fist, 1.04],
+            [3, 0],
+          ],
+          [
+            [0, 0],
+            [0.5, roll],
+            [1, { ...roll, tr: -0.18, tw: -0.12, hz: 0.34, lx: 0.3, lz: 0.4 }],
+            [1.5, roll, 0.3],
+            [2.1, 0],
+          ],
+          [
+            [0, 0],
+            [0.6, look],
+            [1.4, look, 1.05],
+            [2.1, { hy: -0.8, tw: -0.3, wy: -0.12, hx: 0.12 }],
+            [2.9, { hy: -0.85, tw: -0.3, wy: -0.12, hx: 0.06 }],
+            [3.5, 0],
+          ],
+        ],
+        keys = K[i % 3],
+        T = keys[keys.length - 1][0];
+      return {
+        T,
+        k: 0.75,
+        hot: T,
+        end: T - 0.6,
+        free: { L: i % 3 < 2 ? 1 : 0, R: 0 },
+        fist:
+          i % 3
+            ? undefined
+            : {
+                L: [
+                  [0.5, -1],
+                  [1, 1],
+                  [1.5, -1],
+                  [1.95, 1],
+                ],
+              },
+        keys,
+      };
+    },
     // 變形完成：縮起來的身體一口氣撐開，再沉回站姿
     wake() {
       const A = {
@@ -556,7 +617,16 @@ export const moves = {
     },
     // 投擲類武器：keys 寫在 rack.ts 的武器表裡
     fire(f: any) {
-      return { T: f.T, k: f.k || 3.2, hot: f.hot || 0.2, free: f.free, keys: f.keys, spin: f.spin };
+      return {
+        T: f.T,
+        k: f.k || 3.2,
+        hot: f.hot || 0.2,
+        free: f.free,
+        keys: f.keys,
+        spin: f.spin,
+        twirl: f.twirl,
+        fist: f.fist,
+      };
     },
   },
   // 把幾個姿勢按比例加起來：回傳「目標＝A－B×站姿」的形式，缺的關節就當作不動
@@ -607,6 +677,17 @@ export const moves = {
     if (!s) return 0;
     const u = clamp((this.t - s[0]) / (s[1] - s[0]), 0, 1);
     return u >= 1 ? 0 : TAU * u * u * (3 - 2 * u);
+  },
+  // 招式指定的手勢（-1 張開、1 握拳），沒指定就是 undefined。寫成 { R: [[秒, 手勢], …] }
+  fist(h: string): number | undefined {
+    let v;
+    for (const [t, x] of this.cur?.fist?.[h] || []) if (this.t >= t) v = x;
+    return v;
+  },
+  // 武器在手上轉了幾度（接住長槍時轉一圈）
+  twirl() {
+    const s = this.cur?.twirl;
+    return s ? TAU * sstep(s[0], s[1], this.t) : 0;
   },
   /* 把目前這一招疊到目標角度 o 上 */
   at(o: any) {

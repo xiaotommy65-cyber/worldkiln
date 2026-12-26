@@ -40,7 +40,8 @@ const LINES: [number, string][] = [
 ];
 const lived = () => game.total > 0; // 沒有人住的星球不會有人說話
 bus.table({
-  'warp.end': ({ at }) => at.st.alive > 0 && !fort.held(at) && radio.hear('arrive'),
+  'warp.end': ({ at }) =>
+    at.st.alive > 0 && !fort.held(at as any) && radio.hear(at.bulk === 'huge' ? 'vast' : 'arrive'),
   'planet.hurt'({ left, lost, killed }) {
     if (!(game.alive > 0 || killed)) return;
     for (const [k, id] of LINES) if (left + lost > k && left <= k) radio.hear(id);

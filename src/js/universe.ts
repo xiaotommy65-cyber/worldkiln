@@ -30,7 +30,8 @@ import { input } from './input';
 import { hud } from './hud';
 import { TALL } from './ui';
 import { tracks } from './tracks';
-import { fitD } from './loop';
+import { fit, reach } from './loop';
+import { camwork } from './camwork';
 import { stick } from './touch';
 import { course } from './course';
 import { gpu } from './gpu';
@@ -108,7 +109,7 @@ export function systemOf(s: any) {
   s = oneStar(s);
   let y = systems.get(s);
   if (y) return y;
-  const was = (i: number) => store.rec(s.id + '/' + i)?.k;
+  const was = (i: number) => store.rec(s.id + '/' + i);
   y = Sim.planetsOf(s, was);
   y.push(...Sim.wardsOf(s, y, was));
   y.forEach((p: any, i: string) => {
@@ -737,7 +738,7 @@ interface RigShape {
   wx?: any;
   wy?: any;
   wr?: any;
-  in?: InstanceType<typeof Sim.Docking>; // 正在入軌
+  in?: InstanceType<typeof Sim.Docking> & { nice: boolean }; // 正在入軌
 }
 export const rig: RigShape = {
   mode: 'orbit',
@@ -757,6 +758,7 @@ export const rig: RigShape = {
   m: new THREE.Matrix4(),
 };
 const qLook = (q: any, dir: any) => q.setFromRotationMatrix(rig.m.lookAt(new V3(), dir, camera.up));
+const NONE = new THREE.Quaternion();
 const _lt = new V3(),
   _mt = new THREE.Matrix4();
 // 這個恆星系有哪些恆星：位置 p、半徑 R、顏色 c、照明強度 w。雙星每幀沿軌道移動
@@ -1024,6 +1026,7 @@ export const univ: UnivShape = {
     if (this.target === p) this.picked = false;
     store.s.been[p.star.id] = 1;
     game.planet = p;
+    reach();
     surf.load(p.st);
     parts.n = 0;
     rocks.clear();
@@ -1153,7 +1156,7 @@ export const univ: UnivShape = {
     const w = new Sim.Warp({
       from: o0,
       end: niceDir(p),
-      fit: fitD,
+      fit: fit(p) * camwork.gap(),
       r0: this.focus?.R || 1,
       r1: p.R,
       rate: TUNE.warp as any,
@@ -1218,7 +1221,7 @@ export const univ: UnivShape = {
     }
     W.pos.copy(w.at(w.p.pos));
     camera.quaternion.slerp(
-      flight.peek(qLook(W.q1, w.p.pos.clone().sub(W.pos))),
+      flight.peek(camwork.approach(qLook(W.q1, w.p.pos.clone().sub(W.pos)), w.p.R, w.p.pos.distanceTo(W.pos))),
       1 - Math.exp(-fd * (w.x < w.p.R * 30 ? 7 : 4)),
     );
     if (st !== 'end') return;
@@ -1240,11 +1243,12 @@ export const univ: UnivShape = {
       d = nice ? niceDir(F) : n.clone();
     if (!nice && Math.abs(d.y) > 0.9) d.setY(0.8 * Math.sign(d.y)).normalize();
     if (!moon.staged) moon.stage(d);
-    rig.in = new Sim.Docking(a, d, fitD);
+    rig.in = Object.assign(new Sim.Docking(a, d, fit(F) * (nice ? camwork.gap() : 1)), { nice: !!nice });
     rig.mode = 'dock';
     rig.t = 0;
     rig.vel.set(0, 0, 0);
     rig.q0.copy(camera.quaternion);
+    if (nice) rig.q0.premultiply(qLook(rig.q1, a.clone().negate()).invert());
     orbit.enabled = false;
   },
   veiled(t, dir) {
@@ -1299,6 +1303,7 @@ export const univ: UnivShape = {
       if (a) o.applyAxisAngle(camera.up, -a);
       if (z) o.setLength(clamp(o.length() * Math.exp(-z * fd * 0.8), orbit.minDistance, orbit.maxDistance));
       stick.orbit(o, fd);
+      camwork.orbit(o, fd);
       orbit.update();
       R.pos.copy(this.focus.pos).addScaledVector(o, this.focus.R);
       R.speed = 0;
@@ -1311,7 +1316,10 @@ export const univ: UnivShape = {
         x = R.in!.x;
       R.t += fd;
       R.pos.copy(F.pos).addScaledVector(o, F.R);
-      camera.quaternion.slerpQuaternions(R.q0, qLook(R.q1, o.clone().negate()), x);
+      qLook(R.q1, o.clone().negate());
+      // 躍遷抵達：一邊繞一邊轉時，盯住星球不放，只有當初偏開的角度慢慢收掉；否則繞得遠時星球會跑出畫面
+      if (R.in!.nice) camera.quaternion.slerpQuaternions(R.q0, NONE, x).premultiply(R.q1);
+      else camera.quaternion.slerpQuaternions(R.q0, R.q1, x);
       if (flight.whipK && !CALM)
         camera.quaternion.multiply(
           R.q1.setFromAxisAngle(new V3(0, 0, 1), -flight.whipS * 0.24 * Math.sin(x * PI) * (1 - x)),
@@ -1323,6 +1331,7 @@ export const univ: UnivShape = {
         R.mode = 'orbit';
         orbit.enabled = true;
         camera.position.copy(o);
+        camwork.settle(R.in!.nice);
         if (game.mode === 'dead') hud.end(true);
         hud.nav(true);
       }

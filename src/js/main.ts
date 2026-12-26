@@ -13,7 +13,7 @@ import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { $, GFX, PLANETS, Q, TUNE } from './core';
 import { game } from './state';
-import { bake, camera, post, renderer, shakeCam } from './render';
+import { bake, camera, eye, post, renderer, shakeCam } from './render';
 import { U, air, deck, detail, scars, surf, world, land } from './planet';
 import { fx, parts, rocks, toLocal, toWorld } from './fx';
 import { swarm } from './swarm';
@@ -46,8 +46,11 @@ import { mecha } from './mecha';
 import { entities, range, refit } from './range';
 import { ink } from './ink';
 import { mark } from './hits';
+import { shot } from './shot';
+import { dof } from './dof';
 import { sway } from './sway';
-import { plasma } from './plasma';
+import { plasma, plasmaC } from './plasma';
+import { vfx } from './vfx';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
 import { flight } from './flight';
@@ -74,10 +77,10 @@ import { trigger } from './keys';
 import { bay } from './bay';
 import { map } from './map';
 import { shutter } from './shutter';
-import { advance, begin, fitD, pace, perf, resize, scale } from './loop';
+import { advance, begin, fit, pace, perf, resize, scale } from './loop';
 import { hand, pwa, stick, wheel } from './touch';
 import { gpu } from './gpu';
-import { late } from './late';
+import { late, openStudio } from './late';
 import { assets } from './assets';
 import { models } from './models';
 import { bgm } from './stream';
@@ -132,14 +135,14 @@ cockpit.on = !!store.s.fpv;
   // 不能在背景編譯的裝置，趁開始畫面還蓋著先把同一個恆星系的都畫好
   if (!gpu.side) for (let i = 0; i < 200 && (univ.job || univ.low.length); i++) univ.step(true);
   if (visit || !m) store.arrive(p);
-  camera.position.copy(niceDir(p)).multiplyScalar(fitD);
+  camera.position.copy(niceDir(p)).multiplyScalar(fit(p));
   if (!m) univ.aim(univ.planets[0]); // 新遊戲先帶去熔岩星；之後由領航決定
   univ.update(0, 0);
   skyJob.update(univ.gal, 0, true);
 }
 await ui.worn; // 介面的材質圖換好了才掀開
 ship.idle();
-if (Q.get('start') !== '0' && !testing) {
+if (Q.get('start') !== '0' && !testing && !Q.has('vfx')) {
   if (sessionTake('go')) {
     guide.meet();
   } else ui.enter();
@@ -210,7 +213,12 @@ window.WORLDKILN = {
   range,
   ink,
   plasma,
+  plasmaC,
+  vfx,
   sway,
+  shot,
+  dof,
+  eye,
   mark,
   mid,
   SoundManager,
@@ -288,6 +296,8 @@ requestAnimationFrame(t => {
     const warm = gpu.warm();
     if (testing) late.tuner.load().then(m => m.bench.auto(warm));
     models.start();
+    vfx.load();
+    if (Q.has('vfx')) openStudio(Q.get('vfx') || '');
     if (store.slow) emit('save.slow', {});
   }, 30);
 });
