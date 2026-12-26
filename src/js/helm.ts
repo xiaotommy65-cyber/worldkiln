@@ -20,6 +20,7 @@ import { sfx } from './sound';
 import { aimAt, input, mid } from './input';
 import { LOW, TALL, ui } from './ui';
 import { hud } from './hud';
+import { suit } from './suit';
 import { clock } from './loop';
 
 const KIND: Record<string, string> = {
@@ -35,7 +36,7 @@ const KIND: Record<string, string> = {
   turB: '砲塔',
   core: '主砲核心',
 };
-/** 組：整片、準心、大環、左尺、右尺、目標、引線、星球、刻度環、左上資訊 */
+/** 組：整片、準心、大環（開機與轉頭才有）、左尺、右尺、目標、引線、星球、刻度環、護盾、推進 */
 const enum G {
   all,
   dot,
@@ -46,7 +47,8 @@ const enum G {
   lead,
   globe,
   sky,
-  tele,
+  shield,
+  thrust,
 }
 /** 會動的數值 */
 const enum V {
@@ -65,7 +67,7 @@ const enum V {
   high,
   spin,
 }
-const N = 10,
+const N = 12,
   deg = PI / 180;
 /** 啟動：面罩幾秒闔上、全黑到幾秒、螢幕幾秒打開、線條從幾秒開始畫 */
 export const SUIT = { shut: 0.34, dark: 0.44, open: 0.5, draw: 0.62, len: 1.05 };
@@ -95,6 +97,9 @@ export const helm = new (class {
   private X = 180;
   private out = 180;
   private dim = 1;
+  /** 平常全部收著，用到才亮：護盾、推進、速度與高度、完整度各亮多少 */
+  see = { shield: 0, thrust: 0, move: 0, whole: 0 };
+  private hold = { shield: 0, thrust: 0, move: 0 };
   private lock: any = null;
   private got = 0;
   private el: any = null;
@@ -151,13 +156,9 @@ export const helm = new (class {
     d.setAttribute('aria-hidden', 'true');
     const row = (id: string, n: string) => `<p id="${id}"><b></b><span>${n}</span></p>`;
     d.innerHTML =
-      row('hSpd', '公里/秒') +
-      row('hAlt', '公里高') +
-      row('hShd', '護盾') +
-      row('hThr', '推進') +
-      '<p id="hTgt"><b></b><span></span></p>';
+      row('hSpd', '公里/秒') + row('hAlt', '公里高') + row('hShd', '護盾') + '<p id="hTgt"><b></b><span></span></p>';
     $('#foe').before(d);
-    this.el = Object.fromEntries(['hSpd', 'hAlt', 'hShd', 'hThr', 'hTgt'].map(k => [k, d.querySelector('#' + k)]));
+    this.el = Object.fromEntries(['hSpd', 'hAlt', 'hShd', 'hTgt'].map(k => [k, d.querySelector('#' + k)]));
     this.el.box = d;
     bus.on('warp.end', () => (this.scan = 0));
     bus.on('ship.morph', () => (this.fresh = true));
@@ -271,19 +272,19 @@ export const helm = new (class {
         this.lay(g, x, y, s, a, rx, ry, rz, b),
       low = sh < 0.34 || ship.stun > 0 ? 1 : 0,
       busy = foes.lock ? 0.5 : 1, // 咬住目標時，大環讓開
-      calmer = 1 - 0.35 * clamp(foes.busy ? 0 : 1, 0, 1) * (1 - this.stir);
+      show = this.quick ? 0 : 1 - sstep(1.3, 2.3, this.t), // 開機時整套亮一遍，之後收起來
+      S = this.see,
+      linger = (k: 'shield' | 'thrust' | 'move', on: boolean, s: number) => {
+        this.hold[k] = on ? s : Math.max(0, this.hold[k] - rd);
+        S[k] += ((this.hold[k] > 0 ? 1 : show) - S[k]) * (1 - Math.exp(-rd * 9));
+      };
+    linger('shield', sh < 0.995 || this.jolt > 0.02, 1.2);
+    linger('thrust', flight.qn < 2.98, 0.6);
+    linger('move', rig.mode === 'flight' && this.vel > 60, 1.5);
+    S.whole += ((suit.hurt > 0 ? 1 : game.integrity < 99.9 ? 0.45 : show) - S.whole) * (1 - Math.exp(-rd * 6));
     set(G.all, mx, my, 1, !this.quick && this.t < SUIT.dark + SUIT.open && this.t > SUIT.shut ? 1 : 0, 0, 0, 0, 1);
     set(G.dot, ax, ay, 1, m * (fly && (input.touch || input.over) ? 0.95 : 0));
-    set(
-      G.ring,
-      mx + lx * 0.45 + wx,
-      my + ly * 0.45 + wy,
-      grow,
-      m * (fly ? 0.9 : 0.4) * calmer * this.dim,
-      0,
-      lx * 0.003,
-      tilt,
-    );
+    set(G.ring, mx + lx * 0.45 + wx, my + ly * 0.45 + wy, grow, m * show * 0.9 * this.dim, 0, lx * 0.003, tilt);
     // 星球在畫面上多大：左右的尺往外讓；直向手機沒有地方讓，看得到整顆星球時只留數字
     const D = f && game.mode === 'play' ? cam.position.length() : 0,
       px = H / 2 / Math.tan((cam.fov * PI) / 360),
@@ -297,14 +298,25 @@ export const helm = new (class {
     const X = this.out,
       tx = lx + wx * 1.6,
       ty = ly + wy * 1.6;
-    set(G.left, mx - X + tx, my + ty, 1, m * 0.85 * calmer * (tall ? 1 - ga : 1), 0, 0.5);
-    set(G.right, mx + X + tx, my + ty, 1, m * 0.85 * calmer * (tall ? 1 - ga : 1), 0, -0.5);
-    set(G.sky, 0, 0, 1, m * (0.12 + 0.42 * this.stir));
-    c.uH.value[G.ring] += (low - c.uH.value[G.ring]) * 0.2;
+    set(G.left, mx - X + tx, my + ty, 1, m * 0.85 * show * (tall ? 1 - ga : 1), 0, 0.5);
+    set(G.right, mx + X + tx, my + ty, 1, m * 0.85 * show * (tall ? 1 - ga : 1), 0, -0.5);
+    set(G.sky, 0, 0, 1, m * 0.3 * this.stir);
+    for (const [g, a] of [
+      [G.shield, S.shield],
+      [G.thrust, S.thrust],
+    ] as const)
+      set(g, mx + lx * 0.45 + wx, my + ly * 0.45 + wy, grow, m * 0.95 * a, 0, lx * 0.003, tilt);
+    c.uH.value[G.shield] += (low - c.uH.value[G.shield]) * 0.2;
     // 星球：外緣一圈刻度是完整度；剛抵達時掃描一遍
     if (limb) {
       const v = this._v.set(0, 0, 0).project(cam);
-      set(G.globe, (v.x * 0.5 + 0.5) * W, (0.5 - v.y * 0.5) * H, limb, v.z < 1 ? m * ga * 0.62 : 0);
+      set(
+        G.globe,
+        (v.x * 0.5 + 0.5) * W,
+        (0.5 - v.y * 0.5) * H,
+        limb,
+        v.z < 1 ? m * ga * 0.62 * (this.scan < 1.5 ? 1 : S.whole) : 0,
+      );
       c.uH.value[G.globe] = game.integrity < 50 ? 1 : 0;
     } else set(G.globe, 0, 0, 1, 0);
     // 文字
@@ -318,15 +330,13 @@ export const helm = new (class {
     this.say(e.hSpd.firstChild, big(sp));
     this.say(e.hAlt.firstChild, big(km));
     this.say(e.hShd.firstChild, String(Math.round(sh * 100 * count)));
-    this.say(e.hThr.firstChild, String(Math.floor(flight.qn * count + 0.01)));
-    this.put(e.hSpd, Math.max(38, mx - X + tx), ty2, 28 * deg, o);
-    this.put(e.hAlt, Math.min(W - 38, mx + X + tx), ty2, -28 * deg, f ? o : 0);
+    this.put(e.hSpd, Math.max(38, mx - X + tx), ty2, 28 * deg, o * S.move);
+    this.put(e.hAlt, Math.min(W - 38, mx + X + tx), ty2, -28 * deg, f ? o * S.move : 0);
     const rx = mx + lx * 0.45 + wx,
       ry = my + ly * 0.45 + wy,
       ca = Math.cos(48 * deg) * R,
       sa = Math.sin(48 * deg) * R + 12;
-    this.put(e.hShd, rx - ca, ry + sa, 0, o);
-    this.put(e.hThr, rx + ca, ry + sa, 0, o);
+    this.put(e.hShd, rx - ca, ry + sa, 0, o * S.shield);
     e.hShd.classList.toggle('hot', !!low);
     $('#tele').style.transform =
       `perspective(700px) translate(${(tx * 0.9).toFixed(1)}px,${(ty * 0.9).toFixed(1)}px) rotateY(13deg)`;
@@ -487,10 +497,10 @@ export const helm = new (class {
     }
     arc(G.dot, 34, 3, -125 * deg, 70 * deg, V.charge);
     // 大環：左弧護盾、右弧推進三格，外圈跟著轉頭轉
-    arc(G.ring, R, 3, 135 * deg, 90 * deg, V.shield, 0, 0.1);
-    ticks(G.ring, R + 7, 4, 135 * deg, 90 * deg, 180, 0, -1, -1, 0.25);
-    for (let i = 0; i < 3; i++) arc(G.ring, R, 3, (45 - i * 30 - 28) * deg, 26 * deg, V.t0 + i, -1, 0.1 + i * 0.08);
-    ticks(G.ring, R + 7, 4, -45 * deg, 90 * deg, 180, 0, -1, -1, 0.25);
+    arc(G.shield, R, 3, 135 * deg, 90 * deg, V.shield, 0, 0.1);
+    ticks(G.shield, R + 7, 4, 135 * deg, 90 * deg, 180, 0, -1, -1, 0.25);
+    for (let i = 0; i < 3; i++) arc(G.thrust, R, 3, (45 - i * 30 - 28) * deg, 26 * deg, V.t0 + i, -1, 0.1 + i * 0.08);
+    ticks(G.thrust, R + 7, 4, -45 * deg, 90 * deg, 180, 0, -1, -1, 0.25);
     ticks(G.ring, R * 1.17, 2, -PI, TAU, 7, 0.34, V.turn, -1, 0.35);
     ticks(G.ring, R * 1.17 + 5, 1.2, -PI, TAU, 3, 0.2, V.back, -1, 0.5);
     ticks(G.ring, R * 0.9, 5, -PI, TAU, 4, 0.012, -1, -1, 0.4);

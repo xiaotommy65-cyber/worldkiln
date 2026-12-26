@@ -247,7 +247,8 @@ export const ui: UiShape = {
     this.skin();
     document.querySelectorAll<any>('#tabs [data-tab]').forEach(b => (b.onclick = () => this.show(b.dataset.tab)));
     $('#sx').onclick = () => this.close();
-    $('#bMenu').onclick = () => this.open(this.last);
+    $('#bMenu').onclick = () => suit.knock() || this.open(this.last);
+    suit.init();
     $('#sbody').addEventListener('scroll', () => spot(), { passive: true });
     for (const t of ['wheel', 'touchmove']) $('#sbody').addEventListener(t, () => (pin = -1), { passive: true });
     this.el.addEventListener('click', (e: any) => {

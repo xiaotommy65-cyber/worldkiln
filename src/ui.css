@@ -108,3 +108,13 @@ body.suit #mside .pl.next{background:linear-gradient(90deg,rgba(60,145,255,.42),
 body.suit #dial{filter:drop-shadow(0 0 4px rgba(40,125,255,.9))}
 /* 選單從中間一條光往上下展開，和面罩開機同一個動作 */
 body.suit #sheet[open] #slab{animation:suitopen .3s cubic-bezier(.2,.8,.2,1)}@keyframes suitopen{from{clip-path:inset(49.5% 0);filter:brightness(3)}35%{clip-path:inset(46% 0)}to{clip-path:inset(0)}}
+
+/* 頭盔的乾淨畫面：用不到的全部收起來（什麼時候亮由 suit.ts 的 tick 決定）。只淡出、不改位置，展開時每顆鍵都在老地方 */
+body.suit :is(#worlds,#nt,#rail,.arm,#bArms,#pLock,#pFar,#bMech,#bView,#bJump,#bFly,#bMap,#time button){transition:opacity .22s,visibility .22s,transform .09s cubic-bezier(.2,.8,.3,1)}
+body.suit.calm :is(#time button:not(#bMenu),#time i,#worlds,#nt,#hint,#pad #pFar,#marks .sky,#nb :is(#bJump,#bFly,#bMap,#bMech,#bView)),body.suit:not(.foe).calm #pad #pLock{opacity:0;visibility:hidden;pointer-events:none}
+body.suit.calm #time{border-image-source:none}body.suit.calm #time #bMenu{border:0 solid;border-image:var(--kg) 26 fill/13px}
+body.suit.calm:not(.hurt) :is(.row,#status),body.suit.calm.whole:not(.hurt) #dialg,body.suit.calm #pname small{display:none}
+body.suit:not(.pick) #rail{opacity:0}
+@media(hover:hover) and (pointer:fine){body.suit:not(.pick) #arms:not(:hover) :is(.arm:not([aria-pressed=true]),#bArms){opacity:0}body.suit.calm #nb #bSlash{opacity:0;visibility:hidden}}
+@media(hover:none){body.suit:not(.pick) :is(.arm:not([aria-pressed=true]),#bArms){opacity:0!important;visibility:hidden!important;pointer-events:none}}
+body.suit.calm.whole:not(.hurt) #tinfo{margin:6px 0 0 14px}
