@@ -133,6 +133,9 @@ export const post = new (class {
      這是一個什麼都不畫的物件，排在特效前面，輪到它時換畫布，所以繪圖順序完全不變。 */
   fold = new THREE.Mesh(new THREE.BufferGeometry());
   folding = false;
+  /** 0 不分段；1 有特效時才分；2 一定分（一鍵測試量成本用）。
+      手機的顯示卡在晶片裡就把抗鋸齒做完了，中途合併反而可能更貴，還沒有真機數據，先不開 */
+  part = matchMedia('(pointer:coarse)').matches ? 0 : 1;
   split() {
     const gl = renderer.getContext() as WebGL2RenderingContext,
       { width: w, height: h } = this.rt,
@@ -244,7 +247,8 @@ export const post = new (class {
     renderer.setRenderTarget(this.rt);
     renderer.clear();
     this.folding = false;
-    this.fold.visible = !this.over.k && this.rt.samples > 0 && this.soft.some(m => m.visible);
+    this.fold.visible =
+      !this.over.k && this.rt.samples > 0 && (this.part > 1 || (this.part > 0 && this.soft.some(m => m.visible)));
     if (this.fold.visible) this.fold.material = this.soft[0].material; // 借現成的材質，不必多編一支
     const samples = this.rt.samples;
     if (this.over.k > 0) {

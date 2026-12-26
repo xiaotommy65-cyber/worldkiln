@@ -50,6 +50,12 @@ const toss = () => {
   post.toss = true;
   return () => (post.toss = false);
 };
+// 特效之前先合併抗鋸齒：電腦已經採用，手機要看這個數字再決定
+const part = () => {
+  const was = post.part;
+  post.part = 2;
+  return () => (post.part = was);
+};
 // 每個像素的資料量減半（不存透明度、精度較低）。畫面會有些微差別，這裡只量能省多少，還沒採用
 const slim = () => {
   const L = [post.rt, ...(post.mips as any)] as unknown as THREE.WebGLRenderTarget[],
@@ -74,6 +80,7 @@ const CASES: [string, () => () => unknown][] = [
   ['不抗鋸齒', msaa(0)],
   ['用完就丟', toss],
   ['色彩減半', slim],
+  ['分段畫特效', part],
 ];
 export const probe = {
   i: 0,
