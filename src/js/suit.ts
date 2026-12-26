@@ -155,6 +155,7 @@ export const suit = {
   mem: {} as Record<string, boolean>,
   told: false,
   shot: false,
+  near: false,
   /** 第一次收起來時說一聲，之後不再說 */
   tell() {
     this.told = true;
@@ -207,8 +208,11 @@ export const suit = {
       this.gun = game.weapon;
     }
     this.pick = Math.max(0, this.pick - rd);
-    // 沒有星球、星球毀了、還在教學：要用到導航，一直開著
-    this.calm = !(this.out > 0 || !f || game.mode === 'dead' || guide.i >= 0);
+    // 飛離星球：導航先亮三秒讓人挑下一站，之後照樣收起來，駕駛時畫面才乾淨
+    if (!f && this.near) this.out = Math.max(this.out, 3);
+    this.near = !!f;
+    // 星球毀了要選下一站，一直開著；教學自己管哪些鍵出現，最後那句不必
+    this.calm = !(this.out > 0 || game.mode === 'dead' || (guide.i >= 0 && guide.steps[guide.i].id !== 'end'));
     this.flag('calm', this.calm);
     if (this.calm && !this.told && !busy && helm.t > 4) this.tell();
     this.flag('pick', this.pick > 0 || !this.calm);

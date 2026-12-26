@@ -108,7 +108,7 @@ body.suit #sheet[open] #slab{animation:suitopen .3s cubic-bezier(.2,.8,.2,1)}@ke
 
 /* 頭盔的乾淨畫面：用不到的全部收起來（什麼時候亮由 suit.ts 的 tick 決定）。只淡出、不改位置，展開時每顆鍵都在老地方 */
 body.suit :is(#worlds,#nt,#rail,.arm,#bArms,#pLock,#pFar,#bMech,#bView,#bJump,#bFly,#bMap,#time button){transition:opacity .22s,visibility .22s,transform .09s cubic-bezier(.2,.8,.3,1)}
-body.suit.calm :is(#time button:not(#bMenu),#time i,#worlds,#nt,#hint,#pad #pFar,#marks .sky,#nb :is(#bJump,#bFly,#bMap,#bMech,#bView)),body.suit:not(.foe).calm #pad #pLock{opacity:0;visibility:hidden;pointer-events:none}
+body.suit.calm :is(#time button:not(#bMenu),#time i,#worlds,#nt,#hint,#pad #pFar,#marks .sky,#marks .star:not(.tg),#marks small,#nb :is(#bJump,#bFly,#bMap,#bMech,#bView)),body.suit:not(.foe).calm #pad #pLock{opacity:0;visibility:hidden;pointer-events:none}
 body.suit.calm #time{border-image-source:none}body.suit.calm #time #bMenu{border:0 solid;border-image:var(--kg) 26 fill/13px}
 body.suit.calm:not(.hurt) :is(.row,#status),body.suit.calm.whole:not(.hurt) #dialg,body.suit.calm #pname small{display:none}
 body.suit:not(.pick) #rail{opacity:0}
