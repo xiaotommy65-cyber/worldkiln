@@ -16,6 +16,7 @@ import { drones, flare, gatling, quake } from './arms';
 import { grapple } from './grapple';
 import { lance } from './lance';
 import { sfx } from './sound';
+import { vfx } from './vfx';
 import ACCRETION_FRAG from '../shaders/accretion.frag';
 import GATE_FRAG from '../shaders/gate.frag';
 
@@ -291,7 +292,7 @@ function asteroid(n: any) {
   });
 }
 
-/* 4 反物質：內吸時畫面收縮、壓暗、短暫靜音，炸開是藍紫色的衝擊球 */
+/* 4 反物質：內吸時畫面收縮、壓暗、短暫靜音，炸開是一顆白光，再把地表掀起來 */
 export const bombs = new Pool(() => {
   const g = new THREE.Group();
   (g as any).rings = [metals.part(2), metals.part(3)];
@@ -384,7 +385,7 @@ function antimatter(n: any) {
     if (o.st === 'fall') {
       g.scale.setScalar(lerp(0.45, 1, s) * z);
       if (Math.random() < dt * 90)
-        parts.emit(K.MOTE, P.x, P.y, P.z, w.x * 0.2, w.y * 0.2, w.z * 0.2, 0.4, 0.012, 1, 0.8, 3.4);
+        parts.emit(K.MOTE, P.x, P.y, P.z, w.x * 0.2, w.y * 0.2, w.z * 0.2, 0.4, 0.012, 0.6, 1.1, 2.8);
       return;
     }
     if (!sucked) {
@@ -398,6 +399,7 @@ function antimatter(n: any) {
     g.scale.setScalar((1 - x * 0.7) * z);
     post.comp.uniforms.uDim.value = 1 - 0.68 * sstep(0, 0.8, x);
     pinch.set(P, 0.42 * x * x, 0.42);
+    vfx.draw('antimatterPull', x, { p: new V3().copy(P as any), d: new V3().copy(P as any).normalize(), s: z, dt });
     for (let k = dt * 620; k > 0; k--)
       if (Math.random() < k) {
         const j = rvec(rnd(0.25, 0.6) * z);
@@ -413,9 +415,9 @@ function antimatter(n: any) {
           j.z * v,
           0.34,
           rnd(0.005, 0.011),
-          1.2,
-          1,
-          4,
+          0.7,
+          1.3,
+          3,
         );
       }
   };
@@ -426,8 +428,13 @@ function antimatter(n: any) {
     post.comp.uniforms.uDim.value = 1;
     if (o.done !== 'hit') return;
     pinch.set(P, -0.5, 0.6);
-    shell(w, F ? 0.42 * z : 0.78, F ? 0.8 : 1.15, [1.5, 1.1, 4.6], [0.5, 0.8, 3.6]);
-    shell(w, F ? 0.72 * z : 1.25, F ? 1.1 : 1.7, [0.2, 0.25, 1.2], [0.35, 0.3, 1.5]);
+    if (F) {
+      const p = new V3().copy(P as any),
+        d = p.clone().sub(camera.position).normalize();
+      vfx.play('antimatterBurst', () => ({ p, d, s: 0.6 * z }));
+    } else vfx.ground('antimatterBurst', n);
+    // 最外面只留一層很淡的震波
+    shell(w, F ? 0.72 * z : 1.25, F ? 1.1 : 1.7, [0.03, 0.08, 0.2], [0.05, 0.13, 0.3]);
     if (F) fx.punch(1.1, 0.12, 0.35, [0.66, 0.62, 1.2]);
   });
 }
