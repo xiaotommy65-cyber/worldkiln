@@ -31,6 +31,7 @@ import { sfx } from './sound';
 import { input, ray } from './input';
 import { hud } from './hud';
 import { FAN, ui } from './ui';
+import { guide } from './guide';
 import { map } from './map';
 import { hand, stick } from './touch';
 import { latch } from './latch';
@@ -327,7 +328,8 @@ export const flight: FlightShape = {
       t = T;
       U.toggle();
     } else {
-      t = this.lead() || this.seek(new V3(0, 0, -1).applyQuaternion(camera.quaternion), 9, 0.7);
+      // 開場引導時一定去標示中的那一顆，不會被途中的小行星帶拉走
+      t = (guide.i >= 0 && T) || this.lead() || this.seek(new V3(0, 0, -1).applyQuaternion(camera.quaternion), 9, 0.7);
       if (!(t ||= T)) return;
     }
     input.boost = false;

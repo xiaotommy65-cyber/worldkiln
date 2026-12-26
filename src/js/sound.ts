@@ -611,7 +611,17 @@ export const synth = {
 // 這個瀏覽器先試哪種音檔：舊款 iPhone 讀不了 ogg
 export const oggFirst = !!new Audio().canPlayType('audio/ogg; codecs="vorbis"'),
   // 按住才響的循環音，錄音檔一律剛好 2 秒
-  LOOPS = ['laser', 'wind', 'cutter', 'freeze', 'gatling', 'blackhole', 'lance_charge', 'lance_charge_overdrive'],
+  LOOPS = [
+    'laser',
+    'wind',
+    'cutter',
+    'freeze',
+    'gatling',
+    'blackhole',
+    'lance_charge',
+    'lance_charge_overdrive',
+    'grapple_strain',
+  ],
   // 錄音檔做得一樣響，但遊戲裡的音量是照合成音調的（大爆炸響、警報輕）。這裡拉開一半的差距。
   // 大爆炸頂多 1.1 倍左右，層次靠把小聲音往下放，否則疊起來會破音。沒列的一律 0.7
   BALANCE = {

@@ -1,5 +1,5 @@
 /* 選單、武器庫、圖鑑、設定、教學、結算、開始畫面。配色與形狀規則見 style.css 開頭 */
-body.title .hud,body.title #guide,body.menu .hud,body.menu #guide,body.menu #title>*{opacity:0;visibility:hidden}
+body.title .hud,body.menu .hud,body.menu #title>*{opacity:0;visibility:hidden}
 
 /* 開始畫面 */
 #title{position:fixed;inset:0;z-index:6;background:linear-gradient(90deg,rgba(2,5,7,.72),rgba(2,5,7,.2) 38%,transparent 55%,rgba(2,5,7,.55))}#title[hidden],#title [hidden]{display:none!important}
@@ -53,10 +53,9 @@ body.title .hud,body.title #guide,body.menu .hud,body.menu #guide,body.menu #tit
 /* 開關：整列都能按，右邊是一小段滑軌加推桿，推到右邊亮橘燈＝開 */
 .flips{display:grid;max-width:560px}.flips button{display:grid;grid-template-columns:1fr 62px 1.600em;align-items:center;gap:10px;min-height:50px;text-align:left;font-size:16px}.flips button[hidden]{display:none}.flips i{position:relative;height:34px;border:0 solid;border-image:var(--kr) 0 24 fill/0 12px}.flips i::after{content:'';position:absolute;left:2px;top:1px;width:18px;height:32px;background:var(--kn) center/100% 100% no-repeat;filter:grayscale(1) brightness(.8);transition:transform .16s cubic-bezier(.2,.8,.2,1)}.flips [aria-pressed=true] i::after{transform:translateX(40px);filter:none}.flips em{font:16px var(--head);text-align:right;color:var(--dim)}.flips [aria-pressed=true] em{color:var(--bone)}.flips button:hover span{color:#fff}.flips button:active{background:rgba(241,245,244,.07)}.vols[hidden]{display:none}
 
-/* 教學、成就提示 */
-#guide,.toast{border:0 solid;border-image:var(--kw) 0 88 fill/0 44px;color:var(--ink);text-shadow:none}
-#guide{position:fixed;z-index:5;left:50%;bottom:122px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;padding:0 14px 0 34px;height:64px;font-size:18px;white-space:nowrap}#guide[hidden]{display:none}#gn{font:34px/1 var(--num)}#gt b{color:#b83000}#gskip{height:46px;padding:0 14px;font-size:15px;color:rgba(11,15,17,.7)}#gskip:hover{color:var(--ink)}
-#guide.in{animation:gin .28s cubic-bezier(.2,.8,.2,1)}@keyframes gin{from{clip-path:inset(0 100% 0 0)}}
+/* 成就提示 */
+.toast{border:0 solid;border-image:var(--kw) 0 88 fill/0 44px;color:var(--ink);text-shadow:none}
+@keyframes gin{from{clip-path:inset(0 100% 0 0)}}
 #toasts{position:fixed;z-index:8;top:104px;left:50%;width:max-content;transform:translateX(-50%);pointer-events:none}.toast{display:flex;align-items:center;gap:14px;padding:7px 34px 7px 34px;animation:gin .28s cubic-bezier(.2,.8,.2,1);transition:opacity .4s}.toast.off{opacity:0}.toast.tip{font-size:16px;padding:11px 34px;width:max-content;max-width:min(34em,94vw);line-height:1.45;text-wrap:balance}.toast small{display:block;font-size:14px;color:rgba(11,15,17,.7)}.toast b{font:24px/1.2 var(--head)}.toast .patch{animation:stamp .3s .22s cubic-bezier(.3,1.4,.5,1) backwards}@keyframes stamp{from{transform:scale(1.9);opacity:0}}
 
 /* 結算：靠左，把畫面讓給爆炸 */
@@ -69,7 +68,7 @@ body.title .hud,body.title #guide,body.menu .hud,body.menu #guide,body.menu #tit
 
 @media(max-width:1000px){#slab{grid-template-columns:168px minmax(0,1fr) var(--wc,300px)}#sheet header{padding-left:24px}#tabs [aria-selected=true]{font-size:42px}#tabs button{font-size:21px}}
 @media(max-width:900px),(max-height:480px){#side{display:none}#t-arms-p{max-width:none}.card{height:auto;min-height:62px;padding:7px 18px 7px 8px;}.card small{display:block;font-size:14px;line-height:1.4;color:var(--dim)}.card[aria-pressed=true] small{color:inherit}}
-@media(max-width:760px),(max-height:620px){#guide{bottom:70px;height:54px;font-size:16px;gap:12px}#gn{font-size:28px}#toasts{top:60px}.toast .patch{width:54px;height:54px}.card img{width:52px;height:52px}#end{left:16px;width:360px}#end h1{font-size:50px}#end p{margin:8px 0 10px}#sum dd{font-size:30px}#newf{margin-bottom:12px}#title nav button{height:48px;font-size:21px}#title nav #go,#title nav #go:hover{height:72px;font-size:29px;width:290px}.stats div:first-child dd{font-size:92px}}
+@media(max-width:760px),(max-height:620px){#toasts{top:60px}.toast .patch{width:54px;height:54px}.card img{width:52px;height:52px}#end{left:16px;width:360px}#end h1{font-size:50px}#end p{margin:8px 0 10px}#sum dd{font-size:30px}#newf{margin-bottom:12px}#title nav button{height:48px;font-size:21px}#title nav #go,#title nav #go:hover{height:72px;font-size:29px;width:290px}.stats div:first-child dd{font-size:92px}}
 @media(max-height:480px){#worlds{display:flex;align-items:center;gap:14px}#again{margin:0}#sheet header{padding:14px 0 10px 20px}#sbody{--pt:10px;margin:10px 0;padding:var(--pt) 14px 20px 22px}#tabs button{height:42px}#tabs [aria-selected=true]{font-size:36px;height:52px}#title nav{bottom:5vh}#end{transform:translate(-24px,-44%);left:24px;width:400px}body.over #tele{opacity:0}#end.on{transform:translate(0,-44%)}#end h1{font-size:36px}#end .stamp{display:none}.stats{grid-template-columns:repeat(3,auto);gap:8px 26px}.stats div:first-child{grid-row:auto;grid-column:1/4;display:flex;align-items:baseline;gap:14px}.stats div:first-child dd{font-size:46px;line-height:1}.stats dd{font-size:26px}}
 @media(max-width:760px) and (orientation:portrait){
  #slab{top:20px;display:flex;flex-direction:column;padding:46px 0 0}#dial{display:none}@keyframes slab{from{transform:translateY(100%)}}
@@ -82,5 +81,5 @@ body.title .hud,body.title #guide,body.menu .hud,body.menu #guide,body.menu #tit
 
  .acts button{flex:1 1 auto}#pace button:first-child{grid-column:1/3}.stats{grid-template-columns:repeat(3,auto);gap:12px 24px}.stats div:first-child{grid-row:span 3}.stats dd{font-size:28px}
  #title{background:linear-gradient(rgba(2,5,7,.55),transparent 34%,transparent 52%,rgba(2,5,7,.85) 78%)}#title h1{left:6vw;top:5vh;transform:none;font-size:42vw;line-height:1}#title nav{bottom:4vh}
- #guide{left:0;right:0;bottom:112px;transform:none;white-space:normal;height:auto;min-height:62px;padding:8px 6px 8px 34px;line-height:1.4}#gt{flex:1}#gskip{padding:0 10px;flex:none}#toasts{top:172px;width:max-content}
+ #toasts{top:172px;width:max-content}
  #end{top:auto;bottom:72px;transform:translate(-24px,0);width:min(360px,calc(100vw - 80px))}#end.on{transform:none}}

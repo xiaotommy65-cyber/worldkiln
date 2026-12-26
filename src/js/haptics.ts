@@ -16,7 +16,15 @@ export const tap = (p: Beat) => {
   if (performance.now() >= end) buzz(p);
 };
 // 出手：越重的武器震越久，連發的不震
-const SHOT: Record<string, number> = { missile: 20, freeze: 18, cutter: 22, drones: 20, flare: 26, lance: 0 },
+const SHOT: Record<string, number> = {
+    missile: 20,
+    freeze: 18,
+    cutter: 22,
+    drones: 20,
+    flare: 26,
+    lance: 0,
+    grapple: 12,
+  },
   LIGHT = ['laser', 'gatling', 'blade'];
 const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = {
   // 命中：越重的震越久，飛彈那種小爆炸輕輕一下；連續的小傷不震
@@ -28,6 +36,10 @@ const BEAT: { [K in keyof GameEvents]?: Beat | ((e: GameEvents[K]) => Beat) } = 
   'blade.thrust': [10, 20, 45],
   'lance.lock': e => [10, 30, 14 + e.lv * 9],
   'lance.back': [8, 20, 14],
+  'grapple.latch': [22, 26, 12],
+  'grapple.tight': e => [10, 26, 14 + e.lv * 9],
+  'grapple.fling': e => Math.round(16 + 8 * e.e + 6 * e.mass),
+  'grapple.hit': e => (e.ground ? 0 : [24, 18, Math.round(30 + 20 * e.e)]),
   'foe.down': e => (e.foe.D.big ? [20, 20, 50] : [12, 14, 24]),
   'shield.hit': [26, 20, 14],
   'shield.down': [60, 40, 90],

@@ -14,7 +14,8 @@ import { askRebuild } from './ruin';
 import { slash } from './input';
 import { instant, keys, trigger } from './keys';
 import { gauge } from './gauge';
-import { FAN, guide, ui } from './ui';
+import { FAN, ui } from './ui';
+import { guide } from './guide';
 import { bay } from './bay';
 import { hand, pwa, stick, taps, wheel } from './touch';
 import { course } from './course';
@@ -75,7 +76,7 @@ export const hud: HudShape = {
     trigger.init();
     stick.init();
     pwa.init();
-    $('#gskip').onclick = () => guide.go(99);
+    $('#gskip').onclick = () => guide.done();
     $('#bNext').onclick = () => this.jump();
     // 再按一次暫停或 2x 就回到原本的速度（直向手機只放得下這兩顆）
     document.querySelectorAll<any>('#time [data-t]').forEach(
@@ -147,8 +148,8 @@ export const hud: HudShape = {
     }
     ui.keep(P, c);
   },
-  // 武器列：全部武器都掛在上面，順序就是配方表的順序；數字鍵 1–9、0、−、=、[ 對應前 13 格
-  keys: '1234567890-=[',
+  // 武器列：全部武器都掛在上面，順序就是配方表的順序；數字鍵 1–9、0、−、=、[、] 對應前 14 格
+  keys: '1234567890-=[]',
   key(k) {
     return (this.keys[k] || '').replace('-', '−');
   },
@@ -414,7 +415,6 @@ export const hud: HudShape = {
     trigger.tick(rd);
     document.body.classList.toggle('mech', ship.mech);
     store.tick(rd);
-    guide.tick();
     this.nav();
     this.marks();
     if (!univ.focus) return;
