@@ -1,3 +1,4 @@
+// 在真顯示卡上比較兩個提交的「連續轟炸」：貼進遊戲網頁裡執行（不是 Node 程式）。gpu.js 只換著色器，這支連程式一起換。
 // 用法：開公開網站任何一頁，貼上這支
 //   sessionStorage.gpNew = await gbuild('提交編號')     當場組出那個提交的單檔版，約 20 秒
 //   改開 fonts/OFL.txt?q=mid&start=0&foes=0，再貼一次，document.open(); document.write(sessionStorage.gpNew); document.close()
