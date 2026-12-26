@@ -11,7 +11,7 @@ void main(){vec3 p=normalize(vP);vec2 vu=vUv;
  vec2 cu=vu+vec2(uCloudRot,0.),gx=dFdx(vUv),gy=dFdy(vUv);shove(p);gx*=bSq*1.5;gy*=bSq*1.5;
  // 被推過來的雲：到它原本的位置去查天氣圖。立體雲只改濃淡、不搬位置
 #ifdef VOL
- bPull*=1.-uVol;if(va>0.)va=1.-pow(1.-min(va,.995),bMass);
+ bPull*=1.-uVol;if(bMass!=1.)va=1.-pow(1.-min(va,.995),bMass);
 #endif
  vec2 bl=blown(p);cu+=bl;vec4 t=bl==vec2(0.)?tx2(tC,cu):textureGrad(tC,cu,gx,gy);float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);
  vec3 d=dent(vu)*keep;float h=glow(vu).r*keep;

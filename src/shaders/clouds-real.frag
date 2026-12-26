@@ -8,7 +8,7 @@ void main(){vec3 p=normalize(vP),V=normalize(uCam-vP);vec2 vu=vUv;float va=0.,vh
 #ifdef VOL
  if(uVol>0.){vk=uVol;va=march(p,vu,-V,vh,vl);} // 低空：雲有真的厚度，和精緻畫質同一套
 #endif
- vec2 gx=dFdx(vUv),gy=dFdy(vUv);shove(p);gx*=bSq*1.5;gy*=bSq*1.5;bPull*=1.-vk;if(va>0.)va=1.-pow(1.-min(va,.995),bMass);vec2 bl=blown(p); // 被推過來的雲：到它原本的位置去查天氣圖。立體雲只改濃淡
+ vec2 gx=dFdx(vUv),gy=dFdy(vUv);shove(p);gx*=bSq*1.5;gy*=bSq*1.5;bPull*=1.-vk;if(bMass!=1.)va=1.-pow(1.-min(va,.995),bMass);vec2 bl=blown(p); // 被推過來的雲：到它原本的位置去查天氣圖。立體雲只改濃淡
  float keep=1.-smoothstep(uHeal-.01,uHeal+.01,p.y);
  vec3 d=dent(vu)*keep;float h=glow(vu).r*keep;
  float s=max(sqrt(1.-p.y*p.y),.03);vec3 E=vec3(p.z,0.,-p.x)/s,No=cross(p,E);vec2 k=vec2(.15915494/s,.31830989),cu=vu+vec2(uCloudRot,0.)+bl;float nv=max(dot(p,V),0.);
