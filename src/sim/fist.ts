@@ -97,6 +97,7 @@ export class Grab extends Strike {
   P = new Vec3();
   readonly o: Foe;
   private from = new Vec3();
+  private n1 = 0;
   constructor(
     R: Range,
     n: Aim,
@@ -110,6 +111,8 @@ export class Grab extends Strike {
       /** 太大抓不走：扯下一塊 */
       rip?(o: Grab): void;
       block?(w: Vec3): void;
+      /** 捏下去的第 n 口（0 起算） */
+      bite?(o: Grab, n: number): void;
       crush?(o: Grab): void;
     } = {},
   ) {
@@ -127,7 +130,7 @@ export class Grab extends Strike {
   /** 放手，敵機恢復自由（失去平衡一下） */
   drop() {
     const o = this.o;
-    o.tow = undefined;
+    o.tow = o.dent = undefined;
     if (this.R.foes.live(o) && o.st === 'tow') {
       o.st = 'hold';
       o.t = 0;
@@ -193,6 +196,7 @@ export class Grab extends Strike {
       if (this.x >= 1) {
         this.st = 'hold';
         this.t = this.k = 0;
+        o.dent = A.dent[0];
         this.show.grip?.(this);
       }
       return true;
@@ -207,7 +211,12 @@ export class Grab extends Strike {
       if (!foes.live(o)) return this.end('off');
     }
     if (this.st === 'hold') return true;
+    // 一口一口捏扁：每一口很快塌下去，再頓住
     this.x = Math.min(1, this.t / A.crush);
+    let d = A.dent[0];
+    for (const b of A.bite) d += A.dent[1] * sstep(b, b + 0.07, this.t);
+    o.dent = Math.min(1, d);
+    for (; this.n1 < A.bite.length && this.t >= A.bite[this.n1]; this.n1++) this.show.bite?.(this, this.n1);
     if (this.x < 1) return true;
     this.show.crush?.(this);
     foes.port.pilot.heal(A.heal);
@@ -268,7 +277,7 @@ export class Punch extends Strike {
   private free() {
     const o = this.o;
     if (!o?.tow) return;
-    o.tow = undefined;
+    o.tow = o.dent = undefined;
     if (o.st === 'tow') {
       o.st = 'hold';
       o.t = 0;
@@ -327,6 +336,7 @@ export class Punch extends Strike {
     this.show.hit?.(this);
     if (o) {
       // 拳風往前掃出一個錐形，離得近的都被推開
+      o.dent = ARMS.fist.dent[2] * (0.4 + (0.6 * e) / 3);
       const p = R.into(this.P),
         d = R.into(new Vec3().copy(this.P).add(this.dir)).sub(p).normalize();
       this.set.add(o);

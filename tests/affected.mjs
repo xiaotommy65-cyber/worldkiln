@@ -46,6 +46,7 @@ const js = {
   rack: 'rack arsenal weapons',
   'pike pike-spec lance-model lance plasma pillar vfx': 'lance rack mecha replay lean',
   'grapple tether': 'grapple weapons rack foes moon lean',
+  metal: 'fist files',
   fist: 'fist rack mecha foes moon fort lean',
   ink: 'collapse replay render',
   'sway hits': 'grip feel flight foes thumbs latch lean',
