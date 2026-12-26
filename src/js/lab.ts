@@ -5,16 +5,23 @@
 import * as THREE from './three';
 import { $, GFX, clamp } from './core';
 import { post, renderer, scene, shakeCam } from './render';
-import { atmo, clouds, globe } from './planet';
+import { air, atmo, clouds, globe, skins } from './planet';
 import { ship } from './ship';
 import { resize, scale } from './loop';
 
 const px = new Uint8Array(4);
+let full = false; // 連遊戲中每一格另外要準備的（機體影子、大氣表）一起量
 // 畫 n 次的平均毫秒數
 function shoot(n: number) {
   const gl = renderer.getContext(),
     go = (k: number) => {
-      while (k--) post.render(scene, shakeCam, 0);
+      while (k--) {
+        if (full) {
+          air.update();
+          ship.shade();
+        }
+        post.render(scene, shakeCam, 0);
+      }
       renderer.setRenderTarget(null);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     };
@@ -46,9 +53,15 @@ const half = () => {
   post.size(Math.round(w * Math.SQRT1_2), Math.round(h * Math.SQRT1_2), s.x, s.y);
   return () => post.size(w, h, s.x, s.y);
 };
-const toss = () => {
-  post.toss = true;
-  return () => (post.toss = false);
+const keep = () => {
+  post.toss = false;
+  return () => (post.toss = true);
+};
+// 不用拿掉多餘部分的地表著色器，回到什麼都會畫的那一支
+const plain = () => {
+  const m = globe.material;
+  globe.material = skins.all[0];
+  return () => (globe.material = m);
 };
 // 特效之前先合併抗鋸齒：電腦已經採用，手機要看這個數字再決定
 const part = () => {
@@ -56,19 +69,11 @@ const part = () => {
   post.part = 2;
   return () => (post.part = was);
 };
-// 每個像素的資料量減半（不存透明度、精度較低）。畫面會有些微差別，這裡只量能省多少，還沒採用
+// 場景每個像素的資料量減半。轟炸時看得出差別，沒有採用，這裡只留個數字
 const slim = () => {
-  const L = [post.rt, ...(post.mips as any)] as unknown as THREE.WebGLRenderTarget[],
-    set = (f: any, t: any) => {
-      for (const r of L) {
-        r.dispose();
-        r.texture.format = f;
-        r.texture.type = t;
-      }
-    };
-  if (!renderer.extensions.has('EXT_color_buffer_float')) return () => 0;
-  set(THREE.RGBFormat, THREE.UnsignedInt101111Type);
-  return () => set(THREE.RGBAFormat, THREE.HalfFloatType);
+  const was = post.thin;
+  post.thinner(!was);
+  return () => post.thinner(was);
 };
 const CASES: [string, () => () => unknown][] = [
   ['全部', () => () => 0],
@@ -78,9 +83,11 @@ const CASES: [string, () => () => unknown][] = [
   ['不畫天邊大氣', hide(atmo)],
   ['不畫機體', hide(ship.g)],
   ['不抗鋸齒', msaa(0)],
-  ['用完就丟', toss],
+  ['深度不先丟', keep],
+  ['通用地表', plain],
   ['色彩減半', slim],
   ['分段畫特效', part],
+  ['連同影子與大氣表', () => ((full = true), () => (full = false))],
 ];
 export const probe = {
   i: 0,
