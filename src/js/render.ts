@@ -27,10 +27,14 @@ export const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)),
   quadCam = new THREE.Camera();
 quad.frustumCulled = false;
 quadScene.add(quad);
-// layer：畫進多層貼圖的第幾層
-export const blit = (mat: any, rt: any, layer = 0) => {
+// layer：畫進多層貼圖的第幾層。whole：整張都會蓋掉，先說舊的內容不要了，手機的顯示卡才不會先把它從記憶體搬回來
+export const blit = (mat: any, rt: any, layer = 0, whole = false) => {
   quad.material = mat;
   renderer.setRenderTarget(rt, layer);
+  if (whole) {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+  }
   renderer.render(quadScene, quadCam);
 };
 export const pass = (frag: string, uniforms: any, extra?: any) =>
@@ -114,8 +118,20 @@ export const post = new (class {
   declare m3: M4;
   declare fresh: boolean;
   declare big: boolean;
-  /** 理論上能替手機省記憶體頻寬，但還沒有真機數據，平常關著；一鍵測試會順便比較（lab.ts） */
-  toss = false;
+  /** 合併抗鋸齒之前先丟掉深度，合併完再丟掉大圖。順序很重要：手機的顯示卡一開始合併，就會把還留著的東西全寫回記憶體。
+      關掉只為了比較（lab.ts），畫面一樣 */
+  toss = true;
+  /** 場景的色彩每點 4 位元組（平常 8），只給一鍵測試比較，沒有採用：手機每張省 2.6～3.8 毫秒，平靜的畫面幾乎一樣，
+      但特效一層層疊上去時誤差會累積，轟炸中有四分之一的點差到 3／255 以上，最多 22 */
+  thin = false;
+  thinner(on: boolean) {
+    if (on && !renderer.extensions.has('EXT_color_buffer_float')) return;
+    this.thin = on;
+    const r = this.rt as unknown as THREE.WebGLRenderTarget;
+    r.dispose();
+    r.texture.format = (on ? THREE.RGBFormat : THREE.RGBAFormat) as any;
+    r.texture.type = on ? THREE.UnsignedInt101111Type : THREE.HalfFloatType;
+  }
   // 上層接進來的：疊在世界前面的一層（座艙），以及記下畫到哪一步、花多少時間
   over: { k: number; ready: boolean; prep(cam: any): void; draw(): void; top(): void } = {
     k: 0,
@@ -148,6 +164,19 @@ export const post = new (class {
     gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.__webglFramebuffer);
     this.folding = true;
+  }
+  /** 把抗鋸齒的大圖合併成一般的圖 */
+  merge() {
+    const gl = renderer.getContext() as WebGL2RenderingContext,
+      { width: w, height: h } = this.rt,
+      P = (renderer.properties as any).get(this.rt),
+      big = P.__webglMultisampledFramebuffer;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, big);
+    if (this.toss) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, P.__webglFramebuffer);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    if (this.toss) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, big); // 引擎以為現在還綁著它
   }
   constructor() {
     this.fold.onBeforeRender = () => this.split();
@@ -253,27 +282,17 @@ export const post = new (class {
     this.fold.visible =
       !this.over.k && this.rt.samples > 0 && (this.part > 1 || (this.part > 0 && this.soft.some(m => m.visible)));
     if (this.fold.visible) this.fold.material = this.soft[0].material; // 借現成的材質，不必多編一支
-    const samples = this.rt.samples;
+    // Three.js 每畫一趟就把抗鋸齒的大圖整張合併一次。samples 暫時設 0 讓它不要做，全部畫完（座艙要三趟）再自己合併
+    const samples = this.rt.samples,
+      own = samples > 0 && !renderer.extensions.has('WEBGL_multisampled_render_to_texture');
+    if (own) this.rt.samples = 0;
     if (this.over.k > 0) {
-      // 座艙疊在世界前面，要畫三趟。Three.js 每畫一趟就把抗鋸齒的大圖整張合併一次，samples 暫時設 0 讓它只在最後一趟做
-      const n = this.rt.samples;
-      this.rt.samples = 0;
       this.over.prep(cam);
-      if (!this.over.ready) this.rt.samples = n;
       renderer.render(scene, cam);
-      this.rt.samples = n;
       this.over.draw();
     } else renderer.render(scene, cam);
     this.rt.samples = samples;
-    if (
-      this.toss &&
-      !this.folding &&
-      this.rt.samples &&
-      !renderer.extensions.has('WEBGL_multisampled_render_to_texture')
-    ) {
-      const gl = renderer.getContext() as WebGL2RenderingContext; // 合併完就告訴顯示卡：抗鋸齒的大圖不必寫回記憶體
-      gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
-    }
+    if (own && !this.folding) this.merge();
     this.lens(cam);
     this.mark('光暈');
     let src = this.rt;
@@ -283,7 +302,7 @@ export const post = new (class {
       D.t.value = src.texture;
       D.px.value.set(1 / src.width, 1 / src.height);
       D.th.value = i ? 0 : 0.95;
-      blit(this.down, m);
+      blit(this.down, m, 0, true);
       src = m;
     });
     for (let i = (this.mips as any).length - 1; i > 0; i--) {
@@ -303,7 +322,7 @@ export const post = new (class {
     M.uRate.value = this.fresh ? 1 : 1 - Math.exp(-rd * 1.5);
     this.fresh = false;
     this.ei = 1 - this.ei;
-    blit(this.meter, (this.eye as any)[this.ei]);
+    blit(this.meter, (this.eye as any)[this.ei], 0, true);
     C.tE.value = (this.eye as any)[this.ei].texture;
     C.uAd.value = (TUNE.adapt as any) * (1 - 0.7 * this.over.k);
     C.uOut.value = this.big ? 1 : 0;
@@ -312,7 +331,7 @@ export const post = new (class {
       this.over.top();
       return this.mark();
     }
-    blit(this.comp, this.ldr);
+    blit(this.comp, this.ldr, 0, true);
     this.upx.uniforms.t.value = this.ldr.texture;
     blit(this.upx, null);
     this.over.top();
