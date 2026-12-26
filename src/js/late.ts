@@ -42,6 +42,8 @@ export const late = {
   gltf: part(() => import('./gltf')),
   /** 調整面板與效能測試 */
   tuner: part(() => import('./tuner')),
+  /** 特效工廠的預覽台 */
+  studio: part(() => import('./studio')),
   /** 攝影無人機 */
   drone: part(() => import('./drone')),
   /** 降落到地面 */
@@ -54,6 +56,11 @@ export const benching = () => !!late.tuner.now?.bench.on;
 export const openTuner = () =>
   late.tuner.load().then(
     m => m.tuner.open(),
+    () => emit('part.miss', {}),
+  );
+export const openStudio = (id?: string) =>
+  late.studio.load().then(
+    m => m.studio.open(id),
     () => emit('part.miss', {}),
   );
 /** 放出攝影無人機（K 或拍照鈕） */

@@ -3,13 +3,14 @@ import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { Q, CALM, GFX, PI, QUALITY, TUNE, V3, clamp, gfxPref, lerp, sstep, typeOf } from './core';
 import { game } from './state';
-import { NOLOOK, SUN, camera, post, renderer, scene, shakeCam } from './render';
+import { NOLOOK, SUN, camera, orbit, post, renderer, scene, shakeCam } from './render';
 import { U, air, deck, ring, ringU, scars, surf, world } from './planet';
 import { _q, fx, parts, rocks } from './fx';
 import { swarm } from './swarm';
 import { plasma } from './plasma';
 import { ink } from './ink';
 import { mark } from './hits';
+import { shot } from './shot';
 import { sway } from './sway';
 import { store } from './store';
 import { FOV, rig, univ } from './universe';
@@ -35,6 +36,7 @@ import { hud } from './hud';
 import { TALL, ui } from './ui';
 import { guide } from './guide';
 import { bay } from './bay';
+import { camwork, reframe } from './camwork';
 import { map } from './map';
 import { shutter } from './shutter';
 import { stick } from './touch';
@@ -54,7 +56,8 @@ export let scale = (() => {
     } catch {}
     return GFX.scale;
   })(),
-  fitD = 3.4;
+  fitD = 3.4; // 入軌時離地球大小的星球多遠；實際用 fit()
+let vast = 1; // 佔滿畫面的大星球：每個像素都要算地表，先把內部解析度降一點，不等掉幀
 addEventListener('pagehide', () => {
   if (forced || benching()) return;
   try {
@@ -68,7 +71,7 @@ export function resize(refit?: any) {
   const w = innerWidth,
     h = innerHeight,
     dp = devicePixelRatio || 1,
-    pr = Math.min(dp, GFX.real ? 2 : 1.75) * scale, // 極致：螢幕有多細就畫多細，跑不動才降
+    pr = Math.min(dp, GFX.real ? 2 : 1.75) * scale * vast, // 極致：螢幕有多細就畫多細，跑不動才降
     op = Math.max(pr, Math.min(dp, GFX === QUALITY.low ? 1.5 : 2));
   if (renderer.getPixelRatio() !== op || w !== canvasAt.w || h !== canvasAt.h) {
     canvasAt.w = w;
@@ -77,21 +80,31 @@ export function resize(refit?: any) {
     renderer.setSize(w, h, false);
   }
   camera.aspect = w / h;
-  const lf = (ui.lift = TALL.matches ? Math.round(h * 0.085) : 0);
-  if (lf) camera.setViewOffset(w, h, 0, lf, w, h);
-  else {
-    camera.clearViewOffset();
-    camera.updateProjectionMatrix();
-  }
+  ui.lift = TALL.matches ? Math.round(h * 0.085) : 0;
+  reframe();
   const s = renderer.getDrawingBufferSize(new THREE.Vector2());
   post.size(Math.round((s.x * pr) / op), Math.round((s.y * pr) / op), s.x, s.y);
   const t = Math.tan((FOV * PI) / 360) * Math.min(1, camera.aspect),
     old = fitD;
   fitD = Math.sqrt(1 + 1 / Math.pow(0.86 * t, 2));
-  if (refit && rig.mode === 'orbit') camera.position.setLength((camera.position.length() * fitD) / old);
+  if (refit && rig.mode === 'orbit')
+    camera.position.setLength(1 + ((camera.position.length() - 1) * (fitD - 1)) / (old - 1));
+}
+/** 入軌時離這顆星球的中心多遠：越大的星球停得越貼近，佔滿越多畫面 */
+export const fit = (p: Sim.Planet | null = univ.focus) => Sim.snug(p, fitD);
+/** 環繞時可以拉多近、多遠。直向手機的 fitD 很大，上限要留得夠毀滅時後退 */
+export function reach() {
+  orbit.minDistance = Sim.snug(univ.focus, 1.7);
+  orbit.maxDistance = Math.max(Sim.snug(univ.focus, 9), fit() * 1.9);
+  if (GFX.msaa < 4) return; // 只有精緻與極致吃緊
+  const v = 1 - 0.18 * sstep(1.6, 2.4, Sim.close(univ.focus || { R: 1 }));
+  if (Math.abs(v - vast) < 0.02) return;
+  vast = v;
+  perf.due = true;
 }
 addEventListener('resize', () => {
   resize(true);
+  reach();
   map.draw();
 });
 /* 幀率：量出螢幕每秒更新幾次，再決定每隔幾次畫一張（只用整數倍，間隔才會平均）。
@@ -266,7 +279,7 @@ export function advance(rd: number) {
   if (fx.stop > 0) {
     fx.stop -= rd;
     ts *= 0.03;
-  }
+  } else ts *= shot.slow(rd);
   const dt = rd * ts;
   plasma.clear(rd);
   game.t += dt;
@@ -275,6 +288,7 @@ export function advance(rd: number) {
   clock += rd;
   ruin.update(dt, rd);
   if (game.time) shutter.update(rd);
+  if (camwork.frame(ruin.t, rd)) reframe();
   univ.update(dt, rd);
   models.update(rd);
   if (univ.focus) world.rotation.set(0, univ.focus.rot, univ.focus.tilt, 'ZYX');
@@ -308,6 +322,7 @@ export function advance(rd: number) {
   scars.cool(dt * (TUNE.cool as any));
   surf.sync(dt);
   fx.update(dt, rd);
+  shot.update(rd);
   radio.tick(rd);
   guide.tick(rd);
   sfx.listen(camera, !!store.s.space);
@@ -326,7 +341,7 @@ export function advance(rd: number) {
   aim.tick(rd, fly, h || foes.lock);
   thrust.tick(rd);
   mark.tick(rd);
-  reticle.visible = !!h && !(fly && flight.low > 0.6);
+  reticle.visible = !!h && !(fly && flight.low > 0.6) && !shot.play;
   if (h) {
     reticle.position.copy(h).multiplyScalar(1.02);
     reticle.lookAt(h.clone().multiplyScalar(3));
@@ -381,6 +396,7 @@ function frame(now: number) {
   }
   shakeCam.copy(camera);
   L?.dive(shakeCam);
+  if (!late.drone.now?.drone.on) shot.apply(shakeCam);
   sway.apply(shakeCam, rd);
   ui.view(shakeCam, rd);
   bay.update(shakeCam, rd);

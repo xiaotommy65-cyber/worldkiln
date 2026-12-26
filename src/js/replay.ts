@@ -35,7 +35,7 @@ import { store } from './store';
 import { fmt, hud } from './hud';
 import { map } from './map';
 import { chime, ui } from './ui';
-import { advance, fitD, perf, resize } from './loop';
+import { advance, fit, perf, resize } from './loop';
 import { drone } from './drone';
 import { witness } from './witness';
 import { Recorder, pick, type Cue } from './encode';
@@ -116,7 +116,7 @@ export const replay = {
     this.w.copy(toWorld(this.n));
     for (let i = 0; i < 20 && eye.dot(this.w) < 0.6; i++) eye.addScaledVector(this.w, 0.2).normalize();
     eye.y = clamp(eye.y, -0.8, 0.8);
-    camera.position.copy(eye).setLength(fitD);
+    camera.position.copy(eye).setLength(fit());
     camera.up.copy(Y);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld(true);
@@ -346,19 +346,36 @@ export const replay = {
   },
   /** 導演要的鏡頭 → 無人機的位置與方向 */
   aim() {
-    const { anchor, p, hit, mm } = this.dir.view,
-      tall = (this.aspect || innerWidth / innerHeight) < 1,
+    const asp = this.aspect || innerWidth / innerHeight,
+      tall = asp < 1,
+      { anchor, p, at: star = [0, 0], hit, mm } = this.dir.view(tall),
       f = univ.focus!,
       at = _a,
       to = new V3().copy(this.w).multiplyScalar(hit),
       up = new V3().copy(Y);
     if (anchor === 'ship') {
-      // 直的畫面左右窄，機體要靠中間一點
-      at.set(p[0] * (tall ? 0.42 : 1), p[1] * (tall ? 1.5 : 1), p[2])
-        .multiplyScalar(ship.rs)
-        .applyQuaternion(camera.quaternion)
-        .add(ship.g.position);
-      up.applyQuaternion(camera.quaternion).y += 1e-3;
+      // 已知機體、星球各要在畫面哪裡，反推鏡頭的位置與方向；來回修三次就準了
+      const ty = Math.tan((Sim.lensFov(mm, asp) * Math.PI) / 360),
+        tx = ty * asp,
+        vy = tall ? ty : Math.min(ty, tx / Sim.WIDE),
+        S = ship.g.position,
+        f = new V3().subVectors(to, S).normalize(),
+        r = new V3(),
+        off = (x: number, y: number) =>
+          _b
+            .copy(r)
+            .multiplyScalar(x * tx)
+            .addScaledVector(up, y * vy);
+      up.applyQuaternion(camera.quaternion);
+      for (let i = 0; i < 4; i++) {
+        r.crossVectors(f, up).normalize();
+        up.crossVectors(r, f);
+        at.copy(S).addScaledVector(off(p[0], p[1]).add(f), -p[2] * ship.rs);
+        const g = new V3().subVectors(to, at),
+          d = g.dot(f);
+        f.copy(g.addScaledVector(off(star[0], star[1]), -d)).normalize();
+      }
+      to.copy(at).add(f);
     } else if (anchor === 'ground') {
       // 貼著地面往命中點看，地平線與太空留在畫面上半
       const back = _b.copy(camera.position).addScaledVector(this.w, -camera.position.dot(this.w)),
@@ -378,6 +395,7 @@ export const replay = {
       at.y += p[1];
       at.setLength(p[2] * (tall ? 1.1 : 1.22)); // 橫的上下有黑邊，要再退一點
     }
+    ship.hull.visible = ship.flame.visible = anchor === 'ship'; // 另外兩種機位離機體太近，只會拍到半台
     drone.q.setFromRotationMatrix(_m.lookAt(at, to, up));
     const s = fx.shake * fx.shake * (CALM ? 0.2 : 1) * 0.006,
       t = this.dir.t * 38;
@@ -631,6 +649,7 @@ function unstash(k: ReturnType<typeof stash>) {
   camera.quaternion.copy(k.cam.q);
   camera.up.copy(k.cam.up);
   camera.updateMatrixWorld(true);
+  ship.hull.visible = ship.flame.visible = true;
   ship.g.position.copy(k.ship.p);
   ship.g.quaternion.copy(k.ship.q);
   ship.ch = k.ship.ch;

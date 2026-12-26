@@ -102,8 +102,8 @@ const options = (raw, single, files) => ({
   logOverride: { 'import-is-undefined': 'error' },
   entryNames: single ? '[name]' : '[name]-[hash]',
   chunkNames: 'part-[hash]',
-  assetNames: 'fonts/[name]-[hash]',
-  loader: { '.woff2': single ? 'dataurl' : 'file' },
+  assetNames: '[ext]/[name]-[hash]',
+  loader: { '.woff2': single ? 'dataurl' : 'file', '.webp': single ? 'dataurl' : 'file' },
   plugins: [plugin(raw, files)],
 });
 
@@ -151,8 +151,10 @@ export async function build(dir = DIST, { raw = false, sfx = path.join(ROOT, 'sf
     .replace('<!--@main-->', () => `<script type="module" src="${name(main)}"></script>`);
 
   fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(path.join(dir, 'fonts'), { recursive: true });
-  const put = (f, c) => fs.writeFileSync(path.join(dir, f), c);
+  const put = (f, c) => {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), c);
+  };
   for (const f of all) put(name(f), files.get(name(f)));
   const icons = list('pwa', /\.png$/).map(f => path.basename(f));
   for (const f of icons) put(f, fs.readFileSync(path.join(SRC, 'pwa', f)));

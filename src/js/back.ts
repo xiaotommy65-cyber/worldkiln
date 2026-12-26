@@ -29,6 +29,11 @@ export const back = {
           G.rise();
           return push();
         }
+        const F = late.studio.now?.studio;
+        if (F?.on) {
+          F.close();
+          return push();
+        }
         if (map.on || ui.on) {
           map.open(false);
           ui.close();

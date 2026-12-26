@@ -2,7 +2,8 @@
    氣態巨行星身邊的大衛星：和一般行星一樣可以飛過去、可以炸，抬頭就是佔滿半邊天的巨行星。
    （moon.ts 的衛星是打得下來的小石頭，兩者不同。）
    全部由獨立的雜湊決定，接在 planetsOf() 的結果後面：原本的行星、順序與存檔代號一個都不變。 */
-import { at, orbitAt, prefix, retype, spawn, typeOf, type Orbit, type Planet, type Star } from './galaxy';
+import { type Saved, at, orbitAt, prefix, retype, spawn, typeOf, type Orbit, type Planet, type Star } from './galaxy';
+import { girth } from './size';
 import { mix32, prng, TAU, type P3 } from './math';
 
 /** 一個恆星系最多幾顆 */
@@ -25,8 +26,8 @@ const HOME = [
   { name: '殘燼', type: 'lava', R: 0.62 },
 ];
 
-/** 這個恆星系的伴星。y 是 planetsOf() 的結果；saved(第幾顆) 是存檔裡的型態 id，編號接在行星後面 */
-export function wardsOf(s: Star, y: Planet[], saved: (i: number) => string | undefined = () => undefined): Planet[] {
+/** 這個恆星系的伴星。y 是 planetsOf() 的結果；saved(第幾顆) 是存檔裡的紀錄，編號接在行星後面 */
+export function wardsOf(s: Star, y: Planet[], saved: Saved = () => undefined): Planet[] {
   const L: Planet[] = [];
   y.forEach((h, i) => {
     if (typeOf(h).id !== 'gas') return;
@@ -36,7 +37,7 @@ export function wardsOf(s: Star, y: Planet[], saved: (i: number) => string | und
       let q = r(),
         id = MIX.find(([, w]) => (q -= w) < 0)?.[0] || 'rock';
       if (s.home) id = HOME[k].type;
-      const old = saved(y.length + L.length);
+      const old = saved(y.length + L.length)?.k;
       if (old !== undefined && at(old) >= 0) id = old;
       const [lo, w] = k ? WIDE : NEAR,
         a = h.R * (lo + w * r()),
@@ -44,7 +45,8 @@ export function wardsOf(s: Star, y: Planet[], saved: (i: number) => string | und
       retype(p, at(id), r);
       p.host = h;
       p.kind = h.name + '的衛星';
-      p.R = s.home ? HOME[k].R : Math.min(0.5 + 0.5 * r(), h.R * 0.14);
+      p.R = s.home ? HOME[k].R : Math.min(0.5 + 0.5 * r(), (h.R0 || h.R) * 0.14);
+      p.tough *= girth(p);
       if (s.home) p.name = HOME[k].name;
       p.ring = false;
       p.pop *= 0.12;

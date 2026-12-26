@@ -1,3 +1,2 @@
-
-// 電漿的顏色：0 電青、1 電紫、2 白熾。和 plasma.ts 的 plasmaC() 是同一條，兩邊要一起改
-vec3 plasma(float t){return mix(mix(vec3(.03,1.15,1.6),vec3(.62,.24,1.9),smoothstep(.1,1.,t)),vec3(2.5,2.7,3.3),smoothstep(1.,2.,t));}
+// 電漿的顏色，照真實的高能光譜走：0 切倫科夫輻射的深湛藍、1 一萬兩千度恆星的冰藍白、2 純白。沒有紫色。和 plasma.ts 的 plasmaC() 是同一條，兩邊要一起改
+vec3 plasma(float t){return mix(mix(vec3(.0,.33,1.20),vec3(.68,1.48,2.05),smoothstep(0.,1.,t)),vec3(2.9,3.1,3.4),smoothstep(1.,2.,t));}

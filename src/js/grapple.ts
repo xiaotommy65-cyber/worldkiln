@@ -18,21 +18,17 @@ import { ink } from './ink';
 import { sfx } from './sound';
 import { tap } from './haptics';
 import { Tether } from './tether';
-import { WEAPONS, asteroids, camAxes, launch, metal } from './weapons';
+import { WEAPONS, asteroids, launch, metal } from './weapons';
 import { hitAt, input, ray } from './input';
-import { plasma } from './plasma';
+import { shot } from './shot';
+import { vfx } from './vfx';
 
 const ICE: [number, number, number] = [0.5, 1.5, 2.9];
-/** 命中的那一下：十字閃光，很快就收掉 */
-const star = (w: any, r: number, k = 1.5) => {
-  const c = new V3().copy(w),
-    [x, y] = camAxes();
-  let t = 0;
-  entities.push((_: number, rd: number) => {
-    if ((t += rd) > 0.15) return false;
-    const q = 1 - t / 0.15;
-    plasma.star(c, x, y, r * (0.5 + 0.5 * q), k * q * q, 0.05);
-  });
+/** 命中的那一下 */
+const star = (w: any, r: number) => {
+  const p = new V3().copy(w),
+    d = new V3().subVectors(p, ship.g.position).normalize();
+  vfx.play('grappleHit', () => ({ p, d, s: r }));
 };
 /** 放手的動作：整個人往前甩，再拉回來 */
 const FLING = (() => {
@@ -164,6 +160,7 @@ export const grapple = new (class {
     );
     if (e > 2) sfx.give();
     if (ship.m >= 1) moves.play('fire', FLING);
+    if (o.lv > 2) shot.to('grapple', 'sling');
     ship.kick(1);
     if (o.kind === 'moon' && e > 2.99) this.due = true;
     if (o.big) sfx.play('quake', { gain: 0.3 + 0.2 * e, rate: 0.7, prio: true });
@@ -264,7 +261,7 @@ export const grapple = new (class {
     if (rock) {
       rock.visible = rock.tail.visible = false;
       rock.u.uD.value.set(0, 0, 0);
-      rock.u.uI.value = 0.7;
+      rock.tail.a = 0.7;
       // 剛撕下來的地殼，顏色跟著星球
       const c = o.crust!;
       rock.u.uK.value = c.ember;
@@ -354,7 +351,7 @@ export const grapple = new (class {
       dir.normalize();
       g.u.uD.value.copy(dir);
       g.lookAt(P.x + dir.x, P.y + dir.y, P.z + dir.z);
-      g.u.uI.value = sstep(0, 0.12, thrown);
+      g.tail.a = sstep(0, 0.12, thrown);
     }
     g.tail.visible = fly;
     g.rock.rotateOnAxis(spin, dt * 3);
@@ -405,7 +402,7 @@ export const grapple = new (class {
       sfx.play('asteroid', { gain: 0.85 + 0.12 * o.e, rate: 1.15 - 0.1 * o.e, at: w, prio: true });
       return;
     }
-    star(w, (0.7 + 0.25 * o.e) * foes.a, 1.8);
+    star(w, (0.7 + 0.25 * o.e) * foes.a);
     foes.sparks(w as any, 40 + 16 * o.lv);
     fx.punch(0.5 + 0.18 * o.e, 0.06 + 0.02 * o.lv, CALM ? 0 : 0.05, [0.75, 0.9, 1.1]);
     sfx.play('burst', { gain: 1, rate: 1 - 0.07 * o.e, at: w, prio: true });

@@ -11,7 +11,7 @@ import { foes } from './foes';
 import { sfx } from './sound';
 import { input } from './input';
 import { bus } from './bus';
-import { late, lateFill, lateSrc, openTuner } from './late';
+import { late, lateFill, lateSrc, openStudio, openTuner } from './late';
 import { kit } from './kit';
 import { crew } from './crew';
 import { buzz } from './haptics';
@@ -347,6 +347,7 @@ export const ui: UiShape = {
       ['#bSpace', 'space'],
       ['#bRadio', 'radio'],
       ['#bOrb', 'orbits'],
+      ['#bCine', 'cine'],
       ['#bBuzz', 'buzz'],
       ['#bPoke', 'poke'],
     ] as const)
@@ -358,6 +359,11 @@ export const ui: UiShape = {
       };
     $('#bBuzz').hidden = !('vibrate' in navigator);
     $('#bTune').onclick = () => openTuner();
+    $('#bVfx').onclick = () => {
+      this.close();
+      if (this.title) this.start();
+      openStudio();
+    };
     $('#bLab').onclick = () => {
       store.save();
       sessionSet('bench');
@@ -734,6 +740,7 @@ export const ui: UiShape = {
       ['#bSpace', 'space', '立體音效（耳機）'],
       ['#bRadio', 'radio', '截聽無線電'],
       ['#bOrb', 'orbits', '軌道弧線與鄰星標記'],
+      ['#bCine', 'cine', '自適應武器鏡頭'],
       ['#bBuzz', 'buzz', '震動回饋'],
       ['#bPoke', 'poke', '點空白處開火'],
     ] as const)

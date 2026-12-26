@@ -16,7 +16,7 @@ import { ink } from './ink';
 import { pillar } from './pillar';
 import { rig, univ } from './universe';
 import { moves } from './moves';
-import { HIT, entities, nearK, range } from './range';
+import { HIT, entities, nearK, range, shrink } from './range';
 import { ship } from './ship';
 import { cockpit } from './cockpit';
 import { flight } from './flight';
@@ -175,10 +175,10 @@ export const blade = new (class extends Sim.Sabre {
       land(A) {
         const h = HIT.slash,
           n = blade.n;
-        h.waves.forEach((o: any) => fx.wave(n, o));
-        fx.light(n, h.light);
-        burst(toWorld(n), { ...h.fx, axis: toWorld(A.E1) });
-        swarm.hit(toWorld(n), 120, 1.6, 1.1, [1.2, 2.5, 2.2]);
+        h.waves.forEach((o: any) => fx.wave(n, shrink.wave(o)));
+        fx.light(n, shrink.light(h.light));
+        burst(toWorld(n), { ...shrink.fx(h.fx), axis: toWorld(A.E1) });
+        swarm.hit(toWorld(n), 120, 1.6 * range.fine, 1.1 * range.fine, [1.2, 2.5, 2.2]);
         fx.punch([0.6, 0.7, 1.05][A.c], blade.STOP[A.c], ...(h.punch.slice(2) as [any, any]));
         sfx.play('asteroid', { gain: 0.55, rate: 1.35 });
       },

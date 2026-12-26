@@ -11,6 +11,10 @@ import { rnd, type P3 } from './math';
 import { WeaponModRegistry } from './mods';
 import { Quat, Vec3, tangent, type P4 } from './vec';
 
+/** 傷痕圖畫得出來的最小坑（弧度） */
+const DOT = 0.0045;
+/** 坑洞縮小了，挖掉的比例補回來 */
+const whole = (h: Hit, k: number): Hit => (k === 1 ? h : { ...h, area: h.area * k, deep: h.deep * k });
 export interface Bore {
   n: P3;
   r: number;
@@ -49,6 +53,8 @@ export interface RangePort {
   readonly look: P4;
   /** 坑洞大小的倍率 */
   readonly size: number;
+  /** 這顆星球的體格：地球是 1，越大坑洞越小 */
+  readonly girth: number;
   readonly gunner: Gunner;
   /** 黑洞與反物質的位置：會吸走碎片，也會拉偏敵人 */
   readonly wells: Well[];
@@ -68,7 +74,7 @@ export interface RangePort {
   /** 演出：命中、打在冰上、貫穿 */
   hit(n: P3, w: P3, h: HitSpec, axis?: P3): void;
   shatter(n: P3, w: P3, h: HitSpec): void;
-  through(n: P3, o: P3): void;
+  through(n: P3, o: P3, c?: number[]): void;
 }
 export interface Well {
   p: Vec3;
@@ -137,9 +143,29 @@ export class Range {
   }
 
   /* ── 打在地面 ── */
-  /** 挖一個小坑，半徑照手感倍率 */
-  cut(n: P3, o: Crater) {
-    return this.port.stamp(n, { ...o, r: o.r * this.port.size * this.mods.scale(this.arm).crater });
+  /** 炮火在這顆星球上看起來多大：地球是 1。星球越大越小 */
+  get fine() {
+    return 1 / this.port.girth;
+  }
+  /** 大型武器（黑洞、反物質）看起來多大：縮得比坑洞少一點，才不會失去份量 */
+  get near() {
+    return Math.pow(this.fine, 0.8);
+  }
+  /** 坑洞照星球大小縮放。角度縮小、挖掉的比例照補回來，差別只由耐打程度決定；太小的坑傷痕圖畫不出來，所以有下限 */
+  private bite(r: number, gap = 0) {
+    const q = r > DOT ? Math.max(r * this.fine, Math.min(r, Math.max(DOT, gap * 0.8))) : r;
+    return { r: q, k: gap ? r / q : (r / q) ** 2 };
+  }
+  /** 挖一個小坑，半徑照手感倍率。gap：連成一條線的那種，相鄰兩個離多遠，坑不能小到斷開 */
+  cut(n: P3, o: Crater, gap = 0) {
+    const b = this.bite(o.r * this.port.size * this.mods.scale(this.arm).crater, gap),
+      h = this.port.stamp(n, { ...o, r: b.r });
+    return whole(h, b.k);
+  }
+  /** 挖一個大坑（背景算，分幾幀寫完），最後用 done 回報損傷 */
+  blow(n: P3, o: Crater, done: (r: Hit) => void) {
+    const b = this.bite(o.r);
+    this.port.blast(n, { ...o, r: b.r }, r => done(whole(r, b.k)));
   }
   /** 扣星球的完整度與人口 */
   harm(r: Hit, base: number, iced?: boolean) {
@@ -159,7 +185,7 @@ export class Range {
       a = new Vec3().copy(axis).applyQuaternion(this.i.copy(P.turn()).invert());
       a.addScaledVector(n, -a.dot(n)).normalize();
     }
-    P.blast(n, { heat: 1, ...h.st, r: h.st.r * P.size * crater, axis: a, k: a ? h.st.k : 1 }, r =>
+    this.blow(n, { heat: 1, ...h.st, r: h.st.r * P.size * crater, axis: a, k: a ? h.st.k : 1 }, r =>
       this.by(arm, () => P.damage(r, h.base, ice, damage)),
     );
     P.hit(n, w, h, axis);
@@ -174,15 +200,15 @@ export class Range {
     for (let i = 0; i < count; i++)
       this.port.later(0.08 + i * 0.07, () => {
         const c = new Vec3().copy(n);
-        this.impact(c.addScaledVector(tangent(c), far * rnd(0.6, 1.2)).normalize(), h);
+        this.impact(c.addScaledVector(tangent(c), far * this.fine * rnd(0.6, 1.2)).normalize(), h);
       });
   }
-  /** 打穿整顆星球，從背面炸出來；k 是背面的威力 */
-  pierce(n: P3, k = 1) {
+  /** 打穿整顆星球，從背面炸出來；k 是背面的威力，h 是背面怎麼炸，c 是兩頭噴流的顏色 */
+  pierce(n: P3, k = 1, h: HitSpec = HITS.exit, c?: number[]) {
     const o = new Vec3().copy(n).negate();
     this.port.emit('planet.pierce', {});
-    this.impact(o, { ...HITS.exit, base: HITS.exit.base * k });
-    if (this.ok) this.port.through(n, o);
+    this.impact(o, { ...h, base: h.base * k });
+    if (this.ok) this.port.through(n, o, c);
   }
   /** 一小發的彈孔：成本要夠低才能每秒打十幾發 */
   nick(n: P3, r: number, base: number, o: Partial<Crater> = {}) {
@@ -190,8 +216,8 @@ export class Range {
   }
   /** 貫穿孔：至少鑽到 d、寬 r */
   drill(n: P3, r: number, d = 0) {
-    const b = this.port.bore(n, r);
-    b.r = Math.max(b.r, r * this.port.size);
+    const b = this.port.bore(n, r * this.fine);
+    b.r = Math.max(b.r, r * this.port.size * this.fine);
     b.d = Math.max(b.d, d);
     b.h = 1;
     return b;

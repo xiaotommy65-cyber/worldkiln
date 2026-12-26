@@ -11,3 +11,8 @@ declare module '*.glsl' {
   const text: string;
   export default text;
 }
+/* 圖片：內容是組裝後的網址 */
+declare module '*.webp' {
+  const url: string;
+  export default url;
+}

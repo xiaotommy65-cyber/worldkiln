@@ -1,7 +1,8 @@
 /* 銀河、恆星、行星系的生成：種子進、資料出，沒有任何畫面。
    存檔靠固定的亂數順序對得上：改這裡時不能動既有 r() 的取用順序，新東西一律用獨立的雜湊（mix32）。 */
 import { type P3, type Rand, TAU, clamp, lerp, mix32, prng, sstep, unit } from './math';
-import { dressPlanets, dressSun } from './landmark';
+import { dressPlanets, dressSun, landmarkOf } from './landmark';
+import { girth, lot, resize } from './size';
 import type { PlanetType, RGB } from './planet-type';
 
 export const AU = 23481,
@@ -51,6 +52,10 @@ export interface Planet extends Orbit {
   name: string;
   kind: string;
   R: number;
+  /** 還沒換成特別大之前的半徑：伴星的大小照它算，才不會跟著變 */
+  R0?: number;
+  /** 這一型裡特別小或特別大的那幾顆 */
+  bulk?: 'small' | 'huge';
   seed: RGB;
   atm: number[];
   city: number[];
@@ -62,6 +67,7 @@ export interface Planet extends Orbit {
   tilt: number;
   spin: number;
   rot: number;
+  /** 多耐打：型態的倍率乘上體格 */
   tough: number;
   v: number;
   /** ev：在這顆星球上發生過、不會再來一次的事件 */
@@ -332,8 +338,27 @@ function become(p: Planet, T: number, r: Rand) {
   if (D.lock) p.tilt = 0;
   p.st.alive = p.pop;
 }
-/** 一顆恆星的所有行星。saved(第幾顆) 回傳存檔裡的型態 id */
-export function planetsOf(s: Star, saved: (i: number) => string | undefined = () => undefined): Planet[] {
+/** 存檔裡記著的樣子。R 是打的時候多大；大小重新分配之前的存檔沒有這一欄，就維持原本的大小 */
+export interface Was {
+  k: string;
+  R?: number;
+}
+export type Saved = (i: number) => Was | undefined;
+/** 一顆恆星的所有行星。saved(第幾顆) 回傳存檔裡的紀錄 */
+export function planetsOf(s: Star, saved: Saved = () => undefined): Planet[] {
+  const y = raw(s, saved),
+    own = landmarkOf(s)?.planets;
+  y.forEach((p, i) => {
+    const w = saved(i),
+      // 打過的、母星系與地標星系裡指定過的都維持原本的大小
+      R = w ? w.R : s.home || own?.[i] ? 0 : lot(s, i, p, TYPES[p.type].id);
+    p.R0 = p.R;
+    if (R && R !== p.R) resize(p, R, TYPES[p.type]);
+    p.tough *= girth(p);
+  });
+  return y;
+}
+function raw(s: Star, saved: Saved): Planet[] {
   const r = prng(s.seed ^ 0x5bd1e995),
     S = info(s);
   if (s.home) return homeSystem(s, r);
@@ -360,12 +385,12 @@ export function planetsOf(s: Star, saved: (i: number) => string | undefined = ()
               : 'ice';
     y.push(make(s, id, N1[(r() * 18) | 0] + N2[(r() * 16) | 0], a, r));
   }
-  y.forEach((p, i) => turn(p, s, i, saved(i)));
+  y.forEach((p, i) => turn(p, s, i, saved(i)?.k));
   dressPlanets(
     s,
     y,
     (p, i, id) => become(p, at(id), prng(mix32(s.seed, i, 5021, 97, 13))),
-    (i, id) => saved(i) !== undefined && saved(i) !== id,
+    (i, id) => saved(i) !== undefined && saved(i)!.k !== id,
   );
   return y;
 }
@@ -450,7 +475,8 @@ export function moonsOf(p: Planet, i: number) {
     return {
       i: k,
       seed: (r() * 1e9) | 0,
-      R: (big ? 0.27 + 0.13 * s : 0.13 + 0.07 * s) * (D.moonSize || 1),
+      // 特別大的星球，衛星相對小一圈，才襯得出它多大
+      R: (big ? 0.27 + 0.13 * s : 0.13 + 0.07 * s) * (D.moonSize || 1) * (p.bulk === 'huge' ? 0.6 : 1),
       orb: big ? 6.1 + 0.5 * r() : 7.9 + 0.8 * r(),
       col: p.star.home && i === 1 ? 0 : c < 0.5 ? 0 : c < 0.72 ? 1 : c < 0.9 ? 2 : 3,
       lump: big ? 0.03 : 0.3, // 小衛星重力不夠，長得像馬鈴薯

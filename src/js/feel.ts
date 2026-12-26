@@ -135,7 +135,7 @@ bus.table({
   'warp.start': () => sfx.play('jump', { gain: 0.9, prio: true, rate: 0.9, exact: true }), // 爆點對上轉頭完、衝出去的 0.85 秒
   'warp.end'() {
     sfx.play('jump', { gain: 0.5, rate: 0.62, offset: 0.72 });
-    fx.punch(0.3, 0, 0.1, [0.6, 1, 0.95]);
+    fx.punch(0.3, 0, 0.03, [0.9, 0.95, 1]); // 抵達的第一眼就是星球，閃光不能蓋過它
   },
   'ship.morph': () => sfx.play('morph', { gain: 0.9, prio: true }),
   'ship.lock': () => fx.punch(0.28, 0, 0),

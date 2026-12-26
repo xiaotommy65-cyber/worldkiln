@@ -15,6 +15,7 @@ import { blit, pass, renderer } from './render';
 import { U } from './planet';
 import { skyU } from './universe';
 import { ship } from './ship';
+import { BONES } from './bones';
 import { HOUSE, TOWER } from '../data/ground';
 import type { Soil } from '../data/ground';
 import LIB from '../shaders/lib-ground.glsl';
@@ -338,7 +339,7 @@ export const earth = {
       new THREE.ShaderMaterial({
         uniforms: { uB: ship.u.uB, uEdge: ship.u.uEdge, uShM: E.uShM, uG: { value: ship.g.matrixWorld } },
         side: THREE.DoubleSide,
-        vertexShader: `attribute float aM,aB;uniform mat4 uB[32],uShM,uG;uniform float uEdge;void main(){vec3 p=position;if(aM>7.5&&aM<8.5)p=vec3(9.);gl_Position=vec4((uShM*uG*uB[int(aB+.5)]*vec4(p,1.)).xyz*2.-1.,1.);}`,
+        vertexShader: `attribute float aM,aB;uniform mat4 uB[${BONES}],uShM,uG;uniform float uEdge;void main(){vec3 p=position;if(aM>7.5&&aM<8.5)p=vec3(9.);gl_Position=vec4((uShM*uG*uB[int(aB+.5)]*vec4(p,1.)).xyz*2.-1.,1.);}`,
         fragmentShader: 'void main(){gl_FragColor=vec4(1.);}',
       }),
     );
