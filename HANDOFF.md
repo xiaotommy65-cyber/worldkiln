@@ -5,7 +5,7 @@
 **這份只寫三件事：現在到哪、等使用者什麼、程式裡看不出來的坑。** 做完的事寫進 commit 就好，不要在這裡累積報告；規則寫 `SPEC.md`，畫面做法寫 `RENDERING.md`。
 
 ## 現在到哪（2026-12-26）
-**真正的城市（分支 `claude/project-thread-2hyfqw`，等合併）**：配方在 `data/cities.ts`（積木 `PARTS` → 市區 `DISTRICTS` → 文明 `CIVS`），規劃在 `sim/city.ts`，畫在 `js/city.ts` 與 `city.vert`、`city.frag`。
+**真正的城市（已上線）**：配方在 `data/cities.ts`（積木 `PARTS` → 市區 `DISTRICTS` → 文明 `CIVS`），規劃在 `sim/city.ts`，畫在 `js/city.ts` 與 `city.vert`、`city.frag`。
 - 都市星四種：尖塔、熔鑄、海港、梯田。`hubsOf()` 同時給烘焙的地面與樓房用，路才對得上。類地、海洋、岩石等星球只在人多的地方長出小城，地面不動。
 - 每一格各用一個雜湊，與畫質、旁邊有沒有蓋都無關：之後要站到街上，可以從種子重算單獨一棟樓。
 - 星球載完才蓋（`univ.step` 的 `city.due`），蓋好後從地面長出來。軌道上只畫地標，離地 0.75 半徑以內才畫一般樓房。
