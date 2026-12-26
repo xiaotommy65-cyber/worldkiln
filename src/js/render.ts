@@ -127,7 +127,32 @@ export const post = new (class {
   /** 場景畫好之後、調色之前：景深（dof.ts） */
   lens: (cam: any) => void = () => {};
   mark: (name?: string) => void = () => {};
+  /** 半透明又會疊很多層的特效（粒子、碎屑、特效帶）。有任何一個在場就分兩段畫，見 fold */
+  soft: THREE.Mesh[] = [];
+  /* 分兩段：實體用抗鋸齒畫，畫到特效之前先把抗鋸齒的大圖合併好，後面的特效直接疊在合併後的圖上。
+     特效本來就沒有硬邊，不需要抗鋸齒；每疊一層少寫好幾倍的資料，猛轟時最貴的就是這裡。
+     這是一個什麼都不畫的物件，排在特效前面，輪到它時換畫布，所以繪圖順序完全不變。 */
+  fold = new THREE.Mesh(new THREE.BufferGeometry());
+  folding = false;
+  /** 0 不分段；1 有特效時才分；2 一定分（一鍵測試量成本用）。
+      手機的顯示卡在晶片裡就把抗鋸齒做完了，中途合併反而可能更貴，還沒有真機數據，先不開 */
+  part = matchMedia('(pointer:coarse)').matches ? 0 : 1;
+  split() {
+    const gl = renderer.getContext() as WebGL2RenderingContext,
+      { width: w, height: h } = this.rt,
+      P = (renderer.properties as any).get(this.rt);
+    this.rt.samples = 0; // 畫完整個場景才改回來，否則引擎最後會再合併一次，把特效蓋掉
+    renderer.setRenderTarget(this.rt); // 引擎會接著往合併後的圖畫
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.__webglMultisampledFramebuffer);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.__webglFramebuffer);
+    this.folding = true;
+  }
   constructor() {
+    this.fold.onBeforeRender = () => this.split();
+    this.fold.renderOrder = 4.95;
+    this.fold.frustumCulled = false;
     const hf = { type: THREE.HalfFloatType, depthBuffer: false };
     // 深度只在畫的當下有用，不必每幀把整張抄出來（手機顯示卡搬記憶體最貴）
     this.rt = new THREE.WebGLRenderTarget(4, 4, {
@@ -169,6 +194,8 @@ export const post = new (class {
       uHush: { value: new V3() }, // 蓄力時壓暗周圍：槍尖在畫面上的位置、強度
       uFlash: { value: new V3() },
       uInk: { value: new THREE.Vector4() }, // 黑白閃（ink.ts）：命中點在畫面上的位置、第幾格、亂數
+      uCut: { value: new THREE.Vector4() }, // 次元斬（rift.ts）：線上一點在畫面上的位置、角度、兩邊錯開多少
+      uGlass: { value: new V3() }, // 碎玻璃：演到幾成、多強、亂數
       uLens: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 0)) },
       uPinch: { value: new THREE.Vector4(0, 0, 1, 0) },
       tDof: { value: null },
@@ -222,6 +249,11 @@ export const post = new (class {
     this.mark('場景');
     renderer.setRenderTarget(this.rt);
     renderer.clear();
+    this.folding = false;
+    this.fold.visible =
+      !this.over.k && this.rt.samples > 0 && (this.part > 1 || (this.part > 0 && this.soft.some(m => m.visible)));
+    if (this.fold.visible) this.fold.material = this.soft[0].material; // 借現成的材質，不必多編一支
+    const samples = this.rt.samples;
     if (this.over.k > 0) {
       // 座艙疊在世界前面，要畫三趟。Three.js 每畫一趟就把抗鋸齒的大圖整張合併一次，samples 暫時設 0 讓它只在最後一趟做
       const n = this.rt.samples;
@@ -232,7 +264,13 @@ export const post = new (class {
       this.rt.samples = n;
       this.over.draw();
     } else renderer.render(scene, cam);
-    if (this.toss && this.rt.samples && !renderer.extensions.has('WEBGL_multisampled_render_to_texture')) {
+    this.rt.samples = samples;
+    if (
+      this.toss &&
+      !this.folding &&
+      this.rt.samples &&
+      !renderer.extensions.has('WEBGL_multisampled_render_to_texture')
+    ) {
       const gl = renderer.getContext() as WebGL2RenderingContext; // 合併完就告訴顯示卡：抗鋸齒的大圖不必寫回記憶體
       gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     }
@@ -287,6 +325,7 @@ export const scene = new THREE.Scene(),
   shakeCam = camera.clone(),
   /** 畫面實際上從哪裡看：平常就是 camera，武器鏡頭（shot.ts）演出時換成它的。算螢幕位置、面向鏡頭的東西用這個 */
   eye = { cam: camera };
+scene.add(post.fold);
 // 發光的東西都是同一種畫法：疊加、半透明、不擋住後面
 const grey = (v: number) => {
   const t = new THREE.DataTexture(new Uint8Array([v, v, v, 255]), 1, 1);
