@@ -76,7 +76,7 @@ import { trigger } from './keys';
 import { bay } from './bay';
 import { map } from './map';
 import { shutter } from './shutter';
-import { advance, begin, fitD, pace, perf, resize, scale } from './loop';
+import { advance, begin, fit, pace, perf, resize, scale } from './loop';
 import { hand, pwa, stick, wheel } from './touch';
 import { gpu } from './gpu';
 import { late, openStudio } from './late';
@@ -134,7 +134,7 @@ cockpit.on = !!store.s.fpv;
   // 不能在背景編譯的裝置，趁開始畫面還蓋著先把同一個恆星系的都畫好
   if (!gpu.side) for (let i = 0; i < 200 && (univ.job || univ.low.length); i++) univ.step(true);
   if (visit || !m) store.arrive(p);
-  camera.position.copy(niceDir(p)).multiplyScalar(fitD);
+  camera.position.copy(niceDir(p)).multiplyScalar(fit(p));
   if (!m) univ.aim(univ.planets[0]); // 新遊戲先帶去熔岩星；之後由領航決定
   univ.update(0, 0);
   skyJob.update(univ.gal, 0, true);

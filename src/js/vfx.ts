@@ -9,7 +9,7 @@ import { assets, bytes } from './assets';
 import { CALM, GFX, PI, TAU, TUNE, V3, lerp, rnd, rvec, sstep } from './core';
 import { K, parts, toWorld } from './fx';
 import { P, plasma, plasmaC } from './plasma';
-import { entities } from './range';
+import { entities, range } from './range';
 import { eye, fxTex } from './render';
 import * as THREE from './three';
 
@@ -314,7 +314,7 @@ export const vfx = {
     const c = new V3().copy(n as V3).normalize();
     this.play(id, () => {
       const p = toWorld(c);
-      return { p, d: p.clone().normalize(), s, lv, ground: true };
+      return { p, d: p.clone().normalize(), s: s * range.fine, lv, ground: true };
     });
   },
 };

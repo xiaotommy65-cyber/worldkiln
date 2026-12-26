@@ -399,7 +399,7 @@ export const ship = new (class {
       X = motion,
       W = X.w,
       R = rig;
-    this.rs = alt == null ? 1 : clamp(alt * 0.42, 0.034, 1);
+    this.rs = alt == null ? 1 : clamp(alt * 0.42, 0.026, 1);
     this.ch *= Math.exp(-rd * 4);
     this.th += (thr * (1 - W.brake) * (1 - W.stun * 0.8) - this.th) * (1 - Math.exp(-rd * (thr > this.th ? 7 : 4)));
     const nose = flight.nose(q); // 直飛途中轉頭看風景時，機體仍朝著目標

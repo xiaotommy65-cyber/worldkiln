@@ -57,6 +57,7 @@ export const STAT0 = {
   chain: 0,
   belt: 0,
   moons: 0,
+  giant: 0, // 毀滅過幾顆巨型星球
   fort: {} as Counts, // 攻破的駐軍星球：星球代號（恆星／第幾顆）→ 1
   forts: 0,
   clean: 0,
@@ -99,6 +100,8 @@ export interface PlanetSave {
   moon: number;
   /** 發生過、不會再來一次的事件；舊存檔沒有 */
   ev?: string[];
+  /** 打的時候這顆星多大；大小重新分配之前的存檔沒有 */
+  R?: number;
   /** 存檔時刻 */
   t: number;
 }
@@ -243,6 +246,8 @@ export function readPlanet(raw: unknown, steps = STEPS.planet, to = SAVE_V): Rea
   let ev: string[] = [];
   if (Array.isArray(o.ev) && o.ev.length <= 16 && o.ev.every(okId)) ev = o.ev;
   else if (o.ev !== undefined) bad.push('ev');
+  const R = num(o.R, 0.05, 60) ? o.R : undefined;
+  if (o.R !== undefined && !R) bad.push('R');
   const value: PlanetSave = {
     v: to,
     k: o.k as string,
@@ -267,6 +272,7 @@ export function readPlanet(raw: unknown, steps = STEPS.planet, to = SAVE_V): Rea
     ),
     moon,
     ...(ev.length && { ev }),
+    ...(R && { R }),
     t: num(o.t) ? o.t : 0,
   };
   return { value, bad };
