@@ -271,7 +271,7 @@ export const shot = new (class {
       d = -p.z;
     if (d <= 0) return;
     const w = Math.atan(Math.tan((cam.fov * PI) / 360) * cam.aspect),
-      r = Math.atan((0.12 * ship.g.scale.x) / d),
+      r = Math.atan((0.17 * ship.g.scale.x) / d),
       a = Math.atan(p.x / d),
       out = Math.abs(a) - Math.max(0, w - r);
     if (out > 0) cam.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 1, 0), -Math.sign(a) * out * k));
