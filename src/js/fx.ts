@@ -3,7 +3,7 @@ import * as THREE from './three';
 import { CALM, TUNE, V3, lerp, rnd, rvec } from './core';
 import { game } from './state';
 import { NL, NOISE, NW, PLASMA, RAMP } from './glsl';
-import { SUN, fxTex, scene, setStage } from './render';
+import { SUN, fxTex, scene, setStage, post } from './render';
 import { U, world } from './planet';
 import PARTICLE_FRAG from '../shaders/particle.frag';
 import PARTICLE_VERT from '../shaders/particle.vert';
@@ -63,6 +63,7 @@ export const parts = new (class {
       }),
     );
     setStage(this.mesh, 6);
+    post.soft.push(this.mesh);
   }
   emit(
     k: number,
