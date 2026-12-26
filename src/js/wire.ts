@@ -9,7 +9,7 @@ import { _q, burst, fx, wells } from './fx';
 import { swarm } from './swarm';
 import { damage } from './damage';
 import { rig, univ } from './universe';
-import { port, range } from './range';
+import { port, range, shrink } from './range';
 import { ship } from './ship';
 import { jet } from './weapons';
 import { foes } from './foes';
@@ -20,16 +20,11 @@ import { sfx } from './sound';
 const big = (w: any, o: any) =>
   o?.sparks >= 90 && swarm.hit(w, o.sparks, o.v ?? 1, o.s ?? 1, o.col ?? [2.4, 1.3, 0.45]);
 
-// 星球越大，同一發炮火的波紋與火光越小（range.fine）
-const small = (o: any, k: number) => ({ ...o, max: (o.max ?? 0.6) * k, w: Math.max(0.006, (o.w ?? 0.05) * k) }),
-  near = (o: any, k: number) => ({ ...o, h: (o?.h ?? 0.25) * k, f: (o?.f ?? 9) / (k * k) });
 /** 打在地面的那一下，只有畫面 */
 export const strike: (typeof live)['hit'] = (n, w, h, axis) => {
-  const k = range.fine,
-    { v = 1, s = 1, glow = 0 } = h.fx as any,
-    f = { ...h.fx, v: v * k, s: s * k, glow: glow * k };
-  h.waves!.forEach(o => fx.wave(n, small(o, k)));
-  fx.light(n, near(h.light, k));
+  const f = shrink.fx(h.fx);
+  h.waves!.forEach(o => fx.wave(n, shrink.wave(o)));
+  fx.light(n, shrink.light(h.light));
   burst(w, { ...f, axis } as any);
   big(w, f);
   fx.punch(...(h.punch as [any, any, any]));
@@ -99,7 +94,7 @@ const live: ConstructorParameters<typeof Sim.Range>[0] = {
     const k = range.fine;
     burst(w, { sparks: 60, debris: 16, smoke: 6, v: 1.2 * k, s: k, col: [0.7, 1.6, 2.4] });
     big(w, { sparks: 110, v: 1.2 * k, s: k, col: [0.7, 1.6, 2.4] });
-    fx.wave(n, small({ d: 0.9, max: h.st.r * 5, w: 0.02, c: [0.5, 1.6, 2.4] }, k));
+    fx.wave(n, shrink.wave({ d: 0.9, max: h.st.r * 5, w: 0.02, c: [0.5, 1.6, 2.4] }));
   },
   through(n, o) {
     jet(o, 2.6, 1.3);

@@ -100,7 +100,7 @@
   1. `weapons.ts` 的 `WEAPONS` 加一列，時間與威力寫 `src/data/arms.ts`、`hits.ts`。
   2. `sim/shots.ts` 寫一個 `Strike`（星球沒了就 `return this.end('off')`）；`tests/sim.mjs` 的 `ACTS` 加一筆。
   3. `armory.ts` 加同 id 的模型，`rack.ts` 的 `RACK` 加一列，`tools/gallery.mjs` 的 `SHOT` 加拍攝時間。
-  4. 改 `weapons` 與 `menu` 分段的數量；超過 13 把要在 `hud.keys` 補快捷鍵。
+  4. 改 `weapons` 與 `menu` 分段的數量；超過 14 把要在 `hud.keys` 補快捷鍵。
 - **成就**：`FEATS` 加一列，`patches.ts` 加同 id 的臂章，否則圖鑑打不開。
 - **特殊恆星**：`info()` 指定 `kind`、顏色、半徑與 `a0`，`EXO` 加著色器，`tools/scenes.mjs` 加鏡頭。
 - 加了外觀先跑圖鑑自己淘汰難看的，再把總覽圖給使用者選「留／改／丟」。

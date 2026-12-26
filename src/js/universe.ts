@@ -1587,7 +1587,7 @@ export function niceDir(p: any) {
   s.y = 0;
   return s
     .normalize()
-    .applyAxisAngle(new V3(0, 1, 0), info(p.star).kind ? -2.68 : -1.29)
+    .applyAxisAngle(new V3(0, 1, 0), info(p.star).kind && !TALL.matches ? -2.68 : -1.29) // 特殊恆星：寬螢幕背光停靠，恆星與星球同框；直向放不下恆星，改看亮面
     .setY(0.17)
     .normalize();
 }

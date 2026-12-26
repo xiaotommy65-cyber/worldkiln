@@ -1,4 +1,5 @@
 /* ───────────── 星圖 ───────────── */
+import { unwind } from './weapons';
 import * as Sim from '../sim/index';
 import { $, TAU, clamp, lerp, sstep } from './core';
 import { HOME, LV, LY, cellStars, galaxy, info, rig, stars, systemOf, tint, univ } from './universe';
@@ -140,6 +141,7 @@ export const map = new (class {
     this.on = v;
     this.el.hidden = !v;
     v ? chime.cue('ui_map_scan', 0.25, 0) : chime.cue('ui_panel_close', 0.5, 0);
+    unwind(); // 開星圖是中斷，不是放手出招
     input.down = false;
     if (v) this.layout();
     input.keys = {};

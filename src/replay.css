@@ -10,7 +10,9 @@
 #fsay{position:absolute;left:0;right:0;bottom:calc(86px + var(--sb));margin:0;text-align:center;font-size:17px;pointer-events:none}
 #fbar{position:absolute;left:50%;bottom:calc(60px + var(--sb));width:min(420px,76vw);height:8px;margin-left:calc(min(420px,76vw)/-2);background:rgba(11,15,17,.8);display:none}#fbar::after{content:'';position:absolute;inset:2px;background:#ff7a45;transform-origin:0 0;transform:scaleX(var(--k,0))}#film[data-mode=rec] #fbar{display:block}#film[data-mode=rec] :is(.bar,#fend){display:none}
 body.filming #view{object-fit:contain;background:#000}
-#reel{left:50%;top:calc(170px + var(--st));transform:translateX(-50%);height:48px;padding:0 34px 0 38px;font:19px var(--head);border:0 solid;border-image:var(--kd) 0 88 fill/0 44px;zoom:var(--z,1)}#reel[hidden]{display:none}
+#reel{left:50%;top:calc(170px + var(--st));transform:translateX(-50%);height:48px;padding:0 34px 0 38px;font:19px var(--head);border:0 solid;border-image:var(--kd) 0 88 fill/0 44px;zoom:var(--z,1)}#reel[hidden],body:is(.over,.void) #reel{display:none}
 @media(orientation:portrait){#film .bar{display:none}#reel{top:calc(262px + var(--st))}#fend{bottom:calc(150px + var(--sb))}}
-@media(max-width:760px),(max-height:480px){#film kbd,#reel .key{display:none}#film button{height:46px;padding:0 13px 0 19px;font-size:16px}#film :is([data-f=save],[data-f=file]){padding:0 28px 0 24px}#fgo,#fok{gap:3px}#fend b{font-size:34px}#bFilm .key{display:none}#ebtn{gap:0}#ebtn #bFilm,#ebtn #bAgain{padding:0 12px}}
-@media(max-height:480px){#newf:has(>:nth-child(4)){gap:6px}#newf:has(>:nth-child(4)) div{font-size:0;gap:0}}
+@media(max-width:760px),(max-height:480px){#film kbd,#reel .key{display:none}#film button{height:46px;padding:0 13px 0 19px;font-size:16px}#film :is([data-f=save],[data-f=file]){padding:0 42px 0 24px}#fgo,#fok{gap:3px}#fend b{font-size:34px}#bFilm .key{display:none}#ebtn{gap:0}#ebtn #bFilm,#ebtn #bAgain{padding:0 12px}}
+@media(max-height:480px){#end:has(#newf>:nth-child(3)){width:480px}#newf:has(>:nth-child(4)){gap:6px}#newf:has(>:nth-child(4)) div{font-size:0;gap:0}}
+/* 窄手機：結算三顆鈕要排得進一行，星球名字長就換行 */
+@media(max-width:400px) and (orientation:portrait){#ebtn{flex-wrap:wrap;width:max-content;max-width:calc(100vw - 24px)}#ebtn button{font-size:18px}#ebtn #bNext{padding:0 38px 0 28px!important}#ebtn #bFilm,#ebtn #bAgain{padding:0 10px}}

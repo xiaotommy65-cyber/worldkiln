@@ -24,6 +24,11 @@ export interface GameEvents {
   'lance.lock': { lv: number };
   /** 擲出去的長槍回到手上 */
   'lance.back': Nothing;
+  /** 重力抓鉤：抓住了（kind 見 grapple.ts 的 Catch）、甩滿第 lv 段、放手（e 甩了幾段）、砸中 */
+  'grapple.latch': { kind: string };
+  'grapple.tight': { lv: number };
+  'grapple.fling': { e: number; mass: number };
+  'grapple.hit': { e: number; ground: boolean };
   /** 大爆炸打在地面：n 是球面方向，w 是世界座標 */
   'planet.hit': { n: P3; w: P3; h: HitSpec };
   /** 星球受傷：這次少了多少完整度、死了多少人、還剩多少完整度；deep 是真的削掉了地殼 */
