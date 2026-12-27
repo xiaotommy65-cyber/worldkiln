@@ -45,7 +45,7 @@ td,th{padding:6px 4px;border-top:1px solid var(--line);text-align:right;font-wei
   <button id="cmp">自動比一比</button>
 </section>
 <section class="p" id="msg" role="alert" hidden><p id="mt"></p><button id="mk">知道了</button></section>
-<section class="p" id="res" hidden><h2>對照結果</h2><div id="rt"></div><p>兩邊是同一棟樓、同樣塊數、同樣的光影和解析度，都從「整棟垮」開始量 8 秒。每格間隔受螢幕更新率限制，所以要看顯示卡那兩列才知道誰省。</p><div class="row"><button id="copy">複製結果</button><button id="rk">關閉</button></div></section>
+<section class="p" id="res" hidden><h2>對照結果</h2><div id="rt"></div><p>兩邊是同一棟樓、同樣塊數、同樣的光影和解析度，都從「整棟垮」開始量 8 秒。算不過來的時候，新做法會變成慢動作。每格間隔受螢幕更新率限制，所以要看顯示卡那兩列才知道誰省。</p><div class="row"><button id="copy">複製結果</button><button id="rk">關閉</button></div></section>
 <script type="module">
 /* 小試驗：一棟樓碎成瓦礫。和正式遊戲無關，不讀寫任何存檔。
    新做法：WebGPU 運算著色器，每塊是有轉動的方塊；用角落對方塊的接觸、摩擦、會斷的接縫（小步長的位置解法）。
@@ -252,7 +252,7 @@ fn keep(i:u32,p:f32)->u32{var m=0u;for(var k=0u;k<8u;k++){if(h13(vec3f(f32(i)*.3
         if(k<8u){w=c.p.xyz+rot(c.q,sg*hi);let l=irot(e.q,w-e.p.xyz);let d=hj*.985-abs(l);if(any(d<=vec3f(0.))){continue;}var ax=vec3f(1.,0.,0.);dep=d.x;if(d.y<dep){dep=d.y;ax=vec3f(0.,1.,0.);}if(d.z<dep){dep=d.z;ax=vec3f(0.,0.,1.);}nn=rot(e.q,ax*sign(l));}
         else{w=e.p.xyz+rot(e.q,sg*hj);let l=irot(c.q,w-c.p.xyz);let d=hi*.985-abs(l);if(any(d<=vec3f(0.))){continue;}var ax=vec3f(1.,0.,0.);dep=d.x;if(d.y<dep){dep=d.y;ax=vec3f(0.,1.,0.);}if(d.z<dep){dep=d.z;ax=vec3f(0.,0.,1.);}nn=-rot(c.q,ax*sign(l));}
         let a1=w-c.p.xyz;let a2=w-e.p.xyz;let rel=vi+cross(wi,a1)-vj-cross(wj,a2);let vn=dot(rel,nn);
-        if(!on){let lim=select(1.1,3.2,st==0.);if(onj&&-vn*min(1.,s.h.w/t.h.w*3.)>lim){st=3.;}continue;}
+        if(!on){let lim=select(2.2,3.2,st==0.);if(onj&&-vn*min(1.,s.h.w/t.h.w*3.)>lim){st=3.;}continue;}
         let c1=irot(c.q,cross(a1,nn));let c2=irot(e.q,cross(a2,nn));let m1=s.h.w+dot(c1*c1,ii);let m2=select(0.,t.h.w+dot(c2*c2,ij),onj);
         let la=min(dep,max(0.,-vn)*u.h+.8*u.h)/(m1+m2);let tg=rel-nn*vn;let tl=length(tg)+1e-6;let P=nn*la-tg/tl*min(tl*u.h/(m1+m2),.65*la);
         dx+=P*s.h.w;dr+=rot(c.q,irot(c.q,cross(a1,P))*ii);n+=1.;}}
@@ -389,7 +389,7 @@ void fly(out vec3 p,out vec4 q,out float act){p=s0.xyz;q=vec4(0.,0.,0.,1.);float
 }
 
 // ── 操作 ──
-let A=null,O=null,cur=null,mode='',world=build(.75),W_=0,H_=0,auto=null,acc=0,last=0,iv=[];
+let A=null,O=null,cur=null,mode='',world=build(phone?1.1:.75),W_=0,H_=0,auto=null,acc=0,last=0,iv=[];
 const resize=()=>{const s=Math.min(devicePixelRatio||1,phone?1.5:1.25);W_=Math.max(1,Math.round(innerWidth*s));H_=Math.max(1,Math.round(innerHeight*s));A?.size(W_,H_);O?.size(W_,H_)};addEventListener('resize',resize);
 function use(m){mode=m;cur=m==='new'?A:O;$('cg').hidden=m!=='new';$('cl').hidden=m==='new';$('bnew').setAttribute('aria-pressed',m==='new');$('bold').setAttribute('aria-pressed',m!=='new');again();iv=[]}
 const ms=v=>v==null?'這台量不到':v.toFixed(1)+' 毫秒',avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
@@ -405,7 +405,7 @@ for(const id of['cg','cl']){const c=$(id);
 const zoom=k=>{cam.r=Math.min(95,Math.max(9,cam.r*k))};
 function punch(x,y){const v=view(W_,H_),a=(x/innerWidth*2-1)*v.t*v.as,b=(1-y/innerHeight*2)*v.t;cur.hit(v.c,norm(v.L.x.map((q,i)=>q*a+v.L.y[i]*b-v.L.z[i])))}
 function fall(){cam.ty=3.5;cur.fall()}function again(){cam.ty=11.5;cur.reset()}
-let shown=0;function loop(now){requestAnimationFrame(loop);if(!cur||hold)return;const d=Math.min(now-last,250);last=now;if(d<=0)return;iv.push(d);if(iv.length>60)iv.shift();acc=Math.min(acc+d/1000,2/60);const st=Math.floor(acc*60+.001);acc-=st/60;tick(st);
+let shown=0;function loop(now){requestAnimationFrame(loop);if(!cur||hold)return;const d=Math.min(now-last,250);last=now;if(d<=0)return;iv.push(d);if(iv.length>60)iv.shift();acc=Math.min(acc+d/1000,(cur.phys>16?1.01:2.01)/60);const st=Math.floor(acc*60+.001);acc-=st/60;tick(st);
   if(auto){auto.t+=d;auto.f.push(d);if(cur.phys!=null)auto.p.push(cur.phys);if(cur.draw!=null)auto.d.push(cur.draw);auto.m=Math.max(auto.m,cur.moving);if(auto.t>8000){const f=auto.end;auto=null;f()}}
   if(now-shown>250){shown=now;hud()}}
 function hud(){$('d1').textContent=world.N.toLocaleString()+' 塊';$('d2').textContent=cur.moving.toLocaleString()+' 塊';const a=iv.length?avg(iv):0;$('d3').textContent=a?`${a.toFixed(1)} 毫秒（${Math.round(1000/a)} FPS）`:'';$('d4').textContent=mode==='new'?ms(cur.phys):'沒有算碰撞';$('d5').textContent=ms(cur.draw)}
@@ -418,7 +418,7 @@ let text='';$('cmp').onclick=async()=>{for(const b of document.querySelectorAll(
   const n=document.createElement('p');n.textContent=`單位毫秒，越小越省。${world.N.toLocaleString()} 塊，${W_}×${H_}${gpuName?'，'+gpuName:''}`;$('rt').replaceChildren(t,n);
   text='星窯瓦礫對照 '+n.textContent+'\n'+rows.map(r=>`${r[0]}：舊 ${r[1]}／新 ${r[2]}`).join('\n');$('res').hidden=false};
 $('rk').onclick=()=>$('res').hidden=true;$('copy').onclick=()=>navigator.clipboard.writeText(text).then(()=>$('copy').textContent='已複製',()=>$('copy').textContent='複製不了，請截圖');
-let hold=!!self.LABONLY;window.LAB={fall,get cur(){return cur},cam,use,punch,tick,hud,hold(v){hold=v},get N(){return world.N},get bad(){return gpuBad}};
+if(phone)$('num').value='1.1';let hold=!!self.LABONLY;window.LAB={fall,get cur(){return cur},cam,use,punch,tick,hud,hold(v){hold=v},get N(){return world.N},get bad(){return gpuBad}};
 try{if(self.LABONLY==='new')throw Error('no');O=makeOld($('cl'));O.load(world)}catch(e){console.error(e);O=null}
 try{if(self.LABONLY==='old')throw Error('no');A=await makeNew($('cg'));A.load(world)}catch(e){console.error(e);A=null;$('bnew').disabled=true;$('bnew').textContent='新：這裡不能用';
   say(e.message==='no'?'這個瀏覽器沒有開放新技術 WebGPU，所以現在只能看舊做法。請把這一頁的網址複製到最新版 Chrome 開；安卓要 Android 12 以上。':'新做法啟動失敗，現在顯示舊做法。原因：'+e.message.slice(0,200))}
