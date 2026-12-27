@@ -4,8 +4,8 @@ float ggx(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(d*d);}
 // 地表材質（ground-mat.frag）：24 公尺一張，再用 131 公尺轉個方向疊一次，才看不出重複。xy 坡度 z 高低 w 深淺
 vec4 stuff(float l,vec2 q,vec2 dx,vec2 dy,float fine){const mat2 R=mat2(.8,.6,-.6,.8);vec4 b=textureGrad(tM,vec3(R*q/131.,l),R*dx/131.,R*dy/131.);b.xy=(b.xy-.5)*R;
  if(fine<=0.)return vec4(b.xy*.8,b.zw);vec4 a=textureGrad(tM,vec3(q/24.,l),dx/24.,dy/24.);a.xy-=.5;return vec4(a.xy*fine+b.xy*.7,mix(b.z,a.z*.65+b.z*.35,fine),mix(b.w,a.w*(.42+b.w*1.16),fine));}
-// 同一處的色偏（0.5 是不變）與粗糙度
-vec4 tint(float l,vec2 q,vec2 dx,vec2 dy,float fine){const mat2 R=mat2(.8,.6,-.6,.8);vec4 b=textureGrad(tMc,vec3(R*q/131.,l),R*dx/131.,R*dy/131.);if(fine<=0.)return b;vec4 a=textureGrad(tMc,vec3(q/24.,l),dx/24.,dy/24.);return mix(b,vec4(a.rgb*(.42+b.rgb*1.16),a.a*.7+b.a*.3),fine);}
+// 同一處的色偏與粗糙度：深淺 w 已經由 stuff 算好，這裡只借顏色的比例。遠處看不出來，不讀
+vec4 tint(float l,vec2 q,vec2 dx,vec2 dy,float fine,float w){if(fine<=0.)return vec4(vec3(w),.86);vec4 a=textureGrad(tMc,vec3(q/24.,l),dx/24.,dy/24.);return vec4(w*mix(vec3(1.),a.rgb/max(dot(a.rgb,vec3(.3,.6,.1)),.02),fine),mix(.86,a.a,fine));}
 void main(){vec3 v=vP-cameraPosition;float D=length(v);vec3 V=-v/D;vec2 p=vP.xz;float px=D*.0011/max(abs(V.y),.12);
  vec4 S;if(vF>0.)S=texture2D(tS,p/(CELL*RING));if(vF<1.){vec2 g,u=p/(FC*FN)+.5;float e=1./FN;g=vec2(texture2D(tF,u+vec2(e,0.)).x-texture2D(tF,u-vec2(e,0.)).x,texture2D(tF,u+vec2(0.,e)).x-texture2D(tF,u-vec2(0.,e)).x)/(2.*FC);S=mix(vec4(g,1.,.8),S,vF);}
  vec2 fu=p/(FC*FN)+.5;vec4 F=texture2D(tF,fu);float big=length(S.xy),ro=mix(.07,1.,smoothstep(.06,.75,big))*uMix.w*(1.-.96*F.z);
@@ -22,7 +22,7 @@ void main(){vec3 v=vP-cameraPosition;float D=length(v);vec3 V=-v/D;vec2 p=vP.xz;
  float A=shore>.5||(uSkin.y>0.&&green<.35&&snow<.5)?2.:snow>.5?4.:green>.35?0.:uSkin.x,fz=.5,wet=0.;vec3 dX=dFdx(vP),dY=dFdy(vP);float fine=smoothstep(900.,350.,D);
  vec3 soil=mix(uRock*1.25,vec3(lu)*vec3(1.35,1.02,.72),.4);
  if(ct>.5)A=5.;
- vec4 M=stuff(A,p,dX.xz,dY.xz,fine),Mc=tint(A,p,dX.xz,dY.xz,fine);
+ vec4 M=stuff(A,p,dX.xz,dY.xz,fine),Mc=tint(A,p,dX.xz,dY.xz,fine,M.w);
  vec3 c0=al;if(A==0.){c0=mix(mix(al,vec3(lu)*vec3(1.08,1.02,.55),.55),uLeaf*(1.2+lu*4.),.35);c0=mix(c0*vec3(1.42,1.10,.72),c0*vec3(.72,.86,.72),smoothstep(.30,.72,n2+(M.w-.5)*.6));}else if(A==4.)c0=max(al,vec3(lu*.8+.12))*.92;else if(A==2.)c0=shore>.5?uSand:mix(al,uSand*(.5+lu),.35);
  // 草與土的分界：材質只能選一種，顏色照各自佔幾成混，遠看才不會是一塊塊硬邊的斑
  if(uSkin.y>0.&&shore<.5&&snow<.5&&A!=5.){float k=smoothstep(.10,.72,green+(M.w-.5)*.35+(n2-.5)*.5);c0=mix(mix(soil*.9,al,.5),A==0.?c0:mix(al,uLeaf*(1.2+lu*4.),.4),k);}
@@ -30,7 +30,7 @@ void main(){vec3 v=vP-cameraPosition;float D=length(v);vec3 V=-v/D;vec2 p=vP.xz;
  // 草皮掀開的地方是土；坡陡到留不住土的地方是岩層。兩種材質的交界照各自的高低咬在一起，不是淡出淡入
  float bw=0.,B=-1.;if(ct<=.5){if(rk>.01){B=3.;bw=rk*uMix.y;}else{B=1.;bw=(A==0.?.62:A==4.?.18:.45)*smoothstep(.50,.72,n2+(n1-.5)*.7+st*.8);if(A==1.)bw=0.;}}
  if(bw>.01){vec2 q=p,qx=dX.xz,qy=dY.xz;if(B==3.&&st>.55){if(abs(g.x)+(n1-n2)*st*.7>abs(g.y)){q=vP.zy;qx=dX.zy;qy=dY.zy;}else{q=vP.xy;qx=dX.xy;qy=dY.xy;}}
-  vec4 K=stuff(B,q,qx,qy,fine),Kc=tint(B,q,qx,qy,fine);vec3 k0=soil;if(B==3.){float y=vP.y/52.+(n1-.5)*1.3+n2*.5,f=fract(y);float band=hs(ivec2(floor(y),5),3).x;k0=mix(uRock,al*1.1,.18)*(.72+.75*mix(band,hs(ivec2(floor(y)+1.,5),3).x,smoothstep(.82,1.,f)));k0*=mix(1.,.60,smoothstep(.10,.0,f)*smoothstep(.4,.8,st)*fine);}
+  vec4 K=stuff(B,q,qx,qy,fine),Kc=tint(B,q,qx,qy,fine,K.w);vec3 k0=soil;if(B==3.){float y=vP.y/52.+(n1-.5)*1.3+n2*.5,f=fract(y);float band=hs(ivec2(floor(y),5),3).x;k0=mix(uRock,al*1.1,.18)*(.72+.75*mix(band,hs(ivec2(floor(y)+1.,5),3).x,smoothstep(.82,1.,f)));k0*=mix(1.,.60,smoothstep(.10,.0,f)*smoothstep(.4,.8,st)*fine);}
   float m=smoothstep(.36,.64,bw+(K.z-M.z)*.38*step(bw,.985));M=mix(M,K,m);nx=mix(nx,k0*Kc.rgb*2.,m);Mc=mix(Mc,Kc,m);}
  // 林地：地上是落葉與樹蔭；樹的替身也沒有了的遠處，直接用樹冠的顏色與起伏代替
  float wd=0.,cn=0.;if(uTree.x>0.&&A!=5.){vec2 w=hs(ivec2(floor(p/170.)),77);wd=smoothstep(.25,.7,textureLod(tN,p/1300.,2.).a*1.3-.28)*smoothstep(.75,.45,big)*smoothstep(3.,9.,vP.y)*smoothstep(uTree.z,uTree.z*.6,vP.y)*uTree.x*(1.-ct);

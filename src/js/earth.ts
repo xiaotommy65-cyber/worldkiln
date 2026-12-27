@@ -1219,9 +1219,14 @@ export const earth = {
     E.tSh.value = a;
     E.tShB.value = b;
   },
+  beat: false,
+  lit0: new V3(),
   /** 影子：太陽方向的正交投影，跟著機甲，對齊到貼圖的格子才不會抖 */
   shadow(x: number, y: number, z: number) {
     this.dusk(x, y, z);
+    // 內圈隔一幀畫一次：投影矩陣和貼圖是同一刻的，所以影子不會錯位，只是晚六十分之一秒
+    if ((this.beat = !this.beat) && E.uShOn.value && this.lit0.dot(E.uSun.value) > 0.999999) return;
+    this.lit0.copy(E.uSun.value);
     this.sunbox(E.uShM.value, x, y, z, CAST, this.rt.cast.width, 900);
     E.uShOn.value = 1;
     const t = E.tSh.value,
