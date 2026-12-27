@@ -1,9 +1,5 @@
 varying vec3 vP;varying float vB,vF;uniform sampler2D tC,tS;uniform vec3 uSunC,uAmb,uRock,uSand,uDeep,uShoal,uHot,uLeaf;uniform vec4 uMix;uniform float uLot,uShade;
 uniform sampler2DArray tM;uniform vec4 uSkin;
-uniform sampler2DShadow tSh;uniform mat4 uShM;uniform float uShOn;
-// 房子、樹與機甲投在地上的影子
-float shd(vec3 p,float nl){vec3 q=(uShM*vec4(p,1.)).xyz;if(uShOn<.5||max(abs(q.x-.5),abs(q.y-.5))>.495)return 1.;q.z-=.0012+.002*(1.-nl);float s=0.;for(int i=0;i<4;i++)s+=texture(tSh,vec3(q.xy+(vec2(i&1,i>>1)-.5)*.0011,q.z));
- vec2 e=abs(q.xy-.5);return mix(s*.25,1.,smoothstep(.40,.49,max(e.x,e.y)));}
 float ggx(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(d*d);}
 // 地表材質（ground-mat.frag）：24 公尺一張，再用 131 公尺轉個方向疊一次，才看不出重複。xy 坡度 z 高低 w 深淺
 vec4 stuff(float l,vec2 q,vec2 dx,vec2 dy,float fine){const mat2 R=mat2(.8,.6,-.6,.8);vec4 b=textureGrad(tM,vec3(R*q/131.,l),R*dx/131.,R*dy/131.);b.xy=(b.xy-.5)*R;
@@ -47,12 +43,12 @@ void main(){vec3 v=vP-cameraPosition;float D=length(v);vec3 V=-v/D;vec2 p=vP.xz;
   vec3 pv=mix(lot,vec3(.27,.262,.25)*(1.-.45*joint),walk);pv=mix(pv,vec3(.050,.051,.054),rd);pv=mix(pv,vec3(.36,.355,.34),curb);pv*=M.w*1.5+.28;pv=mix(pv,vec3(.58,.56,.50)*(.5+M.w),ln*fl*rd*.85*smoothstep(.22,.42,M.w+n1*.2));
   pv*=mix(1.,.62,smoothstep(1.6,.0,abs(R-3.2))*rd*(.4+n2)); // 路邊積的灰
   // 房子只立到九百公尺，更遠的用屋頂的顏色代替，從高處看才是一整片城市
-  vec2 rf=hs(ivec2(floor(q)),300);float fa=smoothstep(760.,980.,max(abs(p.x-uAt.x),abs(p.y-uAt.y)))*(1.-rd)*step(rf.x,smoothstep(.10,.75,F.z)*.92);vec2 h2=hs(ivec2(floor(q)),61),in2=step(abs(sg),vec2(.33));
+  vec2 rf=hs(ivec2(floor(q)),300);float fa=smoothstep(5200.,6300.,max(abs(p.x-uAt.x),abs(p.y-uAt.y)))*(1.-rd)*step(rf.x,smoothstep(.10,.75,F.z)*.92);vec2 h2=hs(ivec2(floor(q)),61),in2=step(abs(sg),vec2(.33));
   pv=mix(pv,mix(vec3(.16,.155,.15),vec3(.07,.085,.10),step(.45,h2.x))*(.6+h2.y),fa*in2.x*in2.y);float cw=smoothstep(.5,.58,ct+(M.w-.5)*.1);al=mix(al,pv,cw);gl=cw*(rd*.5+.12);}
  // 被轟炸過的地方：焦黑，縫裡還是紅的
  if(C.a>.02){al=mix(al,vec3(.022,.019,.018)*(.6+fz),smoothstep(.05,.6,C.a+(fz-.5)*.2)*.92);em+=vec3(2.4,.42,.05)*smoothstep(.55,.95,C.a)*smoothstep(.60,.78,n1*.5+M.w*.5)*(.6+.4*sin(uT*1.3+n2*20.));}
  vec2 cw=p*.00011+uT*vec2(.0009,.0004)+uSun.xz*.09;float cl=1.-.62*uShade*smoothstep(.50,.68,texture2D(tN,cw).a*.65+texture2D(tN,cw*2.7+.4).a*.35); // 雲影
- float nl=max(dot(n,uSun),0.),sh=S.z*cl;if(D<520.&&nl>0.)sh*=shd(vP,nl);
+ float nl=max(dot(n,uSun),0.),sh=S.z*cl;if(nl>0.)sh*=shade(vP,.0012+.002*(1.-nl));
  float sky=.5+.5*n.y;float oc=S.w*smoothstep(-.35,.42,fz);vec3 c=al*(uSunC*nl*sh*mix(.72,1.,smoothstep(.12,.4,fz))+uAmb*sky*oc+uSunC*.10*max(uSun.y,.2)*oc)+em;
  if(gl>0.||rk>0.){vec3 h=normalize(uSun+V);c+=uSunC*sh*nl*ggx(max(dot(n,h),0.),.42)*.035*max(gl,rk*.5);}
 #ifdef SEA

@@ -135,3 +135,164 @@ export class Sown {
     return v;
   }
 }
+
+/* ── 遠景 ──
+   近處的樹與房子是精細的模型，只鋪到幾百公尺；再遠用便宜的替身，鋪到好幾公里，世界才不會在眼前長出來。
+   一大塊一大塊地算（每塊 16×16 或 8×8 格），走到哪算到哪；每塊裡大的排前面，越遠只取前面幾個，小的先消失。 */
+export interface Chunk {
+  /** 中心，公尺 */
+  x: number;
+  z: number;
+  /** 每個 [第幾格, 第幾格]，照大小由大到小 */
+  at: Float32Array;
+  /** 對應的大小 0–1 */
+  size: Float32Array;
+}
+/** 粗圖上的高度 */
+function high(l: Land, x: number, z: number) {
+  const u = Math.min(l.n - 1.01, Math.max(0, x / l.cell + l.n / 2 - 0.5)),
+    v = Math.min(l.n - 1.01, Math.max(0, z / l.cell + l.n / 2 - 0.5)),
+    i = Math.floor(u),
+    j = Math.floor(v),
+    f = u - i,
+    g = v - j,
+    d = l.map!,
+    o = (j * l.n + i) * 4,
+    p = o + l.n * 4;
+  return (d[o] * (1 - f) + d[o + 4] * f) * (1 - g) + (d[p] * (1 - f) + d[p + 4] * f) * g;
+}
+/** 遠處的一塊：條件比著色器寬，最後由著色器決定 */
+export function chunk(p: Plot, l: Land, ci: number, cj: number, n: number): Chunk {
+  const { L, seed, k } = p,
+    W = n * L,
+    x0 = (ci + 0.5) * W,
+    z0 = (cj + 0.5) * W,
+    out: [number, number, number][] = [],
+    done = (): Chunk => {
+      out.sort((a, b) => b[2] - a[2]);
+      return {
+        x: x0,
+        z: z0,
+        at: Float32Array.from(out.flatMap(o => [o[0], o[1]])),
+        size: Float32Array.from(out, o => o[2]),
+      };
+    };
+  let hot = 0,
+    cold = 1;
+  for (const a of [-0.5, 0, 0.5])
+    for (const b of [-0.5, 0, 0.5]) {
+      const t = town(l, x0 + a * W, z0 + b * W);
+      hot = Math.max(hot, t);
+      cold = Math.min(cold, t);
+    }
+  const h = high(l, x0, z0),
+    city = step(0.1, 0.75, hot + 0.06) * k[0];
+  if (p.kind === 'town' ? city <= 0 : h < -90) return done();
+  const alt = (w: number, d: number) => step(40, 230, h + d + (w - 0.5) * 160),
+    top = step(k[2], k[2] * 0.6, h - 90),
+    shrub = 0.1 * k[0] * step(k[2] * 1.5, k[2], h - 90);
+  for (let j = cj * n; j < (cj + 1) * n; j++)
+    for (let i = ci * n; i < (ci + 1) * n; i++) {
+      const r = hash2(i, j, seed);
+      if (p.kind === 'town') {
+        if (r[0] < city) out.push([i, j, r[1]]);
+        continue;
+      }
+      const q = hash2(i, j, seed + 9);
+      if (p.kind === 'stone') {
+        if (q[0] < 0.4 * k[0]) out.push([i, j, q[1]]);
+        continue;
+      }
+      if (q[0] > k[0] + 0.01) continue;
+      const x = (i + 0.5 + (r[0] - 0.5) * 0.85) * L,
+        z = (j + 0.5 + (r[1] - 0.5) * 0.85) * L;
+      if (p.kind === 'leafy' && hot > 0.3 && q[0] <= 0.56 * k[0]) {
+        const u = Math.abs(x - Math.floor(x / l.lot + 0.5) * l.lot),
+          v = Math.abs(z - Math.floor(z / l.lot + 0.5) * l.lot);
+        if (Math.min(u, v) < 6.05 && Math.max(u, v) > 8.95) {
+          out.push([i, j, q[1]]);
+          continue;
+        }
+      }
+      if (cold > 0.4) continue;
+      const w = hash2(Math.floor(x / 170), Math.floor(z / 170), 77),
+        wood =
+          step(0.25, 0.7, noise(l.noise!, x / 1300, z / 1300) * 1.3 - 0.28 + (w[0] - 0.5) * 0.2 + 0.03) * k[0] * top;
+      if (
+        q[0] <=
+        (p.kind === 'pine' ? wood * alt(w[1], 90) : Math.max(wood * (1 - 0.85 * alt(w[1], -90)), shrub)) + 0.01
+      )
+        out.push([i, j, q[1]]);
+    }
+  return done();
+}
+/** 大小 s 的東西看得到多遠：大的遠、小的近。著色器用同一條 */
+export const reach = (s: number, near: number, far: number) => near + (far - near) * s;
+
+/** 一種遠景：記住附近算好的每一塊，走動時由近到遠補 */
+export class Vista {
+  live = new Map<string, Chunk>();
+  private todo: [number, number][] = [];
+  private at = '';
+  constructor(
+    readonly plot: Plot,
+    /** 一塊幾格、最小的看得到多遠、最大的看得到多遠 */
+    readonly n: number,
+    readonly near: number,
+    readonly far: number,
+  ) {}
+  clear() {
+    this.live.clear();
+    this.todo = [];
+    this.at = '';
+  }
+  /** 補算，做到 more() 說停為止。回傳還有沒有沒算完的 */
+  grow(l: Land, x: number, z: number, more: () => boolean) {
+    if (!l.map || !l.noise) return true;
+    const W = this.n * this.plot.L,
+      i0 = Math.floor(x / W),
+      j0 = Math.floor(z / W),
+      R = Math.ceil(this.far / W) + 1,
+      key = i0 + ',' + j0;
+    if (key !== this.at) {
+      this.at = key;
+      this.todo = [];
+      for (const [k, c] of this.live) if (Math.hypot(c.x - x, c.z - z) > this.far + W * 4) this.live.delete(k);
+      for (let j = -R; j <= R; j++)
+        for (let i = -R; i <= R; i++)
+          if (Math.hypot(i, j) <= R && !this.live.has(i0 + i + ',' + (j0 + j))) this.todo.push([i, j]);
+      this.todo.sort((a, b) => Math.hypot(b[0], b[1]) - Math.hypot(a[0], a[1]));
+      this.todo = this.todo.map(([i, j]) => [i0 + i, j0 + j]);
+    }
+    while (this.todo.length && more()) {
+      const [i, j] = this.todo.pop()!;
+      this.live.set(i + ',' + j, chunk(this.plot, l, i, j, this.n));
+    }
+    return this.todo.length > 0;
+  }
+  /** 把看得到的格子寫進 out，回傳幾個。see 說這一塊（中心、半徑）在不在畫面裡 */
+  fill(out: Float32Array, x: number, z: number, see: (x: number, z: number, r: number) => boolean, max = Infinity) {
+    const r = this.n * this.plot.L * 0.71;
+    let n = 0;
+    for (const c of this.live.values()) {
+      if (!c.size.length) continue;
+      const d = Math.max(0, Math.hypot(c.x - x, c.z - z) - r);
+      if (d > Math.min(this.far, max) || !see(c.x, c.z, r)) continue;
+      const s = (d - this.near) / (this.far - this.near);
+      let m = c.size.length;
+      if (s > 0) {
+        let a = 0;
+        while (a < m) {
+          const b = (a + m) >> 1;
+          if (c.size[b] >= s) a = b + 1;
+          else m = b;
+        }
+      }
+      m = Math.min(m, (out.length - n) >> 1);
+      if (m <= 0) continue;
+      out.set(m === c.size.length ? c.at : c.at.subarray(0, m * 2), n);
+      n += m * 2;
+    }
+    return n / 2;
+  }
+}

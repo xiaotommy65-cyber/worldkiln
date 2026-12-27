@@ -19,3 +19,8 @@ float within(vec2 p){vec2 d=abs(p-uWin);return smoothstep(7600.,6800.,max(d.x,d.
 vec3 airCol(vec3 d){float m=max(d.y,0.),s=max(dot(d,uSun),0.);vec3 c=mix(uHz,uZn,1.-exp(-m*4.2));float a=s*s;a*=a;return c+uWarm*(a*.16+pow(s,40.)*.30)*exp(-m*1.6);}
 // 空氣透視：越遠越接近天邊的顏色，低處比高處濃
 vec3 haze(vec3 c,vec3 v,float y){float d=length(v),k=uFog*exp(-max(min(y,cameraPosition.y),0.)*.0011);return mix(airCol(normalize(vec3(v.x,max(v.y,0.)*.4+d*.02,v.z))),c,exp(-d*k));}
+// 影子分兩層：機甲周圍 200 公尺一張細的（每幀畫），外面一公里半一張粗的（走遠了或太陽動了才重畫）
+uniform sampler2DShadow tSh,tShB;uniform mat4 uShM,uShB;uniform float uShOn;
+float tap4(sampler2DShadow t,vec3 q,float r){float s=0.;for(int i=0;i<4;i++)s+=texture(t,vec3(q.xy+(vec2(i&1,i>>1)-.5)*r,q.z));return s*.25;}
+float shade(vec3 p,float bias){if(uShOn<.5)return 1.;vec3 q=(uShM*vec4(p,1.)).xyz,o=(uShB*vec4(p,1.)).xyz;vec2 e=abs(q.xy-.5),f=abs(o.xy-.5);float k=smoothstep(.40,.49,max(e.x,e.y)),j=smoothstep(.42,.495,max(f.x,f.y)),s=1.;
+ if(k<1.)s=tap4(tSh,vec3(q.xy,q.z-bias),.0011);if(k>0.&&j<1.)s=mix(s,mix(tap4(tShB,vec3(o.xy,o.z-.0022),.0015),1.,j),k);return s;}

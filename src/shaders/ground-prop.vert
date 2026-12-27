@@ -1,11 +1,17 @@
 // 地上的東西：房子與高塔（TOWN）、樹（TREE 1 針葉、2 闊葉與灌木）、岩石。每一塊地長什麼由編號決定，走到哪都一樣，不必存
 attribute float aK;attribute vec2 aI;uniform float uFar;uniform vec4 uLt;uniform sampler2D tK;uniform vec3 uMe;uniform vec4 uKind;uniform float uLot;varying vec3 vP,vN,vL;varying vec2 vU;flat varying vec4 vK;flat varying vec4 vS;
+// FAR 是遠景的替身：格子編號直接給，由 sim/sprout.ts 的 Vista 挑過；大的看得遠（uRg 最近、最遠），小的先消失
+#ifdef FAR
+uniform vec2 uRg;uniform float uS0,uNN;
 #ifdef DEPTH
-uniform mat4 uShM;
+#define SHM uShB
+#endif
+#else
+#define SHM uShM
 #endif
 // 擋在鏡頭和機甲中間的交給 NEAR 那一份去畫成網點，其他的才不必背著 discard（顯示卡會因此不能提早剔除）
 bool skip(vec3 c,float R,float r){
-#ifdef DEPTH
+#if defined(DEPTH)||defined(FAR)
  return false;
 #else
  vec4 q=projectionMatrix*viewMatrix*vec4(c,1.);if(q.w<-R||abs(q.x)-q.w>R*length(vec2(projectionMatrix[0][0],1.)))return true;
@@ -17,12 +23,26 @@ bool skip(vec3 c,float R,float r){
 #endif
 #endif
 }
-void main(){float L=uLt.x;vec2 k=aI,c0=floor(uAt/L)+k;ivec2 id=ivec2(c0);vec2 r=hs(id,int(uLt.z)),r2=hs(id,int(uLt.z)+9),r3=hs(id,int(uLt.z)+21);
+void main(){float L=uLt.x;
+#ifdef FAR
+ vec2 c0=aI;
+#else
+ vec2 c0=floor(uAt/L)+aI;
+#endif
+ ivec2 id=ivec2(c0);vec2 r=hs(id,int(uLt.z)),r2=hs(id,int(uLt.z)+9),r3=hs(id,int(uLt.z)+21);
  vec2 at=(c0+.5)*L;gl_Position=vec4(2.,2.,2.,1.);vP=vN=vL=vec3(0.);vK=vS=vec4(0.);vU=vec2(0.);
 #ifdef TOWN
  vec4 h=cellAt(ivec2(floor(at/CELL)));float ct=h.z;if(r.x>=smoothstep(.10,.75,ct)*uKind.x||h.x<1.5)return;
- float far=uFar,ds=max(abs(at.x-uAt.x),abs(at.y-uAt.y)),gr=smoothstep(far,far*.88,ds);
- float H=(uKind.y+uKind.z*r.y*r.y*(.35+ct))*gr,W=uKind.w*(.68+.32*r2.x),D=uKind.w*(.68+.32*r2.y);vec4 K=texelFetch(tK,id&(int(uLt.w)-1),0);if(skip(vec3(at.x,h.x+H*.5,at.y),(K.x>0.?H*1.5:H*.5)+W,W*.8))return;
+ float ds=max(abs(at.x-uAt.x),abs(at.y-uAt.y)),gr=1.,sw=uFar*(.88+.12*r3.y);
+#ifndef FAR
+ if(ds>sw)return;
+#else
+#ifndef DEPTH
+ if(ds<=sw)return;float lim=mix(uRg.x,uRg.y,r.y);gr=smoothstep(lim,lim*.86,length(at-uAt));if(gr<=0.)return;
+#endif
+#endif
+
+ float H=(uKind.y+uKind.z*r.y*r.y*(.35+ct))*gr,W=uKind.w*(.68+.32*r2.x),D=uKind.w*(.68+.32*r2.y);vec4 K=texelFetch(tK,id&(int(uLt.w)-1),0);if(max(abs(at.x-uAt.x),abs(at.y-uAt.y))>L*(uLt.w*.5-5.))K.x=0.;if(skip(vec3(at.x,h.x+H*.5,at.y),(K.x>0.?H*1.5:H*.5)+W,W*.8))return;
 #ifndef DEPTH
  if(max(abs(cameraPosition.x-at.x)-W*.5,abs(cameraPosition.z-at.y)-D*.5)<5.&&cameraPosition.y<h.x+H+4.)return; // 鏡頭鑽進這棟裡：整棟不畫
 #endif
@@ -38,11 +58,19 @@ void main(){float L=uLt.x;vec2 k=aI,c0=floor(uAt/L)+k;ivec2 id=ivec2(c0);vec2 r=
 #elif defined(CAR)
  // 路邊停的車：格子是一塊地的一半，單數的停直街、雙數的停橫街
  bool sv=(id.x&1)==0;vec2 ln=floor(c0*.5+.25)*uLot;float sd=r3.x<.5?-1.:1.;at=sv?vec2(ln.x+sd*2.75,at.y+(r3.y-.5)*12.):vec2(at.x+(r3.y-.5)*12.,ln.y+sd*2.75);
- vec2 o=abs(fract(at/uLot+.5)-.5)*uLot;if((sv?o.y:o.x)<8.5||r.x>.62)return;float ds=length(at-uAt),far=uFar;vec4 h=cellAt(ivec2(floor(at/CELL)));if(ds>far||h.z<.42||h.x<2.||skip(vec3(at.x,h.x,at.y),4.,2.))return;
+ vec2 o=abs(fract(at/uLot+.5)-.5)*uLot;if((sv?o.y:o.x)<8.5||r.x>.62)return;float ds=length(at-uAt),far=uFar*(.55+.45*r2.x);vec4 h=cellAt(ivec2(floor(at/CELL)));if(ds>far||h.z<.42||h.x<2.||skip(vec3(at.x,h.x,at.y),4.,2.))return;
  vec3 f=fine(at),p=position;float gr=smoothstep(far,far*.85,ds),t=length(at-uMe.xz),pu=smoothstep(6.,3.5,t)*step(abs(uMe.y-f.x),10.);p.y*=1.-.72*pu;p*=gr*(.94+.12*r2.y);vN=normal;if(!sv){p.xz=vec2(p.z,-p.x);vN.xz=vec2(vN.z,-vN.x);}
  vL=position;vK=vec4(r2,r.y,aK);vP=vec3(at.x,f.x+.12,at.y)+p;
 #else
- at+=(r-.5)*L*.85;float ds=length(at-uAt),far=uFar;if(ds>far)return;ivec2 cc=ivec2(floor(at/CELL));vec4 h=cellAt(cc);bool st=false;
+ at+=(r-.5)*L*.85;float ds=length(at-uAt),sw=uFar*(.88+.12*r3.x),fd=1.;
+#ifndef FAR
+ if(ds>sw)return;
+#else
+#ifndef DEPTH
+ if(ds<=sw)return;float lim=mix(uRg.x,uRg.y,r2.y);fd=smoothstep(lim,lim*.82,ds);if(fd<=0.)return;
+#endif
+#endif
+ ivec2 cc=ivec2(floor(at/CELL));vec4 h=cellAt(cc);bool st=false;
 #if defined(TREE)&&TREE==2
  // 城裡的行道樹：挪到人行道上，避開路口
  if(h.z>.42){vec2 l=floor(at/uLot+.5)*uLot,o=at-l;st=abs(o.x)<6.&&abs(o.y)>9.;if(st)at.x=l.x+(o.x<0.?-5.4:5.4);else if(abs(o.y)<6.&&abs(o.x)>9.){st=true;at.y=l.y+(o.y<0.?-5.4:5.4);}}
@@ -60,7 +88,23 @@ void main(){float L=uLt.x;vec2 k=aI,c0=floor(uAt/L)+k;ivec2 id=ivec2(c0);vec2 r=
 #else
  float ok=.35*uKind.x*(.3+s0);
 #endif
- if(st)ok=.55*uKind.x;if(r2.x>ok)return;if(st)big=.05+.25*r2.y;vec3 f=fine(at);float y=f.x+f.y*bump(at,0.),S=max(uKind.y*(.55+.9*big),1.6)*smoothstep(far,far*.8,ds),a=r3.x*6.2831853,ca=cos(a),sa=sin(a);
+ if(st)ok=.55*uKind.x;if(r2.x>ok)return;if(st)big=.05+.25*r2.y;vec3 f=fine(at);float y=f.x+f.y*
+#ifdef FAR
+  bump(at,max(log2(max(ds*2.2/uNN,uS0)/1.5),0.))-ds*.0006,
+#else
+  bump(at,0.),
+#endif
+  S=max(uKind.y*(.55+.9*big),1.6)*fd,a=r3.x*6.2831853,ca=cos(a),sa=sin(a);
+#if defined(FAR)&&defined(TREE)
+ // 一片永遠面向鏡頭的板子，貼著事先拍好的那棵樹
+#ifdef DEPTH
+ vec3 to=uSun;
+#else
+ vec3 to=vec3(cameraPosition.x-at.x,0.,cameraPosition.z-at.y);
+#endif
+ vec3 rt=normalize(vec3(to.z,0.,-to.x));vec3 p=(rt*(position.x*.55*(r3.x<.5?-1.:1.))+vec3(0.,position.y*1.14-.02,0.))*S;
+ vN=rt*(r3.x<.5?-1.:1.);vU=vec2(position.x*.5+.5,position.y);vL=vec3(position.xy,0.);vK=vec4(r3,r2.y,0.);vP=vec3(at.x,y-.25*S*.2,at.y)+p;
+#else
  vec3 p=position;
 #ifndef TREE
  p*=.55+.9*vec3(r3.y,r2.y,fract(r3.y*7.3)); // 每塊石頭長寬高不同
@@ -76,9 +120,10 @@ void main(){float L=uLt.x;vec2 k=aI,c0=floor(uAt/L)+k;ivec2 id=ivec2(c0);vec2 r=
 #endif
  vL=position;vK=vec4(r3,r2.y,aK);vP=vec3(at.x,y-.25*S*.2,at.y)+p;
 #endif
+#endif
  vec2 dd=vP.xz-cameraPosition.xz;
 #ifdef DEPTH
- gl_Position=vec4((uShM*vec4(vP,1.)).xyz*2.-1.,1.);
+ gl_Position=vec4((SHM*vec4(vP,1.)).xyz*2.-1.,1.);
 #else
  vP.y-=dot(dd,dd)/5e5;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 #endif

@@ -1,5 +1,7 @@
-varying vec3 vP,vN,vL;varying vec2 vU;flat varying vec4 vK;flat varying vec4 vS;uniform vec3 uSunC,uAmb,uRock,uCityC,uLeaf;uniform sampler2D tS,tLf;uniform sampler2DArray tM;uniform sampler2DShadow tSh;uniform mat4 uShM;uniform float uShOn;
-float shd(vec3 p){vec3 q=(uShM*vec4(p,1.)).xyz;if(uShOn<.5||max(abs(q.x-.5),abs(q.y-.5))>.48)return 1.;return texture(tSh,vec3(q.xy,q.z-.003));}
+varying vec3 vP,vN,vL;varying vec2 vU;flat varying vec4 vK;flat varying vec4 vS;uniform vec3 uSunC,uAmb,uRock,uCityC,uLeaf;uniform sampler2D tS,tLf;uniform sampler2DArray tM;
+#if defined(FAR)&&defined(TREE)
+uniform sampler2D tImp;
+#endif
 uniform vec3 uMe;
 // 立面上的一個框：1 在裡面。c 中心、h 半寬、a 邊緣多糊
 float pane(vec2 p,vec2 c,vec2 h,vec2 a){vec2 d=smoothstep(h+a,h-a,abs(p-c));return d.x*d.y;}
@@ -15,7 +17,13 @@ void main(){vec3 v=vP-cameraPosition;
 k=max(k,1.1*smoothstep(L*.75,L*.55,t)); // 貼在鏡頭前面的整片拿掉，網點反而更礙眼
  ivec2 q=ivec2(gl_FragCoord.xy)&3;if(k>float((q.x*5+q.y*9+(q.x^q.y)*3)&15)/16.+.03)discard;}}
 #endif
- vec3 n=normalize(vN),al,em=vec3(0.),add=vec3(0.);float D=length(v),gls=0.,ao=1.,lit=1.,wrap=0.;vec3 d=v/D,V=-d,jt=vec3(0.);
+ vec3 n;
+#if defined(FAR)&&defined(TOWN)
+ n=normalize(cross(dFdx(vP),dFdy(vP)));n*=-sign(dot(n,v)); // 遠處的樓只有八個頂點，面朝哪從位置算
+#else
+ n=normalize(vN);
+#endif
+ vec3 al,em=vec3(0.),add=vec3(0.);float D=length(v),gls=0.,ao=1.,lit=1.,wrap=0.;vec3 d=v/D,V=-d,jt=vec3(0.);
 #ifdef TOWN
  float br=vK.w,H=vU.x,px=D*.0012;bool X=abs(n.x)>abs(n.z);ivec2 bid=ivec2(vK.xy*4096.);vec2 hb=hs(bid,17);
  float W=X?vS.z:vS.x,u=(X?vL.z:vL.x)+W*.5,y=vL.y;vec3 T=X?vec3(0.,0.,1.):vec3(1.,0.,0.);
@@ -53,6 +61,10 @@ k=max(k,1.1*smoothstep(L*.75,L*.55,t)); // 貼在鏡頭前面的整片拿掉，�
  if(top&&n.y<.8){al=vec3(.02,.025,.03);gls=1.;}else if(!top){float wh=min(length(vec2(vL.y-.36,z.y-1.42))-.36,1.);if(z.x>.9&&wh<0.){al=vec3(.015)+.12*step(wh,-.15);gls=0.;}al*=smoothstep(.2,.5,vL.y)*.7+.3;if(z.y>2.2&&abs(vL.y-.68)<.09&&z.x>.55)al=vL.z<0.?vec3(.8):vec3(.45,.02,.01);}}
 #elif defined(TREE)
  wrap=.45;float sp=vK.x;
+#ifdef FAR
+ {vec4 t=texture2D(tImp,vec2((vU.x+float(TREE-1))*.5,vU.y));if(t.a*(1.+D*.0005)<.40)discard;t.rgb/=t.a;vec3 lf=mix(uLeaf,vec3(dot(uLeaf,vec3(.4,.5,.1)))*vec3(1.12,1.05,.55),.25+.45*vK.y);al=lf*(.55+.8*sp)*t.r*2.;ao=.35+.6*vU.y;
+  vec2 m=t.gb*2.-1.;vec3 f=normalize(vec3(V.x,0.,V.z)+vec3(0.,1e-3,0.));n=normalize(vN*m.x+vec3(0.,m.y,0.)+f*sqrt(max(1.-dot(m,m),.02)));add=al*uSunC*pow(max(dot(d,uSun),0.),3.)*.35;}
+#else
  if(vK.w>.5){al=vec3(.085,.062,.045)*(.6+.8*fract(vL.y*23.+vU.x*3.));ao=.6;}
  else{vec4 t=texture2D(tLf,vU);if(t.a*(1.+D*.0016)<.42)discard;if(!gl_FrontFacing&&TREE==1)n=-n*vec3(1.,-1.,1.);
   vec3 lf=mix(uLeaf,vec3(dot(uLeaf,vec3(.4,.5,.1)))*vec3(1.12,1.05,.55),.25+.45*vK.y);al=lf*(.55+.8*sp)*(.12+1.75*t.r);
@@ -62,11 +74,12 @@ k=max(k,1.1*smoothstep(L*.75,L*.55,t)); // 貼在鏡頭前面的整片拿掉，�
   al*=.80;ao=clamp(.25+length(vL-vec3(0.,.5,0.))*1.6,.3,1.)*(.6+.4*vL.y);
 #endif
   add=al*uSunC*pow(max(dot(d,uSun),0.),3.)*.35;} // 逆光時葉子透光
+#endif
 #else
  {vec3 a=abs(n);vec2 q=a.y>max(a.x,a.z)?vP.xz:a.x>a.z?vP.zy:vP.xy;vec4 M=texture(tM,vec3(q/11.,3.));al=mix(uRock,vec3(dot(uRock,vec3(.33))),.25)*(.75+.55*vK.x)*(.15+1.75*M.w);n=normalize(n+(a.y>.6?vec3(.5-M.x,0.,.5-M.y):a.x>a.z?vec3(0.,.5-M.y,.5-M.x):vec3(.5-M.x,.5-M.y,0.))*1.1);ao=clamp(.6+vL.y*.6,.3,1.)*smoothstep(-.2,.4,M.z);}
 #endif
  float nl=max((dot(n,uSun)+wrap)/(1.+wrap),0.);
- float sh=texture2D(tS,vP.xz/(CELL*RING)).z;if(D<520.)sh*=shd(vP+n*.5);
+ float sh=texture2D(tS,vP.xz/(CELL*RING)).z;sh*=shade(vP+n*.5,.0030);
  vec3 c=al*(uSunC*nl*sh*lit+uAmb*(.55+.45*n.y)*ao+uSunC*vec3(.075,.066,.052)*(1.-.5*n.y)*ao*max(uSun.y,.3))+em+add*sh;
 #if defined(TOWN)||defined(CAR)
  if(gls>0.){vec3 R=reflect(d,normalize(n+jt*.022));float fr=.055+.945*pow(1.-max(dot(n,V),0.),5.);

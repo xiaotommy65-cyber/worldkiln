@@ -166,5 +166,5 @@ export const SOIL: Record<string, Soil> = {
   },
 };
 /** 房子：[一塊地幾公尺, 畫幾塊見方, 亂數, 記錄毀損的表多大]，[多密, 最矮, 最多再高多少, 寬]。sim/ground.ts 的 house() 與 ground-prop.vert 照同一條公式 */
-export const HOUSE = { lot: [40, 46, 300, 64], kind: [0.92, 9, 74, 27] } as const;
-export const TOWER = { lot: [160, 40, 700, 64], kind: [0.62, 70, 260, 52] } as const;
+export const HOUSE = { lot: [40, 46, 300, 256], kind: [0.92, 9, 74, 27] } as const;
+export const TOWER = { lot: [160, 20, 700, 64], kind: [0.62, 70, 260, 52] } as const;
