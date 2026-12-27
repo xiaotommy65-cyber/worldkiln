@@ -27,8 +27,10 @@ const cloud = (n: any, h: Parameters<(typeof live)['hit']>[2]) => {
   const r = h.st.r,
     f = h.fx as any;
   if (!f?.fire || r < 0.03 || h === HITS.lance || h === HITS.stab) return false;
+  if (h === HITS.antimatter) return true; // 自己的配方在 weapons.ts
+  // 同時疊太多片會白成一整塊，也最花時間，所以早一點停手，改由粒子接
   const small = r < 0.055;
-  if (!vfx.ready || !vfx.room(small ? 16 : 9)) return false;
+  if (!vfx.ready || !vfx.room(small ? 20 : 14)) return false;
   const c = f.col;
   vfx.ground(
     small ? 'hitSmall' : c && c[2] > c[0] ? 'hitCold' : 'hitFire',
@@ -52,13 +54,17 @@ const live: ConstructorParameters<typeof Sim.Range>[0] = {
     return foes;
   },
   get ok() {
-    return game.mode === 'play';
+    // 星際空間、炸掉的星球旁邊：飛行中一樣能開火，只是沒有地面可以打
+    return game.mode === 'play' || (['void', 'dead'].includes(game.mode) && rig.mode === 'flight');
   },
   get free() {
-    return game.mode === 'play' && rig.mode !== 'warp';
+    return range.ok && rig.mode !== 'warp';
+  },
+  get home() {
+    return game.mode === 'play' ? univ.focus : game.mode;
   },
   get planet() {
-    return !!univ.focus;
+    return !!univ.focus && game.mode !== 'void' && game.mode !== 'dead';
   },
   get flying() {
     return rig.mode === 'flight';

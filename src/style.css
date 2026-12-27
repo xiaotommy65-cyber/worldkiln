@@ -33,7 +33,7 @@ kbd{font:17px/1 var(--num);opacity:.62}
 
 /* 左下：本星系，行星沿一條軌道線由內往外排 */
 #worlds{left:28px;bottom:20px}
-#worlds .set{display:flex;gap:8px;align-items:center;position:relative;padding-left:22px}
+#worlds .set{display:flex;gap:8px;align-items:center;position:relative;padding-left:22px}#worlds .set.more{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
 #worlds .set::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(237,242,236,.34)}#worlds .set::after{content:'';position:absolute;left:0;top:50%;width:11px;height:11px;margin-top:-5.500px;border-radius:50%;background:#ffe2ae}
 .world{position:relative;width:46px;height:46px;border-radius:50%;padding:5px;z-index:1;background:conic-gradient(from 200deg,#454f51,#a9b3b1 22%,#5b6567 38%,#23292b 62%,#4d5759 82%,#454f51);box-shadow:0 3px 8px rgba(0,0,0,.6)}.world canvas{display:block;width:36px;height:36px;border-radius:50%;background:#0a1214}
 .world.fort::before{content:'';position:absolute;z-index:2;right:1px;top:1px;width:10px;height:10px;transform:rotate(45deg);background:#e8b23c;box-shadow:0 0 0 2px #14191b}.world::after{content:'';position:absolute;inset:4px;border-radius:50%;box-shadow:inset 0 2px 5px #000,inset 0 0 0 1px #000;background:linear-gradient(150deg,rgba(235,245,243,.32),transparent 45%)}.world:hover{filter:brightness(1.25)}.world[aria-pressed=true]{box-shadow:0 0 0 2px var(--fire),0 3px 8px rgba(0,0,0,.6)}.world.ward canvas{transform:scale(.8)}.world.ward::before{content:'';position:absolute;right:100%;top:50%;width:8px;height:1px;background:rgba(237,242,236,.5)}.world.dead canvas{filter:grayscale(1) brightness(.45)}
@@ -145,5 +145,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
 /* 狀態：躍遷中武器變暗；結算時收起會打架的東西 */
-body.warp #arms,body.warp #rail{opacity:.35}
+body.warp :is(#arms,#rail){opacity:0;visibility:hidden}
 body.over #worlds,body.over #nav,body.over #arms,body.over #rail,body.over #hint,body.over #toasts,body.over #marks{opacity:0;visibility:hidden}
+
+/* 用到才出現：完好的星球沒有「毀滅」與「重建」（hud.tick 的 pure） */
+body.pure :is(#rDead,#again){display:none}
+/* 剛打掉多少：錶裡「穩定」那行字暫時換成扣掉的量 */
+#status{transform-origin:50% 100%}body.cut #status{color:#ff9a5c;font:21px/20px var(--num);font-variant-numeric:tabular-nums}
+/* 一陣子沒碰就整套淡出，慢慢走、馬上回（hush.ts）。上方的鍵收著時不收點擊，第一下只是叫醒 */
+body.hush .hud:not(#helm,#radio,#foe,#end,#reel),body.hush #bZero{opacity:0!important;transition:opacity 1.4s}
+body.hush :is(#time,#worlds,#nb :is(#bJump,#bFly,#bMap),.arm,#bArms,#rail,#marks) ,body.hush :is(#time,#worlds,#marks) button{pointer-events:none!important}
+body.hush canvas#view{cursor:none}

@@ -18,6 +18,8 @@ export interface Landmark {
 export interface LandPlanet {
   name?: string;
   type?: string;
+  /** 指定哪一種文明（src/data/cities.ts 的 CIVS） */
+  civ?: string;
   /** 顏色倍率、人口、有沒有環 */
   tint?: RGB;
   pop?: number;
@@ -43,6 +45,7 @@ export function dressPlanets(
     const o = m.planets![i];
     if (!o) return;
     if (o.type && !keep(i, o.type)) retype(p, i, o.type);
+    if (o.civ) p.civ = o.civ;
     if (o.name) p.name = o.name;
     if (o.tint) p.tint = o.tint;
     if (o.ring !== undefined) p.ring = o.ring;

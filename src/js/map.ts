@@ -8,6 +8,7 @@ import { comet } from './comet';
 import { fort } from './fort';
 import { input } from './input';
 import { kit } from './kit';
+import { suit } from './suit';
 import { hud } from './hud';
 import { chime, ui } from './ui';
 import { TRAIL, course } from './course';
@@ -241,10 +242,10 @@ export const map = new (class {
       s.setProperty('--sx', x + 'px');
       s.setProperty('--sy', H / 2 + r * 0.74 + 'px');
     }
-    const k = [W, H, sf.l, sf.b].join();
+    const k = [W, H, sf.l, sf.b, suit.on].join();
     if (k !== this.key) {
       this.key = k;
-      kit.wall(c, O);
+      (suit.on ? suit : kit).wall(c, O);
     }
   }
   mid() {
@@ -590,7 +591,8 @@ export const map = new (class {
       if (close) this.stamp(x, X(s.x), Z(s.z), t);
       else if (t === 'clear') this.hits.push([s, X(s.x), Z(s.z), 6]);
     }
-    const O: any[] = [];
+    const O: any[] = [],
+      wall: number[][] = []; // 圖示與已經寫好的字，後面的名字要繞開
     for (const s of L) {
       const px = X(s.x),
         pz = Z(s.z);
@@ -612,6 +614,7 @@ export const map = new (class {
         x.stroke(oddPath(S.kind));
         x.restore();
         this.hits.push([s, px, pz, 11]);
+        wall.push([px - 11, pz - 9, px + 11, pz + 9, 1]);
         if ((this.odd && this.span < 520) || this.span < 130) O.push([px, pz, S]);
         continue;
       }
@@ -627,48 +630,64 @@ export const map = new (class {
     x.font = '15px "WK Head","Microsoft JhengHei",sans-serif';
     x.textBaseline = 'middle';
     this.label();
-    const lab = (px: number, pz: number, t: string, col: string, r: number) => {
-      x.strokeStyle = x.fillStyle = col;
-      x.lineWidth = 2;
-      x.beginPath();
-      x.arc(px, pz, r, 0, TAU);
-      x.stroke();
-      x.shadowColor = '#000';
-      x.shadowBlur = 6;
-      x.fillText(t, px + r + 7, pz);
-      x.shadowBlur = 0;
-    };
-    if (this.span < (this.odd ? 520 : 260)) {
-      x.fillStyle = '#a9bdb6';
-      const u = [[X(univ.gal.x), Z(univ.gal.z)]];
-      if (this.sel) u.push([X(this.sel.x), Z(this.sel.z)]);
-      for (const [a, b, S] of O) {
-        if (
-          u.some(v => Math.abs(v[0] - a) < 120 && Math.abs(v[1] - b) < 19) ||
-          O.some(o => o[0] > a + 4 && o[0] < a + 78 && Math.abs(o[1] - b) < 19)
-        )
-          continue;
-        u.push([a, b]);
-        x.fillStyle = '#e9e2d2';
-        x.fillText(S.cls, a + 15, b);
-      }
-      x.fillStyle = '#a9bdb6';
-      for (const n of this.odd ? [] : univ.nearStars) {
-        if (info(n.s).kind) continue;
-        const a = X(n.s.x),
-          b = Z(n.s.z);
-        if (n.s === this.sel || n.s.home || u.some(v => Math.abs(v[0] - a) < 96 && Math.abs(v[1] - b) < 19)) continue;
-        u.push([a, b]);
-        const t = course.of(n.s);
-        x.fillText(info(n.s).name + (t === 'new' ? '' : '　' + TRAIL[t]), a + 15, b);
-      }
+    /* 寫一個名字：先試圖示右邊，被別的圖示或字擋住就換左邊，兩邊都不行就不寫（must 一定寫）。
+       先寫的優先，所以順序是本艦、選到的、母星系、奇觀、附近的恆星 */
+    const said: [string, number, number][] = [],
+      put = (a: number, b: number, t: string, gap: number, must = false) => {
+        const w = x.measureText(t).width,
+          free = (l: number) =>
+            wall.every(
+              // 第五格是 1 的是圖示：自己的圖示不算擋住自己
+              r =>
+                (r[4] && Math.abs((r[0] + r[2]) / 2 - a) < 3 && Math.abs((r[1] + r[3]) / 2 - b) < 3) ||
+                l > r[2] + 4 ||
+                l + w < r[0] - 4 ||
+                b - 9 > r[3] ||
+                b + 9 < r[1],
+            ); // prettier-ignore
+        // 同一種奇觀擠在一起時只寫一次，圖示已經看得出是同一種
+        if (!must && said.some(s => s[0] === t && Math.hypot(s[1] - a, s[2] - b) < 170)) return;
+        const l = free(a + gap) ? a + gap : free(a - gap - w) ? a - gap - w : must ? a + gap : NaN;
+        if (l !== l) return;
+        wall.push([l, b - 9, l + w, b + 9]);
+        said.push([t, a, b]);
+        x.shadowColor = '#000';
+        x.shadowBlur = must ? 6 : 3;
+        x.fillText(t, l, b);
+        x.shadowBlur = 0;
+      },
+      lab = (px: number, pz: number, t: string, col: string, r: number) => {
+        x.strokeStyle = x.fillStyle = col;
+        x.lineWidth = 2;
+        x.beginPath();
+        x.arc(px, pz, r, 0, TAU);
+        x.stroke();
+        put(px, pz, t, r + 7, true);
+      };
+    {
+      // 比例尺的位置留給它
+      const z = ui.z,
+        tall = !this.g.r,
+        [a, b] = tall ? [W - 110, this.g.y * 2 - 40] : [this.g.x, this.g.y + this.g.r * 0.8];
+      wall.push([a - 95 * z, b - 12, a + 95 * z, b + 40 * z]);
     }
-    if (univ.star !== HOME && Math.hypot(HOME.x - univ.gal.x, HOME.z - univ.gal.z) / k > 46)
-      lab(X(HOME.x), Z(HOME.z), '爐心（母星系）', '#d9dfdd', 6);
-    if (this.sel && this.sel.id !== univ.star.id) lab(X(this.sel.x), Z(this.sel.z), info(this.sel).name, '#ff8a5c', 10);
     const sx = X(univ.gal.x),
       sz = Z(univ.gal.z);
     lab(sx, sz, '本艦', '#fff', 8);
+    if (this.sel && this.sel.id !== univ.star.id) lab(X(this.sel.x), Z(this.sel.z), info(this.sel).name, '#ff8a5c', 10);
+    if (univ.star !== HOME && Math.hypot(HOME.x - univ.gal.x, HOME.z - univ.gal.z) / k > 46)
+      lab(X(HOME.x), Z(HOME.z), '爐心（母星系）', '#d9dfdd', 6);
+    if (this.span < (this.odd ? 520 : 260)) {
+      x.fillStyle = '#e9e2d2';
+      for (const [a, b, S] of O) put(a, b, S.cls, 15);
+      x.fillStyle = '#a9bdb6';
+      for (const n of this.odd ? [] : univ.nearStars) {
+        if (info(n.s).kind || n.s === this.sel || n.s.home) continue;
+        const t = course.of(n.s);
+        put(X(n.s.x), Z(n.s.z), info(n.s).name + (t === 'new' ? '' : '　' + TRAIL[t]), 15);
+      }
+    }
+    x.fillStyle = '#fff';
     x.beginPath();
     x.moveTo(sx, sz - 4);
     x.lineTo(sx + 3.5, sz + 4);

@@ -15,6 +15,7 @@ import { comp, rig, systemOf, univ } from './universe';
 import { laser, ship } from './ship';
 import { sfx } from './sound';
 import { input, ray } from './input';
+import { foes } from './foes';
 
 const ROCKF = `precision highp float;varying vec3 vO,vW;varying float vS,vE;uniform vec3 uSunW,uSunC;uniform float uTime;${NOISE}${RAMP}
 float pit(vec3 p){vec3 i=floor(p),f=p-i;float h=0.;for(int a=0;a<=1;a++)for(int b=0;b<=1;b++)for(int c=0;c<=1;c++){vec3 g=vec3(a,b,c),k=h33(i+g+vS);float R=.20+.42*k.y*k.y,d=length(g+(k-.5)*.5-f)/R;h+=d<1.?(d*d-1.)*R*.8+.22*R*smoothstep(.6,1.,d):.22*R*exp((1.-d)*5.);}return h;}
@@ -26,6 +27,7 @@ void main(){vec3 fx=dFdx(vW),fy=dFdy(vW),n=normalize(cross(fx,fy)),v=normalize(c
  vec3 c=vS<.5?mix(vec3(.075,.070,.066),vec3(.16,.145,.13),a):vS<.86?mix(vec3(.15,.085,.055),vec3(.27,.18,.125),a):mix(vec3(.17,.185,.20),vec3(.33,.36,.385),smoothstep(.35,.7,a));c*=.62+.75*b;c*=1.+clamp(h*1.5,-.45,.5);
  float nd=max(dot(n,uSunW),0.)*smoothstep(-.12,.38,gl),sp=pow(max(dot(normalize(uSunW+v),n),0.),24.)*(vS<.5?.05:vS<.86?.10:.26);
  vec3 l=c*(uSunC*nd*2.15+vec3(.026,.030,.040)*(1.4+n.y)+uSunC*.030*max(dot(n,v),0.))+uSunC*sp*nd;gl_FragColor=vec4(l,1.);}`;
+const ORIGIN = new V3(); // 太空裡鏡頭就是原點
 export const belt = new (class {
   declare low: boolean;
   declare def: any;
@@ -295,6 +297,8 @@ export const belt = new (class {
       this.in = true;
       emit('belt.enter', {});
     } else if (!on || this.k < 0.05) this.in = false;
+    foes.rocks.length = 0;
+    this.burst = 0;
     if (!on) {
       for (const m of this.lod) m.visible = false;
       if (this.key) this.clear();
@@ -323,6 +327,7 @@ export const belt = new (class {
         far = L.S * (L.n === 3 && this.low ? 2 : L.n);
       o.g = sstep(far * 1.0, far * 0.72, d) * fast * sstep(0, 0.12, this.k);
       if (o.g <= 0.01 || d < o.R * 0.4) continue;
+      if (o.g > 0.4 && d < 26) foes.rocks.push(this.mark(o));
       if (hot) {
         const t = c.dot(hot.d);
         if (t > 0 && t < hd && c.lengthSq() - t * t < o.R * o.R * o.g * 1.1) {
@@ -371,6 +376,51 @@ export const belt = new (class {
       m.instanceMatrix.needsUpdate = m.a.needsUpdate = true;
     }
   }
+  burst = 0; // 這一幀碎了幾顆：一次很多顆時每顆少噴一點
+  /** 這顆石頭當成武器的目標 */
+  mark(o: any): Sim.Foe {
+    return (o.mk ||= Sim.stone(
+      {
+        get c() {
+          return o.p0;
+        },
+        get R() {
+          return o.R * o.g;
+        },
+        // 石頭的血原本是「雷射照幾秒」，換算成其他武器的傷害
+        get hp() {
+          return o.hp * Sim.ARMS.laser.foe.burn;
+        },
+        set hp(x: number) {
+          o.hp = x / Sim.ARMS.laser.foe.burn;
+        },
+      },
+      () => ORIGIN,
+    ));
+  }
+  /** 武器打碎的 */
+  broke(f: Sim.Foe) {
+    const o = this.list.find(o => o.mk === f);
+    foes.rocks = foes.rocks.filter(x => x !== f);
+    if (o) this.crack(o);
+  }
+  /** 螢幕上 (x, y) 指著哪顆石頭：最近的優先，太小的不理；手指比滑鼠不準，範圍放寬一點 */
+  under(x: number, y: number) {
+    if (!foes.rocks.length) return null;
+    const { d } = ray(x, y),
+      slack = input.touch ? 0.05 : 0.018;
+    let best: Sim.Foe | null = null,
+      near = 14;
+    for (const f of foes.rocks) {
+      const c = f.c as V3,
+        t = c.dot(d),
+        off = Math.sqrt(Math.max(0, c.lengthSq() - t * t));
+      if (f.R! < 0.05 || t <= 0 || t - f.R! > near || off > f.R! + slack * t) continue;
+      near = t - f.R!;
+      best = f;
+    }
+    return best;
+  }
   // 打碎：碎片帶著原本的位置往外飛，速度要扣掉鏡頭自己的速度
   crack(o: any) {
     const c = o.p0,
@@ -379,7 +429,9 @@ export const belt = new (class {
     this.gone.add(o.id);
     this.list = this.list.filter(x => x !== o);
     for (const e of this.slots[o.l]) if (e?.o === o) e.o = null;
+    const few = 1 / (1 + 0.35 * this.burst++);
     const E = (k: number, n: number, v: number, s: number, l: number, col: any) => {
+      n *= few;
       for (let i = 0; i < n; i++) {
         const j = rvec(R * 0.7),
           d = rvec(R * rnd(0.3, v));
@@ -437,7 +489,11 @@ export const belt = new (class {
     }
     F.visible = true;
     this.fu.uB.value.set(b.R, b.w, b.h, this.ang);
-    this.fu.uK.value = 1;
+    this.fu.uK.value =
+      0.4 +
+      0.6 *
+        sstep(1.6, 1, Math.hypot(rig.pos.x, rig.pos.z) / b.R) *
+        sstep(0.4, 1, Math.hypot(rig.pos.x, rig.pos.z) / b.R); // 離得遠時只是淡淡一條，不要像一排白點
     const s = this.spot;
     o.copy(s.pos).sub(rig.pos);
     const l = o.length() || 1;

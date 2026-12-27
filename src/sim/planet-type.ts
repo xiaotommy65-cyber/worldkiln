@@ -17,14 +17,16 @@ export interface PlanetType {
   near?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** 大氣濃度、地表亮度、地表對比、近看細節強度、畫面對比、畫面飽和度 */
   look: { air: number; gain: number; gam: number; det: number; con: number; sat: number };
-  /** bump 近看凹凸、ice 冷色反光、tex 細節貼圖（0 丘陵 1 稜線 2 街區 3 晶面） */
-  surf: { bump: number; ice: number; tex: 0 | 1 | 2 | 3 };
+  /** bump 近看凹凸、ice 冷色反光、tex 細節貼圖（0 丘陵 1 稜線 2 街區 3 晶面）、thru 晨昏線透出多少藍光（冰與結晶） */
+  surf: { bump: number; ice: number; tex: 0 | 1 | 2 | 3; thru?: number };
   /** 從機體往下看的平均反光色，後三個是自己發的光 */
   ground: [number, number, number, number, number, number];
   /** 配樂：低通頻率、移調半音 */
   music: [number, number];
   atm: RGB;
   city: RGB;
+  /** 住在這裡的文明，挑一種蓋城（data/cities.ts 的 CIVS）。沒寫就只有地面的燈火 */
+  town?: string[];
   cloud: number;
   lava?: number;
   /** 雨水（或熔岩、冰河）怎麼刻地形，欄位在 sim/erode.ts。沒寫就不沖刷；只有地表畫法 0、1、2、3、5 看得懂 */

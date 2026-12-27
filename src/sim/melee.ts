@@ -411,6 +411,7 @@ export class Javelin extends Strike {
   private set = new Set<unknown>();
   private hurt: number;
   private Q: Vec3 | null = null;
+  private free: boolean;
   private d = new Vec3();
   private s = 0;
   private b!: Bore;
@@ -425,6 +426,8 @@ export class Javelin extends Strike {
       land(o: Javelin, w: Vec3): void;
       burst(o: Javelin, w: Vec3): void;
       crack(p: Vec3): void;
+      /** 沒打到東西：飛到遠處在空中引爆 */
+      air?(w: Vec3): void;
       /** 穿過第 i 個敵人（從 1 算起） */
       pierce?(w: Vec3, i: number): void;
     },
@@ -436,6 +439,7 @@ export class Javelin extends Strike {
     this.P = this.A.clone();
     this.L = this.A.clone();
     this.hurt = (L.hurt + L.more * k) * (1 + 0.3 * (e > 1 ? e - 1 : 0));
+    this.free = !n || !!n.foe?.D.mark;
     if (n && !n.foe) return;
     this.Q = R.into(this.A);
     if (n) this.d = R.into(R.spot(n)).sub(this.Q).normalize();
@@ -514,6 +518,11 @@ export class Javelin extends Strike {
     P.copy(R.out(Q.clone().addScaledVector(d, this.s)));
     this.sweep();
     if (P.lengthSq() < 1 && R.port.planet && !far) this.land(P.clone());
-    else if (this.s > (far ? 40 : 9) || (far && set.has(F))) this.back(P);
+    else if (this.free && this.lv > 0 && this.s > T.air && !(F?.rock && foes.live(F) && !set.has(F))) {
+      // 太空裡沒有地面可以插：第一段以上在遠處炸開，槍再自己飛回來
+      foes.boom(P, (0.7 + 0.35 * this.lv) * foes.a, this.hurt, 0.8 + 0.3 * this.lv, true);
+      this.show.air?.(P);
+      this.back(P);
+    } else if (this.s > (far ? 40 : F?.D.mark ? 16 : 9) || (far && set.has(F))) this.back(P);
   }
 }

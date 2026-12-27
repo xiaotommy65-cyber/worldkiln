@@ -16,6 +16,7 @@ import { instant, keys, trigger } from './keys';
 import { gauge } from './gauge';
 import { FAN, ui } from './ui';
 import { guide } from './guide';
+import { hush } from './hush';
 import { bay } from './bay';
 import { hand, pwa, stick, taps, wheel } from './touch';
 import { course } from './course';
@@ -52,6 +53,12 @@ interface HudShape {
   quiet(): void;
   end(on: any): void;
   cache: any;
+  was: number;
+  on: any;
+  loss: number;
+  rest: number;
+  mem: Record<string, boolean>;
+  flag(k: string, v: boolean): void;
   set(id: any, v: any): void;
   tick(rd: any): void;
   system?: any;
@@ -90,9 +97,10 @@ export const hud: HudShape = {
     $('#again').onclick = $('#bAgain').onclick = () => askRebuild();
     this.initNav();
     instant('#bMech', () => ship.morph());
-    instant('#bView', () => cockpit.toggle());
+    instant('#bView', () => cockpit.next());
     instant('#bSlash', slash);
     wheel.init();
+    hush.init();
     document.addEventListener('click', e => {
       sfx.unlock();
       if (e.detail) (e.target as any).closest('button')?.blur();
@@ -148,8 +156,8 @@ export const hud: HudShape = {
     }
     ui.keep(P, c);
   },
-  // 武器列：全部武器都掛在上面，順序就是配方表的順序；數字鍵 1–9、0、−、=、[、] 對應前 14 格
-  keys: '1234567890-=[]',
+  // 武器列：全部武器都掛在上面，順序就是配方表的順序；數字鍵 1–9、0、−、=、[、]、;、\ 對應前 16 格
+  keys: "1234567890-=[];\\'",
   key(k) {
     return (this.keys[k] || '').replace('-', '−');
   },
@@ -371,6 +379,7 @@ export const hud: HudShape = {
     // 手機上星球排不下時，把眼前這顆捲到看得到的地方
     const b = p?.btn,
       set = b?.parentElement;
+    set?.classList.toggle('more', set.scrollWidth > set.clientWidth + 2);
     if (set && set.scrollWidth > set.clientWidth) set.scrollLeft = b.offsetLeft - (set.clientWidth - b.offsetWidth) / 2;
     this.nav(true);
   },
@@ -404,6 +413,14 @@ export const hud: HudShape = {
     if (on) ui.result();
   },
   cache: {},
+  was: 100,
+  on: null,
+  loss: 0,
+  rest: 0,
+  mem: {},
+  flag(k, v) {
+    if (this.mem[k] !== v) document.body.classList.toggle(k, (this.mem[k] = v));
+  },
   set(id, v) {
     if (this.cache[id] !== v) {
       this.cache[id] = v;
@@ -414,6 +431,9 @@ export const hud: HudShape = {
     wheel.tick(rd);
     trigger.tick(rd);
     document.body.classList.toggle('mech', ship.mech);
+    // 直向的座艙儀表會被「鎖定」蓋住，所以要知道現在是不是坐在艙裡（頭盔沒有那三個錶）
+    this.flag('cabin', cockpit.on && cockpit.kind !== 2);
+    hush.tick(rd);
     store.tick(rd);
     this.nav();
     this.marks();
@@ -422,11 +442,37 @@ export const hud: HudShape = {
     game.shown += (game.alive - game.shown) * (1 - Math.exp(-rd * (game.alive ? 7 : 16)));
     if (Math.abs(game.shown - game.alive) < 1) game.shown = game.alive;
     const s = game.shown;
+    // 完好的星球沒有東西可以重建，也還沒有死人：這兩樣打了才出現
+    this.flag('pure', I > 99.95 && game.mode === 'play' && s >= game.total);
+    // 這一下（或這一陣）打掉多少：錶上留一段餘光，字的位置暫時換成扣掉的量，停手後再收
+    if (I < this.was - 1e-4 && game.planet === this.on) {
+      this.loss += this.was - I;
+      this.rest = 1.2;
+    } else if (I > this.was + 0.5 || game.planet !== this.on) this.loss = this.rest = 0;
+    this.was = I;
+    this.on = game.planet;
+    this.rest = Math.max(0, this.rest - rd);
+    if (!this.rest) this.loss = Math.abs(this.loss) < 0.05 ? 0 : this.loss * Math.exp(-rd * 7);
+    const cut = this.rest > 0 && this.loss >= 0.1 && I > 0;
     this.set('#iv', I >= 100 ? '100' : I > 0 && I < 0.1 ? '0.1' : I.toFixed(1));
     this.set('#alive', fmt(s));
     this.set('#dead', fmt(game.total - s));
-    this.set('#status', I <= 0 ? '崩解' : I < 20 ? '核心失穩' : I < 50 ? '地殼龜裂' : I < 90 ? '受創' : '穩定');
-    gauge.draw(I);
+    this.set(
+      '#status',
+      cut
+        ? `−${this.loss.toFixed(1)}`
+        : I <= 0
+          ? '崩解'
+          : I < 20
+            ? '核心失穩'
+            : I < 50
+              ? '地殼龜裂'
+              : I < 90
+                ? '受創'
+                : '穩定',
+    );
+    this.flag('cut', cut);
+    gauge.draw(I, CALM ? I : I + this.loss);
     const c = I < 50 ? '#ff7a45' : '';
     if (this.bc !== c) {
       this.bc = c;

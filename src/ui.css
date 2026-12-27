@@ -47,7 +47,7 @@ body.title .hud,body.menu .hud,body.menu #title>*{opacity:0;visibility:hidden}
 .orb{display:block;width:86px;height:86px;border-radius:50%;object-fit:cover}.no .orb{border:1.500px dashed rgba(241,245,244,.35);background:none!important}.orbs .no b{color:var(--dim)}.orb.st{width:var(--d);height:var(--d);background:radial-gradient(circle at 42% 38%,#fff,rgb(var(--c)) 48%,rgba(var(--c),.55) 100%);box-shadow:0 0 calc(var(--d)*.35) rgba(var(--c),.75)}.orb.b2{position:relative;margin-right:26px}.orb.b2:after{content:'';position:absolute;left:78%;top:52%;width:62%;height:62%;border-radius:50%;background:radial-gradient(circle at 42% 38%,#ffd9ad,#ff8a45 50%,#b8421a);box-shadow:0 0 16px rgba(255,120,50,.7)}.orb.bh{width:44px;height:44px;background:var(--ink);box-shadow:0 0 0 3px #1d2426,0 0 0 7px var(--fire)}
 
 /* 設定 */
-:is(#gfx,#pace){display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:390px}:is(#gfx,#pace) button{border:0 solid;border-image:var(--ks) 0 88 fill/0 44px;padding:9px 18px 10px 32px;text-align:left;font:21px/1.3 var(--head)}#gfx [data-q=ultra]{grid-column:1/-1}:is(#gfx,#pace) small{display:block;font:14px var(--txt);opacity:.75}:is(#gfx,#pace) button:hover{filter:brightness(1.4)}:is(#gfx,#pace) [aria-pressed=true],:is(#gfx,#pace) [aria-pressed=true]:hover{filter:none;border:0 solid;border-image:var(--kw) 0 88 fill/0 44px;color:var(--ink)}
+:is(#gfx,#pace){display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:390px}:is(#gfx,#pace) button{border:0 solid;border-image:var(--ks) 0 88 fill/0 44px;padding:9px 18px 10px 32px;text-align:left;font:21px/1.3 var(--head)}:is(#gfx [data-q=ultra],#pace [data-f=auto]){grid-column:1/-1}:is(#gfx,#pace) small{display:block;font:14px var(--txt);opacity:.75}:is(#gfx,#pace) button:hover{filter:brightness(1.4)}:is(#gfx,#pace) [aria-pressed=true],:is(#gfx,#pace) [aria-pressed=true]:hover{filter:none;border:0 solid;border-image:var(--kw) 0 88 fill/0 44px;color:var(--ink)}
 @media not all and (any-pointer:coarse){#hands{display:none}}.vols{display:grid;gap:4px;max-width:560px}.vols label{display:grid;grid-template-columns:5.500em 1fr 2.600em;gap:10px;align-items:center;height:42px;font-size:16px}.vols output{font:20px var(--num);text-align:right}
 .acts{display:flex;flex-wrap:wrap;gap:8px}.acts button{height:48px;padding:0 20px;font:17px var(--head);border:0 solid;border-image:var(--kg) 26 fill/13px}.acts button:hover{filter:brightness(1.4)}.acts:not(:has(>:not([hidden]))){display:none}#bWipe{color:#ff8a5c}#t-set-p .acts{margin-top:14px}#pace{margin-top:20px}
 /* 開關：整列都能按，右邊是一小段滑軌加推桿，推到右邊亮橘燈＝開 */
@@ -76,10 +76,51 @@ body.title .hud,body.menu .hud,body.menu #title>*{opacity:0;visibility:hidden}
  #sheet header{display:contents}#tabs{flex-direction:row;align-items:center;gap:0;padding:10px 14px 6px}#tabs button,#tabs [aria-selected=true]{flex:1;height:50px;text-align:center}#tabs [aria-selected=true]::before{display:none}#tabs button{font-size:20px}#tabs [aria-selected=true]{font-size:30px}
  #sbody{--pt:10px;order:1;flex:1;min-height:0;margin:0 0 12px;padding:var(--pt) 18px 24px}#side{order:2}#sx{order:3;align-self:stretch;height:52px;margin:2px 18px 14px;font-size:20px;flex:none}#sx kbd{display:none}
  /* 武器庫：兩欄，一頁看完 */
- #t-arms-p:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 4px;margin:0 -10px}#t-arms-p h3{grid-column:1/3;margin:5px 0 0 10px;font-size:14px;line-height:18px}.card{margin:0;min-height:0;height:clamp(50px,6.7dvh,64px);padding:0 4px 0 6px;gap:6px}.card img{width:46px;height:46px}.card b{font-size:17px;white-space:nowrap}.card small{display:none}.card u{display:block;text-decoration:none;font-size:13px;line-height:1.3;color:var(--dim);white-space:nowrap}.card[aria-pressed=true] u{color:inherit}
+ #t-arms-p:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 4px;margin:0 -10px}#t-arms-p h3{grid-column:1/3;margin:5px 0 0 10px;font-size:14px;line-height:18px}.card{margin:0;min-height:0;height:clamp(44px,calc(49dvh/var(--rows,8)),64px);padding:0 4px 0 6px;gap:6px}.card img{width:44px;height:44px}.card b{font-size:17px;white-space:nowrap}.card small{display:none}.card u{display:block;text-decoration:none;font-size:13px;line-height:1.3;color:var(--dim);white-space:nowrap}.card[aria-pressed=true] u{color:inherit}.card b{line-height:1.15}.card span{margin-top:-2px}
  body[data-tab=arms] #sbody{padding-bottom:4px;margin-bottom:0}body[data-tab=arms] #side{display:block;flex:none;padding:6px 22px 0;height:108px;margin-bottom:12px}body[data-tab=arms] #side b{font-size:18px;display:inline}body[data-tab=arms] #side small{position:absolute;right:22px;top:9px;font-size:13px;margin:0}body[data-tab=arms] #side p{margin:3px 0 0;font-size:14px;line-height:1.45;max-width:none}
 
  .acts button{flex:1 1 auto}#pace button:first-child{grid-column:1/3}.stats{grid-template-columns:repeat(3,auto);gap:12px 24px}.stats div:first-child{grid-row:span 3}.stats dd{font-size:28px}
  #title{background:linear-gradient(rgba(2,5,7,.55),transparent 34%,transparent 52%,rgba(2,5,7,.85) 78%)}#title h1{left:6vw;top:5vh;transform:none;font-size:42vw;line-height:1}#title nav{bottom:4vh}
  #toasts{top:172px;width:max-content}
  #end{top:auto;bottom:72px;transform:translate(-24px,0);width:min(360px,calc(100vw - 80px))}#end.on{transform:none}}
+
+/* 頭盔視角：文字的位置由 helm.ts 給，這裡只管長相。暖白的字、深色描邊，危險才轉橘。
+   原本的儀表盤、鎖定框、護盾弧、推進格都由面罩自己畫，不要重複 */
+#helm{inset:0;z-index:3;transition:none}#helm p{position:absolute;left:0;top:0;width:0;display:flex;flex-direction:column;align-items:center;white-space:nowrap;color:#f4efe5;text-shadow:0 0 2px rgba(0,0,0,.9),0 1px 8px rgba(0,0,0,.75);will-change:transform,opacity}
+#helm b{font:27px/25px var(--num);font-variant-numeric:tabular-nums}#helm span{font:13px/17px var(--txt);opacity:.86}
+#helm .hot,#helm .hot b{color:#ffb394;text-shadow:0 0 2px #1a0400,0 0 9px rgba(255,80,20,.8)}
+#helm #hTgt{align-items:flex-start}#helm #hTgt.l{align-items:flex-end}#helm #hTgt b{font:18px/21px var(--head)}
+body.helm :is(#gauge,#flk,#shd,#thr,#sight){visibility:hidden}body.helm #tele{transform-origin:0 50%}
+@media(max-width:760px),(max-height:620px){#helm b{font-size:23px;line-height:21px}#helm #hTgt b{font-size:16px;line-height:19px}}
+@media(max-width:760px) and (orientation:portrait){body.helm #radio{left:calc(80px + var(--sl));bottom:calc(250px + var(--sb))}}
+
+/* 頭盔裡的按鍵與選單（suit.ts）：只換材質與顏色，不動位置、大小、點擊範圍。金屬與陶瓷自己有明暗，文字不發光 */
+body.suit{--bone:#f2ede3;--dim:rgba(236,228,214,.7);--ink:#14110d}
+body.suit :is(#nb,#pad,#time) button,body.suit :is(#bArms,.world,#bFire,#stick,#rail){animation:suiton .95s linear}@keyframes suiton{0%,46%{opacity:0}52%{opacity:.9}58%{opacity:.15}66%{opacity:1}72%{opacity:.5}80%,100%{opacity:1}}
+body.suit #pGo .cap svg,body.suit #bSlash .cap svg{color:var(--bone)}body.suit.mech #nb #bMech .cap,body.suit.mech #bMech{color:var(--bone)}body.suit .pk,body.suit #stick,body.suit #bFire{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
+body.suit #nb .pk.dn,body.suit #pad .pk.dn{box-shadow:0 0 0 2px #f6ecd8,0 0 14px 3px rgba(255,226,180,.45);filter:none}
+body.suit #nb #bJump:not(:disabled){text-shadow:none;color:#1a0b04}body.suit #nb #bJump svg{filter:none}
+@media(max-height:480px) and (orientation:landscape),(max-width:760px) and (orientation:portrait){body.suit #nb :is(#bJump,#bFly,#bMap){gap:0;padding-bottom:4px}body.suit #nb :is(#bJump,#bFly,#bMap) svg{width:17px;height:17px}body.suit #nb :is(#bJump,#bFly,#bMap) span{line-height:14px}}
+body.suit .world{background:conic-gradient(from 200deg,#5c554a,#d3c7b2 22%,#837a6b 38%,#2a2723 62%,#756c5e 82%,#5c554a)}
+body.suit #jumps{background:linear-gradient(#101213 82%,transparent)}
+/* 選單從中間一條光往上下展開，和面罩開機同一個動作 */
+body.suit #sheet[open] #slab{animation:suitopen .3s cubic-bezier(.2,.8,.2,1)}@keyframes suitopen{from{clip-path:inset(49.5% 0);filter:brightness(2)}35%{clip-path:inset(46% 0)}to{clip-path:inset(0)}}
+
+/* 頭盔的乾淨畫面：用不到的全部收起來（什麼時候亮由 suit.ts 的 tick 決定）。只淡出、不改位置，展開時每顆鍵都在老地方 */
+body.suit :is(#worlds,#nt,#rail,.arm,#bArms,#pLock,#pFar,#bMech,#bView,#bJump,#bFly,#bMap,#time button){transition:opacity .22s,visibility .22s,transform .09s cubic-bezier(.2,.8,.3,1)}
+body.suit.calm :is(#time button:not(#bMenu,#bMore),#time i,#worlds,#nt,#hint,#marks .sky,#marks .star:not(.tg,.eye),#marks .mk:not(.tg,.eye) small,#nb :is(#bMech,#bView)),body.suit.calm:not(.aim) #nb #bJump,body.suit.calm:not(.dockable) #nb #bFly,body.suit.calm:not(.spot) #pad #pFar:not([aria-pressed=true]),body.suit:not(.foe).calm #pad #pLock{opacity:0;visibility:hidden;pointer-events:none}
+/* 小箭頭借用隔壁「拍照」的位子：收著時才有，展開就讓回去 */#time #bMore{display:none}body.suit.calm #time #bMore{display:grid;position:absolute;right:46px;border:0 solid;min-width:42px;opacity:.75}body.suit.calm #time{border-image-source:none}body.suit.calm #time #bMenu{border:0 solid;border-image:var(--kg) 26 fill/13px}
+body.suit.calm:not(.hurt) :is(.row,#status),body.suit.calm.whole:not(.hurt) #dialg,body.suit.calm #pname small{display:none}
+body.suit:not(.pick) #rail{opacity:0}
+@media(hover:hover) and (pointer:fine){body.suit:not(.pick) #arms:not(:hover) :is(.arm:not([aria-pressed=true]),#bArms){opacity:0}body.suit.calm #nb #bSlash{opacity:0;visibility:hidden}}
+@media(hover:none){body.suit:not(.pick) :is(.arm:not([aria-pressed=true]),#bArms){opacity:0!important;visibility:hidden!important;pointer-events:none}}
+body.suit.calm.whole:not(.hurt) #tinfo{margin:6px 0 0 14px}
+
+/* 結算：一樣一樣落定，標題最先、按鍵最後。按鍵都是實體零件 */
+#ebtn :is(#bAgain,#bFilm){border:0 solid;border-image:var(--kg) 26 fill/13px;padding:0 18px;font-size:18px}#ebtn :is(#bAgain,#bFilm):hover{filter:brightness(1.4)}
+@keyframes land{from{opacity:0;transform:translateY(12px)}}#end.on>p{animation:land .4s .15s cubic-bezier(.2,.8,.2,1) backwards}#end.on #sum>*{animation:land .4s calc(.3s + var(--n,0)*.11s) cubic-bezier(.2,.8,.2,1) backwards}#end #sum>:nth-child(2){--n:1}#end #sum>:nth-child(3){--n:2}#end #sum>:nth-child(4){--n:3}#end #sum>:nth-child(5){--n:4}
+#nextf{max-width:300px;margin:0 0 20px;font-size:14px;color:var(--dim)}#nextf b{font:16px var(--head);color:var(--bone);margin:0 10px 0 6px}
+#nextf i,.bar{display:block;position:relative;height:3px;margin-top:7px;background:rgba(241,245,244,.2)}#nextf i::after,.bar::after{content:'';position:absolute;inset:0;background:var(--bone);transform:scaleX(var(--k));transform-origin:0 0}
+/* 直向坐在艙裡時，結算的字會壓在三個發亮的錶上：底墊厚一點 */
+@media(max-width:760px) and (orientation:portrait){body.cabin #end::before{inset:-34px -200px -200px -60px;background:linear-gradient(transparent,rgba(4,7,9,.95) 22%)}#ebtn{gap:6px}#ebtn button{padding:0 14px}#end{width:min(372px,calc(100vw - 24px))}#nextf{margin-bottom:14px}}
+@media(max-height:480px){#nextf{display:none}}

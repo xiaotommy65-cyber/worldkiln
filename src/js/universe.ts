@@ -7,6 +7,7 @@ import * as Sim from '../sim/index';
 import { CALM, GFX, PI, QUALITY, TAU, TUNE, V3, clamp, lerp, prng, sstep, typeOf } from './core';
 import { game } from './state';
 import { AB, NOISE, STREAK } from './glsl';
+import { drift } from './drift';
 import { GLOW, SUN, bake, blit, camera, mapOpt, mapRT, orbit, pass, post, renderer, scene, setStage } from './render';
 import { U, air, body, detail, ring, ringMat, ringU, scars, surf, land, vec4s, world } from './planet';
 import { CZ, quadGeo, starU, sunF, sunLight, sunT, viewU } from './space';
@@ -14,6 +15,7 @@ import { fx, parts, phys, rocks } from './fx';
 import { wear } from './wear';
 import { store, unpackScar } from './store';
 import { belt } from './belt';
+import { city } from './city';
 import { comet } from './comet';
 import { entities } from './range';
 import { ship } from './ship';
@@ -41,6 +43,7 @@ import FAR_PLANET_FRAG from '../shaders/far-planet.frag';
 import MAGNETAR_FRAG from '../shaders/magnetar.frag';
 import PULSAR_FRAG from '../shaders/pulsar.frag';
 import SKY_BAKE_FRAG from '../shaders/sky-bake.frag';
+import SKY_DETAIL_FRAG from '../shaders/sky-detail.frag';
 import SKY_FRAG from '../shaders/sky.frag';
 import STARS_VERT from '../shaders/stars.vert';
 import SUN_GLOW_FRAG from '../shaders/sun-glow.frag';
@@ -263,6 +266,31 @@ export const stars = new (class {
       .map(s => ({ s, d: Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z) }))
       .sort((a, b) => a.d - b.d);
   }
+  // 往這個方向看，準心壓著哪一顆：天上畫出來的每顆都算，偏得越少、看起來越亮的優先。dir 是銀河座標的單位向量
+  along(g: any, dir: any, wide: number) {
+    const lim = Math.cos(wide);
+    let best: any = null,
+      top = 0;
+    for (const o of this.L) {
+      if (o.al < 0.5) continue;
+      for (const s of o.list) {
+        const x = s.x - g.x,
+          y = s.y - g.y,
+          z = s.z - g.z,
+          q = x * x + y * y + z * z,
+          c = (x * dir.x + y * dir.y + z * dir.z) / Math.sqrt(q);
+        if (c < lim || q < 1e-4 || s.id === univ.star.id) continue;
+        // 看得見的亮度（和 put 同一條公式），太暗的星點不搶
+        const lit = (LV[s.l].S ** 2 * (1.2 + 11 * s.w ** 6)) / q,
+          k = Math.sqrt(Math.min(lit, 4)) * ((c - lim) / (1 - lim));
+        if (lit > 0.4 && k > top) {
+          top = k;
+          best = s;
+        }
+      }
+    }
+    return best && oneStar(best);
+  }
   // 最近的 n 顆，由近到遠。掃一遍，只留目前最近的 n 顆；大多數恆星比一次距離就跳過
   near(g: any, n: number) {
     const a: any = [],
@@ -318,6 +346,8 @@ void main(){int l=int(aA.w+.5);vec3 r=fract(aA.xyz-uO[l])-.5;float D=length(r),k
       s = Math.log(Math.max(sp, 1e-3)) / Math.log(8) + 0.35,
       i = Math.floor(s),
       f = s - i;
+    // 貼著星球飛時已經有風的線條，太空塵會變成一根根長針，收掉
+    const near = univ.focus ? 0.1 + 0.9 * sstep(0.4, 4, camera.position.length() - 1) : 1;
     for (let k = 0; k < 2; k++) {
       const box = 8 ** (i + k),
         slot = (((i + k) % 2) + 2) % 2,
@@ -330,7 +360,7 @@ void main(){int l=int(aA.w+.5);vec3 r=fract(aA.xyz-uO[l])-.5;float D=length(r),k
       o.set(o.x - Math.floor(o.x), o.y - Math.floor(o.y), o.z - Math.floor(o.z));
       this.u.uO.value[slot].copy(o);
       this.u.uS.value[slot].copy(v).multiplyScalar(1 / 40 / box);
-      this.u.uAl.value[slot] = (k ? f : 1 - f) * sstep(0.02, 0.4, sp);
+      this.u.uAl.value[slot] = (k ? f : 1 - f) * sstep(0.02, 0.4, sp) * near;
     }
   }
 })();
@@ -359,13 +389,38 @@ export const skyBake = pass(
   },
   { defines: { BAKE: 1 } },
 );
-export const skyU = { ...viewU, t0: { value: skies[0].texture }, t1: { value: skies[1].texture }, uMix: { value: 0 } };
+/* 天空的細節圖：六面、方向固定，開場烤一次。底圖跟著飛船的位置重烤，只能做得很粗；細的部分全部放在這裡 */
+export const heaven = {
+  rt: new THREE.WebGLCubeRenderTarget(GFX.star, {
+    depthBuffer: false,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    magFilter: THREE.LinearFilter,
+  }),
+  m: pass(SKY_DETAIL_FRAG, { uFace: { value: 0 }, uW: { value: W2G } }, { defines: { BAKE: 1 } }),
+  bake() {
+    const T = this.rt.texture;
+    for (let i = 0; i < 6; i++) {
+      T.generateMipmaps = i === 5; // 六面都畫完才縮小一次
+      this.m.uniforms.uFace.value = i;
+      blit(this.m, this.rt, i);
+    }
+    renderer.setRenderTarget(null);
+  },
+};
+export const skyU = {
+  ...viewU,
+  tK: { value: heaven.rt.texture },
+  uDeep: { value: 1 },
+  t0: { value: skies[0].texture },
+  t1: { value: skies[1].texture },
+  uMix: { value: 0 },
+};
 const sky = new THREE.Mesh(
   new THREE.SphereGeometry(1, 32, 16),
   new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    defines: GFX === QUALITY.low ? {} : { NEB: 1 },
     uniforms: skyU,
     vertexShader: `varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
     fragmentShader: SKY_FRAG,
@@ -388,7 +443,7 @@ export const skyJob = {
     this.row = 0;
     const L = Sim.nebulaeNear(g).slice(0, 3),
       u = skyBake.uniforms;
-    this.N = L.length ? 16 : 8;
+    this.N = (L.length ? 16 : 8) * Math.max(1, (SKYW / 1024) ** 2); // 每條的像素數固定，貼圖大就多分幾幀
     this.far = Math.min(
       150 + Math.abs(g.y) * 0.03,
       ...L.map(({ n, d }) => Math.max(n.R * 0.05, Math.abs(d - n.R) * 0.07)),
@@ -420,6 +475,7 @@ export const skyJob = {
     }
   },
   update(g: any, rd: number, all?: any) {
+    skyU.uDeep.value = TUNE.deep as any;
     if (this.fade < 1) {
       this.fade = Math.min(1, this.fade + rd * 5);
       skyU.uMix.value = this.cur ? this.fade : 1 - this.fade;
@@ -643,7 +699,7 @@ export const far = new (class {
     const u = this.u;
     p.on = 0;
     u.uAtL.value[i].set(p.atm[0], p.atm[1], p.atm[2], p.lava);
-    u.uCiF.value[i].set(p.city[0], p.city[1], p.city[2], 0);
+    u.uCiF.value[i].set(...Sim.lampOf(p), 0);
     u.uDd.value[i] = 0;
   }
   bake(p: any) {
@@ -916,10 +972,7 @@ export const univ: UnivShape = {
     const er = wear.of(p),
       n = GFX.real ? 32 : GFX.map / 512;
     washed = er ? p : null;
-    if (er) {
-      renderer.initTexture(er);
-      yield;
-    }
+    if (er) yield* wear.send(er);
     for (let k = 0; k < 3; k++) {
       const c = n * (er ? [2, 1, 4][k] : 1); // 坡度要把高度算三次，切細一點，每一幀的工作量才和以前差不多
       for (let s = 0; s < c; s++) {
@@ -942,11 +995,12 @@ export const univ: UnivShape = {
   },
   // 人口分布：從顯示卡讀回來，再換算成每一格住多少人
   *census(p) {
-    let sum = 0;
+    let sum = 0,
+      left = 190; // 十六條一共最多等幾幀，再久就會拖到抵達
     scars.torn = false;
     for (let s = 0; s < 16; s++) {
       const r = scars.ask(p, s, 16);
-      for (let i = 0; i < 12 && !r.ok && !scars.rush; i++) yield; // 通常一兩幀就好；等太久就當場讀
+      for (let i = 0; i < 40 && left > 0 && !r.ok && !scars.rush; i++, left--) yield; // 通常一兩幀就好；真的沒回音才當場讀，那會停下來等顯示卡做完手上所有的事
       sum += scars.take(r);
       yield;
     }
@@ -974,11 +1028,16 @@ export const univ: UnivShape = {
   step(now) {
     scars.rush = !!now; // 馬上要：不等顯示卡慢慢送回來
     if (this.tidy) return this.settle(!!now);
+    // 城市在星球載完之後才蓋，不拖慢抵達；蓋到一半又要去別顆，就先放下
+    if (this.job?.town && this.want && baked !== this.want) this.job = null;
     if (!this.job) {
       if (this.want && baked !== this.want && !(this.focus && this.focus !== this.want)) {
         if (this.wait(this.want, [0, 1, 2, 3], now)) return;
         this.job = this.load(this.want);
         this.job.big = true;
+      } else if (baked && city.due(baked)) {
+        this.job = city.build(baked);
+        this.job.town = true;
       } else if (this.low.length) {
         const i = Math.max(0, this.low.indexOf(this.want));
         if (this.wait(this.low[i], [0, 1], now)) return;
@@ -1003,7 +1062,9 @@ export const univ: UnivShape = {
     if (baked && scars.torn) {
       scars.rush = true;
       for (const _ of this.census(baked));
+      city.p = null;
     }
+    heaven.bake();
     skyJob.row = -1;
     skyJob.at.set(1e9, 0, 0);
     skyJob.update(this.gal, 0, true);
@@ -1034,10 +1095,11 @@ export const univ: UnivShape = {
       detail.pick(surf.tex);
     }
     this.relief();
-    U.uCity.value.set(...(p.city as [number, number, number]));
+    U.uCity.value.set(...Sim.lampOf(p));
     U.uLava.value = p.lava;
     U.uCloud.value = p.cloud;
     U.uIce.value = typeOf(p).surf.ice;
+    U.uThru.value = typeOf(p).surf.thru || 0;
     U.uHeal.value = 2;
     U.uCrit.value = 0;
     ring.visible = p.ring;
@@ -1360,9 +1422,12 @@ export const univ: UnivShape = {
       this.scan = 0.4;
       this.nearStars = stars.near(g, 7);
       this.clouds = Sim.nebulaeNear(g);
-      const c = this.nearStars[0],
+      // 正要飛去的恆星一進到三光年內就接上，不等它變成最近的（最亮的那幾層不在 near 的名單裡）
+      const o = R.mode === 'flight' && !flight.away() ? flight.goal : null,
+        to = o && !o.belt && (o.pos ? o.star : o),
+        c = to && to.id !== this.star.id ? { s: to, d: this.distTo(to) / LY } : this.nearStars[0],
         ds = R.pos.length() / LY;
-      if (R.mode === 'flight' && !f && c && c.d < ds * 0.8 && ds > 0.05) {
+      if (R.mode === 'flight' && !f && c && !flight.away() && c.d < ds * 0.8 && ds > 0.05) {
         const o = new V3(g.x - c.s.x, g.y - c.s.y, g.z - c.s.z).applyMatrix3(G2W).multiplyScalar(LY);
         this.enter(c.s);
         R.pos.copy(o);
@@ -1438,6 +1503,7 @@ export const univ: UnivShape = {
       ship.hotK = 0;
     }
     belt.update(dt);
+    drift.update(rd, dt);
     lane.update(rd);
     if (lane.a > 0.01 && !f) {
       su.uFd.value.set(0, 1, -0.3).applyQuaternion(camera.quaternion).normalize();

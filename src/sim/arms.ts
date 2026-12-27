@@ -2,6 +2,7 @@
 import { ARMS } from '../data/arms';
 import { HITS } from '../data/hits';
 import type { Foe } from './foes';
+import { point } from './mark';
 import { clamp, lerp, PI, rnd, sstep, TAU, type P3 } from './math';
 import { none, Strike, sum, type Aim, type Bore, type Range } from './range';
 import { arc, bez, rv, tangent, Vec3 } from './vec';
@@ -143,13 +144,17 @@ export interface Tracer {
   p: Vec3;
   /** 哪一把武器打的 */
   arm: string;
+  /** 打石頭或空中的一點時，偏掉多少 */
+  off?: Vec3;
 }
 export class Tracers {
   static MAX = 90;
   list: Tracer[] = [];
+  private home: unknown;
   constructor(readonly R: Range) {}
-  add(o: Pick<Tracer, 'A' | 'n' | 'f' | 'size' | 'hit' | 'show'>) {
+  add(o: Pick<Tracer, 'A' | 'n' | 'f' | 'size' | 'hit' | 'show' | 'off'>) {
     if (this.list.length >= Tracers.MAX) return;
+    this.home = this.R.port.home;
     const w = o.f ? o.f.w.clone() : this.R.world(o.n!);
     this.list.push({
       ...o,
@@ -165,11 +170,15 @@ export class Tracers {
   /** 回傳 false 表示沒有東西在飛了 */
   step(dt: number) {
     const { R, list: L } = this;
+    if (this.home !== R.port.home) L.length = 0;
     for (let i = L.length - 1; i >= 0 && R.free; i--) {
       const o = L[i];
       o.t += dt;
-      if (o.f) R.foes.chase(o, o.w);
-      else o.w.copy(R.world(o.n!));
+      if (o.f) {
+        if (o.off) o.w.sub(o.off);
+        R.foes.chase(o, o.w);
+        if (o.off) o.w.add(o.off);
+      } else o.w.copy(R.world(o.n!));
       o.x = Math.min(1, o.t / o.D);
       if (o.x < 1) {
         o.p.copy(o.A).lerp(o.w, o.x);
@@ -220,6 +229,7 @@ export class Gatling {
       A,
       f: F,
       n: F ? null : R.local(w.add(rv(L * G.spread * (1.35 - this.spin))).normalize()),
+      off: F?.D.mark ? rv(Math.min(L * G.spread * (1.35 - this.spin), F.rock ? 0.6 * F.rock.R : 9)) : undefined,
       size: big ? 1.7 : 1,
       hit: F
         ? strike(R, big ? G.foe.hot : G.foe.round)
@@ -545,9 +555,12 @@ export class Flare extends Strike {
       if (!F && !R.free) return true;
     }
     if (F) {
-      for (const e of [...foes.list])
-        if (e === this.f.f) foes.hurt(e, dt * T.foe.burn);
-        else if (e.w.distanceTo(w) < T.foe.near * foes.a) foes.hurt(e, dt * T.foe.side);
+      const f = this.f.f;
+      if (f?.D.mark) foes.hurt(f, dt * T.foe.burn);
+      for (const e of foes.all)
+        if (e === f) {
+          if (!e.D.mark) foes.hurt(e, dt * T.foe.burn);
+        } else if (e.w.distanceTo(w) < T.foe.near * foes.a) foes.hurt(e, dt * T.foe.side);
       return true;
     }
     const h = none(),
@@ -620,6 +633,9 @@ export class Hive {
   private eye = new Vec3();
   private ev = new Vec3();
   private seen = false;
+  private home: unknown;
+  /** 太空裡沒有東西打時，整隊護在玩家前方的這一點 */
+  private post: Foe | null = null;
   constructor(
     readonly T: Tracers,
     private show: {
@@ -635,6 +651,11 @@ export class Hive {
     const { R } = this.T,
       D = ARMS.drones,
       L = this.list;
+    if (this.home !== R.port.home) L.length = 0;
+    this.home = R.port.home;
+    this.post = R.planet
+      ? null
+      : point(o => o.set(0, 0.12, -1.9).multiplyScalar(R.foes.a).applyQuaternion(R.port.look).add(R.port.eye));
     this.site.copy(n.foe ? R.local(n.foe.w) : n);
     // 同時最多兩隊；再放就把舊的補滿時間
     const add = Math.min(D.team, D.max - L.length);
@@ -674,16 +695,18 @@ export class Hive {
     const { foes } = this.T.R;
     let b: Foe | null = null,
       m = 1e9;
-    for (const f of foes.list) {
+    // 石頭要在玩家附近才去打，不然會越追越遠
+    const { all } = foes;
+    for (const f of all) {
+      if (f.rock && (f.rock.R < 0.1 || foes.near(f, this.eye) > 7 * foes.a)) continue;
       if (f.st === 'gone' || (f.D.moon && f !== foes.lock)) continue;
-      const d =
-        f.w.distanceTo(o.p) + (f === o.f ? -0.4 : 0) * foes.a + (o.i % 2 && f === foes.lock ? -0.6 * foes.a : 0);
+      const d = foes.near(f, o.p) + (f === o.f ? -0.4 : 0) * foes.a + (o.i % 2 && f === foes.lock ? -0.6 * foes.a : 0);
       if (d < m) {
         m = d;
         b = f;
       }
     }
-    return b;
+    return b || this.post;
   }
   /** 掃射落點：三個候選裡挑傷痕最少的 */
   private patch(Z: number) {
@@ -705,15 +728,16 @@ export class Hive {
   }
   /** 遠近的比例：低空時整隊縮小 */
   get scale() {
+    if (!this.T.R.planet) return clamp(this.T.R.foes.a, 0.17, 1);
     return clamp((new Vec3().copy(this.T.R.port.eye).length() - 1) * 0.95, 0.17, 1);
   }
   step(dt: number) {
     const { R } = this.T,
       L = this.list,
       D = ARMS.drones;
-    if (!R.free || !R.port.planet || !L.length) return this.end();
+    if (!R.free || this.home !== R.port.home || !L.length) return this.end();
     const C = new Vec3().copy(R.port.eye),
-      alt = C.length() - 1,
+      alt = R.planet ? C.length() - 1 : 1,
       Z = this.scale,
       a = R.foes.a,
       fly = R.port.flying;
@@ -774,7 +798,7 @@ export class Hive {
       } else {
         const l = this.move(dt, o, f, T, c, E1, E2, Z, alt, C);
         o.cd -= dt;
-        if (o.cd <= 0 && o.t > 0.7 && l < (f ? 1.2 * a : 0.9 * Z)) this.shoot(o, f, Z);
+        if (o.cd <= 0 && o.t > 0.7 && f !== this.post && l < (f ? 1.2 * a : 0.9 * Z)) this.shoot(o, f, Z);
       }
       // 朝向：看著目標，轉彎時往內側傾
       const y = T.clone().sub(o.p).normalize(),
@@ -832,7 +856,7 @@ export class Hive {
       P = new Vec3(),
       y = new Vec3();
     if (f) {
-      const r = (f.D.big ? 0.36 : 0.3) * foes.a;
+      const r = (f === this.post ? 0.62 : f.D.big ? 0.36 : 0.3) * foes.a + (f.rock ? 1.1 * f.rock.R : 0);
       P.copy(f.w)
         .addScaledVector(y.set(1, 0, 0).applyQuaternion(foes.q), Math.cos(ang) * r)
         .addScaledVector(y.set(0, 1, 0).applyQuaternion(foes.q), (0.5 + 0.35 * Math.sin(ang * 1.3)) * r)
@@ -856,7 +880,7 @@ export class Hive {
       .add(o.tv);
     o.p.addScaledVector(o.v, dt);
     const r = o.p.length();
-    if (r < 1.02) o.p.multiplyScalar(1.02 / r);
+    if (this.T.R.planet && r < 1.02) o.p.multiplyScalar(1.02 / r);
     // 不貼到鏡頭前面
     y.subVectors(o.p, C);
     const n = y.length(),

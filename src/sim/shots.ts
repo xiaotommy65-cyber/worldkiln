@@ -12,6 +12,8 @@ export interface Missile {
   /** 追哪一架；沒有就是打地面的 t */
   f: Foe | null;
   fw: Vec3 | null;
+  /** 打石頭或空中的一點時，每一枚散開多少 */
+  off: Vec3 | null;
   t: Vec3;
   side: number;
   k: number;
@@ -29,6 +31,7 @@ export interface Missile {
 }
 export class Volley {
   list: Missile[] = [];
+  private home: unknown;
   constructor(
     readonly R: Range,
     /** 每發每幀飛過的那一段、命中 */
@@ -36,12 +39,15 @@ export class Volley {
   ) {}
   launch(n: Aim) {
     const A = ARMS.missile,
-      F = this.R.foes.targets(n.foe);
+      F = this.R.foes.targets(n.foe),
+      wide = n.foe?.D.mark ? (n.foe.rock ? 0.35 * n.foe.rock.R : 0.42 * this.R.foes.a) : 0;
+    this.home = this.R.port.home;
     for (let i = 0; i < A.count && this.list.length < A.max; i++) {
       const any = F[i % F.length];
       this.list.push({
         f: F.length ? (n.foe ? (i < 4 ? n.foe : any) : i % 3 === 2 ? any : null) : null,
         fw: null,
+        off: wide && i ? rv(wide) : null,
         t: new Vec3()
           .copy(n)
           .addScaledVector(tangent(n), i ? rnd(A.spread[0], A.spread[1]) : 0)
@@ -69,12 +75,13 @@ export class Volley {
       .applyQuaternion(G.q)
       .multiplyScalar(G.s)
       .add(p);
-    if (o.c1.length() < 1.25) o.c1.setLength(1.25);
+    if (this.R.planet && o.c1.length() < 1.25) o.c1.setLength(1.25);
   }
   step(dt: number) {
     const { foes } = this.R,
       A = ARMS.missile,
       L = this.list;
+    if (this.home !== this.R.port.home) L.length = 0;
     for (let i = L.length - 1; i >= 0; i--) {
       const o = L[i];
       o.T += dt;
@@ -89,8 +96,9 @@ export class Volley {
         o.d *= A.foe.quick;
         o.c1.lerp(p0, 1 - Math.max(0.12, foes.a));
       }
-      const w = o.fw ? foes.chase(o, o.fw) : this.R.world(o.t),
-        c2 = o.fw ? w.clone().addScaledVector(o.j, foes.a * 2) : w.clone().multiplyScalar(1.5).add(o.j);
+      const w = o.fw ? foes.chase(o, o.fw).clone() : this.R.world(o.t);
+      if (o.off) w.add(o.off);
+      const c2 = o.fw ? w.clone().addScaledVector(o.j, foes.a * 2) : w.clone().multiplyScalar(1.5).add(o.j);
       o.l.copy(o.p);
       o.p
         .copy(p0)
@@ -219,6 +227,8 @@ export class BlackHole extends Strike {
   x = 0;
   /** 打敵人時，黑洞留在戰場裡的那一點，跟著玩家走 */
   C: Vec3 | null;
+  /** 放在太空裡：不隨視角轉，轉頭時它留在原來的方向 */
+  private mark: Foe | null;
   private A: Vec3;
   private tick = 0;
   private on = false;
@@ -234,6 +244,7 @@ export class BlackHole extends Strike {
     this.t = -ARMS.blackhole.wind;
     this.A = new Vec3().copy(R.port.gunner.bow());
     this.C = n.foe ? R.into(n.foe.w) : null;
+    this.mark = n.foe?.D.mark ? n.foe : null;
   }
   /** 看起來多大 */
   get size() {
@@ -245,8 +256,8 @@ export class BlackHole extends Strike {
   }
   private at() {
     if (!this.C) return this.R.world(this.n);
-    const w = this.R.out(this.C);
-    this.H = Math.max(1.05, w.length());
+    const w = this.mark ? this.mark.w.clone() : this.R.out(this.C);
+    this.H = Math.max(this.R.planet ? 1.05 : 0.05, w.length());
     w.normalize();
     Object.assign(this.n, this.R.local(w));
     return w;
@@ -350,15 +361,16 @@ export class Rail extends Strike {
       t = (this.t += dt),
       s = 1.5 * t + 22 * t * t,
       T = ARMS.rod.foe,
-      far = n.foe?.D.moon; // 打衛星時從星球邊緣旁邊飛過去，不算打到地面
+      far = n.foe?.D.moon, // 打衛星時從星球邊緣旁邊飛過去，不算打到地面
+      end = far ? 40 : n.foe?.D.mark ? 16 : 10;
     L.copy(P);
     P.copy(this.A).addScaledVector(this.d, s);
     R.foes.cross(L, P, T.line, T.hurt, this.hit, true);
     this.w = R.out(P);
-    const land = R.ok && !far && this.w.lengthSq() < 1;
+    const land = R.ok && R.planet && !far && this.w.lengthSq() < 1;
     if (land) R.impact(R.local(this.w), HITS.rod);
     if (land) return this.end('hit');
-    return s > (far ? 40 : 10) || (far && this.hit.has(n.foe)) || !R.ok ? this.end('off') : true;
+    return s > end || (far && this.hit.has(n.foe)) || !R.ok ? this.end('off') : true;
   }
 }
 
@@ -428,7 +440,7 @@ export class Saw extends Strike {
     if (t < 0.7 && w.lengthSq() > 0.02) d.lerp(w.normalize(), 1 - Math.exp(-dt * 5)).normalize();
     P.addScaledVector(d, dt * (1.6 + t * 2.6) * this.fast);
     this.w = R.out(P);
-    if (this.w.length() < 1.06) P.copy(R.into(this.w.setLength(1.06)));
+    if (R.planet && this.w.length() < 1.06) P.copy(R.into(this.w.setLength(1.06)));
     this.r = lerp(0.06, 0.34, sstep(0, 0.45, t));
     R.foes.cross(L, P, this.r + 0.07, T.hurt, this.hit);
     L.copy(P);
@@ -480,8 +492,8 @@ export class Chill extends Strike {
     if (this.t >= T.time || !this.R.ok) return this.end('off');
     this.x = this.t / T.time;
     const w = (this.w = this.R.spot(this.n));
-    for (const o of foes.list)
-      if (o.w.distanceTo(w) < T.near * foes.a) {
+    for (const o of foes.all)
+      if ((o.rock ? foes.near(o, w) : o.w.distanceTo(w)) < T.near * foes.a) {
         if (o.ice <= 0) this.froze(o);
         o.ice = Math.max(o.ice, T.hold);
         foes.hurt(o, dt * T.burn);

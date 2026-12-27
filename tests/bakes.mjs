@@ -72,11 +72,11 @@ export const BAKES = at => {
     }
     window.bakes.hit++;
     const b = new Uint8Array(w * h * 4); for (let i = 0; i < b.length; i++) b[i] = got.charCodeAt(i);
-    const tex = fp(gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME), lv = fp(gl.FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL), T = kind.get(tex), arr = T === gl.TEXTURE_2D_ARRAY;
-    const was = gl.getParameter(arr ? gl.TEXTURE_BINDING_2D_ARRAY : gl.TEXTURE_BINDING_2D), ub = gl.getParameter(gl.PIXEL_UNPACK_BUFFER_BINDING);
+    const tex = fp(gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME), lv = fp(gl.FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL), T = kind.get(tex), arr = T === gl.TEXTURE_2D_ARRAY, cube = T === gl.TEXTURE_CUBE_MAP;
+    const was = gl.getParameter(cube ? gl.TEXTURE_BINDING_CUBE_MAP : arr ? gl.TEXTURE_BINDING_2D_ARRAY : gl.TEXTURE_BINDING_2D), ub = gl.getParameter(gl.PIXEL_UNPACK_BUFFER_BINDING);
     const K = [[gl.UNPACK_FLIP_Y_WEBGL, false], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [gl.UNPACK_ALIGNMENT, 4], [gl.UNPACK_ROW_LENGTH, 0], [gl.UNPACK_SKIP_ROWS, 0], [gl.UNPACK_SKIP_PIXELS, 0], [gl.UNPACK_IMAGE_HEIGHT, 0], [gl.UNPACK_SKIP_IMAGES, 0]].map(([k, n]) => { const o = gl.getParameter(k); if (o !== n) gl.pixelStorei(k, n); return [k, o, n]; });
     gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); gl.bindTexture(T, tex);
-    if (arr) gl.texSubImage3D(T, lv, x, y, fp(gl.FRAMEBUFFER_ATTACHMENT_TEXTURE_LAYER), w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); else gl.texSubImage2D(T, lv, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b);
+    if (arr) gl.texSubImage3D(T, lv, x, y, fp(gl.FRAMEBUFFER_ATTACHMENT_TEXTURE_LAYER), w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); else gl.texSubImage2D(cube ? fp(gl.FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE) : T, lv, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b);
     gl.bindTexture(T, was); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, ub); for (const [k, o, n] of K) if (o !== n) gl.pixelStorei(k, o);
   };
   const read = G.readPixels; wrap('drawElements', draw); wrap('drawArrays', draw);

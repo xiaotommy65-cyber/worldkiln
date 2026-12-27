@@ -149,7 +149,7 @@ export const blade = new (class extends Sim.Sabre {
   constructor() {
     super(range, {
       can: kind =>
-        game.mode === 'play' &&
+        range.ok &&
         (kind === 'chase' ? rig.mode !== 'warp' : ['orbit', 'flight'].includes(rig.mode)) &&
         (kind === 'step' || !(ship.stun > 0)),
       get dashing() {

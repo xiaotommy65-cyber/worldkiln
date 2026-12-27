@@ -7,6 +7,7 @@ export const gauge = {
   base: undefined as any,
   dp: undefined as any,
   I: -1,
+  E: -1,
   S: 0,
   W: -1,
   cr: null as any,
@@ -104,11 +105,17 @@ export const gauge = {
       this.cr = L;
     }
   },
-  draw(I: number) {
+  /** ghost：剛被打掉以前是多少，中間那段用餘光畫 */
+  draw(I: number, ghost = I) {
     this.size();
     const v = Math.round(I * 2) / 2;
-    if (v === this.I || !this.S) return;
+    const N = 60,
+      hot = v < 50,
+      on = Math.ceil((v / 100) * N),
+      lit = Math.max(on, Math.ceil((Math.min(100, ghost) / 100) * N));
+    if ((v === this.I && lit === this.E) || !this.S) return;
     this.I = v;
+    this.E = lit;
     const c = $('#gauge'),
       x = c.getContext('2d'),
       k = (this.dp * this.S) / 200;
@@ -116,14 +123,11 @@ export const gauge = {
     x.clearRect(0, 0, c.width, c.height);
     x.drawImage(this.base, 0, 0);
     x.setTransform(k, 0, 0, k, 0, 0);
-    const N = 60,
-      hot = v < 50,
-      on = Math.ceil((v / 100) * N);
     for (let i = 0; i < N; i++) {
       const a = (0.75 + (i / N) * 1.5) * PI + (0.75 / N) * PI,
         L = i < on,
         big = i % 10 === 0 || i === N - 1;
-      x.strokeStyle = L ? (hot ? '#ff5a1f' : '#eef4f2') : 'rgba(190,205,202,.17)';
+      x.strokeStyle = L ? (hot ? '#ff5a1f' : '#eef4f2') : i < lit ? '#ff9a5c' : 'rgba(190,205,202,.17)';
       x.lineWidth = 2.9;
       x.beginPath();
       x.moveTo(100 + Math.cos(a) * (big ? 62 : 66), 100 + Math.sin(a) * (big ? 62 : 66));

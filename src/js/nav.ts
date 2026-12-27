@@ -268,10 +268,11 @@ const NAV: Record<string, any> & ThisType<typeof hud> = {
       // 天上看得到的星雲與彗星：環繞時也標名字，飛行時點一下就設為目的地
       if (rig.wf < 0.8 && game.mode !== 'critical' && !foes.busy && (m === 'flight' || store.s.orbits)) {
         for (const { n, d } of univ.clouds.slice(0, 3))
-          if (n.R / d > 0.09 && d > n.R && n.heart.id !== T?.id) show.push(n);
+          if (n.R / d > 0.09 && d > n.R && n.heart.id !== T?.id && n.heart !== eye) show.push(n);
         if (m === 'orbit' && comet.spot && comet.spot !== T) show.push(comet.spot);
       }
       if (eye && eye !== f && !show.includes(eye)) show.push(eye);
+      document.body.classList.toggle('spot', !!eye); // 頭盔裡看著目標，「飛往」才出現
     }
     for (const [t, e] of this.mk)
       if (!show.includes(t)) {

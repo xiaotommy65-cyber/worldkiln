@@ -1,4 +1,4 @@
-precision highp float;varying float vM,vB,vA;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;uniform vec3 uSunW,uSunC,uFill,uFd,uEmb;uniform float uCh,uTh,uTime;uniform vec4 uTip;uniform vec3 uTipC;uniform vec2 uFk;${NOISE}${METAL}
+precision highp float;varying float vM,vB,vA;varying vec3 vO,vW,vS,vN,vG;varying vec4 vE;uniform vec3 uSunW,uSunC;uniform float uCh,uTh,uTime;uniform vec4 uTip;uniform vec3 uTipC;uniform vec2 uFk;${NOISE}${WORLDLIGHT}${METAL}
 #ifdef PIKE
 uniform vec2 uPl;${PLASMA}
 #endif
@@ -7,13 +7,14 @@ varying vec4 vC;varying vec2 vUv;uniform sampler2D tMap;
 #endif
 #if ${GFX.real}
 #define KEY 2.8
-#define AMB 1.05
 #define GLINT 1.7
 #else
 #define KEY 2.15
-#define AMB 1.18
 #define GLINT 1.
 #endif
+// FILL：環境光的份量；EYE：從鏡頭這邊補的一點光，夜面才看得出輪廓
+#define FILL 2.7
+#define EYE .75
 // 四種料：烤漆（石白、窯綠、橘）外面有一層透明保護漆、石墨色陶瓷裝甲、深色關節金屬、拋光金屬。編號的小數是這個零件自己的深淺
 void main(){vec3 V=-normalize(vW),n;float id=floor(vM+.5),tn=(vM-id)*2.86,px=length(fwidth(vO))*.7,e=edgeD(vE);bool mech=vB>7.5&&vB<19.5||vB>24.5;n=edgeN(vN,vG,e,px);if(!gl_FrontFacing)n=-n;bool metal=id==5.||id==9.;
  // 三種大小的斑駁：lo 整塊板子的髒污、gr 漆面、fi 貼近才看得到；st 順著零件方向的拉絲或流痕
@@ -34,15 +35,15 @@ void main(){vec3 V=-normalize(vW),n;float id=floor(vM+.5),tn=(vM-id)*2.86,px=len
  vec3 burn=mix(vec3(1.),mix(vec3(1.15,.90,.62),mix(vec3(.78,.62,.70),vec3(.50,.60,.76),smoothstep(.42,.68,so)),smoothstep(.20,.45,so)),smoothstep(.04,.22,so)*met);float sk=smoothstep(.62,1.05,so)+so*(1.-met)*.8;al*=1.-.75*min(sk,1.);F0*=1.-.55*min(sk,1.);ro=mix(ro,.60,min(sk,1.));cc*=1.-min(so,1.);
  // 接縫與內側變暗：艦身越靠近主梁越少光，機甲用組模型時照實際形狀算好的 vA（facet.ts 的 shade），縫裡另外積一點灰
  float ao=mech?mix(.16,1.,vA*vA*.35+vA*.65):mix(.62,1.,smoothstep(.010,.052,length(vO.xy)));ao*=1.-.66*ln;al*=1.-.45*ln;if(mech)al*=mix(.5,1.,vA);
- float nl=max(dot(n,uSunW),0.),nv=max(dot(n,V),.02),sh=selfSh(vS,nl);vec3 h=normalize(uSunW+V),R=reflect(-V,n);float nh=max(dot(n,h),0.),a=specA(n,ro),f5=pow(1.-nv,5.),fr=F0+(1.-F0)*f5*mix(.5,1.-ro*.6,met),fc=(.04+.90*f5)*cc;
- vec3 dif=al*(1.-met)*(uSunC*nl*sh*KEY+uFill*(pow(max(.5+.5*dot(n,uFd),0.),2.)*1.15+.06)*ao+(vec3(.062,.070,.082)*(.6+.4*ao)+vec3(.15,.155,.16)*nv*ao)*AMB),tint=mix(vec3(1.),(al*2.2+.24)*burn,met),E=envLight(R,ro);
- vec3 c=dif+uSunC*min(ggx(nh,a)*fr*nl*sh*.42,3.2)*GLINT*tint+(E+studio(R,V)*met*1.6*AMB+uFill*met*.35*max(dot(R,uFd),0.))*fr*tint*mix(.35,1.,ao)*(1.-ro*.35);
- c=c*(1.-fc*.6)+(uSunC*min(ggx(nh,specA(n,.20))*nl*sh*.42,9.)*GLINT+(E+studio(R,V)*1.2*AMB)*ao)*fc; // 保護漆：漆面上再一層又薄又亮的反光
- {float w=.5+.5*dot(n,uFd);c+=uEmb*ao*(al*(1.-met*.6)*w*w*2.6+(F0+.10)*tint*(pow(max(dot(R,uFd),0.),3.)*.9+pow(1.-nv,3.)*smoothstep(.15,.8,w)*2.4));} // 岩漿的紅光：朝下的面、反射與輪廓
+ float nl=max(dot(n,uSunW),0.),nv=max(dot(n,V),.02),sh=selfSh(vS,nl);vec3 h=normalize(uSunW+V),R=reflect(-V,n),tint=mix(vec3(1.),(al*2.2+.24)*burn,met),f0=F0*tint,E=envLight(R,ro);float nh=max(dot(n,h),0.),f5=pow(1.-nv,5.),fc=(.04+.90*f5)*cc;
+ // 陽光、環境各算一次「反射幾成」；粗糙金屬多次反彈的光也算，不必再補假燈
+ vec2 e2=ggxDirAlbedo(nv,ro);vec3 gs=glint(f0,worldGain(f0,e2.x),nh,nl,nv,max(dot(V,h),0.),specA(n,ro))*(.76*KEY*sh),fe=worldEnv(f0,e2);
+ vec3 c=al*(1.-met)*(uSunC*nl*sh*KEY+(worldDiffuse(uE*n)*FILL+vec3(.15,.155,.16)*EYE*nv)*ao)+uSunC*min(gs,.10+3.1*smoothstep(0.,.35,nv))*GLINT+(envRough(R,E,ro)+eyeLight(R,V)*met*1.6)*fe*mix(.35,1.,ao);
+ c=c*(1.-fc*.6)+(uSunC*min(ggx(nh,specA(n,.20))*nl*sh*.42,9.)*GLINT+(E+eyeLight(R,V))*ao)*fc; // 保護漆：漆面上再一層又薄又亮的反光
  {vec3 L=uTip.xyz-vW;float d=dot(L,L);c+=(al*2.+F0*tint)*uTipC*max(dot(n,L)*inversesqrt(d+1e-9),0.)*ao*uTip.w/(uTip.w+d);} // 蓄力時槍尖的光
  float core=smoothstep(0.,max(.0022,px),e); // 發光的零件中間最熱、靠邊暗下去，才像一塊燒紅的東西，不是貼紙
- if(id==2.){float hk=abs(vB-2.)<.5?uFk.x:abs(vB-3.)<.5?uFk.y:1.;c=mix(vec3(.75,.12,.012),vec3(1.75,.60,.13),core)*((.42+.16*sin(uTime*3.+vO.z*60.)+.22*(gr-.5))*(.35+.65*hk)+uCh*3.2*hk);}if(id==3.)c=c*.25+vec3(.7,1.5,1.7)*(.025+uTh*(.6+uTh*2.2))*nv;if(id==4.)c=mix(vec3(.02,.03,.035)+E*fr,vec3(1.7,1.15,.6),step(.35,fract(vO.x*260.))*.5);
- if(id==7.)c=mix(vec3(1.1,.20,.02),vec3(2.7,.98,.22),core)*(.85+uCh)+E*fr;if(id==8.)c=mix(vec3(.55,2.6,2.2),vec3(3.2,4.2,4.),pow(max(dot(n,V),0.),1.5));
+ if(id==2.){float hk=abs(vB-2.)<.5?uFk.x:abs(vB-3.)<.5?uFk.y:1.;c=mix(vec3(.75,.12,.012),vec3(1.75,.60,.13),core)*((.42+.16*sin(uTime*3.+vO.z*60.)+.22*(gr-.5))*(.35+.65*hk)+uCh*3.2*hk);}if(id==3.)c=c*.25+vec3(.7,1.5,1.7)*(.025+uTh*(.6+uTh*2.2))*nv;if(id==4.)c=mix(vec3(.02,.03,.035)+E*fe,vec3(1.7,1.15,.6),step(.35,fract(vO.x*260.))*.5);
+ if(id==7.)c=mix(vec3(1.1,.20,.02),vec3(2.7,.98,.22),core)*(.85+uCh)+E*fe;if(id==8.)c=mix(vec3(.55,2.6,2.2),vec3(3.2,4.2,4.),pow(max(dot(n,V),0.),1.5));
 
 #ifdef PIKE
  {float x=clamp(-vO.z/.25+.12,0.,1.),b=vn(vec3(vO.xy*22.,vO.z*16.+uTime*2.4)),d=vn(vec3(vO.xy*46.+b*2.,vO.z*30.+uTime*3.6)),f=1.-nv,g=uPl.x,ht=clamp(g-1.,0.,2.); // 槍身浸在冰白的能量場裡：從槍尖往槍尾蔓延。面保留原本的明暗，亮的是輪廓、稜線和緩緩流過的光

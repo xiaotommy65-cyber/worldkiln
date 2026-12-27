@@ -688,7 +688,7 @@ export const drone = {
     C.uFlash.value.copy(fx.flash).multiplyScalar(this.film ? 0.8 : live ? 0.5 : 0);
     C.uCA.value *= live ? 1 : 0;
     C.uHush.value.z = 0;
-    C.uPinch.value.w = 0;
+    C.uPinch.value.w = C.uCut.value.w = C.uGlass.value.y = 0;
     const L = C.uLens.value as V4[];
     U.uBH.value.forEach((h: V4, i: number) => {
       if (h.w <= 0 || away) return void (L[i].w = 0);

@@ -5,7 +5,7 @@
    帶子的寬度方向在頂點著色器才算，所以拍照的無人機從別的角度看也不會變形。 */
 import * as THREE from './three';
 import { TAU, lerp, sstep } from './core';
-import { fxTex, setStage } from './render';
+import { fxTex, setStage, post } from './render';
 import type { P3 } from '../sim/math';
 import PLASMA_FRAG from '../shaders/plasma.frag';
 import PLASMA_VERT from '../shaders/plasma.vert';
@@ -32,6 +32,7 @@ export const P = {
   BLAST: 8,
   DUST: 9,
   ORB: 10,
+  BOLT: 11,
 };
 const N = 32,
   SEG = 40,
@@ -93,6 +94,7 @@ export const plasma = new (class {
       }),
     );
     setStage(this.mesh, 6, true);
+    post.soft.push(this.mesh);
   }
   /** 每幀開頭叫一次；rd 是真實時間，停格時光還在流 */
   clear(rd = 0) {

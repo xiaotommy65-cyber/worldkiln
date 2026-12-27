@@ -16,4 +16,6 @@ void main(){int i=int(aA.x+.5);gl_Position=vec4(2.,2.,2.,1.);q=vec2(0.,aA.w);vC=
  vec4 c=projectionMatrix*A,e=projectionMatrix*B;vec2 t=(e.xy/e.w-c.xy/c.w)*uRes*sign(aA.z-aA.y);float l=length(t);t=l>1e-5?t/l:vec2(1.,0.);
  c.xy+=vec2(-t.y,t.x)*aA.w*1.5*uPx*2./uRes*c.w;gl_Position=c;
  vD=aA.y;float w=vD<0.?.2+.8*exp(vD*1.15):.2+.35*exp(-vD*5.); // 走過的那一段比較亮，慢慢淡掉
+ // 從側面看，每一圈都疊成同一條橫線，把畫面切成兩半：越接近側面越淡，只留星球剛走過的那一小段
+ vec3 pn=normalize(cross(uX[i].xyz,uY[i].xyz));w*=mix(.16*exp(-abs(vD)*14.),1.,smoothstep(.05,.42,abs(dot(pn,a))/max(length(a),1e-4)));
  vC=uC[i].rgb*al*w*smoothstep(1.,5.,length(o)/max(1.5*R,.002*length(uX[i].xyz)))*smoothstep(.5,2.5,length(a)/uUn);}

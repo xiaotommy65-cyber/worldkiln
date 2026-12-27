@@ -19,6 +19,8 @@ export interface FoeKind {
   minor?: boolean;
   part?: boolean;
   moon?: boolean;
+  /** 不是敵人，只是瞄準的一點或一顆太空石頭（sim/mark.ts） */
+  mark?: boolean;
 }
 const part = (hp: number, r: number, pop: number): FoeKind => ({
   hp,

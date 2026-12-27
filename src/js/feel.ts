@@ -29,6 +29,9 @@ const SHOT: Record<string, [number, number[]]> = {
   drones: [0.45, [1, 2.2, 2.4]],
   lance: [0.6, [1, 2.2, 3]],
   grapple: [0.45, [0.6, 1.5, 2.6]],
+  rift: [0.32, [0.6, 1.5, 2.8]],
+  fist: [0.5, [0.6, 1.5, 2.6]],
+  arc: [0.55, [0.8, 1.8, 3.2]],
 };
 bus.table({
   'weapon.fire'({ id }) {
@@ -68,6 +71,72 @@ bus.table({
     fx.jab = Math.max(fx.jab, 0.5 + 0.17 * e);
     fx.punch(0.22 + 0.12 * e + 0.08 * mass, 0.02, 0.02);
   },
+  // 次元斬：線壓到一架一聲，越多越高；收刀的一聲之後全部靜下來，裂開時聲音才一次湧出來
+  'rift.mark': ({ n }) => sfx.play('blade', { gain: 0.2, rate: 1.7 + 0.12 * n, dur: 0.12, tag: 'mark' }),
+  'rift.lock'({ lv }) {
+    sfx.own('lance_lock_' + lv, { gain: 0.4 + 0.1 * lv, rate: 1.25 }, () =>
+      sfx.play('rack', { gain: 0.36 + 0.1 * lv, rate: 1.8 - 0.2 * lv }),
+    );
+    fx.punch(0.06 + 0.03 * lv, 0, 0);
+  },
+  'rift.sheathe'({ e }) {
+    sfx.own('rift_sheathe', { gain: 1, prio: true }, () => {
+      sfx.play('rack', { gain: 0.7, rate: 2.1, dur: 0.1, prio: true });
+      sfx.play('blade', { gain: 0.6, rate: 1.9, dur: 0.14, prio: true });
+    });
+    if (e) sfx.duck(0.28);
+  },
+  'rift.split'({ e, n }) {
+    sfx.own('rift_shatter', { gain: 0.8 + 0.15 * e, prio: true }, () =>
+      e
+        ? sfx.own('collapse_shatter', { gain: 0.6 + 0.16 * e, rate: 1.3 - 0.08 * e, prio: true }, () =>
+            sfx.play('shield', { gain: 1, rate: 1.4 - 0.1 * e, prio: true }),
+          )
+        : sfx.play('blade', { gain: 0.9, rate: 1.15, prio: true }),
+    );
+    if (e > 1) sfx.play('rod', { gain: 0.3 + 0.12 * e, rate: 0.7, prio: true });
+    back(0.12 * e);
+    fx.punch(0.2 + 0.2 * e + 0.03 * Math.min(6, n), e ? 0.05 : 0.02, CALM ? 0 : 0.02 + 0.02 * e, [0.7, 0.88, 1.1]);
+  },
+  // 電弧網：一聲一聲往上爬的爆裂，最後整條網一起炸開
+  'arc.hop'({ n, at }) {
+    fx.punch(0.05 + 0.012 * n, 0, 0);
+    sfx.play('arc_zap_' + (1 + (n % 3)), { gain: 0.5 + 0.02 * n, rate: 0.86 + 0.03 * n, at, tag: 'zap' + (n % 3) });
+  },
+  'arc.over'({ n, at }) {
+    fx.punch(
+      0.2 + 0.07 * Math.min(10, n),
+      n > 2 ? 0.03 + 0.004 * Math.min(12, n) : 0,
+      CALM ? 0 : 0.03,
+      [0.7, 0.88, 1.1],
+    );
+    sfx.play('arc_over', { gain: Math.min(1.15, 0.5 + 0.07 * n), rate: 1.2 - 0.03 * Math.min(12, n), at, prio: true });
+    if (n > 7) back(0.4);
+  },
+  'arc.land'({ sea, at }) {
+    sfx.play(sea ? 'arc_sea' : 'arc_strike', { gain: 1, at, prio: true });
+  },
+  // 鐵拳：扣住的一頓、捏爆、每升一段、打中
+  'fist.grab'({ big }) {
+    fx.punch(big ? 0.6 : 0.4, 0.06, 0);
+    sfx.play('fist_grab', { gain: big ? 1.1 : 0.9, rate: big ? 0.8 : 1, prio: true });
+  },
+  'fist.crush'() {
+    fx.punch(0.95, 0.11, 0.05, [0.7, 0.9, 1.1]);
+    sfx.play('fist_crush', { gain: 1.1, prio: true });
+  },
+  'fist.tight'({ lv }) {
+    sfx.play('rack', { gain: 0.42 + 0.13 * lv, rate: [1.3, 1.2, 0.95, 0.66][lv] });
+    if (lv === 3) sfx.play('quake', { gain: 0.34, rate: 0.62 });
+    fx.punch(0.13 + 0.08 * lv, lv > 1 ? 0.03 : 0, 0);
+  },
+  'fist.hit'({ e, foe }) {
+    fx.jab = Math.max(fx.jab, 0.5 + 0.17 * e);
+    if (foe) fx.punch(0.5 + 0.22 * e, 0.05 + 0.02 * e, CALM ? 0 : 0.03, [0.7, 0.9, 1.1]);
+    if (foe) sfx.play('fist_hit', { gain: 0.8 + 0.1 * e, rate: 1.15 - 0.1 * e, prio: true });
+    else sfx.play('asteroid', { gain: 0.8 + 0.14 * e, rate: 1.3 - 0.16 * e, prio: true });
+    if (e > 1.99) sfx.give();
+  },
   // 有錄音時，接槍的聲音由 lance 提早放，「喀鏘」才會剛好落在手上
   'lance.back': () => sfx.source.lance_catch === 'file' || sfx.play('rack', { gain: 0.45, rate: 1.7 }),
   'planet.hurt': e => e.deep && hud.hit(),
@@ -101,6 +170,7 @@ bus.table({
   'flag.part'() {
     fx.punch(0.8, 0.1, 0.16, HOT);
     sfx.play('burst', { gain: 1, prio: true });
+    sfx.own('metal_groan', { gain: 0.8, prio: true }, () => {});
   },
   'flag.jam': () => fx.punch(0.6, 0.08, 0.1, HOT),
   'flag.fire'() {

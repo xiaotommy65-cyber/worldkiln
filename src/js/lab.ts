@@ -5,16 +5,23 @@
 import * as THREE from './three';
 import { $, GFX, clamp } from './core';
 import { post, renderer, scene, shakeCam } from './render';
-import { atmo, clouds, globe } from './planet';
+import { air, atmo, clouds, globe, skins } from './planet';
 import { ship } from './ship';
 import { resize, scale } from './loop';
 
 const px = new Uint8Array(4);
+let full = false; // 連遊戲中每一格另外要準備的（機體影子、大氣表）一起量
 // 畫 n 次的平均毫秒數
 function shoot(n: number) {
   const gl = renderer.getContext(),
     go = (k: number) => {
-      while (k--) post.render(scene, shakeCam, 0);
+      while (k--) {
+        if (full) {
+          air.update();
+          ship.shade();
+        }
+        post.render(scene, shakeCam, 0);
+      }
       renderer.setRenderTarget(null);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     };
@@ -46,25 +53,26 @@ const half = () => {
   post.size(Math.round(w * Math.SQRT1_2), Math.round(h * Math.SQRT1_2), s.x, s.y);
   return () => post.size(w, h, s.x, s.y);
 };
-const toss = () => {
-  post.toss = true;
-  return () => (post.toss = false);
+// 不用拿掉多餘部分的地表著色器，回到什麼都會畫的那一支
+const plain = () => {
+  const m = globe.material;
+  globe.material = skins.all[0];
+  return () => (globe.material = m);
 };
-// 每個像素的資料量減半（不存透明度、精度較低）。畫面會有些微差別，這裡只量能省多少，還沒採用
+// 特效之前先合併抗鋸齒（render.ts 的 split）：2 沒有特效也分，0 有特效也不分
+const part = (n: number) => () => {
+  const was = post.part;
+  post.part = n;
+  return () => (post.part = was);
+};
+// 實體的色彩用 4 或 8 位元組：量和現在相反的那一種
 const slim = () => {
-  const L = [post.rt, ...(post.mips as any)] as unknown as THREE.WebGLRenderTarget[],
-    set = (f: any, t: any) => {
-      for (const r of L) {
-        r.dispose();
-        r.texture.format = f;
-        r.texture.type = t;
-      }
-    };
-  if (!renderer.extensions.has('EXT_color_buffer_float')) return () => 0;
-  set(THREE.RGBFormat, THREE.UnsignedInt101111Type);
-  return () => set(THREE.RGBAFormat, THREE.HalfFloatType);
+  post.slim = !post.slim;
+  return () => (post.slim = !post.slim);
 };
-const CASES: [string, () => () => unknown][] = [
+const COLOR = post.slim ? '完整色彩' : '色彩減半';
+type Case = [string, () => () => unknown];
+const CASES: Case[] = [
   ['全部', () => () => 0],
   ['像素減半', half],
   ['不畫地表', hide(globe)],
@@ -72,10 +80,15 @@ const CASES: [string, () => () => unknown][] = [
   ['不畫天邊大氣', hide(atmo)],
   ['不畫機體', hide(ship.g)],
   ['不抗鋸齒', msaa(0)],
-  ['用完就丟', toss],
-  ['色彩減半', slim],
+  ['通用地表', plain],
+  [COLOR, slim],
+  ['分段畫特效', part(2)],
+  ['連同影子與大氣表', () => ((full = true), () => (full = false))],
 ];
+/** 特效滿天飛的那一刻只量和特效有關的 */
+const FIRE: Case[] = [CASES[0], ['特效不分段', part(0)], [COLOR, slim], ['不抗鋸齒', msaa(0)]];
 export const probe = {
+  list: CASES,
   i: 0,
   at: '',
   out: [] as [string, string[]][],
@@ -83,12 +96,13 @@ export const probe = {
   start(at: string) {
     this.at = at;
     this.i = 0;
+    this.list = at === '轟炸' ? FIRE : CASES;
     WORLDKILN.hold = true; // 每種情況都畫同一刻
     this.out.push([at, []]);
   },
   /** 每幀量一種情況，全部量完回傳 true。一律用這個畫質的完整解析度量，每台才比得起來 */
   step() {
-    const c = CASES[this.i++];
+    const c = this.list[this.i++];
     if (!c) {
       WORLDKILN.hold = false;
       resize();

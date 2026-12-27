@@ -14,7 +14,7 @@ import * as Sim from '../sim/index';
 import { $, GFX, PLANETS, Q, TUNE } from './core';
 import { game } from './state';
 import { bake, camera, eye, post, renderer, shakeCam } from './render';
-import { U, air, deck, detail, scars, surf, world, land } from './planet';
+import { U, air, deck, detail, scars, skins, surf, world, land } from './planet';
 import { fx, parts, rocks, toLocal, toWorld } from './fx';
 import { swarm } from './swarm';
 import { damage } from './damage';
@@ -31,6 +31,7 @@ import {
   kepler,
   niceDir,
   rig,
+  heaven,
   skyJob,
   stars,
   systemOf,
@@ -38,6 +39,8 @@ import {
   univ,
 } from './universe';
 import { belt } from './belt';
+import { city } from './city';
+import { drift } from './drift';
 import { comet } from './comet';
 import { moves, soon } from './moves';
 import { motion } from './motion';
@@ -52,6 +55,8 @@ import { plasma, plasmaC } from './plasma';
 import { vfx } from './vfx';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
+import { helm } from './helm';
+import { suit } from './suit';
 import { flight } from './flight';
 import { pike } from './pike';
 import { rack } from './rack';
@@ -60,7 +65,10 @@ import { blade, crescent } from './blade';
 import { foes } from './foes';
 import { exodus } from './exodus';
 import { fort } from './fort';
+import { fist } from './fist';
+import { arcweb } from './arcweb';
 import { grapple } from './grapple';
+import { rift } from './rift';
 import { lance } from './lance';
 import { moon } from './moon';
 import { react } from './react';
@@ -93,6 +101,7 @@ import { gyro } from './gyro';
 
 ship.init();
 cockpit.init();
+helm.init();
 fort.join(foes);
 await store.open();
 const testing = sessionTake('bench') || Q.get('bench') === '1';
@@ -123,7 +132,7 @@ detail.bake();
 hud.init();
 gyro.init();
 if (store.s.mech) ship.morph(true, true);
-cockpit.on = !!store.s.fpv;
+cockpit.set(store.s.fpv as number);
 {
   const m = visit || store.meta?.at;
   univ.t = store.meta?.t || 0;
@@ -137,6 +146,7 @@ cockpit.on = !!store.s.fpv;
   camera.position.copy(niceDir(p)).multiplyScalar(fit(p));
   if (!m) univ.aim(univ.planets[0]); // 新遊戲先帶去熔岩星；之後由領航決定
   univ.update(0, 0);
+  heaven.bake();
   skyJob.update(univ.gal, 0, true);
 }
 await ui.worn; // 介面的材質圖換好了才掀開
@@ -156,8 +166,10 @@ document.addEventListener('visibilitychange', () => {
   sfx.hide(document.hidden);
 });
 window.WORLDKILN = {
+  city,
   wear,
   eroder: Sim.eroder,
+  civOf: Sim.civOf,
   bake,
   land,
   bus,
@@ -170,6 +182,8 @@ window.WORLDKILN = {
   detail,
   deck,
   cockpit,
+  helm,
+  suit,
   foes,
   fort,
   moon,
@@ -237,6 +251,7 @@ window.WORLDKILN = {
   },
   WEAPONS,
   surf,
+  skins,
   store,
   packScar,
   unpackScar,
@@ -252,6 +267,9 @@ window.WORLDKILN = {
   blade,
   lance,
   grapple,
+  rift,
+  fist,
+  arcweb,
   pike,
 
   crescent,
@@ -276,6 +294,7 @@ window.WORLDKILN = {
   systems,
   info,
   belt,
+  drift,
   comet,
   ODD,
   kepler,
@@ -290,6 +309,7 @@ requestAnimationFrame(t => {
   begin(t);
   $('#boot').classList.add('off');
   setTimeout(() => {
+    gpu.eager = !!testing;
     const warm = gpu.warm();
     if (testing) late.tuner.load().then(m => m.bench.auto(warm));
     models.start();

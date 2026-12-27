@@ -11,7 +11,7 @@ import type { P3 } from './math';
 type Nothing = Record<string, never>;
 export interface GameEvents {
   /** 玩家開火；id 是武器（光刃是 blade） */
-  'weapon.fire': { id: string };
+  'weapon.fire': { id: string; sky?: boolean };
   /** 換了武器，零件開始重組；rate 是換裝聲的高低 */
   'weapon.swap': { id: string; rate: number };
   /** 光刃砍中：step 是第幾刀（0–2） */
@@ -29,6 +29,20 @@ export interface GameEvents {
   'grapple.tight': { lv: number };
   'grapple.fling': { e: number; mass: number };
   'grapple.hit': { e: number; ground: boolean };
+  /** 次元斬：線又壓到一架（n 是第幾架）、蓄滿第 lv 段、收刀、裂開（n 是線上有幾架） */
+  'rift.mark': { n: number };
+  'rift.lock': { lv: number };
+  'rift.sheathe': { e: number };
+  'rift.split': { e: number; n: number; ground: boolean };
+  /** 電弧網：跳到第 n 個、整條網過載、落在地面（sea 是會導電的表面） */
+  'arc.hop': { n: number; at: P3 };
+  'arc.over': { n: number; at: P3 };
+  'arc.land': { sea: boolean; at: P3 };
+  /** 鐵拳：抓住了（big 是旗艦零件或衛星，只扯下一塊）、捏爆、蓄滿第 lv 段、打中（foe 是打在敵人身上） */
+  'fist.grab': { big: boolean };
+  'fist.crush': Nothing;
+  'fist.tight': { lv: number };
+  'fist.hit': { e: number; foe: boolean };
   /** 大爆炸打在地面：n 是球面方向，w 是世界座標 */
   'planet.hit': { n: P3; w: P3; h: HitSpec };
   /** 星球受傷：這次少了多少完整度、死了多少人、還剩多少完整度；deep 是真的削掉了地殼 */

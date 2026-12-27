@@ -1,6 +1,6 @@
 # 音效出處與授權
 
-這裡的 78 個錄音由 CC0 1.0（公眾領域）的真實錄音分層混成，每顆有 `.ogg` 與 `.m4a` 兩種格式，只給網站版用。下面依批次列出每顆用到的素材、作者與來源網址。
+這裡的 94 個錄音由 CC0 1.0（公眾領域）的真實錄音分層混成，每顆有 `.ogg` 與 `.m4a` 兩種格式，只給網站版用。下面依批次列出每顆用到的素材、作者與來源網址。
 表格沿用製作時的清單，`_2`、`_3` 是同一種聲音的其他版本，只收了六種常用音（小爆炸、敵彈、換裝、護盾、衝刺、噴射）。
 
 **v4.1（2026-12-25）**：`lance_*` 11 顆、`jump`、`blackhole`、`antimatter`、`missile`、`blade`、`collapse` 與 `collapse_*` 3 顆換成第四版，全部只用 CC0 1.0 的錄音。素材：Freesound 編號 140898、155619、165910、244926、268577、321889、351312、371041、376534、386245、396240、453445、48980、496839、501172、508747、542561、547301、557323、567250、625740、637381、643843、668997、697758、706979、710561、710871、735401、772279、784156、804823、805169、812751、812753、813056、815493、827432、827565、840628、853575、867030、871766、877976、878048、879267、879281、881259、881270、883870、886836、886842，以及 Kenney.nl Impact Sounds 的 `impactMetal_heavy_002`。下面這幾顆的舊版說明已經過時。
@@ -508,3 +508,28 @@
 |---|---:|---|---|
 | `fleet_warp` / `_2` / `_3` | 2.80 s | 聯邦艦隊依序躍遷進場＋旗艦號角 | `Plasma Cannon Blast` (Qvantor: `881259`) · `Impact SFX PS 087/085/106` (AudioPapkin: `812753`, `812751`, `827565`) · `Sub Drop` (Qvantor: `879281`) · `Foghorn_GoldenGateBridge` (exuberate: `140898`) |
 | `shield_deploy` / `_2` / `_3` | 1.50 s | 廣域行星／軌道護盾展開 | `Sai Scrape Glass Bowl` 升頻 (UlyssesAtSea: `643843`) · `IMPACT_GLASS_PANE_HIT` (samueljustice00: `155619`) · `OWI_Crystal class ping` (`542561`) · `Generator Running Loop` (Qvantor: `883870`) |
+
+---
+
+# 金屬材質與機甲鐵拳（2026-12-26，16 顆）
+
+全部以 CC0 1.0 的錄音混成。數字是 Freesound 編號，網址為 `https://freesound.org/s/編號/`；Kenney 指 [Impact Sounds](https://kenney.nl/assets/impact-sounds)。通用金屬聲的第一版收進來時去掉了 `_1`，和其他輪播音的命名一致。
+
+| 音效名稱 | 用途 | 使用素材 |
+|---|---|---|
+| `fist_grab` | 手指扣上機身 | qvantor 879267、audiopapkin 813053、loganzsound 784156、napierfreesound 710871、xkeril 815493、lunardrive 48980、wasabiwielder 323373；Kenney impactPlate_heavy_001 |
+| `fist_squeeze` | 捏扁裝甲 | ayadrevis 878048、kyles 451708 與 453306、andriejus 866648、nox_sound 625740、vrymaa 735401、duasun 321889、loganzsound 784156 |
+| `fist_crush` | 撕裂塌陷、碎片落下 | sounddesignforyou 697758、kyles 453306 與 637381、jerryberumen 827432、petebuchwald 351312、danlucaz 517747、audiopapkin 812753、morganpurkis 371041、qubodup 199282；Kenney impactPlate_light_002、impactMetal_light_003、impactTin_medium_001 |
+| `fist_charge` | 蓄力，2 秒循環 | andriejus 866648、kkenny101 861613、craigsmith 675726、kyles 453445、7h3_lark 268577、bassimat 853575 |
+| `fist_hit` | 重拳打中裝甲 | petebuchwald 351312、qvantor 879267、lunardrive 48980、audiopapkin 813054 與 812753、kyles 451708、oscaraudiogeek 342888；Kenney impactMetal_heavy_002、impactPlate_heavy_002 |
+| `fist_blowout` | 從另一側噴開 | xkeril 815493、loganzsound 840628、morganpurkis 371041、qvantor 881259 與 879281 與 881270、sounddesignforyou 697758、lunardrive 48980、audiopapkin 812753 與 827565、qubodup 199282、kyles 637381；Kenney impactPlate_heavy_001 |
+| `fist_tear` | 從旗艦扯下外殼 | kyles 451223 與 453306、shelbyshark 501172、ayadrevis 878048、vrymaa 735401、nox_sound 625740、loganzsound 784156、sounddesignforyou 697758、duasun 321889、qubodup 199282 |
+| `metal_hit_light` | 薄鋼板受擊 | loganzsound 784156、bendrain 487834；Kenney impactPlate_light_000、impactTin_medium_000 |
+| `metal_hit_light_2` | 薄鋼板受擊 | duasun 321889；Kenney impactMetal_light_002、impactTin_medium_001、impactPlate_light_003 |
+| `metal_hit_light_3` | 薄鋼板受擊 | bendrain 487839、wasabiwielder 323373；Kenney impactPlate_medium_003、impactMetal_light_004 |
+| `metal_hit_heavy` | 厚裝甲受擊 | qvantor 879267、petebuchwald 351312、audiopapkin 813053；Kenney impactMetal_heavy_000 |
+| `metal_hit_heavy_2` | 厚裝甲受擊 | petebuchwald 351312、oscaraudiogeek 342888、department64 547301、audiopapkin 812753；Kenney impactPlate_heavy_004 |
+| `metal_hit_heavy_3` | 厚裝甲受擊 | duasun 321889、lunardrive 48980、torror 264851、audiopapkin 813054；Kenney impactMetal_heavy_003 |
+| `metal_groan` | 大型船體受力低吟 | ayadrevis 878048、bassimat 853575、kyles 451708 |
+| `metal_groan_2` | 大型船體受力低吟 | kyles 451708、ayadrevis 878048、bassimat 853575、vrymaa 735401 |
+| `metal_groan_3` | 大型船體受力低吟 | kyles 451223、ayadrevis 878048、sounddesignforyou 697758、bassimat 853575 |

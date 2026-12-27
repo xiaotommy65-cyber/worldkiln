@@ -42,10 +42,12 @@ export interface Gunner {
 }
 export interface RangePort {
   readonly foes: Squad;
-  /** 星球還在；free 是還能繼續打（沒有躍遷走） */
+  /** 現在能開火：星球還在，或正在太空裡飛；free 是還能繼續打（沒有躍遷走） */
   readonly ok: boolean;
   readonly free: boolean;
-  /** 眼前有星球、正在自由飛行 */
+  /** 人在哪裡：某顆星球或太空。換了地方，還在飛的東西就作廢 */
+  readonly home: unknown;
+  /** 腳下有星球（太空裡、星球已經炸掉時是 false）、正在自由飛行 */
   readonly planet: boolean;
   readonly flying: boolean;
   /** 玩家的眼睛 */
@@ -118,6 +120,9 @@ export class Range {
   }
   get free() {
     return this.port.free;
+  }
+  get planet() {
+    return this.port.planet;
   }
 
   /* ── 座標 ── */
@@ -232,15 +237,20 @@ export abstract class Strike {
   w = new Vec3();
   /** 是哪一把武器打出去的 */
   readonly arm: string;
+  /** 在哪裡出手的 */
+  private home: unknown;
   constructor(
     readonly R: Range,
     readonly n: Aim,
   ) {
     this.arm = R.arm;
+    this.home = R.port.home;
   }
   abstract step(dt: number, ...rest: never[]): boolean;
   /** 每幀由外面呼叫：step 裡造成的傷害算在這把武器頭上 */
   advance(dt: number, ...rest: Parameters<this['step']> extends [number, ...infer A] ? A : never) {
+    // 飛離或飛進星球：座標整個換掉了，不能把打地面的帶進太空，反過來也一樣
+    if (this.R.ok && this.home !== this.R.port.home) return this.end('off');
     return this.R.by(this.arm, () => (this.step as (dt: number, ...rest: unknown[]) => boolean)(dt, ...rest));
   }
   protected end(how: 'hit' | 'off') {

@@ -36,14 +36,14 @@ export const HITS: Record<string, HitSpec> = {
     punch: [0.95, 0.1, 0.34],
   },
   antimatter: {
-    st: { r: 0.29, depth: 0.85, exo: 1, jag: 0.6, dark: 1.9, rays: 19, rayLen: 1.15 },
+    st: { r: 0.29, depth: 0.85, exo: 1, jag: 0.6, dark: 1.9, rays: 19, rayLen: 1.15, heat: 0.25 },
     base: 4,
-    fx: { sparks: 230, fire: 46, smoke: 40, debris: 90, land: 22, v: 1.7, s: 2.1, glow: 1.7, col: [1.1, 1.0, 3.2] },
+    fx: { sparks: 230, fire: 46, smoke: 40, debris: 90, land: 22, v: 1.7, s: 2.1, glow: 0.9, col: [0.75, 1.25, 2.6] },
     waves: [
-      { d: 1.7, max: 1.7, w: 0.05, c: [1.3, 1.1, 4] },
-      { d: 2.6, max: 2.9, w: 0.07, c: [0.5, 0.6, 1.9], delay: 0.15 },
+      { d: 1.7, max: 1.7, w: 0.05, c: [0.6, 1.2, 2.8] },
+      { d: 2.6, max: 2.9, w: 0.07, c: [0.25, 0.55, 1.4], delay: 0.15 },
     ],
-    light: { h: 0.4, c: [8, 6.5, 22], d: 1.2, f: 3 },
+    light: { h: 0.4, c: [4, 6, 11], d: 0.9, f: 3.6 },
     punch: [1.5, 0.14, 0.5, [0.66, 0.62, 1.2]],
   },
   rod: {
@@ -161,6 +161,24 @@ export const HITS: Record<string, HitSpec> = {
     light: { h: 0.12, c: [1.8, 4, 6], d: 0.25, f: 14 },
     punch: [0.3, 0.03, 0],
   },
+  // 次元斬裂開後，裂谷沿線炸開的那幾處：冷光，沒有火球
+  rift: {
+    st: { r: 0.042, depth: 0.9, jag: 0.6, dark: 2.1, rays: 9, rayLen: 1.2, heat: 0.1 },
+    base: 0.35,
+    fx: { sparks: 60, fire: 0, smoke: 10, debris: 24, land: 6, v: 1.5, s: 0.9, glow: 0.12, col: [0.7, 1.4, 2.4] },
+    waves: [{ d: 0.9, max: 0.42, w: 0.014, c: [0.35, 0.9, 1.5] }],
+    light: { h: 0.14, c: [2, 4, 7], d: 0.4, f: 12 },
+    punch: [0.22, 0, 0],
+  },
+  // 電弧網的落點：很亮、很短，沒有火球；傷害多半在 arcweb.ts 沿著閃電算
+  arc: {
+    st: { r: 0.034, depth: 0.7, jag: 0.7, dark: 2.2, rays: 11, rayLen: 1.5, heat: 0.4 },
+    base: 0.5,
+    fx: { sparks: 70, fire: 0, smoke: 8, debris: 10, land: 3, v: 1.7, s: 0.8, glow: 0.1, col: [0.8, 1.6, 2.8] },
+    waves: [{ d: 0.6, max: 0.3, w: 0.01, c: [0.35, 0.9, 1.6] }],
+    light: { h: 0.2, c: [1.2, 2.4, 4.6], d: 0.25, f: 9 },
+    punch: [0.4, 0.03, 0.03, [0.7, 0.88, 1.1]],
+  },
   // 重力抓鉤砸在地面：這是一塊地殼、完全沒甩的份量，重量與段數由 grapple.ts 的 flingHit() 放大
   fling: {
     st: { r: 0.1, depth: 1, jag: 0.58, dark: 2, rays: 15, rayLen: 1.35, k: 1.35 },
@@ -169,6 +187,18 @@ export const HITS: Record<string, HitSpec> = {
     waves: [{ d: 1.5, max: 0.9, w: 0.03, c: [1.1, 1.2, 1.4] }],
     light: { h: 0.22, c: [9, 7, 5.5], d: 0.7, f: 7 },
     punch: [0.85, 0.08, 0.1],
+  },
+  // 鐵拳砸在地面：又寬又淺，不發紅（沒有火藥，全是力道）；蓄力的倍率在 fist.ts 的 fistHit()
+  fist: {
+    st: { r: 0.15, depth: 0.62, jag: 0.4, dark: 1.6, rays: 17, rayLen: 1.25, heat: 0.3 },
+    base: 3,
+    fx: { sparks: 90, fire: 12, smoke: 46, debris: 96, land: 24, v: 1.7, s: 1.6, glow: 0.2, col: [0.8, 1.5, 2.5] },
+    waves: [
+      { d: 1.2, max: 1, w: 0.02, c: [0.5, 1, 1.6] },
+      { d: 2.4, max: 1.7, w: 0.05, c: [0.14, 0.3, 0.6], delay: 0.1 },
+    ],
+    light: { h: 0.2, c: [2, 3.8, 7], d: 0.4, f: 7 },
+    punch: [1, 0.1, 0.06, [0.6, 0.85, 1.1]],
   },
   // 抓鉤從地面撕起一塊地殼
   rip: {
@@ -218,6 +248,15 @@ export interface Crust {
   ember: number;
   glow: [number, number, number];
 }
+/** 太空裡抓到的石頭 */
+export const STRAY: Crust = {
+  name: '流浪隕石',
+  tip: '太空裡到處都是，甩滿再砸出去',
+  mass: 1,
+  col: [0.15, 0.14, 0.13],
+  ember: 0.12,
+  glow: [0, 0, 0],
+};
 export const CRUSTS: Crust[] = [
   { name: '岩層', tip: '砸得扎實', mass: 1, col: [0.17, 0.13, 0.11], ember: 0.25, glow: [0, 0, 0] },
   {

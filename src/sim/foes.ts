@@ -9,6 +9,7 @@ import { FACTIONS } from '../data/factions';
 import { UnitAndFactionRegistry } from './units';
 import { clamp, lerp, rnd, sstep, TAU, type P3 } from './math';
 import type { Garrison } from './fort';
+import { point, type Rock } from './mark';
 import type { Pilot } from './pilot';
 import { dist, Quat, rv, Vec3, type P4 } from './vec';
 
@@ -77,6 +78,10 @@ export interface Foe {
   moon?: unknown;
   /** 被重力抓鉤抓著（st 是 tow）：位置由抓鉤決定（戰場座標） */
   tow?: Vec3;
+  /** 太空石頭（sim/mark.ts） */
+  rock?: Rock;
+  /** 外殼被捏扁幾成（0–1） */
+  dent?: number;
 }
 export interface Bolt {
   p: Vec3;
@@ -152,6 +157,8 @@ export interface FoePort {
   moved(o: Foe, dt: number): void;
   moonHit(o: Foe, d: number): void;
   moonBroke(o: Foe): void;
+  /** 太空石頭被打碎 */
+  rockBroke(o: Foe): void;
 }
 /** 正在對玩家出手的狀態：輪流進攻、警示與鎖定框都看這個 */
 const STRIKING = new Set(['attack', 'aim', 'rush', 'swoop', 'rack']);
@@ -193,6 +200,10 @@ export class Squad {
   calm = 9;
   /** 同時最多幾架能出手 */
   turns = 3;
+  /** 附近打得到的太空石頭，由小行星帶每幀填入。不是敵人，所以不在 list 裡 */
+  rocks: Foe[] = [];
+  /** 剛對著空中出手，還剩幾秒：戰場這時也慢半拍跟著視線，飛出去的東西才不會跟著轉頭拐彎 */
+  air = 0;
   /** 開場引導的練習：不照波次派兵，敵機由引導自己放 */
   drill = false;
   /** 旗艦與駐軍，由 Garrison 自己掛上來 */
@@ -223,7 +234,7 @@ export class Squad {
   /* ── 名單 ── */
   /** 打得到嗎：敵對的一方，或衛星 */
   prey(o: Foe) {
-    return !!o.D.moon || UNITS.hostile('player', o.army!);
+    return !!o.D.moon || !!o.D.mark || UNITS.hostile('player', o.army!);
   }
   /** 還在場上的敵機（不含友軍、飛彈、零件與正在撤退的） */
   crew() {
@@ -237,7 +248,17 @@ export class Squad {
     return this.list.some(o => !o.D.moon);
   }
   live(o?: Foe | null): o is Foe {
-    return !!o && o.hp > 0 && this.list.includes(o);
+    return !!o && o.hp > 0 && (!!o.D.mark || this.list.includes(o));
+  }
+  /** 爆炸與貫穿會掃到的：敵人，加上太空石頭 */
+  get all() {
+    return this.rocks.length ? [...this.list, ...this.rocks] : [...this.list];
+  }
+  /** 眼前的一點：w 是現在的位置（渲染座標），之後跟著玩家一起前進 */
+  point(w: P3) {
+    const d = new Vec3().copy(w).sub(this.o);
+    this.air = 4;
+    return point(o => o.copy(this.o).add(d));
   }
   /** 離目標表面多遠：衛星是一顆大球，其他都當成一個點 */
   near(o: Foe, w: P3) {
@@ -378,6 +399,7 @@ export class Squad {
   /** thru：穿甲棒與光刃不受護盾艦影響 */
   hurt(o: Foe, d: number, thru?: boolean) {
     if (!this.live(o) || o.st === 'gone' || !this.prey(o)) return;
+    if (o.D.mark) return this.chip(o, d);
     if (!thru && this.ward(o)) {
       d *= 0.35;
       if (Math.random() < 0.4) this.port.sparks(o.w, 2, [1.5, 2.3, 2.1]);
@@ -391,15 +413,21 @@ export class Squad {
     this.port.emit('foe.hit', { foe: o, hard: !!thru || o.ice > 0 || o.stag > 0 });
     if (o.hp <= 0) this.kill(o);
   }
+  /** 打太空石頭；眼前的一點打不壞 */
+  private chip(o: Foe, d: number) {
+    if (!o.rock) return;
+    o.hp -= d * this.power * this.port.tune.damage * (o.ice > 0 ? 1.7 : 1);
+    if (o.hp <= 0) this.port.rockBroke(o);
+  }
   boom(w: P3, r: number, d: number, vis = 1, thru?: boolean) {
-    for (const o of [...this.list]) {
+    for (const o of this.all) {
       const l = this.near(o, w);
       if (l < r + 0.08 * this.a) this.hurt(o, d * clamp(1.35 - l / r, 0.35, 1), thru);
     }
     if (vis) this.port.pop(w, vis);
   }
   targets(f?: Foe | null) {
-    if (f?.D.moon) return [f];
+    if (f?.D.moon || f?.D.mark) return [f];
     return this.list
       .filter(o => o.vis && o.st !== 'gone' && o.st !== 'tow' && !o.D.moon && this.prey(o))
       .sort((a, b) => Number(b === f) - Number(a === f));
@@ -417,7 +445,7 @@ export class Squad {
     const X = new Vec3().subVectors(B, A),
       L = X.lengthSq() || 1e-9,
       y = new Vec3();
-    for (const o of [...this.list]) {
+    for (const o of this.all) {
       if (set.has(o)) continue;
       const t = clamp(y.subVectors(o.c || o.w, A).dot(X) / L, 0, 1);
       if (this.near(o, y.copy(A).addScaledVector(X, t)) < r) {
@@ -992,6 +1020,7 @@ export class Squad {
   /** 戰場跟著鏡頭走，方向慢半拍 */
   private frame(rd: number, V: View) {
     this.a = V.a;
+    this.air = Math.max(0, this.air - rd);
     const h = V.held || null;
     if (h !== this.held && h && !h.D.part && !h.D.moon && !this.fort.s) this.face(h.p, V.cam);
     this.held = h;
@@ -999,7 +1028,7 @@ export class Squad {
       this.q.premultiply(this.r.setFromUnitVectors(this.y.copy(this.pc).normalize(), this.z.copy(V.cam).normalize())); // 貼地飛時跟著星球弧度一起轉，敵人才不會越落越高
     if (V.sweep != null)
       this.q.premultiply(this.r.setFromAxisAngle(this.y.set(0, 1, 0).applyQuaternion(V.look), V.sweep * rd));
-    else this.q.slerp(V.look, V.focus && this.busy ? 1 - Math.exp(-rd * (V.flight ? 1.5 : 2.4)) : 1);
+    else this.q.slerp(V.look, (V.focus && this.busy) || this.air > 0 ? 1 - Math.exp(-rd * (V.flight ? 1.5 : 2.4)) : 1);
     this.i.copy(this.q).invert();
     const D = this.x.subVectors(V.cam, this.pc);
     this.pc.copy(V.cam);

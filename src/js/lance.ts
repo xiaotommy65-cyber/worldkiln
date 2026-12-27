@@ -10,7 +10,7 @@ import * as Sim from '../sim/index';
 import { CALM, V3, clamp, lerp, rnd, sstep } from './core';
 import { game } from './state';
 import { eye, post } from './render';
-import { K, fx, parts, toLocal, toWorld } from './fx';
+import { K, fx, parts, toWorld } from './fx';
 import { Pool } from './pool';
 import { plasmaC } from './plasma';
 import { rig } from './universe';
@@ -28,11 +28,12 @@ import { rack } from './rack';
 import { shot } from './shot';
 import { WEAPONS, _s, jet, jetPuff, toScreen, launch } from './weapons';
 import { blade } from './blade';
-import { foes, whereIs } from './foes';
+import { foes } from './foes';
 import { sfx } from './sound';
 import { tap } from './haptics';
 import { ink } from './ink';
-import { hitAt, input, ray } from './input';
+import { input, ray } from './input';
+import { target } from './target';
 
 interface LANCEShape {
   L: number;
@@ -288,13 +289,8 @@ export const lance = new (class extends Sim.Charge {
     return true;
   }
   // 現在瞄準的東西，格式和其他武器的 n 一樣；沒對準任何東西時是 null
-  aim() {
-    const f = foes.find(input.x, input.y),
-      h = f ? whereIs(f) : hitAt(input.x, input.y);
-    if (!h) return null;
-    const n: any = toLocal(h);
-    if (f) n.foe = f;
-    return n;
+  aim(far = 0) {
+    return target(1, far);
   }
   cancel(f = 0.15) {
     if (this.on && shot.id === 'lance') shot.end();
@@ -345,7 +341,7 @@ export const lance = new (class extends Sim.Charge {
     if (!held) return;
     if (
       WEAPONS[game.weapon].id !== 'lance' ||
-      game.mode !== 'play' ||
+      !range.ok ||
       ship.stun > 0 ||
       blade.act ||
       !['orbit', 'flight'].includes(rig.mode)
@@ -402,7 +398,7 @@ export const lance = new (class extends Sim.Charge {
       return;
     }
     this.cancel();
-    if (tap) this.jab(n);
+    if (tap) this.jab(n || this.aim(1.7));
     else this.hurl(n, k, e);
   }
   // 槍尾到槍尖的方向（世界座標）
@@ -482,6 +478,7 @@ export const lance = new (class extends Sim.Charge {
   // 擲出
   hurl(n: any, k: number, e = 1) {
     const lv = Math.floor(e + 1e-6);
+    if (!n) foes.air = 4;
     emit('weapon.fire', { id: 'lance' });
     ship.kick(1);
     // 段數越高越低沉、越響
@@ -557,6 +554,18 @@ export const lance = new (class extends Sim.Charge {
               jet(j.hit, 1.1 + 0.7 * k, 0.8 * size, SPIT);
               pillar(j.hit!, lv, k);
               if (lv > 2) shot.to('lance', 'burst', toWorld(j.hit));
+            },
+            // 沒打到東西：在遠處炸成一顆冷白的火球
+            air(w) {
+              const p = new V3().copy(w as any),
+                s = (0.3 + 0.16 * lv) * foes.a;
+              flash(p);
+              vfx.play('antimatterBurst', () => ({ p, d: dir, s }));
+              foes.sparks(p, 30 + 20 * lv, plasmaC(0.4));
+              fx.punch(0.25 + 0.15 * lv, 0.03, 0.04);
+              sfx.own('lance_blast', { gain: 0.9, prio: true, exact: true, at: p }, () =>
+                sfx.play('erupt', { gain: 0.9, rate: 1.12, prio: true, at: p }),
+              );
             },
             crack: p => jetPuff(toWorld(p), 0.4, SPIT),
           },

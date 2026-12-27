@@ -2,6 +2,9 @@
 import type { PlanetType } from './planet-type';
 import type { EventDef } from './events';
 import { BASES } from './galaxy';
+import { CIVS, DISTRICTS, PARTS } from '../data/cities';
+import { HUBS } from './city';
+import { LANDMARKS } from '../data/landmarks';
 
 export function checkData(planets: PlanetType[], events: EventDef[], acts?: string[]) {
   const bad: string[] = [],
@@ -25,6 +28,22 @@ export function checkData(planets: PlanetType[], events: EventDef[], acts?: stri
     if (!BASES.includes(p.id) && !p.from) say('缺少 from，永遠不會出現');
     for (const b in p.from) if (!BASES.includes(b)) say(`from 的 ${b} 不是五種基本星球之一`);
   });
+  // 城市：配方提到的零件都要存在，不然會少蓋一塊而沒人發現
+  twice(CIVS, '文明');
+  const civs = new Set(CIVS.map(c => c.id)),
+    has = (o: object, k: string, who: string) => k in o || bad.push(`${who}：沒有 ${k}`);
+  for (const p of planets)
+    for (const id of p.town || []) if (!civs.has(id)) bad.push(`星球 ${p.id}：沒有 ${id} 這種文明`);
+  for (const m of LANDMARKS)
+    for (const o of Object.values(m.planets || {}))
+      if (o.civ && !civs.has(o.civ)) bad.push(`地標 ${m.id}：沒有 ${o.civ} 這種文明`);
+  for (const [id, d] of Object.entries(DISTRICTS))
+    for (const k of [...Object.keys(d.mix), ...d.crown.map(c => c[0])]) has(PARTS, k, `市區 ${id}`);
+  for (const c of CIVS) {
+    c.core.forEach(k => has(DISTRICTS, k, `文明 ${c.id}`));
+    Object.keys(c.wild).forEach(k => has(PARTS, k, `文明 ${c.id}`));
+    if (c.ground && c.hubs[0] > HUBS) bad.push(`文明 ${c.id}：大市區最多 ${HUBS} 個`);
+  }
   for (const e of events) {
     for (const p of e.planets || []) if (!ids.has(p)) bad.push(`事件 ${e.id}：沒有 ${p} 這種星球`);
     if ((e.sign || e.hint) && (!e.zone || e.zone.axis)) bad.push(`事件 ${e.id}：有要害（zone 不寫 axis）才能有記號`);

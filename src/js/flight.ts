@@ -16,7 +16,7 @@ import { spring, sprung } from './spring';
 import { GLOW, camera, level, roam, setStage } from './render';
 import { quadGeo } from './space';
 import { K, fx, parts } from './fx';
-import { G2W, LY, info, rig, univ } from './universe';
+import { G2W, LY, W2G, info, rig, stars, univ } from './universe';
 import { belt } from './belt';
 import { comet } from './comet';
 import { moves, soon } from './moves';
@@ -80,6 +80,8 @@ interface FlightShape {
   mouse(): number[];
   boost(): any;
   seek(f: any, h: any, wide?: number, strict?: boolean): any;
+  gaze(f: V3): any;
+  away(): boolean;
   lead(): any;
   way(t: any): any;
   eta(t?: any): number;
@@ -324,8 +326,9 @@ export const flight: FlightShape = {
       T = course.goal();
     let t = null;
     if (rig.mode === 'orbit') {
-      if (!T) return;
-      t = T;
+      if (!T && !this.eye) return;
+      // 自己選的目的地優先；沒選就去畫面上亮框的那顆
+      t = (guide.i < 0 && !U.picked && this.eye) || T;
       U.toggle();
     } else {
       // 開場引導時一定去標示中的那一顆，不會被途中的小行星帶拉走
@@ -399,7 +402,31 @@ export const flight: FlightShape = {
         best = t;
       }
     }
+    // 準心沒有貼著哪顆行星，就看壓著天上的哪顆星、哪片星雲：看得到的都飛得過去
+    if (!best || this.way(best).angleTo(cur) > 0.16) {
+      const s = this.gaze(cur);
+      if (ok(s)) return s;
+    }
     return best || (!strict && h > 0.35 && ok(T) ? T : null); // strict：沒看著就不算，不拿目的地頂替
+  },
+  // 這個方向的天上是哪片星雲、哪顆恆星。被眼前的星球擋住就沒有
+  gaze(f) {
+    const n = univ.near;
+    if (n) {
+      const l = n.p.pos.clone().sub(rig.pos),
+        k = l.dot(f);
+      if (k > 0 && l.lengthSq() - k * k < n.p.R * n.p.R) return null;
+    }
+    const old = this.eye; // 已經框著的那顆多黏一點，手晃一下不會換來換去
+    if (old && !old.pos && !old.belt && old.id !== univ.star.id && this.way(old).angleTo(f) < 0.07) return old;
+    for (const { n, d } of univ.clouds.slice(0, 3))
+      if (d > n.R && this.way(n.heart).angleTo(f) < Math.min(0.12, (n.R / d) * 0.35)) return n.heart;
+    return stars.along(univ.gal, f.clone().applyMatrix3(W2G), 0.045);
+  },
+  // 正在直飛別的恆星系，而且還很遠
+  away() {
+    const t = this.goal;
+    return !!t && !t.belt && (t.pos ? t.star : t).id !== univ.star.id && univ.distTo(t) > 3 * LY;
   },
   // 按下的那一刻已經對準標示中的目的地：記住它，貼得再低也直接拉起來飛過去（不然機頭會被貼地輔助壓下去，永遠認不出目標）
   lead() {
@@ -772,7 +799,10 @@ export const flight: FlightShape = {
         close: P || U.focus ? Sim.close((P || U.focus)!) : 1,
         suns: U.suns,
         // 名單隔一陣子才更新，距離要當場算，不然全速時會整個衝過頭
-        far: Math.min(4000 * LY, ...U.nearStars.map(o => Math.max(U.distTo(o.s), 1e6))),
+        // 直飛別的恆星系時不為路過的恆星減速，只看離目的地多遠，幾萬光年外也是二十幾秒
+        far: this.away()
+          ? Math.min(4000 * LY, U.distTo(this.goal))
+          : Math.min(4000 * LY, ...U.nearStars.map(o => Math.max(U.distTo(o.s), 1e6))),
         goal: this.sight(this.goal),
         loading: !!n && U.focus !== n.p,
         slow: d => comet.slow(belt.slow(d)),
@@ -857,7 +887,7 @@ export const flight: FlightShape = {
   },
 };
 
-/* 掠地氣流：鏡頭周圍一箱細線，位置固定在星球上，所以速度越快拉得越長。熔岩星上是火星 */
+/* 掠地氣流：鏡頭周圍一箱細線，位置固定在星球上，所以速度越快拉得越長。只畫在比鏡頭低的地方：疊在星空上會像刮痕。熔岩星上是火星 */
 export const gust = new (class {
   declare o: V3;
   declare p: V3;
@@ -889,7 +919,7 @@ export const gust = new (class {
         uniforms: this.u,
         ...GLOW,
         vertexShader: `attribute vec4 aA;uniform vec3 uO,uV;uniform float uS,uA;varying vec2 q;varying float vK;void main(){q=position.xy;vec3 r=(fract(aA.xyz-uO/uS)-.5)*uS;float D=length(r)/uS;vec3 a=(viewMatrix*vec4(cameraPosition+r-uV*.5,1.)).xyz,b=(viewMatrix*vec4(cameraPosition+r+uV*.5,1.)).xyz;
-    vK=uA*smoothstep(.5,.30,D)*smoothstep(.05,.16,D)*(.35+.65*aA.w);if(vK<.004||a.z>-.004*uS||b.z>-.004*uS){gl_Position=vec4(2.,2.,2.,1.);return;}vec3 c=mix(a,b,position.x*.5+.5);vec2 t=b.xy/-b.z-a.xy/-a.z;t=length(t)>1e-5?normalize(t):vec2(1.,0.);c.xy+=vec2(-t.y,t.x)*position.y*uS*D*(.0016+.0026*aA.w*aA.w);gl_Position=projectionMatrix*vec4(c,1.);}`,
+    vK=uA*smoothstep(.5,.30,D)*smoothstep(.12,.28,D)*(.35+.65*aA.w)*smoothstep(.02,-.2,dot(r,normalize(cameraPosition))/uS);if(vK<.004||a.z>-.004*uS||b.z>-.004*uS){gl_Position=vec4(2.,2.,2.,1.);return;}vec3 c=mix(a,b,position.x*.5+.5);vec2 t=b.xy/-b.z-a.xy/-a.z;t=length(t)>1e-5?normalize(t):vec2(1.,0.);c.xy+=vec2(-t.y,t.x)*position.y*uS*D*(.0016+.0026*aA.w*aA.w);gl_Position=projectionMatrix*vec4(c,1.);}`,
         fragmentShader: `varying vec2 q;varying float vK;uniform vec3 uC;void main(){float x=q.x*q.x,y=q.y*q.y;gl_FragColor=vec4(uC*(1.-x)*(1.-y)*vK,1.);}`,
       }),
     );
@@ -905,9 +935,9 @@ export const gust = new (class {
       l = this.d.length();
     if (l < 0.2) {
       this.o.add(this.d);
-      this.v.copy(this.d).multiplyScalar(Math.min(1 / 16 / rd, (S * 0.45) / (l + 1e-6)));
+      this.v.copy(this.d).multiplyScalar(Math.min(1 / 16 / rd, (S * 0.2) / (l + 1e-6)));
     }
-    this.u.uA.value = this.a * 0.42;
+    this.u.uA.value = this.a * 0.3;
     const p = univ.focus;
     if (p)
       p.lava

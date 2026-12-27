@@ -6,7 +6,6 @@ import { $, PI, TUNE, V3, clamp, lerp } from './core';
 import { game } from './state';
 import { camera, canvas, scene } from './render';
 import { U } from './planet';
-import { toLocal } from './fx';
 import { rig, univ } from './universe';
 import { soon } from './moves';
 import { ship } from './ship';
@@ -15,8 +14,11 @@ import { flight } from './flight';
 import { rack } from './rack';
 import { WEAPONS, charger, unwind } from './weapons';
 import { blade } from './blade';
-import { foes, whereIs } from './foes';
+import { fist } from './fist';
+import { arcweb } from './arcweb';
 import { grapple } from './grapple';
+import { rift } from './rift';
+import { target } from './target';
 import { lance } from './lance';
 import { sfx } from './sound';
 import { askRebuild } from './ruin';
@@ -38,6 +40,7 @@ interface InputShape {
   lx: number;
   ly: number;
   down: boolean;
+  fresh: boolean;
   look: boolean;
   still: boolean;
   over: boolean;
@@ -58,6 +61,8 @@ export const input: InputShape = {
   lx: 0,
   ly: 0,
   down: false,
+  /** 剛按下、還沒出手的那一下（按住連射的不算） */
+  fresh: false,
   look: false,
   still: false,
   over: false,
@@ -137,10 +142,10 @@ function steer(e: any) {
 export const mid = () => [innerWidth / 2, innerHeight / 2 - ui.lift],
   aimAt = () => (input.touch && (!input.down || input.aim) ? mid() : [input.x, input.y]);
 export function press() {
-  input.down = true;
+  input.down = input.fresh = true;
   input.cd = 0;
   // 長槍還沒回到手上、抓鉤還沒收好就先點了：記住 0.12 秒，一好就出手
-  if (['lance', 'grapple'].includes(WEAPONS[game.weapon].id) && charger().busy)
+  if (['lance', 'grapple', 'rift', 'fist'].includes(WEAPONS[game.weapon].id) && charger().busy)
     soon.put(() => !input.down && fire() !== false, 0.12);
   hud.quiet();
 }
@@ -209,6 +214,8 @@ export const pause = () => {
   const w = WEAPONS[game.weapon];
   return w.hold / (TUNE.rate * range.mods.scale(w.id).rate);
 };
+/** 什麼都沒指到時打多遠（以機體為 1），沒寫就用 AHEAD */
+const FAR: Record<string, number> = { gatling: 6, freeze: 14 };
 export function fire() {
   if (rig.mode === 'warp' || ship.stun > 0) return;
   if (blade.act) {
@@ -219,23 +226,19 @@ export function fire() {
     soon.put(() => !input.down && fire() !== false, 0.3);
     return false;
   }
-  const w = WEAPONS[game.weapon];
-  if (game.mode === 'void' && game.weapon && rig.mode === 'flight') {
-    hud.tip('附近沒有星球，這裡只有光束打得到東西');
-    return;
-  }
-  if (game.mode !== 'play' || !game.weapon) return;
+  const w = WEAPONS[game.weapon],
+    { fresh } = input;
+  input.fresh = false;
+  if (fresh && w.id === 'arc' && arcweb.pop()) return; // 電漿球還在飛：這一下是叫它放電，按住連射的不算
+  if (!range.ok || !game.weapon) return;
   if (w.id === 'lance') return lance.begin(); // 按下只是開始蓄力，放開時才決定怎麼出手
   if (w.id === 'grapple') return grapple.begin();
-  const f = foes.find(input.x, input.y),
-    h = f ? whereIs(f) : hitAt(input.x, input.y);
-  if (h) {
-    const n: any = toLocal(h);
-    if (f) n.foe = f;
-    emit('weapon.fire', { id: w.id });
-    rack.shot();
-    range.by(w.id, () => w.fire!(n));
-  }
+  if (w.id === 'rift') return rift.begin();
+  if (w.id === 'fist') return fist.begin();
+  const n = target(1, FAR[w.id]);
+  emit('weapon.fire', { id: w.id, sky: !!n.foe?.D.mark });
+  rack.shot();
+  range.by(w.id, () => w.fire!(n));
 }
 addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
@@ -316,7 +319,7 @@ addEventListener('keydown', e => {
   else if (k === 'n') openGround();
   else if (k === 'y') game.mode === 'dead' ? openReplay() : hud.tip('炸毀一顆星球之後，就能看重播');
   else if (k === 'v') ship.morph();
-  else if (k === 'c') cockpit.toggle();
+  else if (k === 'c') cockpit.next();
   else if (k === 'x') slash();
   else if (k === 'b') ui.open('arms');
   else if (k === 'escape') {

@@ -18,11 +18,15 @@ import { soon } from './moves';
 import { entities } from './range';
 import { laser, ship } from './ship';
 import { cockpit } from './cockpit';
+import { helm } from './helm';
 import { flight } from './flight';
 import { WEAPONS, missiles, pinch } from './weapons';
 import { foes } from './foes';
 import { exodus } from './exodus';
+import { fist } from './fist';
+import { arcweb } from './arcweb';
 import { grapple } from './grapple';
+import { rift } from './rift';
 import { lance } from './lance';
 import { react } from './react';
 import { omens } from './omens';
@@ -31,7 +35,8 @@ import { models } from './models';
 import { music } from './music';
 import { sfx } from './sound';
 import { ruin } from './ruin';
-import { aim, fire, hitAt, input, mid, pause, reticle, thrust } from './input';
+import { belt } from './belt';
+import { aim, aimAt, fire, hitAt, input, mid, pause, reticle, thrust } from './input';
 import { hud } from './hud';
 import { TALL, ui } from './ui';
 import { guide } from './guide';
@@ -287,7 +292,7 @@ export function advance(rd: number) {
   if (fx.stop > 0) {
     fx.stop -= rd;
     ts *= 0.03;
-  } else ts *= shot.slow(rd);
+  } else ts *= shot.slow(rd) * rift.pace;
   const dt = rd * ts;
   plasma.clear(rd);
   game.t += dt;
@@ -306,6 +311,7 @@ export function advance(rd: number) {
   U.uSun.value.copy(SUN).applyQuaternion(_q);
   U.uCam.value.copy(camera.position).applyQuaternion(_q);
   foes.update(dt, rd);
+  helm.track(rd);
   music.update(rd);
   exodus.update(dt);
   react.update(dt, univ.focus, () => game.mode === 'play');
@@ -320,6 +326,9 @@ export function advance(rd: number) {
   laser.update(dt, rd);
   lance.update(dt, rd);
   grapple.update(dt, rd);
+  rift.update(dt, rd);
+  fist.update(dt, rd);
+  arcweb.update();
   for (let i = entities.length - 1; i >= 0; i--) if (entities[i](dt, rd) === false) entities.splice(i, 1);
   missiles.update(dt);
   pinch.update(rd);
@@ -331,6 +340,7 @@ export function advance(rd: number) {
   surf.sync(dt);
   fx.update(dt, rd);
   shot.update(rd);
+  rift.draw(rd);
   radio.tick(rd);
   guide.tick(rd);
   sfx.listen(camera, !!store.s.space);
@@ -346,7 +356,7 @@ export function advance(rd: number) {
           : input.over && !input.touch
             ? hitAt(input.x, input.y)
             : null;
-  aim.tick(rd, fly, h || foes.lock);
+  aim.tick(rd, fly, h || foes.lock || belt.under(...(aimAt() as [number, number])));
   thrust.tick(rd);
   mark.tick(rd);
   reticle.visible = !!h && !(fly && flight.low > 0.6) && !shot.play;
@@ -441,6 +451,7 @@ function frame(now: number) {
   grade(univ.focus ? typeOf(univ.focus).look : NOLOOK);
   hud.tick(rd);
   shutter.draw();
+  if (late.tuner.now?.bench.bare) return late.tuner.now.bench.tick(raw * 1000, performance.now() - c0);
   if (map.on) return; // 星圖是蓋滿畫面的不透明 2D 畫布，底下的 3D 不必畫
   const D = late.drone.now?.drone;
   if (D?.on) D.frame(shakeCam, rd);

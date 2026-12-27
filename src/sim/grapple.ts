@@ -5,7 +5,7 @@
    衛星與旗艦太大，不會繞著機體轉：抓著的時候繩子繃緊、它跟著晃，放開那一下才扯過來。
    P 是抓著的東西、H 是抓鉤，都是渲染座標；畫面讀它們來畫。 */
 import { ARMS } from '../data/arms';
-import { CRUSTS, HITS, type Crust, type HitSpec } from '../data/hits';
+import { CRUSTS, HITS, STRAY, type Crust, type HitSpec } from '../data/hits';
 import type { Foe } from './foes';
 import { clamp, lerp, rnd, sstep, TAU, type P3 } from './math';
 import type { Moon } from './moon';
@@ -62,6 +62,8 @@ export class Grapple extends Strike {
   way = new Vec3();
   /** 旗艦被整艘拖下去 */
   hulk = false;
+  /** 從哪裡抓來的太空石頭；空的點就憑空抓來一顆 */
+  private src: Foe | null = null;
   private A: Vec3;
   private M = new Vec3();
   private W = new Vec3();
@@ -95,9 +97,13 @@ export class Grapple extends Strike {
     if (n) this.w = R.spot(n);
     else this.w = R.out(new Vec3().copy(R.foes.ship).addScaledVector(sky || { x: 0, y: 0, z: -1 }, 3));
     this.kind = n ? (n.foe ? (n.foe.D.moon ? 'moon' : n.foe.D.part ? 'part' : 'foe') : 'rock') : '';
-    this.o = n?.foe || null;
+    if (n?.foe?.D.mark) {
+      this.kind = 'rock';
+      this.src = n.foe;
+    }
+    this.o = this.src ? null : n?.foe || null;
     if (this.o && this.kind === 'foe') this.mass = massOf(this.o);
-    if (this.kind === 'rock') this.mass = (this.crust = CRUSTS[ground] || CRUSTS[0]).mass;
+    if (this.kind === 'rock') this.mass = (this.crust = this.src ? STRAY : CRUSTS[ground] || CRUSTS[0]).mass;
   }
   /** 太大、甩不動的 */
   get big() {
@@ -166,6 +172,7 @@ export class Grapple extends Strike {
       T = ARMS.grapple;
     this.x = Math.min(1, this.t / T.cast);
     if (o) this.w.copy(o.w);
+    else if (this.src) this.w.copy(this.src.w);
     else if (this.kind) this.w = R.world(n);
     this.H.copy(R.port.gunner.bow()).lerp(this.w, 1 - (1 - this.x) * (1 - this.x));
     if (this.x < 1) return true;
@@ -181,8 +188,9 @@ export class Grapple extends Strike {
     this.from.copy(this.w);
     this.set.add(o);
     if (this.kind === 'rock') {
+      if (this.src) this.stray(this.src);
       this.size = 0.12 * Math.cbrt(this.mass) * R.foes.a;
-      R.impact(n, HITS.rip);
+      if (!this.src) R.impact(n, HITS.rip);
     } else if (this.kind === 'foe') {
       this.size = o!.D.r * o!.D.size * R.foes.a;
       o!.st = 'tow';
@@ -193,6 +201,14 @@ export class Grapple extends Strike {
     } else if (this.kind === 'moon') this.from.copy((o!.moon as Moon).p);
     this.show.latch?.(this);
     return true;
+  }
+  /** 抓到太空石頭：小的整顆拖走，大的扯下一塊。石頭越大越重 */
+  private stray(f: Foe) {
+    const { foes } = this.R,
+      r = f.rock ? f.rock.R / foes.a : 0.12,
+      [lo, hi] = ARMS.grapple.stray;
+    this.mass = clamp((r / lo) ** 1.5, 0.5, 2.4);
+    if (f.rock) foes.hurt(f, r < hi ? 1e6 : ARMS.grapple.wrench[0], true);
   }
   /** 甩的軌道上、角度 a 的位置（戰場座標）：一個斜斜的橢圓，靠近鏡頭時從腳下過、遠端從頭上過，不會擋住視線。
       直向手機的畫面窄，左右半徑跟著縮 */
@@ -220,7 +236,13 @@ export class Grapple extends Strike {
       T = ARMS.grapple,
       x = (this.x = Math.min(1, this.t / T.haul)),
       B = R.out(this.ring(-TAU / 4, 1));
-    bez(this.P, this.from, arc(this.from, B, this.kind === 'rock' ? 0.12 * R.foes.a : 0), B, x * x * (1.4 - 0.4 * x));
+    bez(
+      this.P,
+      this.from,
+      arc(this.from, B, this.kind === 'rock' && R.planet ? 0.12 * R.foes.a : 0),
+      B,
+      x * x * (1.4 - 0.4 * x),
+    );
     this.put(R.into(this.P));
     if (x < 1) return true;
     this.st = 'swing';

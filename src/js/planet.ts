@@ -1,5 +1,5 @@
 /* ───────────── 星球材質 ───────────── */
-import { NL, NW, UNI } from './glsl';
+import { NL, NW, UNI, unroll } from './glsl';
 import * as THREE from './three';
 import { GFX, PI, QUALITY, V3, clamp, sstep } from './core';
 import { SUN, blit, mapOpt, pass, renderer, scene } from './render';
@@ -9,8 +9,10 @@ import AIR_BAKE_FRAG from '../shaders/air-bake.frag';
 import ATMOSPHERE_FRAG from '../shaders/atmosphere.frag';
 import LIMB_FRAG from '../shaders/limb.frag';
 import LIMB_VERT from '../shaders/limb.vert';
+import BLOW_FRAG from '../shaders/blow.frag';
 import CLOUDS_FRAG from '../shaders/clouds.frag';
 import CLOUDS_REAL_FRAG from '../shaders/clouds-real.frag';
+import HALO_FRAG from '../shaders/halo.frag';
 import DETAIL_FRAG from '../shaders/detail.frag';
 import PLANET_FRAG from '../shaders/planet.frag';
 import PLANET_VERT from '../shaders/planet.vert';
@@ -93,6 +95,9 @@ export const U = {
   tG: { value: detail.rt[0].texture },
   tAir: { value: null as any },
   tSky: { value: null as any },
+  tHalo: { value: null as any },
+  tBlow: { value: null as any },
+  uHot: { value: 0 },
   tN: { value: grain },
   uSkyN: { value: new V3() },
   uSkyS: { value: new V3() },
@@ -110,6 +115,7 @@ export const U = {
   uLava: { value: 0 },
   uCloud: { value: 1 },
   uIce: { value: 0 },
+  uThru: { value: 0 },
   uWA: { value: vec4s(NW) },
   uWB: { value: vec4s(NW) },
   uLA: { value: vec4s(NL) },
@@ -138,6 +144,16 @@ export const air = {
   view: new THREE.WebGLRenderTarget(256, 64, { type: THREE.HalfFloatType, depthBuffer: false }),
   v: pass(ATMOSPHERE_FRAG, U),
   k: '',
+  // 岩漿的餘光：還有地方燙的時候才烤，冷了就整段跳過
+  halo: new THREE.WebGLRenderTarget(256, 128, {
+    type: THREE.HalfFloatType,
+    depthBuffer: false,
+    wrapS: THREE.RepeatWrapping,
+  }),
+  h: pass(HALO_FRAG, U),
+  // 每道震波把雲推成什麼樣：一列一道，沒有震波時不算
+  blow: new THREE.WebGLRenderTarget(256, NW, { type: THREE.HalfFloatType, depthBuffer: false }),
+  b: pass(BLOW_FRAG, U),
   update() {
     const k =
       [U.uAtm.value.x, U.uAtm.value.y, U.uAtm.value.z, U.uAir.value].map(v => v.toFixed(3)).join() +
@@ -149,19 +165,32 @@ export const air = {
       renderer.setRenderTarget(null);
     }
     U.tAir.value = this.rt.texture;
+    U.uHot.value = scars.used && scars.hotRow.includes(1) ? 1 : 0;
+    if (U.uHot.value) {
+      U.uHurt.value = 1;
+      U.tHalo.value = null;
+      blit(this.h, this.halo);
+      U.tHalo.value = this.halo.texture;
+    }
+    if (U.uWB.value.some(v => v.w > 0)) {
+      U.tBlow.value = null;
+      blit(this.b, this.blow);
+      U.tBlow.value = this.blow.texture;
+    }
     const n = U.uSkyN.value.copy(U.uCam.value).negate().normalize(),
       s = U.uSkyS.value.copy(U.uSun.value);
     s.addScaledVector(n, -s.dot(n));
     if (s.lengthSq() < 1e-6) s.set(0.31, 0.2, 0.93).cross(n); // 太陽正好在星球正後方或背後：往哪邊都一樣
     s.normalize();
     U.tSky.value = null;
-    blit(this.v, this.view);
+    blit(this.v, this.view, 0, true);
     renderer.setRenderTarget(null);
     U.tSky.value = this.view.texture;
     // 離遠了改用粗一點的球：三角形只剩幾個像素大時，抗鋸齒會把每條邊重複著色，UHD 770 上貴 1.4 毫秒
     const d = U.uCam.value.length();
     if (d > 2.9) globe.geometry = ball[1];
     else if (d < 2.7) globe.geometry = ball[0];
+    globe.material = skins.pick(d);
   },
 }; // fy：破壞場貼圖的第 0 列是北極，取樣時上下對調
 // 每顆星球的貫穿孔與冰霜（存在 planet.st，離開再回來仍在）
@@ -217,11 +246,34 @@ export const surf = {
     }
   },
 };
-const planetMat = new THREE.ShaderMaterial({
-  uniforms: U,
-  vertexShader: PLANET_VERT,
-  fragmentShader: PLANET_FRAG,
-});
+const skin = (defines: Record<string, number>) =>
+  new THREE.ShaderMaterial({ uniforms: U, defines, vertexShader: PLANET_VERT, fragmentShader: unroll(PLANET_FRAG) });
+const planetMat = skin({});
+/* 地表著色器什麼都會畫：坑洞、震波、結冰、近看的細節……就算現在用不到，手機的顯示卡也得替每個點把位子留著，因此變慢。
+   所以另外備三支拿掉用不到的部分，結果逐點相同。備好（gpu.ts 的 stock）才換上，沒備好就用原本那支，不會為了換而停住。
+   QUIET 沒有受傷、沒有任何爆炸；AFAR 離得遠，近看的細節還沒出現 */
+export const skins = {
+  all: [planetMat, skin({ QUIET: 1 }), skin({ AFAR: 1 }), skin({ QUIET: 1, AFAR: 1 })],
+  ok: [true, false, false, false],
+  /** 關掉只為了比較（lab.ts） */
+  on: true,
+  pick(d: number) {
+    const v = (l: any, f: (x: any) => boolean) => l.value.some(f),
+      w = (x: any) => x.w > 0,
+      quiet =
+        !scars.used &&
+        !U.uHot.value &&
+        !U.uFrac.value &&
+        !U.uCrit.value &&
+        !v(U.uBore, w) &&
+        !v(U.uFz, w) &&
+        !v(U.uWB, w) &&
+        !v(U.uLB, x => x.x + x.z > 0),
+      far = d >= 2.7;
+    const L = [(quiet ? 1 : 0) + (far ? 2 : 0), far ? 2 : 0];
+    return this.all[this.on ? (L.find(i => this.ok[i]) ?? 0) : 0];
+  },
+};
 const cloudMat = new THREE.ShaderMaterial({
   uniforms: U,
   defines: VOL ? { VOL } : {},
@@ -236,7 +288,7 @@ void main(){vUv=uv;vec3 q=position;for(int i=0;i<3;i++){if(uBH[i].w<=0.)continue
 q*=1.+.0148*uVol;
 #endif
 vP=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
-  fragmentShader: GFX.real ? CLOUDS_REAL_FRAG : CLOUDS_FRAG,
+  fragmentShader: unroll(GFX.real ? CLOUDS_REAL_FRAG : CLOUDS_FRAG),
 });
 const atmoMat = new THREE.ShaderMaterial({
   uniforms: U,
@@ -327,6 +379,7 @@ interface RingUShape {
   uLava: any;
   uCloud: any;
   uIce: any;
+  uThru: any;
   uWA: any;
   uWB: any;
   uLA: any;

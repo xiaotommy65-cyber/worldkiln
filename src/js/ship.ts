@@ -7,10 +7,9 @@ import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { CALM, GFX, PI, TAU, TUNE, V3, clamp, lerp, rnd, rvec, sstep, typeOf } from './core';
 import { game, pilot } from './state';
-import { NOISE } from './glsl';
-import { GLOW, camera, fxTex, renderer, scene, setStage } from './render';
+import { GLOW, SUN, camera, eye, fxTex, renderer, scene, setStage } from './render';
 import { U, scars } from './planet';
-import { lightU } from './space';
+import { lightU, worldLight } from './space';
 import { K, fx, parts, rocks, toLocal, toWorld } from './fx';
 import { store } from './store';
 import { FOV, rig, skyU, univ } from './universe';
@@ -30,7 +29,9 @@ import { rack } from './rack';
 import { jetPuff, vein } from './weapons';
 import { blade, swoosh } from './blade';
 import { foes, whereIs } from './foes';
+import { fist } from './fist';
 import { lance } from './lance';
+import { vfx } from './vfx';
 import { sfx } from './sound';
 import { aimAt, hitAt, input, ray } from './input';
 import { LOW, TALL, ui } from './ui';
@@ -322,7 +323,10 @@ export const ship = new (class {
     u.uSkyM.value = skyU.uMix.value;
     const C = camera.position;
     u.uC0.value.set(C.x, C.y, C.z, on ? 1 : 0);
-    if (!on) return;
+    const sky = this.sky;
+    sky.on = !!on;
+    sky.ring = U.uRing.value;
+    if (!on) return Sim.light(worldLight, sky);
     const G = typeOf(f).ground,
       t = f.tint || [1, 1, 1],
       s = 1 - U.uFrac.value * 0.5,
@@ -330,7 +334,23 @@ export const ship = new (class {
     u.uGnd.value.set(G[0] * t[0] * s, G[1] * t[1] * s, G[2] * t[2] * s);
     u.uGlow.value.set(G[3] + d * 0.22, G[4] + d * 0.055, G[5] + d * 0.008);
     u.uAirC.value.set(...f.atm).multiplyScalar(typeOf(f).look.air * 0.8);
+    sky.emb.copy(u.uEmb.value).multiplyScalar(3);
+    Sim.light(worldLight, sky);
   }
+  /** 全場共用的光（sim/light.ts）要看的東西，大多直接指向著色器的輸入 */
+  sky = {
+    at: camera.position,
+    on: false,
+    sun: SUN,
+    sunC: lightU.uSunC.value,
+    gnd: lightU.uGnd.value,
+    glow: lightU.uGlow.value,
+    air: lightU.uAirC.value,
+    emb: new V3(),
+    ring: 0,
+    fd: lightU.uFd.value,
+    fill: lightU.uFill.value,
+  };
   /* 岩漿的反光：星球裂得越開、腳下的傷痕越燙，艦腹與座艙就映上越亮的暗紅，像呼吸一樣起伏。
      放進 uEmb，著色器把它染在朝向星球的面與輪廓上，不必多畫任何東西 */
   hotK = 0;
@@ -528,6 +548,7 @@ export const ship = new (class {
     if (this.pose) this.pose(this.g); // 展示間的動作台用：換角度、拉近看
     blade.dt = rd;
     blade.place(this, s);
+    fist.place(this, s);
     this.g.updateMatrixWorld(true);
     // 舉槍：開火中與開火後兩秒都對準目標
     this.hot = input.down || this.ch > 0.25 ? 2 : Math.max(0, this.hot - rd);
@@ -552,7 +573,7 @@ export const ship = new (class {
     mecha.pose(rd, {
       eye: cockpit.k,
       m: this.m,
-      fly: Math.max(this.fly, blade.rush),
+      fly: Math.max(this.fly, blade.rush, fist.rush),
       t,
       tgt: this.tgt,
       aim: this.hot > 0 ? 1 : 0,
@@ -563,7 +584,7 @@ export const ship = new (class {
     swoosh.update(rd);
     pike.update(rd);
     this.u.uEdge.value = mecha.edge;
-    this.u.uCh.value = Math.max(this.ch, laser.pow, lance.k * 0.8);
+    this.u.uCh.value = Math.max(this.ch, laser.pow, lance.k * 0.8, fist.e * 0.3);
     this.u.uFk.value.set(lerp(1, rack.R.hot[0], this.m), lerp(1, rack.R.hot[1], this.m));
     this.u.uTh.value = this.th * (1 + W.dash * 0.5);
     this.u.uVn.value.copy(X.vent).multiplyScalar(this.m >= 1 ? 1 : 0);
@@ -595,12 +616,15 @@ const mkBeam = () => {
         uW: { value: 0.03 },
         uP: { value: 0 },
         uTime: U.uTime,
+        tF: fxTex.flow,
         cA: { value: new V3(1, 0.86, 0.6) },
         cB: { value: new V3(1, 0.36, 0.06) },
       },
-      vertexShader: `uniform vec3 A,M,B;uniform float uW;varying vec2 q;varying float vL;void main(){float t=position.y,a=1.-t;vec3 p=A*a*a+M*2.*a*t+B*t*t,T=a*(M-A)+t*(B-M),v=cameraPosition-p;vL=length(B-A);vec3 s=normalize(cross(T,v));q=vec2(position.x*2.,t);gl_Position=projectionMatrix*viewMatrix*vec4(p+s*position.x*uW*length(v)*mix(1.25,1.,smoothstep(0.,.5,t)),1.);}`,
-      fragmentShader: `precision highp float;varying vec2 q;varying float vL;uniform float uP,uTime;uniform vec3 cA,cB;${NOISE}void main(){float x=abs(q.x),n=vn(vec3(q.x*2.5,q.y*vL*9.-uTime*34.,uTime*3.));float c=exp(-x*x*(90.-40.*n)),g=exp(-x*x*11.)*(.55+.6*n),h=exp(-x*x*3.6)*.16;
-  gl_FragColor=vec4((cA*c*3.2+cB*g*.8+cB*vec3(1.,.6,.7)*h)*uP*smoothstep(1.,.8,x),1.);}`,
+      vertexShader: `uniform vec3 A,M,B;uniform float uW;varying vec2 q;varying float vL;void main(){float t=position.y,a=1.-t;vec3 p=A*a*a+M*2.*a*t+B*t*t,T=a*(M-A)+t*(B-M),v=cameraPosition-p;vL=length(B-A);vec3 s=normalize(cross(T,v));q=vec2(position.x*2.,t);gl_Position=projectionMatrix*viewMatrix*vec4(p+s*position.x*uW*1.9*length(v)*mix(1.25,1.,smoothstep(0.,.5,t)),1.);}`,
+      fragmentShader: `precision highp float;varying vec2 q;varying float vL;uniform float uP,uTime;uniform vec3 cA,cB;uniform sampler2D tF;void main(){float x=abs(q.x);vec2 u=vec2(q.y*vL*.55-uTime*2.6,q.x*.30);vec3 G=texture2D(tF,u*.45).rgb,F=texture2D(tF,u+vec2(0.,(G.g-.5)*.12)).rgb;float z=x*(1.+.7*(G.g-.5)),n=F.r*(.45+1.1*G.g);
+  // 內核是一條參差的白熱，外面一層往前沖的細絲，最外面才是柔光
+  float c=smoothstep(.10,.03,z+(F.r-.5)*.05)*(.5+.8*F.r),g=pow(n,2.4)*exp(-z*z*5.)*5.+exp(-z*z*60.)*.5,h=exp(-x*x*4.)*.07*(.3+1.4*G.g);
+  gl_FragColor=vec4((cA*c*2.6+cB*g*.9+cB*vec3(1.,.6,.7)*h)*uP*smoothstep(1.,.8,x),1.);}`,
     }),
   );
   setStage(beam, 7, true);
@@ -625,6 +649,22 @@ export const laser = {
   sy: 0,
   snd: null as any,
   end: new V3(),
+  boil: 0,
+  /** 落點：一顆翻騰的白熱光點，地面隔一下噴起一股。cam 越近畫得越小，低空才不會糊滿畫面 */
+  heat(w: V3 | null, foc: number, dt: number) {
+    if (!w || dt <= 0) return;
+    const s = lerp(0.12, 1, sstep(0.1, 1.6, eye.cam.position.distanceTo(w)));
+    vfx.draw('beamHit', foc, {
+      p: w.clone(),
+      d: w.clone().normalize(),
+      s: s * range.fine,
+      a: this.pow,
+      dt,
+    });
+    if ((this.boil -= dt) > 0 || !vfx.room(16)) return;
+    this.boil = 0.2;
+    vfx.ground('beamBoil', toLocal(w), s * (0.8 + 0.6 * foc + rnd(0, 0.3)));
+  },
   update(dt: number, rd: number) {
     const want =
       input.down &&
@@ -708,6 +748,7 @@ export const laser = {
     B.cB.value.set(1, lerp(0.36, 0.62, foc), lerp(0.06, 0.3, foc));
     this.snd?.set?.(1 + foc * 0.9);
     B.uP.value = this.pow * (1 + foc * 1.3) * (0.88 + 0.12 * Math.sin(game.t * 70));
+    this.heat(hit, foc, dt);
     const near = lerp(0.16, 1, sstep(0.04, 0.8, ship.rs));
     B.uW.value =
       this.pow * lerp(1, 0.45, foc) * (hit ? (0.085 * near) / Math.max(0.4 * near, cam.distanceTo(hit)) : 0.022);
@@ -781,20 +822,6 @@ export const laser = {
       );
     }
     if (Math.random() < dt * 7) rocks.emit(w, rvec(0.4).addScaledVector(w, rnd(0.6, 1.2)), rnd(0.003, 0.007), 1);
-    parts.emit(
-      K.GLOW,
-      w.x * 1.01,
-      w.y * 1.01,
-      w.z * 1.01,
-      0,
-      0,
-      0,
-      0.05,
-      rnd(0.07, 0.1) * lerp(0.4, 1, sp),
-      2.6,
-      1.2,
-      0.3,
-    );
     fx.shake = Math.max(fx.shake, 0.13);
   },
 };

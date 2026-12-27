@@ -17,8 +17,8 @@ const SOLO = ['perf'];
 const SLOW = !!process.env.WK_SLOW;
 const LONG = SLOW ? 1800 : CI ? 1200 : 600; // 一段最多幾秒
 // 沒跑過的電腦用這些秒數排順序；跑過之後用自己的紀錄
-const GUESS = { render: 400, exotic: 70, core: 70, course: 60, save: 60, tuner: 80, flight: 60, files: 60, photo: 50, wards: 50, react: 45, lean: 45, backup: 45, pwa: 40, models: 40, foes: 45, touch: 40, fingers: 40 };
-const secs = (n, t = json('times.json')) => t[n] || GUESS[n] || 25;
+const GUESS = { render: 480, core: 380, replay: 320, tuner: 300, save: 290, flight: 270, lean: 250, files: 250, photo: 240, backup: 220, pwa: 190, exodus: 190, universe: 170, fit: 170, collapse: 160, mend: 150, exotic: 130, touch: 130, wear: 125, foes: 125, helm: 115, fingers: 110, react: 105, wards: 105, course: 100, menu: 90, grip: 80, feel: 80, phone: 80, moon: 75, arc: 70 }; // GitHub 上量到的，用來分組
+const secs = (n, t = json('times.json')) => t[n] || GUESS[n] || 60;
 
 /** 同時開幾個瀏覽器：一個約用一個多核心與 1 GB 記憶體，最多三個 */
 export const jobs = () => Math.max(1, Math.min(+process.env.WK_JOBS || 3, Math.floor(os.cpus().length * .75), Math.floor(os.totalmem() / 2.5e9)));

@@ -78,7 +78,7 @@ export const dof = new (class {
     renderer.clear();
     renderer.render(this.sc, cam);
     const U = this.mat.uniforms;
-    U.t.value = post.rt.texture;
+    U.t.value = post.pic.texture;
     U.m.value = this.rt[0].texture;
     U.uD.value.set(k * MOST, far ? 1 : 0, w / h);
     blit(this.mat, this.rt[1]);

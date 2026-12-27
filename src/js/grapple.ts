@@ -13,13 +13,14 @@ import { moves } from './moves';
 import { entities, nearK, range } from './range';
 import { ship } from './ship';
 import { blade } from './blade';
-import { foes, whereIs } from './foes';
+import { foes } from './foes';
 import { ink } from './ink';
 import { sfx } from './sound';
 import { tap } from './haptics';
 import { Tether } from './tether';
 import { WEAPONS, asteroids, launch, metal } from './weapons';
 import { hitAt, input, ray } from './input';
+import { target } from './target';
 import { shot } from './shot';
 import { vfx } from './vfx';
 
@@ -79,13 +80,13 @@ export const grapple = new (class {
   }
   /** 準心瞄著什麼；抓著衛星或旗艦時只看地面 */
   aim(grab = false): any {
-    const o = this.o,
-      f = o?.big ? null : foes.find(input.x, input.y, grab ? 1.25 : 1),
-      h = f && f !== o?.o ? whereIs(f) : hitAt(input.x, input.y);
-    if (!h) return null;
-    const n: any = toLocal(h);
-    if (f && f !== o?.o) n.foe = f;
-    return n;
+    const o = this.o;
+    if (!o?.big) {
+      const n = target(grab ? 1.25 : 1, grab ? undefined : 4.6);
+      if (!n.foe || n.foe !== o?.o) return n;
+    }
+    const h = game.mode === 'play' && hitAt(input.x, input.y);
+    return h ? toLocal(h) : null;
   }
   sky() {
     return ray(input.x, input.y)
@@ -178,7 +179,7 @@ export const grapple = new (class {
     if (!o.held) return this.end();
     if (
       WEAPONS[game.weapon].id !== 'grapple' ||
-      game.mode !== 'play' ||
+      !range.ok ||
       ship.stun > 0 ||
       blade.act ||
       !['orbit', 'flight'].includes(rig.mode)

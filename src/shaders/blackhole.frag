@@ -1,4 +1,5 @@
 // 光怎麼繞過黑洞已經在 sim/bend.ts 算成表：uPath 每列一條光線、存 1/r 與速度偏離切線的角度，uTurn 是總共繞過多少。這裡只查，不自己走
+${HEAVEN}
 uniform sampler2D uPath,uTurn;const float FAR=15.,EDGE=2.5980762,WB=15.5264;
 float row(float B){float d=B-EDGE;return .5+.5*sign(d)*pow(abs(d)/(d<0.?EDGE:WB-EDGE),.33333333);}
 vec2 at(float s,float x){vec2 z=vec2(textureSize(uPath,0));return textureLod(uPath,(vec2(clamp(x,0.,1.),s)*(z-1.)+.5)/z,0.).rg;}
@@ -17,5 +18,5 @@ void main(){vec3 v=normalize(vR),p=uO;float b=dot(p,v),q=b*b-dot(p,p)+FAR*FAR;if
   if(R>2.3&&R<8.){float x=clamp((R-2.3)/5.7,0.,1.),a=atan(dot(c,e2),dot(c,e1))+uTime*5./pow(R,1.5);vec2 k=vec2(cos(a),sin(a));float n=fbm(vec3(k*R*.9,R*2.6),4)*.65+.35*vn(vec3(k*1.5,R*7.)),d=smoothstep(0.,.07,x)*(1.-x)*sqrt(1.-x)*smoothstep(.18,.75,n+.25*(1.-x));
    float be=.62/sqrt(max(R-1.,.3)),dp=1./(1.+be*dot(normalize(cross(uAx,c)),w));vec3 cl=mix(vec3(1.7,1.5,1.35),mix(vec3(2.,.86,.28),vec3(.8,.14,.05),smoothstep(.3,1.,x)),smoothstep(0.,.32,x));col+=T*cr*cl*d*.5*pow(dp,3.)*sqrt(1.-1./R);T*=1.-min(d*1.15,.96);}
   cr=.9*smoothstep(.06,.42,abs(imp-2.6));h+=3.14159265;}
- float ed=smoothstep(14.6,9.,imp),al=1.;if(!fall){float g=end+1.5707963-T0;vec3 n=X*cos(g)+Y*sin(g);vec2 c=vec2(atan(n.z,-n.x)/6.2831853,1.-acos(clamp(n.y,-1.,1.))/3.14159265);col+=T*mix(texture2D(t0,c).rgb,texture2D(t1,c).rgb,uMix)*ed*smoothstep(2.6,2.95,imp);al=1.-T*(1.-ed);}
+ float ed=smoothstep(14.6,9.,imp),al=1.;if(!fall){float g=end+1.5707963-T0;vec3 n=X*cos(g)+Y*sin(g);col+=T*heaven(n,t0,t1,uMix)*ed*smoothstep(2.6,2.95,imp);al=1.-T*(1.-ed);}
  if(!(dot(col,col)<1e6)){col=vec3(0.);}gl_FragColor=vec4(col,al);}

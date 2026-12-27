@@ -13,6 +13,7 @@ import { input } from './input';
 import { bus } from './bus';
 import { late, lateFill, lateSrc, openStudio, openTuner } from './late';
 import { kit } from './kit';
+import { suit } from './suit';
 import { crew } from './crew';
 import { buzz } from './haptics';
 import { fmt, hud } from './hud';
@@ -247,6 +248,7 @@ export const ui: UiShape = {
     document.querySelectorAll<any>('#tabs [data-tab]').forEach(b => (b.onclick = () => this.show(b.dataset.tab)));
     $('#sx').onclick = () => this.close();
     $('#bMenu').onclick = () => this.open(this.last);
+    suit.init();
     $('#sbody').addEventListener('scroll', () => spot(), { passive: true });
     for (const t of ['wheel', 'touchmove']) $('#sbody').addEventListener(t, () => (pin = -1), { passive: true });
     this.el.addEventListener('click', (e: any) => {
@@ -348,6 +350,7 @@ export const ui: UiShape = {
       ['#bRadio', 'radio'],
       ['#bOrb', 'orbits'],
       ['#bCine', 'cine'],
+      ['#bHush', 'hush'],
       ['#bBuzz', 'buzz'],
       ['#bPoke', 'poke'],
     ] as const)
@@ -521,13 +524,13 @@ export const ui: UiShape = {
     const p = univ.focus,
       hurt = p ? (game.mode === 'dead' ? 1 : sstep(65, 8, game.integrity)) : 0,
       lit = (p ? p.atm : [0.7, 0.75, 0.8]).map((v: number, i: any) => lerp(v, [1, 0.3, 0.1][i], hurt)),
-      key = [W, H, sf.l, sf.t, p?.name, Math.round(hurt * 5)].join(),
+      key = [W, H, sf.l, sf.t, p?.name, Math.round(hurt * 5), suit.on].join(),
       dp = Math.min(devicePixelRatio || 1, 2, 3000 / innerWidth) * z,
       c = $('#wall'),
       h = tall ? H - 20 - sf.t : H; // 20 與 #slab 的 top 一致
     if (key !== this.wk) {
       this.wk = key;
-      this.g = kit.wall(c, {
+      this.g = (suit.on ? suit : kit).wall(c, {
         w: W,
         h,
         dp,
@@ -558,7 +561,7 @@ export const ui: UiShape = {
       else off += d;
     }
     $('#dial').innerHTML =
-      `<path d="${off}" stroke="rgba(200,214,211,.2)" stroke-width="2.200" stroke-linecap="butt"/><path d="${on}" stroke="${I < 50 ? 'var(--fire)' : '#eef4f2'}" stroke-width="2.600" stroke-linecap="butt"/>`;
+      `<path d="${off}" stroke="rgba(200,214,211,.2)" stroke-width="2.200" stroke-linecap="butt"/><path d="${on}" stroke="${I < 50 ? '#ff4f14' : '#eef4f2'}" stroke-width="2.600" stroke-linecap="butt"/>`;
   },
   /* 把材質畫成圖片，交給 CSS 變數。
      變數裡只放短短的 blob 網址：直接放圖片內容的話共兩百萬字，每個用到的按鈕換樣式時瀏覽器都要整串重讀，
@@ -651,6 +654,9 @@ export const ui: UiShape = {
     const G: Record<string, any> = {};
     WEAPONS.forEach((w, i) => (G[w.kind] ||= []).push([w, i]));
     const used = (w: any) => (store.s.w[w.id] ? `用過 ${store.s.w[w.id].toLocaleString('zh-TW')} 次` : '還沒用過');
+    // 手機兩欄總共要幾列：高度平分，一頁排完
+    const rows = Object.values(G).reduce((n, l) => n + Math.ceil(l.length / 2), 0);
+    $('#t-arms-p').style.setProperty('--rows', String(rows));
     $('#t-arms-p').innerHTML = `${Object.entries(G)
       .map(
         ([k, l]) =>
@@ -711,7 +717,7 @@ export const ui: UiShape = {
      .map(f => {
        const d = s.feats[f.id],
          v = Math.min(f.goal, f.val(s));
-       return `<div class="feat${d ? ' done' : ''}">${sealOf(f, d)}<span><b>${f.name}</b><small>${f.desc}${d || f.goal < 3 ? '' : `　<u>${fmt(v)}／${fmt(f.goal)}</u>`}</small></span></div>`;
+       return `<div class="feat${d ? ' done' : ''}">${sealOf(f, d)}<span><b>${f.name}</b><small>${f.desc}${d || f.goal < 3 ? '' : `　<u>${fmt(v)}／${fmt(f.goal)}</u>`}</small>${d || f.goal < 3 || !v ? '' : `<i class="bar" style="--k:${(v / f.goal).toFixed(3)}"></i>`}</span></div>`;
      })
      .join('')}</div>
    <h3 data-j="星球">星球</h3><div class="orbs">${PLANETS.map(k => `<div class="${s.seen[k.id] ? '' : 'no'}">${s.seen[k.id] && s.th[k.id] ? `<img class="orb" alt="" src="${s.th[k.id]}">` : '<i class="orb"></i>'}<b>${s.seen[k.id] ? k.name : '未發現'}</b><small>${s.seen[k.id] ? `毀滅 ${s.broke[k.id] || 0} 顆` : '躍遷去找'}</small></div>`).join('')}</div>
@@ -741,6 +747,7 @@ export const ui: UiShape = {
       ['#bRadio', 'radio', '截聽無線電'],
       ['#bOrb', 'orbits', '軌道弧線與鄰星標記'],
       ['#bCine', 'cine', '自適應武器鏡頭'],
+      ['#bHush', 'hush', '沒操作時收起介面'],
       ['#bBuzz', 'buzz', '震動回饋'],
       ['#bPoke', 'poke', '點空白處開火'],
     ] as const)
@@ -807,8 +814,11 @@ export const ui: UiShape = {
       w = WEAPONS.filter(w => r.w[w.id]).sort((a, b) => r.w[b.id] - r.w[a.id]),
       f = (this.fresh || []).filter((f: any) => store.s.feats[f.id] >= (r.at || 0));
     this.q = this.q.filter((x: any) => !f.includes(x)); // 已經列在結算的，之後不再跳一次
+    // 最快到手的下一個成就：讓人知道再打幾顆有什麼
+    const far = (f: any) => f.val(store.s) / f.goal,
+      next = FEATS.filter(f => !store.s.feats[f.id] && f.goal > 2 && far(f) > 0).sort((a, b) => far(b) - far(a))[0];
     $('#sum').innerHTML =
-      `<dl><div><dt>用時</dt><dd>${clockText(r.t).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> ')}</dd></div><div><dt>累計毀滅</dt><dd>${store.s.dead} <em>顆</em></dd></div></dl><div class="kills stamp" aria-hidden="true">${'<i></i>'.repeat(Math.min(store.s.dead, 20))}</div><div class="used">${w.map(w => `<span title="${w.name}"><img alt="${w.name}" ${bay.src(w.id)}>${r.w[w.id]}</span>`).join('')}${r.w.blade ? `<span><b>光刃</b>${r.w.blade}</span>` : ''}</div><div id="newf">${f.map((f: any) => `<div>${sealOf(f, 1)}${f.name}</div>`).join('')}</div>`;
+      `<dl><div><dt>用時</dt><dd>${clockText(r.t).replace(/ ?([^\d ]+) ?/g, '<em>$1</em> ')}</dd></div><div><dt>累計毀滅</dt><dd>${store.s.dead} <em>顆</em></dd></div></dl><div class="kills stamp" aria-hidden="true">${'<i></i>'.repeat(Math.min(store.s.dead, 20))}</div><div class="used">${w.map(w => `<span title="${w.name}"><img alt="${w.name}" ${bay.src(w.id)}>${r.w[w.id]}</span>`).join('')}${r.w.blade ? `<span><b>光刃</b>${r.w.blade}</span>` : ''}</div><div id="newf">${f.map((f: any) => `<div>${sealOf(f, 1)}${f.name}</div>`).join('')}</div>${next ? `<div id="nextf"><span>快拿到<b>${next.name}</b>${fmt(next.val(store.s))}／${fmt(next.goal)}</span><i style="--k:${Math.min(1, far(next)).toFixed(3)}"></i></div>` : ''}`;
   },
   enter() {
     this.title = true;

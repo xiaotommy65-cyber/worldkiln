@@ -2,7 +2,8 @@
 import BAKE_FRAG from '../shaders/bake.frag';
 import * as THREE from './three';
 import { $, CALM, GFX, PI, TUNE, V3, typeOf } from './core';
-import { FSQ_V } from './glsl';
+import { FSQ_V, HUBS } from './glsl';
+import { civOf, hubsOf } from '../sim/city';
 import METER_FRAG from '../shaders/meter.frag';
 import POST_FINAL_FRAG from '../shaders/post-final.frag';
 import UPSCALE_FRAG from '../shaders/upscale.frag';
@@ -26,10 +27,14 @@ export const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)),
   quadCam = new THREE.Camera();
 quad.frustumCulled = false;
 quadScene.add(quad);
-// layer：畫進多層貼圖的第幾層
-export const blit = (mat: any, rt: any, layer = 0) => {
+// layer：畫進多層貼圖的第幾層。whole：整張都會蓋掉，先說舊的內容不要了，手機的顯示卡才不會先把它從記憶體搬回來
+export const blit = (mat: any, rt: any, layer = 0, whole = false) => {
   quad.material = mat;
   renderer.setRenderTarget(rt, layer);
+  if (whole) {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+  }
   renderer.render(quadScene, quadCam);
 };
 export const pass = (frag: string, uniforms: any, extra?: any) =>
@@ -49,6 +54,10 @@ const bakeU = {
   tE: { value: null as any },
   uWear: { value: 0 },
   uCell: { value: 0.006 },
+  uHub: { value: Array.from({ length: HUBS }, () => new THREE.Vector4(0, 0, 0, 0)) },
+  uCiv: { value: new V3() },
+  uToneA: { value: new V3() },
+  uToneB: { value: new V3() },
 };
 // 每型星球的每一層各編一支：全部塞在同一支時，Windows 的驅動要編兩三分鐘，拆開只要一兩秒。
 // 第 2 層（雲）只有海洋星、甲烷星、晨昏星與沒有雲的那幾種（都用荒岩星的）不同，其他型共用
@@ -67,6 +76,14 @@ export function bake(rt: any, p: any, k: any, s = 0, n = 1, layer = 0, er: any =
   u.uSeed.value.set(...(p.seed as [number, number, number]));
   u.uTint.value.set(...(p.tint as [number, number, number]));
   u.uVar.value = p.v;
+  const G = civOf(p)?.ground;
+  if (G) {
+    const H = hubsOf(p);
+    u.uHub.value.forEach((v, i) => (H[i] ? v.set(...H[i].n, H[i].r) : v.set(0, 0, 0, 0)));
+    u.uCiv.value.set(G.sea, G.green, G.works);
+    u.uToneA.value.set(...G.tone[0]);
+    u.uToneB.value.set(...G.tone[1]);
+  }
   const h = rt.height / n;
   rt.scissorTest = n > 1;
   rt.scissor.set(0, s * h, rt.width, h);
@@ -86,8 +103,14 @@ export const mapOpt = (mip = true) => ({
 
 export const _mq = new THREE.Quaternion(),
   NOLOOK = { con: 1.04, sat: 1.06 };
+const PHONE = matchMedia('(pointer:coarse)').matches;
 export const post = new (class {
   declare rt: RT;
+  /** 完整精度、不抗鋸齒的一張，實體用 4 位元組畫時特效疊在這裡。用到才會佔記憶體 */
+  declare full: RT;
+  /** 這一幀畫好的場景在哪一張，後製都從這裡讀 */
+  declare pic: RT;
+  declare copy: ShaderMat;
   declare mips: RT;
   declare down: ShaderMat;
   declare up: ShaderMat;
@@ -101,19 +124,81 @@ export const post = new (class {
   declare m3: M4;
   declare fresh: boolean;
   declare big: boolean;
-  /** 理論上能替手機省記憶體頻寬，但還沒有真機數據，平常關著；一鍵測試會順便比較（lab.ts） */
-  toss = false;
+  /** 合併抗鋸齒之前先丟掉深度，合併完再丟掉大圖。順序很重要：手機的顯示卡一開始合併，就會把還留著的東西全寫回記憶體。
+      關掉只為了比較（lab.ts），畫面一樣 */
+  toss = true;
+  /** 手機：實體（星球、星空、機體）的色彩每點用 4 位元組畫，平常是 8。真手機每張省 5～6 毫秒，畫面差不到看得出來。
+      特效一層層疊上去時誤差會累積（轟炸中最多差 22／255），所以特效一定畫在完整精度的 full 上，見 split。
+      座艙時不能分兩段，整張改回完整精度；極致畫質也不用 */
+  slim = PHONE && !GFX.real;
+  /** 現在的 rt 是不是 4 位元組的 */
+  thin = false;
+  thinner(on: boolean) {
+    this.thin = on;
+    const r = this.rt as unknown as THREE.WebGLRenderTarget;
+    r.dispose();
+    r.texture.format = (on ? THREE.RGBFormat : THREE.RGBAFormat) as any;
+    r.texture.type = on ? THREE.UnsignedInt101111Type : THREE.HalfFloatType;
+  }
   // 上層接進來的：疊在世界前面的一層（座艙），以及記下畫到哪一步、花多少時間
-  over: { k: number; ready: boolean; prep(cam: any): void; draw(): void } = {
+  over: { k: number; ready: boolean; prep(cam: any): void; draw(): void; top(): void } = {
     k: 0,
     ready: false,
     prep() {},
     draw() {},
+    top() {}, // 整張畫完之後，直接疊在畫布上（頭盔的線條）
   };
   /** 場景畫好之後、調色之前：景深（dof.ts） */
   lens: (cam: any) => void = () => {};
   mark: (name?: string) => void = () => {};
+  /** 半透明又會疊很多層的特效（粒子、碎屑、特效帶）。有任何一個在場就分兩段畫，見 fold */
+  soft: THREE.Mesh[] = [];
+  /* 分兩段：實體用抗鋸齒畫，畫到特效之前先把抗鋸齒的大圖合併好，後面的特效直接疊在合併後的圖上。
+     特效本來就沒有硬邊，不需要抗鋸齒；每疊一層少寫好幾倍的資料，猛轟時最貴的就是這裡。
+     這是一個什麼都不畫的物件，排在特效前面，輪到它時換畫布，所以繪圖順序完全不變。 */
+  fold = new THREE.Mesh(new THREE.BufferGeometry());
+  folding = false;
+  /** 0 不分段；1 有特效時才分；2 一定分（一鍵測試量成本用） */
+  part = 1;
+  split() {
+    const gl = renderer.getContext() as WebGL2RenderingContext,
+      { width: w, height: h } = this.rt,
+      P = (renderer.properties as any).get(this.rt);
+    this.rt.samples = 0; // 畫完整個場景才改回來，否則引擎最後會再合併一次，把特效蓋掉
+    renderer.setRenderTarget(this.rt); // 引擎會接著往合併後的圖畫
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.__webglMultisampledFramebuffer);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.__webglFramebuffer);
+    this.folding = true;
+    if (!this.thin) return;
+    // 實體是 4 位元組的：抄到完整精度的那張，深度也帶過去，特效從這裡開始疊
+    renderer.setRenderTarget(this.full);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.__webglFramebuffer);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, (renderer.properties as any).get(this.full).__webglFramebuffer);
+    this.copy.uniforms.t.value = this.rt.texture;
+    blit(this.copy, this.full, 0, true);
+    this.pic = this.full;
+  }
+  /** 把抗鋸齒的大圖合併成一般的圖 */
+  merge() {
+    const gl = renderer.getContext() as WebGL2RenderingContext,
+      { width: w, height: h } = this.rt,
+      P = (renderer.properties as any).get(this.rt),
+      big = P.__webglMultisampledFramebuffer;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, big);
+    if (this.toss) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, P.__webglFramebuffer);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    if (this.toss) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, big); // 引擎以為現在還綁著它
+  }
   constructor() {
+    this.fold.onBeforeRender = () => this.split();
+    this.fold.renderOrder = 4.95;
+    this.fold.frustumCulled = false;
     const hf = { type: THREE.HalfFloatType, depthBuffer: false };
     // 深度只在畫的當下有用，不必每幀把整張抄出來（手機顯示卡搬記憶體最貴）
     this.rt = new THREE.WebGLRenderTarget(4, 4, {
@@ -121,6 +206,12 @@ export const post = new (class {
       samples: GFX.msaa,
       resolveDepthBuffer: false,
     });
+    this.pic = this.rt;
+    this.full = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    this.copy = pass(
+      'precision highp float;uniform sampler2D t;void main(){gl_FragColor=vec4(texelFetch(t,ivec2(gl_FragCoord.xy),0).rgb,1.);}',
+      { t: { value: null } },
+    );
     this.mips = [0, 1, 2, 3, 4, 5].map(() => new THREE.WebGLRenderTarget(4, 4, hf)) as any;
     this.down = pass(
       `precision highp float;varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float th;
@@ -155,6 +246,8 @@ export const post = new (class {
       uHush: { value: new V3() }, // 蓄力時壓暗周圍：槍尖在畫面上的位置、強度
       uFlash: { value: new V3() },
       uInk: { value: new THREE.Vector4() }, // 黑白閃（ink.ts）：命中點在畫面上的位置、第幾格、亂數
+      uCut: { value: new THREE.Vector4() }, // 次元斬（rift.ts）：線上一點在畫面上的位置、角度、兩邊錯開多少
+      uGlass: { value: new V3() }, // 碎玻璃：演到幾成、多強、亂數
       uLens: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 0)) },
       uPinch: { value: new THREE.Vector4(0, 0, 1, 0) },
       tDof: { value: null },
@@ -200,38 +293,47 @@ export const post = new (class {
     this.upx.uniforms.uPx.value.set(1 / w, 1 / h);
     this.upx.uniforms.uSz.value.set(w, h);
     this.rt.setSize(w, h);
+    this.full.setSize(w, h);
     (this.mips as any).forEach((m: any, i: number) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
     this.comp.uniforms.uAsp.value = w / h;
     this.comp.uniforms.uPx.value.set(1 / w, 1 / h);
   }
   render(scene: any, cam: any, rd = 0) {
     this.mark('場景');
+    const x = renderer.extensions,
+      own = this.rt.samples > 0 && !x.has('WEBGL_multisampled_render_to_texture'),
+      slim = this.slim && own && !this.over.k && x.has('EXT_color_buffer_float');
+    if (slim !== this.thin) this.thinner(slim);
+    this.pic = this.rt;
     renderer.setRenderTarget(this.rt);
     renderer.clear();
+    this.folding = false;
+    this.fold.visible = own && !this.over.k && (this.part > 1 || (this.part > 0 && this.soft.some(m => m.visible)));
+    if (this.fold.visible) this.fold.material = this.soft[0].material; // 借現成的材質，不必多編一支
+    // Three.js 每畫一趟就把抗鋸齒的大圖整張合併一次。samples 暫時設 0 讓它不要做，全部畫完（座艙要三趟）再自己合併
+    const samples = this.rt.samples;
+    if (own) this.rt.samples = 0;
     if (this.over.k > 0) {
-      // 座艙疊在世界前面，要畫三趟。Three.js 每畫一趟就把抗鋸齒的大圖整張合併一次，samples 暫時設 0 讓它只在最後一趟做
-      const n = this.rt.samples;
-      this.rt.samples = 0;
       this.over.prep(cam);
-      if (!this.over.ready) this.rt.samples = n;
       renderer.render(scene, cam);
-      this.rt.samples = n;
       this.over.draw();
     } else renderer.render(scene, cam);
-    if (this.toss && this.rt.samples && !renderer.extensions.has('WEBGL_multisampled_render_to_texture')) {
-      const gl = renderer.getContext() as WebGL2RenderingContext; // 合併完就告訴顯示卡：抗鋸齒的大圖不必寫回記憶體
-      gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
-    }
+    this.rt.samples = samples;
+    if (this.folding) {
+      // 特效也畫完了，深度不必寫回記憶體
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
+    } else if (own) this.merge();
     this.lens(cam);
     this.mark('光暈');
-    let src = this.rt;
+    let src = this.pic;
     const D = this.down.uniforms,
       U = this.up.uniforms;
     (this.mips as any).forEach((m: any, i: any) => {
       D.t.value = src.texture;
       D.px.value.set(1 / src.width, 1 / src.height);
       D.th.value = i ? 0 : 0.95;
-      blit(this.down, m);
+      blit(this.down, m, 0, true);
       src = m;
     });
     for (let i = (this.mips as any).length - 1; i > 0; i--) {
@@ -243,25 +345,27 @@ export const post = new (class {
     }
     this.mark('調色與放大');
     const C = this.comp.uniforms;
-    C.t.value = this.rt.texture;
+    C.t.value = this.pic.texture;
     C.b.value = (this.mips as any)[0].texture;
     const M = this.meter.uniforms;
-    M.t.value = this.rt.texture;
+    M.t.value = this.pic.texture;
     M.uPrev.value = (this.eye as any)[this.ei].texture;
     M.uRate.value = this.fresh ? 1 : 1 - Math.exp(-rd * 1.5);
     this.fresh = false;
     this.ei = 1 - this.ei;
-    blit(this.meter, (this.eye as any)[this.ei]);
+    blit(this.meter, (this.eye as any)[this.ei], 0, true);
     C.tE.value = (this.eye as any)[this.ei].texture;
     C.uAd.value = (TUNE.adapt as any) * (1 - 0.7 * this.over.k);
     C.uOut.value = this.big ? 1 : 0;
     if (!this.big) {
       blit(this.comp, null);
+      this.over.top();
       return this.mark();
     }
-    blit(this.comp, this.ldr);
+    blit(this.comp, this.ldr, 0, true);
     this.upx.uniforms.t.value = this.ldr.texture;
     blit(this.upx, null);
+    this.over.top();
     this.mark();
   }
 })();
@@ -271,6 +375,7 @@ export const scene = new THREE.Scene(),
   shakeCam = camera.clone(),
   /** 畫面實際上從哪裡看：平常就是 camera，武器鏡頭（shot.ts）演出時換成它的。算螢幕位置、面向鏡頭的東西用這個 */
   eye = { cam: camera };
+scene.add(post.fold);
 // 發光的東西都是同一種畫法：疊加、半透明、不擋住後面
 const grey = (v: number) => {
   const t = new THREE.DataTexture(new Uint8Array([v, v, v, 255]), 1, 1);

@@ -2,7 +2,7 @@ import * as THREE from './three';
 import * as Sim from '../sim/index';
 import { PI, TAU, V3, clamp, lerp, rnd, rvec, sstep, tangent } from './core';
 import { game } from './state';
-import { NOISE, RAMP } from './glsl';
+import { GRAIN, NOISE, RAMP } from './glsl';
 import { GLOW, SUN, camera, eye, post, scene } from './render';
 import { link, prong } from './tether';
 import { U } from './planet';
@@ -13,9 +13,13 @@ import { ARMS, entities, range, run, shrink, spot } from './range';
 import { arc, beamIce, ship } from './ship';
 import { foes } from './foes';
 import { drones, flare, gatling, quake } from './arms';
+import { fist } from './fist';
+import { arcweb } from './arcweb';
 import { grapple } from './grapple';
+import { rift } from './rift';
 import { lance } from './lance';
 import { sfx } from './sound';
+import { vfx } from './vfx';
 import ACCRETION_FRAG from '../shaders/accretion.frag';
 import GATE_FRAG from '../shaders/gate.frag';
 
@@ -107,16 +111,19 @@ export const missiles = {
     launch('missile');
   },
   trail(o: any) {
-    const g = lerp(0.4, 1, sstep(0, 0.45, o.x)),
-      c = Math.min(8, Math.ceil(o.p.distanceTo(o.l) / 0.028));
+    // 追空中的目標時都在眼前打轉，尾焰跟著機體縮小，低空才不會糊滿畫面
+    const z = o.fw ? clamp(foes.a, 0.08, 1) : 1,
+      g = lerp(0.4, 1, sstep(0, 0.45, o.x)) * z,
+      c = Math.min(8, Math.ceil(o.p.distanceTo(o.l) / (0.028 * z)));
     for (let k = 0; k < c; k++) {
       const f = k / c,
         X = lerp(o.l.x, o.p.x, f),
         Y = lerp(o.l.y, o.p.y, f),
         Z = lerp(o.l.z, o.p.z, f),
         drift = (v: number) => [rnd(-v, v), rnd(-v, v), rnd(-v, v)] as [any, any, any];
-      parts.emit(K.FIRE, X, Y, Z, ...drift(0.03), rnd(0.14, 0.3), rnd(0.012, 0.02) * g, 3.4, 1.9, 0.7);
-      if (k % 2) parts.emit(K.SMOKE, X, Y, Z, ...drift(0.02), rnd(0.5, 1.1), rnd(0.012, 0.02) * g, 0.12, 0.115, 0.11);
+      parts.emit(K.FIRE, X, Y, Z, ...drift(0.03 * z), rnd(0.14, 0.3), rnd(0.012, 0.02) * g, 3.4, 1.9, 0.7);
+      if (k % 2)
+        parts.emit(K.SMOKE, X, Y, Z, ...drift(0.02 * z), rnd(0.5, 1.1), rnd(0.012, 0.02) * g, 0.12, 0.115, 0.11);
     }
   },
   update(dt: number) {
@@ -281,7 +288,7 @@ function asteroid(n: any) {
   });
 }
 
-/* 4 反物質：內吸時畫面收縮、壓暗、短暫靜音，炸開是藍紫色的衝擊球 */
+/* 4 反物質：內吸時畫面收縮、壓暗、短暫靜音，炸開是一顆白光，再把地表掀起來 */
 export const bombs = new Pool(() => {
   const g = new THREE.Group();
   (g as any).rings = [metals.part(2), metals.part(3)];
@@ -295,6 +302,7 @@ const SHELLS = 12,
   shellU = {
     c1: { value: Array.from({ length: SHELLS }, () => new V3()) },
     c2: { value: Array.from({ length: SHELLS }, () => new V3()) },
+    tN: U.tN, // 查地表那張雜訊小貼圖：衝擊球常蓋滿畫面，現場算雜訊時兩顆就要 6 毫秒（UHD 770）
     uTime: U.uTime,
   },
   blasts = new Crowd(
@@ -312,13 +320,12 @@ const SHELLS = 12,
         vec4 w=instanceMatrix*vec4(q,1.);vN=normalize(mat3(instanceMatrix)*normal);vV=normalize(cameraPosition-w.xyz);
         if(vK==2)vF=abs(dot(normalize(mat3(instanceMatrix)*vec3(position.xy,position.z*.1+.001)),vV));
         gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `precision highp float;varying vec3 vN,vV,vO;varying float vA,vB,vF;flat varying int vK;uniform float uTime;uniform vec3 c1[${SHELLS}],c2[${SHELLS}];${NOISE}
-        void main(){
+      fragmentShader: `precision highp float;varying vec3 vN,vV,vO;varying float vA,vB,vF;flat varying int vK;uniform float uTime;uniform vec3 c1[${SHELLS}],c2[${SHELLS}];${GRAIN}
+        void main(){float d=abs(dot(normalize(vN),normalize(vV))),e=fwidth(d);
           if(vK>0&&!gl_FrontFacing)discard;
           if(vK==2){float t=clamp(-vO.z,0.,1.),n=fbm(vec3(vO.xy*2.6,vO.z*3.4+uTime*7.),4),a=smoothstep(.12+t*.38,.95,n+(1.-t)*.42)*vF*vF*(1.-t);gl_FragColor=vec4(mix(vec3(1.9,1.1,.4),vec3(1.3,.22,.03),t)*a*1.5*vA,1.);return;}
-          float d=abs(dot(normalize(vN),normalize(vV)));
           if(vK==1){float a=abs(atan(vO.y,vO.x)),n=vn(vec3(vO.xy*26.,uTime*9.)),h=exp(-abs(a-vB)*16.);gl_FragColor=vec4((vec3(.25,1.25,.95)*(.35+d*d*1.5)*(.55+.8*n)+vec3(2.6,3.2,2.8)*h*d)*vA,1.);return;}
-          int k=int(vB+.5);float uT=vA,f=1.-d,n=fbm(vO*4.+uT*2.,5),w=smoothstep(.52,.6,n)*smoothstep(.7,.6,n);float a=pow(f,2.4)*1.3+w*.8+.08;float o=pow(1.-uT,1.7);gl_FragColor=vec4(mix(c1[k],c2[k],clamp(f+uT*.5,0.,1.))*a*o+vec3(1.)*pow(1.-uT,18.)*.9,1.);}`,
+          int k=int(vB+.5);float uT=vA,f=1.-d,n=fbm(vO*4.+uT*2.,5),w=smoothstep(.52,.6,n)*smoothstep(.7,.6,n);float a=pow(f,2.4)*1.3+w*.8+.08;a*=min(1.,d/(e*1.5+1e-5));float o=pow(1.-uT,1.7);gl_FragColor=vec4(mix(c1[k],c2[k],clamp(f+uT*.5,0.,1.))*a*o+vec3(1.)*pow(1.-uT,18.)*.9,1.);}`,
     }),
     SHELLS * 2,
     5,
@@ -393,7 +400,7 @@ function antimatter(n: any) {
     if (o.st === 'fall') {
       g.scale.setScalar(lerp(0.45, 1, s) * z);
       if (Math.random() < dt * 90)
-        parts.emit(K.MOTE, P.x, P.y, P.z, w.x * 0.2, w.y * 0.2, w.z * 0.2, 0.4, 0.012, 1, 0.8, 3.4);
+        parts.emit(K.MOTE, P.x, P.y, P.z, w.x * 0.2, w.y * 0.2, w.z * 0.2, 0.4, 0.012, 0.6, 1.1, 2.8);
       return;
     }
     if (!sucked) {
@@ -407,6 +414,7 @@ function antimatter(n: any) {
     g.scale.setScalar((1 - x * 0.7) * z);
     post.comp.uniforms.uDim.value = 1 - 0.68 * sstep(0, 0.8, x);
     pinch.set(P, 0.42 * x * x, 0.42 * (F ? 1 : z));
+    vfx.draw('antimatterPull', x, { p: new V3().copy(P as any), d: new V3().copy(P as any).normalize(), s: z, dt });
     for (let k = dt * 620; k > 0; k--)
       if (Math.random() < k) {
         const j = rvec(rnd(0.25, 0.6) * z);
@@ -422,9 +430,9 @@ function antimatter(n: any) {
           j.z * v,
           0.34,
           rnd(0.005, 0.011),
-          1.2,
-          1,
-          4,
+          0.7,
+          1.3,
+          3,
         );
       }
   };
@@ -435,8 +443,13 @@ function antimatter(n: any) {
     post.comp.uniforms.uDim.value = 1;
     if (o.done !== 'hit') return;
     pinch.set(P, -0.5, 0.6);
-    shell(w, F ? 0.42 * z : 0.78 * z, F ? 0.8 : 1.15, [1.5, 1.1, 4.6], [0.5, 0.8, 3.6]);
-    shell(w, F ? 0.72 * z : 1.25 * z, F ? 1.1 : 1.7, [0.2, 0.25, 1.2], [0.35, 0.3, 1.5]);
+    if (F) {
+      const p = new V3().copy(P as any),
+        d = p.clone().sub(eye.cam.position).normalize();
+      vfx.play('antimatterBurst', () => ({ p, d, s: 0.6 * z }));
+    } else vfx.ground('antimatterBurst', n);
+    // 最外面只留一層很淡的震波
+    shell(w, F ? 0.72 * z : 1.25 * z, F ? 1.1 : 1.7, [0.03, 0.08, 0.2], [0.05, 0.13, 0.3]);
     if (F) fx.punch(1.1, 0.12, 0.35, [0.66, 0.62, 1.2]);
   });
 }
@@ -1023,9 +1036,46 @@ export const WEAPONS = [
     fire: () => grapple.begin(),
     icon: '<path d="M4 28 14.500 17.500"/><path d="M5.500 23.500l3 3M9 20l3 3"/><path d="M13 14.500l4.500 4.500"/><path d="M15 12c-1.500-5 2-9 8-9l-1.500 3.500c-2.500.3-3.800 2-3.500 4.500zM20 17c5 1.500 9-2 9-8l-3.500 1.500c-.3 2.500-2 3.800-4.500 3.500z" fill="currentColor"/><circle cx="25" cy="7" r="2"/>',
   },
+  {
+    id: 'rift',
+    kind: '特裝',
+    short: '次元斬',
+    gist: '畫一條線切開一切',
+    desc: '按住拉一條線，時間變慢；放開收刀，線上的敵艦不論遠近一起裂開，星球裂出峽谷。輕點是短短一刀。',
+    name: '次元斬',
+    hold: 0,
+    ret: 0.12,
+    fire: () => rift.begin(),
+    icon: '<path d="M2.500 23.500 29.500 8.500"/><path d="M8 14.500a9 9 0 0 1 14.500-5.200L8.700 17z" fill="currentColor"/><path d="M24.500 17.500A9 9 0 0 1 10 22.700L23.800 15"/><path d="M5 9l2 1.500M27 23l-2-1.500"/>',
+  },
+  {
+    id: 'fist',
+    kind: '特裝',
+    short: '鐵拳',
+    gist: '抓敵機、蓄能重拳',
+    desc: '輕點抓住敵機，替你擋子彈，再點一下捏爆。按住蓄拳，最多三段，放開把敵機整架打飛，連旗艦都推得動。',
+    name: '機甲鐵拳',
+    hold: 0,
+    ret: 0.16,
+    fire: () => fist.begin(),
+    icon: '<path d="M9 13.500V9a2.200 2.200 0 0 1 4.400 0V7.500a2.200 2.200 0 0 1 4.400 0V9a2.200 2.200 0 0 1 4.400 0v1.500a2 2 0 0 1 4 0V17c0 4-2 6-4.200 7.500V28H12v-3.500C9 22.500 6 20 5 16.500c-.6-2.200 2-3.500 4-3z"/><path d="M13.400 9v4.500M17.800 9v4.500M22.200 10.500v3M9 13.500c2 2 4.500 3 8 3"/><circle cx="16" cy="21" r="1.600" fill="currentColor"/>',
+  },
+  {
+    id: 'arc',
+    kind: '投射',
+    short: '電弧網',
+    gist: '敵人越擠電得越痛',
+    desc: '射出慢速電漿球，碰到就放電，一個接一個跳，串到越多越痛；飛到一半再按一次會當場放電。海洋與氣態巨星會讓閃電爬滿半面。',
+    name: '電弧網',
+    hold: 1.7,
+    ret: 0.22,
+    fire: (n: any) => arcweb.fire(n),
+    icon: '<circle cx="7" cy="24" r="3.500" fill="currentColor"/><path d="M10 21.500 13.500 16l2.500 2 3-7"/><circle cx="20.500" cy="8.500" r="2.500"/><path d="m22.500 10.500 1 5 2.500 1"/><circle cx="27.500" cy="19" r="2"/><path d="m16 18 1.500 6 3 .5"/><circle cx="23" cy="25.500" r="2"/><path d="M18 7 13 4"/>',
+  },
 ];
 /** 現在拿的武器如果是「按住蓄力、放開出手」的，是哪一個。開火鍵的外圈、滑到 ✕ 取消、早按都問它 */
-export const charger = () => (WEAPONS[game.weapon].id === 'grapple' || grapple.on ? grapple : lance);
+export const charger = () =>
+  Object.entries({ grapple, rift, fist }).find(([id, c]) => WEAPONS[game.weapon].id === id || c.on)?.[1] || lance;
 /** 蓄力被選單、星圖、拍照或切走打斷：取消，不是放手出招 */
 export const unwind = () => {
   const c = charger();

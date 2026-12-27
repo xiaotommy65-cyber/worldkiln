@@ -13,6 +13,7 @@ import { bus } from './bus';
 import { cockpit } from './cockpit';
 import { blade } from './blade';
 import { dof } from './dof';
+import { fist } from './fist';
 import { foes, whereIs } from './foes';
 import { aimAt, hitAt, input, ray } from './input';
 import { U, world } from './planet';
@@ -91,6 +92,7 @@ export const shot = new (class {
       game.mode === 'play' &&
       !ship.stun &&
       !blade.act &&
+      !fist.k &&
       ['orbit', 'flight'].includes(rig.mode)
     );
   }
@@ -114,10 +116,11 @@ export const shot = new (class {
     else this.aim(this.to3);
   }
   /** 出手了：很久沒演、又沒有敵人就演完整的，不然只讓一步 */
-  fired(id: string) {
+  /** 打向天空或石頭（sky）也只讓一步：完整機位是拍星球用的，貼這麼近會被眼前的爆炸糊滿 */
+  fired(id: string, sky = false) {
     const F = CINE[id];
     if (!F || (this.now?.free && this.id === id)) return;
-    const full = F.big && !this.fight && this.clock - this.last > REPEAT;
+    const full = F.big && !sky && !this.fight && this.clock - this.last > REPEAT;
     if (full) this.last = this.clock;
     this.to(id, full ? 'big' : 'fire');
   }
@@ -301,5 +304,5 @@ export const shot = new (class {
   }
 })();
 post.lens = cam => dof.draw(cam);
-bus.on('weapon.fire', ({ id }) => shot.fired(id));
+bus.on('weapon.fire', ({ id, sky }) => shot.fired(id, sky));
 bus.on('shield.hit', () => shot.now?.free && shot.end());

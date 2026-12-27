@@ -51,6 +51,8 @@ export interface Planet extends Orbit {
   type: number;
   name: string;
   kind: string;
+  /** 指定哪一種文明；沒寫就照種子挑 */
+  civ?: string;
   R: number;
   /** 還沒換成特別大之前的半徑：伴星的大小照它算，才不會跟著變 */
   R0?: number;

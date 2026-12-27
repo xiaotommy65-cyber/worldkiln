@@ -6,7 +6,7 @@
 import * as THREE from './three';
 import type { Shards } from '../sim/crack';
 import { GFX, Q, TUNE, V3 } from './core';
-import { SUN, setStage } from './render';
+import { SUN, setStage, post } from './render';
 import { U } from './planet';
 import { phys } from './fx';
 import { quadGeo, viewU } from './space';
@@ -79,6 +79,7 @@ export const swarm = {
       }),
     );
     setStage(this.mesh, 5, true); // 在火球與煙之前畫
+    post.soft.push(this.mesh);
     this.follow(bits);
   },
   /** 外殼重新切過：改跟著現在這批碎塊，挑飛得最遠的幾塊 */

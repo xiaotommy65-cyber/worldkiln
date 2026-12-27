@@ -1,6 +1,7 @@
 /* ───────────── 太空共用的資料 ─────────────
    恆星場、恆星、小行星帶、航班的著色器都讀同一份：視線速度、螢幕大小、恆星的時間與亮度 */
 import * as THREE from './three';
+import * as Sim from '../sim/index';
 import { V3 } from './core';
 import { SUN } from './render';
 import { U } from './planet';
@@ -31,6 +32,7 @@ export const starU = {
   uA: { value: 0 },
 };
 export const sunLight = U.uSunC;
+export const worldLight = Sim.field();
 /* 機體、敵機、旗艦共用的環境光（lib-metal.glsl），每幀由 ship.light() 填 */
 export const lightU: Record<string, { value: any }> = {
   uSunW: { value: SUN },
@@ -47,4 +49,9 @@ export const lightU: Record<string, { value: any }> = {
   uGlow: { value: new V3() },
   uAirC: { value: new V3() },
   uE: { value: new THREE.Matrix3() },
+  // 全場共用的光（sim/light.ts），長度 4 一組
+  uWL_SH: { value: worldLight.sh },
+  uWL_SGDir: { value: worldLight.dir },
+  uWL_SGCol: { value: worldLight.col },
+  uWL_Base: { value: worldLight.base },
 };

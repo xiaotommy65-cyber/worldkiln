@@ -4,7 +4,6 @@ uniform float uVol;uniform sampler2D tPuff;float lc;vec2 du;
 vec4 tx2(sampler2D s,vec2 u){return uVol>0.?textureLod(s,u,max(lc+${GFX.map>2048?'10.4':'9.4'},0.)):texture2D(s,u);}
 vec2 puff(vec3 p,float f){vec3 w=p*p;w*=w;w*=w;w/=w.x+w.y+w.z;w=max(w-.05,0.);w/=w.x+w.y+w.z;p=p*f+vec3(uTime*.0025,0.,uTime*.0014);float l=max(lc+log2(f)+9.,0.);vec2 a=vec2(0.);
  if(w.x>0.)a+=textureLod(tPuff,p.yz,l).rg*w.x;if(w.y>0.)a+=textureLod(tPuff,p.zx+.37,l).rg*w.y;if(w.z>0.)a+=textureLod(tPuff,p.xy+.71,l).rg*w.z;return a;}
-vec2 uvAt(vec3 n){return vec2(atan(n.z,-n.x)*.15915494,.5+asin(clamp(n.y,-1.,1.))*.31830989);}
 // 這個位置在雲裡多深（以雲殼厚度為單位），負的就是在雲外
 float deep(vec3 q){float R=length(q),h=(R-(1.0175-.0075*uVol))/(.022*uVol);q/=R;vec4 t=textureLod(tC,uvAt(q)+du,max(lc+${GFX.map>2048?'10.4':'9.4'},0.));float c=t.r*(.62+.6*t.g),k=0.;if(c>.012){float x=puff(q+h*.003,7.).r;k=smoothstep(.30,1.05,c*.85+x*min(.52,c*9.-.108))*(.3+.8*x);}h-=.2;return k*.85-(h>0.?h:-h*3.)-.04;}
 // p、vu 換成雲裡看到的那一點；回傳濃度，vh 高度，lit 照到多少陽光

@@ -4,12 +4,15 @@
 import * as THREE from './three';
 import { $, PLANETS, typeOf } from './core';
 import { bakeMat, camera, canvas, post, quad, renderer, scene } from './render';
-import { air, detail } from './planet';
+import { air, detail, skins } from './planet';
 import { store } from './store';
-import { EXO, far, rig, skyBake, univ } from './universe';
+import { EXO, far, heaven, rig, skyBake, stars, systemOf, univ } from './universe';
+import { ui } from './ui';
+import { map } from './map';
 import { ship } from './ship';
 import { dof } from './dof';
 import { cockpit } from './cockpit';
+import { helm } from './helm';
 import { pike } from './pike';
 import { asteroids, bombs, gates, holes, hoops, rods, shells } from './weapons';
 import { piles, ropes } from './arms';
@@ -38,9 +41,54 @@ export const gpu = {
     return s;
   },
   ready: (m: any) => (renderer.properties.get(m) as any).currentProgram?.isReady(),
+  has: (m: any) => !!(renderer.properties.get(m) as any).currentProgram,
+  /* 不能在背景編譯的裝置（手機的 Chrome 常見）沒辦法問「編好了沒」，太早用會整個停住等它：換星系時停過 0.35 秒。
+     所以一次只送一支，隔幾幀再送下一支，送出後再隔幾幀才用 */
+  late: new WeakMap<object, number>(),
+  gap: 0,
+  drop(M: any[]) {
+    let ok = true;
+    this.gap--;
+    for (const m of M) {
+      if (!this.has(m)) {
+        ok = false;
+        if (this.gap > 0) continue;
+        this.send([new THREE.Mesh(quad.geometry, m)]);
+        this.late.set(m, 10);
+        this.gap = 4;
+        continue;
+      }
+      const n = this.late.get(m) || 0;
+      if (n) {
+        this.late.set(m, n - 1);
+        ok = false;
+      }
+    }
+    return ok;
+  },
+  /* 編好不等於能用：手機的驅動到第一次真的拿來畫時才做完最後一步，而且我們會同時去問它有哪些參數，
+     問的那一刻要等前面排隊的事全做完。換星系時停 0.2 秒、又沒有新著色器，最像是這個。所以先畫一次極小的 */
+  tiny: new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }),
+  prime(m: any, rt?: any) {
+    if (!this.has(m)) return;
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(rt || this.tiny);
+    const o = new THREE.Mesh(quad.geometry, m);
+    o.frustumCulled = false;
+    const S = new THREE.Scene();
+    S.add(o);
+    renderer.render(S, camera);
+    renderer.setRenderTarget(was);
+  },
+  /** 場景裡的零件不方便單獨畫，只先問好參數 */
+  ask(m: any) {
+    const p = (renderer.properties.get(m) as any).currentProgram;
+    p?.getUniforms();
+    p?.getAttributes();
+  },
   // 這型星球的這幾層編好了嗎？還沒送出就送出
   baked(p: any, ks: any) {
-    if (!this.side) return true;
+    if (!this.side) return this.drop(ks.map((k: any) => bakeMat(typeOf(p).surface, k)));
     return ks
       .map((k: any) => {
         const m = bakeMat(typeOf(p).surface, k);
@@ -53,7 +101,20 @@ export const gpu = {
   async first(p: any) {
     if (!this.side) return;
     const q = (m: any) => new THREE.Mesh(quad.geometry, m),
-      L = [detail.m, air.m, air.v, skyBake, post.down, post.up, post.meter, post.comp, post.upx].map(q);
+      L = [
+        detail.m,
+        air.m,
+        air.v,
+        air.h,
+        air.b,
+        skyBake,
+        heaven.m,
+        post.down,
+        post.up,
+        post.meter,
+        post.comp,
+        post.upx,
+      ].map(q);
     for (const k of [0, 1, 2, 3]) L.push(q(bakeMat(typeOf(p).surface, k)));
     L.push(far.mesh as any);
     scene.traverseVisible(o => (o as any).material && L.push(o as any));
@@ -98,7 +159,7 @@ export const gpu = {
   },
   // 武器與特效的著色器先在背景編譯好，第一次開火、第一次切視角時才不會頓一下
   async warm(now?: any) {
-    if (!now && !renderer.extensions.has('KHR_parallel_shader_compile')) return; // 不支援背景編譯的裝置先編反而會卡住開始畫面
+    if (!now && !this.side) return this.drip();
     for (const p of [asteroids, gates, bombs, shells, holes, rods, hoops, piles, ropes, lances])
       if (!p.idle.length) p.put(p.get());
     await this.extra();
@@ -112,25 +173,88 @@ export const gpu = {
     cockpit.build(ship.mech ? 1 : 0);
     w.push(renderer.compileAsync(cockpit.scene, cockpit.cam), renderer.compileAsync(cockpit.mask, cockpit.cam));
     w.push(dof.warm(camera) as Promise<any>);
+    renderer.setRenderTarget(null); // 頭盔的線條直接畫在畫布上
+    w.push(helm.warm());
     renderer.setRenderTarget(rt);
     await Promise.all(w);
     if (!now) this.stock();
   },
+  /** 效能測試的準備階段：不必等玩家開選單，直接編 */
+  eager: false,
+  made: 0,
+  /** 不能在背景編譯時：趁開始畫面、選單、星圖開著，一次編一支。編的那一下畫面會頓，所以飛行與戰鬥中不做 */
+  async drip() {
+    const calm = async () => {
+        do await new Promise(r => setTimeout(r, this.eager ? 30 : 150));
+        while (this.lost || this.leaving || !(this.eager || ui.on || map.on));
+      },
+      make = async (o: any) => {
+        if (!o.material || this.has(o.material)) return;
+        await calm();
+        old();
+        this.send([o]);
+        // 下一次輪到時才畫，不在同一刻等它編完
+        old = o.name === 'q' ? () => this.prime(o.material, rt) : () => this.ask(o.material);
+        this.made++;
+      },
+      Q = (m: any) => Object.assign(new THREE.Mesh(quad.geometry, m), { name: 'q' });
+    let old = () => {},
+      rt: any = post.rt;
+    for (const m of skins.all) await make(Q(m));
+    await calm();
+    old();
+    old = () => {};
+    skins.ok.fill(true);
+    rt = this.tiny;
+    // 眼前的恆星系、附近幾個，最後才是其他型
+    const near = [univ.star, ...stars.near(univ.gal, 6).map((x: any) => x.s)].flatMap((s: any) => systemOf(s)),
+      T = new Set([...near, ...PLANETS].map((p: any) => (p.surface ?? typeOf(p).surface) as number));
+    for (const t of T) for (const k of [0, 1, 2, 3]) await make(Q(bakeMat(t, k)));
+    await calm();
+    for (const p of [asteroids, gates, bombs, shells, holes, rods, hoops, piles, ropes, lances])
+      if (!p.idle.length) p.put(p.get());
+    const L: any[] = [];
+    old();
+    old = () => {};
+    rt = post.rt;
+    scene.traverse(o => L.push(o));
+    for (const k in EXO) L.push(Q((EXO as any)[k].m));
+    for (const o of L) await make(o);
+    await calm();
+    old();
+    this.full = true;
+  },
   // 各種星球的烘焙著色器趁空檔一種一種編好，之後躍遷到沒去過的星球種類也不必等。一次只編一種，免得搶走太多時間
   async stock() {
     if (!this.side) return;
+    const S = skins.all.slice(1);
+    this.send(S.map(m => new THREE.Mesh(quad.geometry, m)));
+    while (!S.every(m => this.ready(m))) await new Promise(r => setTimeout(r, 60));
+    skins.ok.fill(true);
     const T = [...new Set([...univ.planets, ...PLANETS].map(p => (p.surface ?? typeOf(p).surface) as number))];
     for (const t of T) {
       const L = [0, 1, 2, 3].map(k => bakeMat(t, k)).filter(m => !(renderer.properties.get(m) as any).currentProgram);
+      while (this.leaving) await new Promise(r => setTimeout(r, 500));
       if (L.length) this.send(L.map(m => new THREE.Mesh(quad.geometry, m)));
       while (this.lost || rig.mode === 'warp' || !L.every(m => this.ready(m))) {
         if (this.lost) return; // 復原後 warm() 會再叫一次
         await new Promise(r => setTimeout(r, 60));
       }
+      for (const m of L) {
+        while (this.leaving) await new Promise(r => setTimeout(r, 500));
+        this.prime(m);
+        await new Promise(r => setTimeout(r, 30));
+      }
     }
     this.full = true;
   },
   full: false, // 全部編好了沒
+  /* 正要重新整理或離開：先別再送新的著色器。剛好在換頁那一刻第一次用到一支，舊頁面偶爾會整個卡死、換不過去。
+     有些連結會問要不要離開、最後卻沒走，所以只停十秒，不是永遠停 */
+  gone: -1e9,
+  get leaving() {
+    return performance.now() - this.gone < 10000;
+  },
   // 分段計時（效能測試時才開）。多數手機瀏覽器不開放這個功能，報告會寫明量不到
   tm: null as any,
   mark(n?: any) {
@@ -176,11 +300,60 @@ export const gpu = {
       s[2] = Math.max(s[2], v);
     }
   },
+  /* 效能測試時才開：哪些呼叫會停下來等顯示卡，各等了多久。手機量不到顯示卡的時間，卡頓只能從這裡找原因 */
+  spent: {} as Record<string, number>,
+  watch(on: boolean) {
+    const gl = renderer.getContext() as any;
+    for (const [name, F] of Object.entries({
+      問著色器: [
+        'getProgramParameter',
+        'getActiveUniform',
+        'getActiveAttrib',
+        'getUniformLocation',
+        'getAttribLocation',
+      ],
+      編著色器: ['compileShader', 'linkProgram', 'getShaderParameter'],
+      讀回: ['readPixels', 'getBufferSubData', 'clientWaitSync'],
+      上傳: [
+        'texImage2D',
+        'texSubImage2D',
+        'texImage3D',
+        'texSubImage3D',
+        'texStorage2D',
+        'bufferData',
+        'bufferSubData',
+      ],
+      畫: ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'blitFramebuffer', 'clear'],
+    }))
+      for (const k of F) {
+        delete gl[k];
+        if (!on) continue;
+        const f = gl[k];
+        gl[k] = (...a: any[]) => {
+          const t = performance.now(),
+            r = f.apply(gl, a);
+          this.spent[name] = (this.spent[name] || 0) + performance.now() - t;
+          return r;
+        };
+      }
+    this.spent = {};
+  },
+  /** 上次問到現在各等了多久，5 毫秒以上才列 */
+  waits() {
+    const s = Object.entries(this.spent)
+      .filter(e => e[1] >= 5)
+      .sort((a, b) => b[1] - a[1])
+      .map(([n, v]) => `，${n} ${v.toFixed(0)}`)
+      .join('');
+    this.spent = {};
+    return s;
+  },
   say(s: string) {
     $('#bootmsg').textContent = s;
     $('#boot').classList.remove('off');
   },
   init() {
+    addEventListener('beforeunload', () => (this.gone = performance.now()));
     canvas.addEventListener('webglcontextlost', (e: any) => {
       e.preventDefault();
       this.lost = true;
