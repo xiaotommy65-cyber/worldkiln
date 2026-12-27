@@ -1312,15 +1312,25 @@ export const earth = {
         const cx = (i + 0.5) * q,
           cz = (j + 0.5) * q;
         if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) > L.kind[3] / 2 + r) continue;
-        const h = Sim.house(L, i, j, this.foot.town(cx, cz)),
-          base = this.foot.bed(cx, cz);
-        if (!h || base < 1.5 || y > base + h.h) continue;
-        if (Math.abs(x - h.x) < h.w / 2 + r && Math.abs(z - h.z) < h.d / 2 + r) return { ...h, i, j, y: base };
+        const h = this.stand(L, i, j);
+        if (!h || y > h.y + h.h) continue;
+        if (Math.abs(x - h.x) < h.w / 2 + r && Math.abs(z - h.z) < h.d / 2 + r) return h;
       }
     return null;
   },
-  raze(L: Lots, i: number, j: number, dir: number) {
-    L.hit.set(i + ',' + j, [E.uT.value, (((dir / (Math.PI * 2)) % 1) + 1) % 1]);
+  /** 這一格現在還站著的樓 */
+  stand(L: Lots, i: number, j: number) {
+    if (L.hit.has(i + ',' + j)) return null;
+    const cx = (i + 0.5) * L.lot[0],
+      cz = (j + 0.5) * L.lot[0],
+      h = Sim.house(L, i, j, this.foot.town(cx, cz));
+    if (!h) return null;
+    const y = this.foot.bed(cx, cz);
+    return y < 1.5 ? null : { ...h, i, j, y };
+  },
+  /** 倒下：dir 往哪邊，ago 是幾秒前就倒了 */
+  raze(L: Lots, i: number, j: number, dir: number, ago = 0) {
+    L.hit.set(i + ',' + j, [Math.max(1e-3, E.uT.value - ago), (((dir / (Math.PI * 2)) % 1) + 1) % 1]);
     L.at = '';
   },
   /** 附近毀掉的房子寫進小表給著色器。表是繞回來用的，走遠了要換成新位置的 */

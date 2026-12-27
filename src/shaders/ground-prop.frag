@@ -3,6 +3,11 @@ varying vec3 vP,vN,vL;varying vec2 vU;flat varying vec4 vK;flat varying vec4 vS;
 uniform sampler2D tImp;
 #endif
 uniform vec3 uMe;uniform float uBig;
+#ifdef HELD
+// 被拔起來的樓（ground-held.vert）：立面在樓自己的座標裡算，最後才把法線轉到世界
+flat varying vec4 vQ;uniform vec3 uHome;uniform float uPw;
+vec3 rot(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+#endif
 // 立面上的一個框：1 在裡面。c 中心、h 半寬、a 邊緣多糊
 float pane(vec2 p,vec2 c,vec2 h,vec2 a){vec2 d=smoothstep(h+a,h-a,abs(p-c));return d.x*d.y;}
 void main(){vec3 v=vP-cameraPosition;
@@ -25,6 +30,12 @@ k=max(k,1.1*smoothstep(L*.75,L*.55,t)); // 貼在鏡頭前面的整片拿掉，�
 #endif
  vec3 al,em=vec3(0.),add=vec3(0.);float D=length(v),gls=0.,ao=1.,lit=1.,wrap=0.;vec3 d=v/D,V=-d,jt=vec3(0.);
 #ifdef TOWN
+#ifdef HELD
+ vec4 iq=vec4(-vQ.xyz,vQ.w);vec3 vF=vL+uHome,dF=rot(iq,d),sF=rot(iq,uSun);
+#define vP vF
+#define d dF
+#define uSun sF
+#endif
  float br=vK.w,H=vU.x,px=D*.0012;bool X=abs(n.x)>abs(n.z);ivec2 bid=ivec2(vK.xy*4096.);vec2 hb=hs(bid,17);
  float W=X?vS.z:vS.x,u=(X?vL.z:vL.x)+W*.5,y=vL.y;vec3 T=X?vec3(0.,0.,1.):vec3(1.,0.,0.);
  float g=texture(tM,vec3(X?vP.zy:vP.xy,5.)/vec3(7.,7.,1.)).w,st=texture2D(tN,vec2((X?vP.z:vP.x)/19.,vP.y/170.)).a;
@@ -58,6 +69,12 @@ k=max(k,1.1*smoothstep(L*.75,L*.55,t)); // 貼在鏡頭前面的整片拿掉，�
   ao=(smoothstep(-6.,26.,y)*.55+.45)*mix(1.,.35,rev);
  }
  if(br>0.){vec4 R=texture(tM,vec3((abs(n.y)>.5?vP.xz:X?vP.zy:vP.xy)/9.,3.));al=mix(al,vec3(.20,.185,.165)*(.25+1.4*R.w),br*.9);n=normalize(n+br*vec3(R.x-.5,0.,R.y-.5)*1.6);em*=1.-br;}
+#ifdef HELD
+#undef vP
+#undef d
+#undef uSun
+ al=mix(al,vec3(.13,.095,.06)*(.5+g),smoothstep(.4,-.4,vL.y));em*=uPw*step(0.,vL.y);n=normalize(rot(vQ,n));
+#endif
 #elif defined(CAR)
  {vec3 pt=vK.x<.35?vec3(.42):vK.x<.55?vec3(.03):vK.x<.70?vec3(.16,.17,.18):vK.x<.80?vec3(.30,.03,.02):vK.x<.90?vec3(.03,.08,.20):vec3(.36,.24,.05);bool top=vK.w>.5;vec2 z=abs(vL.xz);al=pt;gls=.35;
  if(top&&n.y<.8){al=vec3(.02,.025,.03);gls=1.;}else if(!top){float wh=min(length(vec2(vL.y-.36,z.y-1.42))-.36,1.);if(z.x>.9&&wh<0.){al=vec3(.015)+.12*step(wh,-.15);gls=0.;}al*=smoothstep(.2,.5,vL.y)*.7+.3;if(z.y>2.2&&abs(vL.y-.68)<.09&&z.x>.55){al=vL.z<0.?vec3(.8):vec3(.45,.02,.01);em=al*uNight*1.6;}}}

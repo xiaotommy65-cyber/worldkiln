@@ -30,12 +30,13 @@ import { map } from './map';
 import { hand, stick } from './touch';
 import { SOIL } from '../data/ground';
 import { E, earth } from './earth';
+import { uproot } from './uproot';
 
 const { SIZE, LEG, BIG, SLOW } = Sim;
 const HTML = `<div id="gpad"></div><div id="gstick" aria-hidden="true"><i></i></div>
 <div id="gmarks" aria-hidden="true">${['town', 'peak', 'sea'].map(k => `<p data-m="${k}"><i></i><b></b><span></span></p>`).join('')}</div>
 <p id="ginfo"><b></b><span></span></p><p id="gsay" role="status"></p>
-<div id="gkeys"><button class="pk k2" data-g="lift" aria-label="跳，按住往上飛"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l7-7 7 7M5 20l7-7 7 7" stroke-width="2.600"/></svg><span>跳</span></i></button><button class="pk k2" data-g="boost" aria-label="噴射：按住貼地滑行"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7 7-7 7M12 5l7 7-7 7" stroke-width="2.800"/></svg><span>噴射</span></i></button></div>
+<div id="gkeys"><button class="pk k2" data-g="grab" aria-label="抓起前面那棟樓，再按一次丟出去"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21v-5L4 11V6.500h3V11M8 10V3.500h3.200V10M12.200 10V3.500h3.200V10M16.400 11V5.500h3.200V15l-3 3v3" stroke-width="2"/></svg><span>抓樓</span></i></button><button class="pk k2" data-g="lift" aria-label="跳，按住往上飛"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l7-7 7 7M5 20l7-7 7 7" stroke-width="2.600"/></svg><span>跳</span></i></button><button class="pk k2" data-g="boost" aria-label="噴射：按住貼地滑行"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7 7-7 7M12 5l7 7-7 7" stroke-width="2.800"/></svg><span>噴射</span></i></button></div>
 <button id="gup" aria-label="起飛，回到太空">起飛 <kbd>F</kbd></button>
 <button id="gday" aria-label="快轉時間"><b></b><span></span></button>`;
 const NAMES = { town: '城市', peak: '高山', sea: '海邊' };
@@ -165,6 +166,7 @@ export const ground = {
         earth.ring(this.me.x, this.me.y, this.me.z, 10, 12 * SLOW, 3 * BIG);
       },
     });
+    uproot.start();
     this.me.put(spot.x, spot.z, spot.yaw, 1050);
     this.yaw = spot.yaw;
     this.pit = -0.32;
@@ -189,7 +191,7 @@ export const ground = {
     this.tell(
       input.touch || matchMedia('(pointer:coarse)').matches
         ? '左邊拖曳走路，右邊拖曳轉視角'
-        : 'WASD 走路，空白鍵跳，Shift 噴射，拖曳轉視角',
+        : 'WASD 走路，空白鍵跳，Shift 噴射，E 抓樓，拖曳轉視角',
     );
   },
   /** 快轉到下一個時候：清晨、上午、下午、黃昏、夜裡 */
@@ -198,10 +200,18 @@ export const ground = {
     earth.lapse = next(earth.h)[1];
     say('wind', 0.35, 1.3);
   },
+  /** 抓樓；手上有就丟出去 */
+  grab() {
+    if (!this.on || this.state !== 'walk') return;
+    const s = uproot.press(this.me, this.yaw, this.pit);
+    if (s) this.tell(s, 2.5);
+  },
+  grip: () => uproot.grip(),
   /** 起飛 */
   rise() {
     if (!this.on || this.state !== 'walk') return;
     this.state = 'rise';
+    uproot.end();
     this.t = 0;
     this.me.air = true;
     this.me.vy = 20;
@@ -263,11 +273,12 @@ export const ground = {
     $('#gup').onclick = () => this.rise();
     $('#gday').onclick = () => this.wait();
     for (const b of el.querySelectorAll<HTMLElement>('[data-g]')) {
-      const k = b.dataset.g as 'lift' | 'boost',
+      const k = b.dataset.g as 'lift' | 'boost' | 'grab',
         set = (on: boolean) => {
           if (on && k === 'lift') this.me.hop();
           if (on) sfx.unlock();
-          this.hold[k] = on;
+          if (k === 'grab') on && this.grab();
+          else this.hold[k] = on;
           b.classList.toggle('dn', on);
         };
       b.addEventListener('pointerdown', e => {
@@ -323,6 +334,7 @@ export const ground = {
       if (!e.repeat) {
         if (k === ' ') this.me.hop();
         if (k === 'f' || k === 'n' || k === 'escape') this.rise();
+        if (k === 'e') this.grab();
         if (k === 'm') hud.mute();
         if (k === 't') this.wait();
       }
@@ -401,6 +413,15 @@ export const ground = {
       if (j && this.jet < 0.1) say('dash', 0.45, 1.1);
       this.jet += (j - this.jet) * (1 - Math.exp(-rd * 9));
     }
+    const go = this.state === 'walk' ? uproot.s.steer(m) : null;
+    if (go) {
+      Object.assign(d, { x: go.x, z: go.z, boost: false, lift: false });
+      // 站在原地也要轉過去面對它
+      if (Math.hypot(go.x, go.z) < 0.05) m.yaw += wrap(go.face - m.yaw) * (1 - Math.exp(-rd * 5));
+    } else if (uproot.s.st === 'hold' && !d.boost) {
+      d.x *= 0.62;
+      d.z *= 0.62;
+    }
     m.step(rd, d);
     if (this.state === 'fall' && !m.air) this.state = 'walk';
     this.smash();
@@ -422,6 +443,10 @@ export const ground = {
     }
     earth.update(rd, m.x, m.y, m.z, m.vx, m.vz);
     this.body(rd);
+    uproot.tick(rd, m, this.yaw);
+    this.shake = Math.max(this.shake, uproot.shake);
+    this.count += uproot.tally;
+    uproot.shake = uproot.tally = 0;
     this.eye(rd);
     music.update(rd);
     this.show();
@@ -435,8 +460,9 @@ export const ground = {
       const big = L === earth.tower,
         h = earth.touch(L, m.x, m.y, m.z, 4.5 * BIG);
       if (!h) continue;
+      const mine = uproot.s.st === 'reach' && !big && uproot.s.lot!.i === h.i && uproot.s.lot!.j === h.j;
       const v = Math.hypot(m.vx, m.vz) + Math.max(0, -m.vy) * 0.8;
-      if (v < 11) {
+      if (v < 11 || mine) {
         // 推出去：往離得最近的那面牆外
         const dx = m.x - h.x,
           dz = m.z - h.z,
@@ -527,6 +553,8 @@ export const ground = {
     this.stride = clamp(s / Sim.PACE.run, 0, 1) * (1 - m.skate) * (m.air ? 0 : 1);
   },
   stride: 0,
+  /** 舉著樓：鏡頭退開幾成 */
+  big: 0,
   /** 上身（mecha.pose 呼叫）：照步伐擺動，滑行時壓低前傾 */
   pose(o: any) {
     const m = this.me,
@@ -551,6 +579,7 @@ export const ground = {
     o.lz += f * 0.35 + a * 0.3;
     o.rz_ += f * 0.35 + a * 0.3;
     o.py *= g;
+    uproot.pose(o);
   },
   /** 兩段式的腿（mecha.pose 呼叫）：腳踝要在哪已經知道，倒推膝蓋與大腿 */
   bend(J: any) {
@@ -617,7 +646,9 @@ export const ground = {
     this.at.x += (m.x + m.vx * 0.12 - this.at.x) * e(9);
     this.at.z += (m.z + m.vz * 0.12 - this.at.z) * e(9);
     this.at.y += (m.y + 13 * BIG - this.at.y) * e(m.air ? 14 : 5);
-    const far = this.dist * (tall ? 1.12 : 1) * (1 + 0.28 * sstep(40, 170, s)),
+    // 舉著樓時退遠一點、抬高一點，整棟都在畫面裡
+    this.big += ((uproot.s.busy && uproot.s.st !== 'reach' ? 1 : 0) - this.big) * e(2.2);
+    const far = this.dist * (tall ? 1.12 : 1) * (1 + 0.28 * sstep(40, 170, s)) * (1 + 0.3 * this.big),
       p = this.pit,
       dir = _a.set(Math.sin(this.yaw) * Math.cos(p), -Math.sin(p), Math.cos(this.yaw) * Math.cos(p));
     c.position.copy(this.at).addScaledVector(dir, far);
@@ -630,7 +661,7 @@ export const ground = {
     c.fov += (fov - c.fov) * e(4);
     c.updateProjectionMatrix();
     // 往上抬一點看，天空與山佔得多，機甲落在畫面下半
-    c.lookAt(_c.copy(this.at).addScaledVector(UP, far * (tall ? 0.16 : 0.11)));
+    c.lookAt(_c.copy(this.at).addScaledVector(UP, far * ((tall ? 0.16 : 0.11) + 0.08 * this.big)));
     this.shake *= Math.exp(-rd * 4.5);
     if (!CALM && this.shake > 0.004) {
       const k = this.shake,
@@ -713,10 +744,14 @@ export const ground = {
         `時速 ${f(Math.hypot(m.speed, m.air ? m.vy : 0) * 3.6)} 公里` +
         (this.count ? `　撞毀 ${this.count} 棟` : ''),
     );
+    const b = this.el!.querySelector('[data-g="grab"]')!,
+      st = uproot.s.st;
+    hud.set('[data-g="grab"] span', st === 'hold' ? '丟出' : '抓樓');
+    b.classList.toggle('dim', st !== 'hold' && !uproot.seen);
   },
 };
 const wrap = (a: number) => {
   a %= Math.PI * 2;
   return a > Math.PI ? a - Math.PI * 2 : a < -Math.PI ? a + Math.PI * 2 : a;
 };
-export { earth };
+export { earth, uproot };

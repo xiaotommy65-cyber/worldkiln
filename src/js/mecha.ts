@@ -298,7 +298,7 @@ export const mecha = new (class {
     K.done();
   }
   /** 降落到地面時由 ground.ts 接手兩條腿，在太空是 null */
-  legs: null | { pose(o: any): void; bend(J: any): void } = null;
+  legs: null | { pose(o: any): void; bend(J: any): void; grip(): number | undefined } = null;
   /* 裙甲與腳尖不必擺姿勢：看大腿抬多高就掀多少，腳踝往下壓時腳尖跟著垂 */
   drape() {
     const J = this.J;
@@ -597,6 +597,7 @@ export const mecha = new (class {
       const far = k === 'R' && rack.id === 'lance' ? rack.hide : 0,
         on = R[k] && !(moves.free(k) > 0.5) ? 1 - far : 0,
         to =
+          this.legs?.grip() ??
           fist.grip(k) ??
           moves.fist(k) ??
           (lance.w > 0.5 && k === 'L' ? -0.8 : lance.r > 0.4 && k === 'R' ? -1 : on * 0.75),

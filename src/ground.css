@@ -141,6 +141,14 @@
   right: 70px;
   bottom: 62px;
 }
+#gkeys [data-g='grab'] {
+  right: 0;
+  bottom: 132px;
+  transition: opacity 0.2s;
+}
+#gkeys .dim {
+  opacity: 0.45;
+}
 #gkeys .cap svg {
   width: 26px;
   height: 26px;
