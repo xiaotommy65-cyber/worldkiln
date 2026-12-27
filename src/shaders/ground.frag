@@ -21,17 +21,17 @@ void main(){vec3 v=vP-cameraPosition;float D=length(v);vec3 V=-v/D;vec2 p=vP.xz;
 #endif
  float A=shore>.5||(uSkin.y>0.&&green<.35&&snow<.5)?2.:snow>.5?4.:green>.35?0.:uSkin.x,fz=.5,wet=0.;vec3 dX=dFdx(vP),dY=dFdy(vP);float fine=smoothstep(900.,350.,D);
  vec3 soil=mix(uRock*1.25,vec3(lu)*vec3(1.35,1.02,.72),.4);
+ // 會長草的星球：底下一律是草，土疊在上面，兩種照各自的高低咬合，才不會有一刀切的邊
+ float turf=uSkin.y>0.&&shore<.5&&snow<.5?1.-smoothstep(.02,.78,green+(n2-.5)*.7+(n1-.5)*.3):-1.;if(turf>=0.)A=0.;
  if(ct>.5)A=5.;
  vec4 M=stuff(A,p,dX.xz,dY.xz,fine),Mc=tint(A,p,dX.xz,dY.xz,fine,M.w);
- vec3 c0=al;if(A==0.){c0=mix(mix(al,vec3(lu)*vec3(1.08,1.02,.55),.55),uLeaf*(1.2+lu*4.),.35);c0=mix(c0*vec3(1.42,1.10,.72),c0*vec3(.72,.86,.72),smoothstep(.30,.72,n2+(M.w-.5)*.6));}else if(A==4.)c0=max(al,vec3(lu*.8+.12))*.92;else if(A==2.)c0=shore>.5?uSand:mix(al,uSand*(.5+lu),.35);
- // 草與土的分界：材質只能選一種，顏色照各自佔幾成混，遠看才不會是一塊塊硬邊的斑
- if(uSkin.y>0.&&shore<.5&&snow<.5&&A!=5.){float k=smoothstep(.10,.72,green+(M.w-.5)*.35+(n2-.5)*.5);c0=mix(mix(soil*.9,al,.5),A==0.?c0:mix(al,uLeaf*(1.2+lu*4.),.4),k);}
+ vec3 c0=al;if(A==0.){c0=mix(mix(al,vec3(lu)*vec3(1.08,1.02,.55),.55),uLeaf*(1.2+lu*4.),.24);c0=mix(c0*vec3(1.42,1.10,.72),c0*vec3(.72,.86,.72),smoothstep(.30,.72,n2+(M.w-.5)*.6));}else if(A==4.)c0=max(al,vec3(lu*.8+.12))*.92;else if(A==2.)c0=shore>.5?uSand:mix(al,uSand*(.5+lu),.35);
  vec3 nx=c0*Mc.rgb*2.;
  // 草皮掀開的地方是土；坡陡到留不住土的地方是岩層。兩種材質的交界照各自的高低咬在一起，不是淡出淡入
- float bw=0.,B=-1.;if(ct<=.5){if(rk>.01){B=3.;bw=rk*uMix.y;}else{B=1.;bw=(A==0.?.62:A==4.?.18:.45)*smoothstep(.50,.72,n2+(n1-.5)*.7+st*.8);if(A==1.)bw=0.;}}
+ float bw=0.,B=-1.;if(ct<=.5){if(rk>.01){B=3.;bw=rk*uMix.y;}else{B=1.;bw=(A==0.?.62:A==4.?.18:.45)*smoothstep(.50,.72,n2+(n1-.5)*.7+st*.8);if(A==1.)bw=0.;if(turf>=0.){bw=max(turf,bw*.8);soil=mix(soil*.95,al,.45);}}}
  if(bw>.01){vec2 q=p,qx=dX.xz,qy=dY.xz;if(B==3.&&st>.55){if(abs(g.x)+(n1-n2)*st*.7>abs(g.y)){q=vP.zy;qx=dX.zy;qy=dY.zy;}else{q=vP.xy;qx=dX.xy;qy=dY.xy;}}
   vec4 K=stuff(B,q,qx,qy,fine),Kc=tint(B,q,qx,qy,fine,K.w);vec3 k0=soil;if(B==3.){float y=vP.y/52.+(n1-.5)*1.3+n2*.5,f=fract(y);float band=hs(ivec2(floor(y),5),3).x;k0=mix(uRock,al*1.1,.18)*(.72+.75*mix(band,hs(ivec2(floor(y)+1.,5),3).x,smoothstep(.82,1.,f)));k0*=mix(1.,.60,smoothstep(.10,.0,f)*smoothstep(.4,.8,st)*fine);}
-  float m=smoothstep(.36,.64,bw+(K.z-M.z)*.38*step(bw,.985));M=mix(M,K,m);nx=mix(nx,k0*Kc.rgb*2.,m);Mc=mix(Mc,Kc,m);}
+  float m=smoothstep(B==1.?.22:.36,B==1.?.78:.64,bw+(K.z-M.z)*.38*step(bw,.985));M=mix(M,K,m);nx=mix(nx,k0*Kc.rgb*2.,m);Mc=mix(Mc,Kc,m);}
  // 林地：地上是落葉與樹蔭；樹的替身也沒有了的遠處，直接用樹冠的顏色與起伏代替
  float wd=0.,cn=0.;if(uTree.x>0.&&A!=5.){vec2 w=hs(ivec2(floor(p/170.)),77);wd=smoothstep(.25,.7,textureLod(tN,p/1300.,2.).a*1.3-.28)*smoothstep(.75,.45,big)*smoothstep(3.,9.,vP.y)*smoothstep(uTree.z,uTree.z*.6,vP.y)*uTree.x*(1.-ct);
   cn=wd*smoothstep(uTree.w*.55,uTree.w,D);float tw=texture2D(tN,p/210.).r;vec3 lf=mix(uLeaf,vec3(dot(uLeaf,vec3(.4,.5,.1)))*vec3(1.12,1.05,.55),.45);nx=mix(nx,nx*vec3(.52,.50,.42),wd*.8*(1.-cn));nx=mix(nx,lf*(.35+1.1*tw*tw)*1.1,cn*smoothstep(.15,.45,tw+wd*.5));}
