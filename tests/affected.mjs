@@ -182,6 +182,7 @@ const RULES = [
   [/^src\/.*\.css$/, 'hush touch phone menu weapons photo fit'],
   [/^src\/index\.html$/, 'touch phone menu weapons photo pwa files fit'],
   [/^src\/pwa\//, 'pwa'],
+  [/^src\/scan\//, 'ground'],
   [/^src\/vfx\//, LOOK + ' lance rack replay pwa'],
   [/^src\/fonts\//, 'pwa files menu'],
   [/^sfx\//, 'files pwa'],
