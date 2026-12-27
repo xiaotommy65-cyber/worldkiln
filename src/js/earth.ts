@@ -19,6 +19,7 @@ import { blit, fxTex, pass, renderer } from './render';
 import { U } from './planet';
 import { skyU } from './universe';
 import { ship } from './ship';
+import { BIG } from '../sim/stride';
 import { BONES } from './bones';
 import { HOUSE, TOWER } from '../data/ground';
 import type { Soil } from '../data/ground';
@@ -44,7 +45,7 @@ import DUST_F from '../shaders/ground-dust.frag';
 const N = 1024,
   PATCH = 80,
   /** 影子貼圖涵蓋機甲周圍幾公尺 */
-  CAST = 250,
+  CAST = 270,
   /** 外圈影子涵蓋多遠 */
   WIDE = 1600;
 const LOW = GFX === QUALITY.low,
@@ -83,6 +84,7 @@ export const E = {
   uT: { value: 0 },
   uFog: { value: 1e-4 },
   uMe: v3(),
+  uBig: { value: BIG },
   uMix: v4(),
   uSkin: v4(),
   uRock: v3(),
@@ -1238,7 +1240,7 @@ export const earth = {
       X = new V3(S.z, 0, -S.x).normalize(),
       Y = new V3().crossVectors(S, X),
       q = (2 * r) / n,
-      c = new V3(x, y + 12, z),
+      c = new V3(x, y + 12 * BIG, z),
       a = Math.round(c.dot(X) / q) * q,
       b = Math.round(c.dot(Y) / q) * q,
       k = 0.5 / r,

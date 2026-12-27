@@ -162,7 +162,7 @@ const shaders = {
   'moon': LOOK + ' moon',
   'tracks far-planet': LOOK + ' wards',
   exodus: LOOK + ' exodus',
-  'ground ground-field ground-grain ground-height ground-shade ground-sky ground-prop ground-dust ground-mat lib-ground': 'ground',
+  'ground ground-field ground-grain ground-height ground-shade ground-sky ground-prop ground-dust ground-mat ground-cloud ground-imp lib-ground': 'ground',
   ruin: LOOK + ' collapse',
   cockpit: LOOK + ' flight helm',
   helm: 'helm',

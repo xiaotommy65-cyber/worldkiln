@@ -1,5 +1,5 @@
 // 地上的東西：房子與高塔（TOWN）、樹（TREE 1 針葉、2 闊葉與灌木）、岩石。每一塊地長什麼由編號決定，走到哪都一樣，不必存
-attribute float aK;attribute vec2 aI;uniform float uFar;uniform vec4 uLt;uniform sampler2D tK;uniform vec3 uMe;uniform vec4 uKind;uniform float uLot;varying vec3 vP,vN,vL;varying vec2 vU;flat varying vec4 vK;flat varying vec4 vS;
+attribute float aK;attribute vec2 aI;uniform float uFar;uniform vec4 uLt;uniform sampler2D tK;uniform vec3 uMe;uniform float uBig;uniform vec4 uKind;uniform float uLot;varying vec3 vP,vN,vL;varying vec2 vU;flat varying vec4 vK;flat varying vec4 vS;
 // FAR 是遠景的替身：格子編號直接給，由 sim/sprout.ts 的 Vista 挑過；大的看得遠（uRg 最近、最遠），小的先消失
 #ifdef FAR
 uniform vec2 uRg;uniform float uS0,uNN;
@@ -15,7 +15,7 @@ bool skip(vec3 c,float R,float r){
  return false;
 #else
  vec4 q=projectionMatrix*viewMatrix*vec4(c,1.);if(q.w<-R||abs(q.x)-q.w>R*length(vec2(projectionMatrix[0][0],1.)))return true;
- vec2 a=cameraPosition.xz,m=uMe.xz-a,v=c.xz-a;bool near=length(v-m*clamp(dot(v,m)/max(dot(m,m),1.),0.,1.))<18.+r;
+ vec2 a=cameraPosition.xz,m=uMe.xz-a,v=c.xz-a;bool near=length(v-m*clamp(dot(v,m)/max(dot(m,m),1.),0.,1.))<18.*uBig+r;
 #ifdef NEAR
  return !near;
 #else
@@ -42,7 +42,9 @@ void main(){float L=uLt.x;
 #endif
 #endif
 
- float H=(uKind.y+uKind.z*r.y*r.y*(.35+ct))*gr,W=uKind.w*(.68+.32*r2.x),D=uKind.w*(.68+.32*r2.y);vec4 K=texelFetch(tK,id&(int(uLt.w)-1),0);if(max(abs(at.x-uAt.x),abs(at.y-uAt.y))>L*(uLt.w*.5-5.))K.x=0.;if(skip(vec3(at.x,h.x+H*.5,at.y),(K.x>0.?H*1.5:H*.5)+W,W*.8))return;
+ float H=(uKind.y+uKind.z*r.y*r.y*(.35+ct))*gr,W=uKind.w*(.68+.32*r2.x),D=uKind.w*(.68+.32*r2.y);
+ if(L<100.){vec2 m4=mod(c0,4.),e=step(m4,vec2(.5))-step(vec2(2.5),m4);at+=e*4.;W-=8.*abs(e.x);D-=8.*abs(e.y);} // 大道兩旁往後退
+ vec4 K=texelFetch(tK,id&(int(uLt.w)-1),0);if(max(abs(at.x-uAt.x),abs(at.y-uAt.y))>L*(uLt.w*.5-5.))K.x=0.;if(skip(vec3(at.x,h.x+H*.5,at.y),(K.x>0.?H*1.5:H*.5)+W,W*.8))return;
 #ifndef DEPTH
  if(max(abs(cameraPosition.x-at.x)-W*.5,abs(cameraPosition.z-at.y)-D*.5)<5.&&cameraPosition.y<h.x+H+4.)return; // 鏡頭鑽進這棟裡：整棟不畫
 #endif
@@ -57,9 +59,9 @@ void main(){float L=uLt.x;
  vP=vec3(at.x,h.x-4.,at.y)+q+vec3(0.,min(yy*8.,1.)*4.,0.);
 #elif defined(CAR)
  // 路邊停的車：格子是一塊地的一半，單數的停直街、雙數的停橫街
- bool sv=(id.x&1)==0;vec2 ln=floor(c0*.5+.25)*uLot;float sd=r3.x<.5?-1.:1.;at=sv?vec2(ln.x+sd*2.75,at.y+(r3.y-.5)*12.):vec2(at.x+(r3.y-.5)*12.,ln.y+sd*2.75);
- vec2 o=abs(fract(at/uLot+.5)-.5)*uLot;if((sv?o.y:o.x)<8.5||r.x>.62)return;float ds=length(at-uAt),far=uFar*(.55+.45*r2.x);vec4 h=cellAt(ivec2(floor(at/CELL)));if(ds>far||h.z<.42||h.x<2.||skip(vec3(at.x,h.x,at.y),4.,2.))return;
- vec3 f=fine(at),p=position;float gr=smoothstep(far,far*.85,ds),t=length(at-uMe.xz),pu=smoothstep(6.,3.5,t)*step(abs(uMe.y-f.x),10.);p.y*=1.-.72*pu;p*=gr*(.94+.12*r2.y);vN=normal;if(!sv){p.xz=vec2(p.z,-p.x);vN.xz=vec2(vN.z,-vN.x);}
+ bool sv=(id.x&1)==0;vec2 ln=floor(c0*.5+.25),wd=step(mod(ln,4.),vec2(.5))*6.;ln*=uLot;float sd=r3.x<.5?-1.:1.;at=sv?vec2(ln.x+sd*(2.75+wd.x),at.y+(r3.y-.5)*12.):vec2(at.x+(r3.y-.5)*12.,ln.y+sd*(2.75+wd.y));
+ vec2 o=abs(fract(at/uLot+.5)-.5)*uLot;if((sv?o.y-wd.y:o.x-wd.x)<8.5||r.x>.62)return;float ds=length(at-uAt),far=uFar*(.55+.45*r2.x);vec4 h=cellAt(ivec2(floor(at/CELL)));if(ds>far||h.z<.42||h.x<2.||skip(vec3(at.x,h.x,at.y),4.,2.))return;
+ vec3 f=fine(at),p=position;float gr=smoothstep(far,far*.85,ds),t=length(at-uMe.xz),pu=smoothstep(6.,3.5,t/uBig)*step(abs(uMe.y-f.x),10.);p.y*=1.-.72*pu;p*=gr*(.94+.12*r2.y);vN=normal;if(!sv){p.xz=vec2(p.z,-p.x);vN.xz=vec2(vN.z,-vN.x);}
  vL=position;vK=vec4(r2,r.y,aK);vP=vec3(at.x,f.x+.12,at.y)+p;
 #else
  at+=(r-.5)*L*.85;float ds=length(at-uAt),sw=uFar*(.88+.12*r3.x),fd=1.;
@@ -73,7 +75,7 @@ void main(){float L=uLt.x;
  ivec2 cc=ivec2(floor(at/CELL));vec4 h=cellAt(cc);bool st=false;
 #if defined(TREE)&&TREE==2
  // 城裡的行道樹：挪到人行道上，避開路口
- if(h.z>.42){vec2 l=floor(at/uLot+.5)*uLot,o=at-l;st=abs(o.x)<6.&&abs(o.y)>9.;if(st)at.x=l.x+(o.x<0.?-5.4:5.4);else if(abs(o.y)<6.&&abs(o.x)>9.){st=true;at.y=l.y+(o.y<0.?-5.4:5.4);}}
+ if(h.z>.42){vec2 l=floor(at/uLot+.5),wd=step(mod(l,4.),vec2(.5))*6.,o;l*=uLot;o=at-l;st=abs(o.x)<6.&&abs(o.y)>9.+wd.y;if(st)at.x=l.x+(o.x<0.?-1.:1.)*(5.4+wd.x);else if(abs(o.y)<6.&&abs(o.x)>9.+wd.x){st=true;at.y=l.y+(o.y<0.?-1.:1.)*(5.4+wd.y);}}
 #endif
  if((h.z>.10&&!st)||h.x<1.||skip(vec3(at.x,h.x+uKind.y*.5,at.y),uKind.y+14.,uKind.y*.5))return;float s0=length(vec2(cellAt(cc+ivec2(1,0)).x-h.x,cellAt(cc+ivec2(0,1)).x-h.x))/CELL;
  vec2 w=hs(ivec2(floor(at/170.)),77);float wood=smoothstep(.25,.7,textureLod(tN,at/1300.,2.).a*1.3-.28+(w.x-.5)*.2),big=r2.y*r2.y;
@@ -110,7 +112,7 @@ void main(){float L=uLt.x;
  p*=.55+.9*vec3(r3.y,r2.y,fract(r3.y*7.3)); // 每塊石頭長寬高不同
 #endif
  p*=S;p.xz=mat2(ca,sa,-sa,ca)*p.xz;vN=normal;vN.xz=mat2(ca,sa,-sa,ca)*vN.xz;
- vec2 e=at-uMe.xz;float t=length(e),pu=smoothstep(15.,5.,t)*step(abs(uMe.y-y),14.);
+ vec2 e=at-uMe.xz;float t=length(e),pu=smoothstep(15.,5.,t/uBig)*step(abs(uMe.y-y),14.);
 #ifdef TREE
  p.xz+=e/max(t,.1)*pu*p.y*1.1;p.y*=1.-.8*pu;p.xz+=sin(uT*1.4+at*.05)*p.y*p.y*.0016; // 機甲擠過去會倒向旁邊
  vU=uv;

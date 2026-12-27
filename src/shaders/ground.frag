@@ -41,11 +41,13 @@ void main(){vec3 v=vP-cameraPosition;float D=length(v);vec3 V=-v/D;vec2 p=vP.xz;
 #endif
  vec3 n=normalize(vec3(-g.x,1.,-g.y));float gl=wet*.8;vec3 em=vec3(0.);float lamp=0.,occ=1.;
  // 街道：和房子同一組格子。中間是柏油、旁邊高起來的是人行道，路口有斑馬線
- if(ct>.01){vec2 q=p/uLot,f=abs(fract(q)-.5)*uLot,ed=uLot*.5-f,sg=fract(q)-.5;vec2 id=hs(ivec2(floor(q)),7);float R=min(ed.x,ed.y),aw=clamp(px*1.2,.03,2.);
+ if(ct>.01){vec2 q=p/uLot,f=abs(fract(q)-.5)*uLot,ed=uLot*.5-f,sg=fract(q)-.5;vec2 bv=step(mod(floor(q+.5),4.),vec2(.5));ed-=6.*bv; // 每四條路有一條寬的大道
+ vec2 id=hs(ivec2(floor(q)),7);float R=min(ed.x,ed.y),aw=clamp(px*1.2,.03,2.);
   rd=1.-smoothstep(4.-aw,4.+aw,R);float walk=(1.-smoothstep(6.6-aw,6.6+aw,R))*(1.-rd),curb=smoothstep(.32+aw,.0,abs(R-4.15))*smoothstep(420.,120.,D);
   bool alongX=ed.y<ed.x;float s1=alongX?p.x:p.y,cross=alongX?ed.y:ed.x,far=alongX?ed.x:ed.y,ln=0.;float fl=smoothstep(900.,250.,D);
   if(far>8.5)ln=smoothstep(.16+aw,.16,abs(cross))*step(.45,fract(s1/7.));else if(far>4.6&&far<7.4)ln=step(.5,fract(cross/1.15))*step(cross,3.7)*smoothstep(500.,120.,D);
   ln=max(ln,smoothstep(.10+aw,.10,abs(cross-3.55))*step(8.5,far)*.7);
+  if((alongX?bv.y:bv.x)>.5&&far>8.5)ln=max(ln,smoothstep(.12+aw,.12,abs(abs(cross+6.)-.35))); // 大道中央的雙線
   vec3 lot=mix(vec3(.20,.195,.185),vec3(.13,.13,.128),id.x)*(.8+.4*id.y);if(id.x>.80)lot=mix(vec3(.055,.062,.022),vec3(.085,.075,.030),n2*step(.001,uLeaf.g))*(.6+1.1*n1);vec2 sl=abs(fract(p/1.6)-.5);float joint=smoothstep(.47,.495,max(sl.x,sl.y))*smoothstep(130.,40.,D);
   vec3 pv=mix(lot,vec3(.27,.262,.25)*(1.-.45*joint),walk);pv=mix(pv,vec3(.050,.051,.054),rd);pv=mix(pv,vec3(.36,.355,.34),curb);pv*=M.w*1.5+.28;pv=mix(pv,vec3(.58,.56,.50)*(.5+M.w),ln*fl*rd*.85*smoothstep(.22,.42,M.w+n1*.2));
   pv*=mix(1.,.62,smoothstep(1.6,.0,abs(R-3.2))*rd*(.4+n2)); // 路邊積的灰
@@ -53,16 +55,16 @@ void main(){vec3 v=vP-cameraPosition;float D=length(v);vec3 V=-v/D;vec2 p=vP.xz;
   vec2 rf=hs(ivec2(floor(q)),300);float fa=smoothstep(5200.,6300.,max(abs(p.x-uAt.x),abs(p.y-uAt.y)))*(1.-rd)*step(rf.x,smoothstep(.10,.75,F.z)*.92);vec2 h2=hs(ivec2(floor(q)),61),in2=step(abs(sg),vec2(.33));
   pv=mix(pv,mix(vec3(.16,.155,.15),vec3(.07,.085,.10),step(.45,h2.x))*(.6+h2.y),fa*in2.x*in2.y);float cw=smoothstep(.5,.58,ct+(M.w-.5)*.1);al=mix(al,pv,cw);gl=cw*(rd*.5+.12);
   // 夜裡：路燈在路面上照出一圈圈的光，路面反著光
-  if(uNight>0.){float a=(abs(fract(s1/20.)-.5))*20.,b2=abs(cross)-4.8,l=exp(-(a*a+b2*b2)*.030)*step(6.,far)*(.75+.5*n2)+.10;lamp=uNight*cw*(1.-smoothstep(9.,16.,R))*l*mix(1.,1.5,rd*M.w);}
+  if(uNight>0.){float a=(abs(fract(s1/20.)-.5))*20.,b2=cross-4.8,l=exp(-(a*a+b2*b2)*.030)*step(6.,far)*(.75+.5*n2)+.10;lamp=uNight*cw*(1.-smoothstep(9.,16.,R))*l*mix(1.,1.5,rd*M.w);}
   // 樓腳與轉角：天空被樓擋住，越靠近牆越暗
-  vec2 r3=hs(ivec2(floor(q)),300),r4=hs(ivec2(floor(q)),309);if(r3.x<smoothstep(.10,.75,F.z)*.92){vec2 wd2=27.*(.68+.32*r4)*.5,o=max(abs(sg*uLot)-wd2,0.);occ=mix(1.,.42+.58*smoothstep(0.,9.,length(o)),cw*smoothstep(2500.,800.,D));}}
+  vec2 m4=mod(floor(q),4.),be=step(m4,vec2(.5))-step(vec2(2.5),m4),r3=hs(ivec2(floor(q)),300),r4=hs(ivec2(floor(q)),309);if(r3.x<smoothstep(.10,.75,F.z)*.92){vec2 wd2=27.*(.68+.32*r4)*.5,o=max(abs(sg*uLot-be*4.)-wd2+4.*abs(be),0.);occ=mix(1.,.42+.58*smoothstep(0.,9.,length(o)),cw*smoothstep(2500.,800.,D));}}
  // 被轟炸過的地方：焦黑，縫裡還是紅的
  if(C.a>.02){al=mix(al,vec3(.022,.019,.018)*(.6+fz),smoothstep(.05,.6,C.a+(fz-.5)*.2)*.92);em+=vec3(2.4,.42,.05)*smoothstep(.55,.95,C.a)*smoothstep(.60,.78,n1*.5+M.w*.5)*(.6+.4*sin(uT*1.3+n2*20.));}
  vec2 cw=p*.00011+uT*vec2(.0009,.0004)+uSun.xz*.09;float cl=1.-.62*uShade*smoothstep(.50,.68,texture2D(tN,cw).a*.65+texture2D(tN,cw*2.7+.4).a*.35); // 雲影
  float nl=max(dot(n,uSun),0.),sh=S.z*cl;if(nl>0.)sh*=shade(vP,.0012+.002*(1.-nl));
  float sky=.5+.5*n.y;float oc=S.w*occ*smoothstep(-.35,.42,fz)*mix(1.,.55,wd*smoothstep(900.,200.,D));vec3 c=al*(uSunC*nl*sh*mix(.72,1.,smoothstep(.12,.4,fz))+uAmb*sky*oc+uSunC*.10*max(uSun.y,.2)*oc+vec3(1.,.66,.34)*lamp*1.5)+em;
  // 反光：每一點的粗糙度不同，濕的、磨平的地方才亮；天空也會映上去
- {float ro=mix(Mc.a,.32,max(gl*.7,wet*.8));ro=clamp(ro,.2,1.);vec3 h=normalize(uSun+V);float nv=max(dot(n,V),.05),vh=max(dot(V,h),0.),a=ro*ro,k=(ro+1.)*(ro+1.)*.125,G=1./((nv*(1.-k)+k)*(nl*(1.-k)+k)*4.),F=.04+.96*pow(1.-vh,5.);c+=uSunC*sh*nl*min(ggx(max(dot(n,h),0.),a)*G*F,4.)*.32;c+=airCol(reflect(-V,n))*(.04+.5*pow(1.-nv,5.)*(1.-ro))*(1.-ro*.6)*oc*uGls;}
+ {float ro=mix(Mc.a,.32,max(gl*.7,wet*.8));ro=clamp(ro,.2,1.);vec3 h=normalize(uSun+V);float nv=max(dot(n,V),.05),vh=max(dot(V,h),0.),a=ro*ro,k=(ro+1.)*(ro+1.)*.125,G=1./((nv*(1.-k)+k)*(nl*(1.-k)+k)*4.),F=.04+.96*pow(1.-vh,5.);c+=uSunC*sh*nl*min(ggx(max(dot(n,h),0.),a)*G*F,4.)*.32;c+=airCol(reflect(-V,n))*(.04+.5*pow(1.-nv,5.)*(1.-ro))*(1.-ro*.6)*oc*uGls*(1.-.75*ct);}
 #ifdef SEA
  if(vB<0.){float dp=-vB; // 水面：淺處看得到底，浪推上岸有白沫
   vec2 w1=p/61.+uT*vec2(.021,.013),w2=p/17.-uT*vec2(.03,-.022),w3=p/190.+uT*vec2(-.006,.008);float fd=smoothstep(2600.,200.,D);vec4 a=texture2D(tN,w1),b=texture2D(tN,w2),e=texture2D(tN,w3);

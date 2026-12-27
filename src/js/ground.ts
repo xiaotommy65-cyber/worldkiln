@@ -31,7 +31,7 @@ import { hand, stick } from './touch';
 import { SOIL } from '../data/ground';
 import { E, earth } from './earth';
 
-const { SIZE, LEG } = Sim;
+const { SIZE, LEG, BIG, SLOW } = Sim;
 const HTML = `<div id="gpad"></div><div id="gstick" aria-hidden="true"><i></i></div>
 <div id="gmarks" aria-hidden="true">${['town', 'peak', 'sea'].map(k => `<p data-m="${k}"><i></i><b></b><span></span></p>`).join('')}</div>
 <p id="ginfo"><b></b><span></span></p><p id="gsay" role="status"></p>
@@ -70,7 +70,7 @@ export const ground = {
   still: 9, // 多久沒有自己轉鏡頭
   at: new V3(),
   shake: 0,
-  dist: 60,
+  dist: 60 * BIG,
   count: 0,
   keys: {} as Record<string, boolean>,
   fingers: new Map<number, { x: number; y: number; x0: number; y0: number; move: boolean }>(),
@@ -162,7 +162,7 @@ export const ground = {
       land: v => this.land(v),
       jump: () => {
         say('boost', 0.5, 0.9);
-        earth.ring(this.me.x, this.me.y, this.me.z, 10, 12, 3);
+        earth.ring(this.me.x, this.me.y, this.me.z, 10, 12 * SLOW, 3 * BIG);
       },
     });
     this.me.put(spot.x, spot.z, spot.yaw, 1050);
@@ -207,7 +207,7 @@ export const ground = {
     this.me.vy = 20;
     say('dash', 1, 0.7);
     say('boost', 0.9, 0.7);
-    earth.ring(this.me.x, this.me.y, this.me.z, 26, 34, 6);
+    earth.ring(this.me.x, this.me.y, this.me.z, 26, 34 * SLOW, 6 * BIG);
     this.shake = 1;
   },
   close() {
@@ -310,7 +310,7 @@ export const ground = {
       });
     pad.addEventListener('contextmenu', e => e.preventDefault());
     pad.addEventListener('wheel', e => {
-      this.dist = clamp(this.dist * (1 + Math.sign(e.deltaY) * 0.1), 34, 150);
+      this.dist = clamp(this.dist * (1 + Math.sign(e.deltaY) * 0.1), 34 * BIG, 150 * BIG);
     });
     // 站在地面時鍵盤全部歸這裡，太空那邊收不到
     const key = (e: KeyboardEvent, on: boolean) => {
@@ -382,10 +382,10 @@ export const ground = {
         for (let i = 0; i < 2; i++) {
           const a = Math.random() * 6.28,
             v = 20 + Math.random() * 26;
-          earth.puff(m.x + Math.cos(a) * 6, m.y - h + 1, m.z + Math.sin(a) * 6, {
+          earth.puff(m.x + Math.cos(a) * 6 * BIG, m.y - h + 1, m.z + Math.sin(a) * 6 * BIG, {
             v: [Math.cos(a) * v, 3, Math.sin(a) * v],
-            s: 5,
-            g: 10,
+            s: 5 * BIG,
+            g: 10 * BIG,
             T: 1.5,
           });
         }
@@ -414,8 +414,8 @@ export const ground = {
               3 + Math.random() * 5,
               back[1] * 14 + (Math.random() - 0.5) * 12 + m.vz * 0.25,
             ],
-            s: 3,
-            g: 7,
+            s: 3 * BIG,
+            g: 7 * BIG,
             T: 1.4,
             a: 0.42,
           });
@@ -433,15 +433,15 @@ export const ground = {
     if (this.state === 'rise') return;
     for (const L of [earth.house, earth.tower]) {
       const big = L === earth.tower,
-        h = earth.touch(L, m.x, m.y, m.z, 4.5);
+        h = earth.touch(L, m.x, m.y, m.z, 4.5 * BIG);
       if (!h) continue;
       const v = Math.hypot(m.vx, m.vz) + Math.max(0, -m.vy) * 0.8;
       if (v < 11) {
         // 推出去：往離得最近的那面牆外
         const dx = m.x - h.x,
           dz = m.z - h.z,
-          px = h.w / 2 + 4.6 - Math.abs(dx),
-          pz = h.d / 2 + 4.6 - Math.abs(dz);
+          px = h.w / 2 + 4.6 * BIG - Math.abs(dx),
+          pz = h.d / 2 + 4.6 * BIG - Math.abs(dz);
         if (px < pz) {
           m.x += Math.sign(dx) * px;
           m.vx = 0;
@@ -453,7 +453,7 @@ export const ground = {
       }
       const dir = v > 1 ? Math.atan2(m.vx, m.vz) : m.yaw;
       earth.raze(L, h.i, h.j, dir);
-      const keep = big ? 0.5 : 0.84;
+      const keep = big ? 0.6 : 0.9;
       m.vx *= keep;
       m.vz *= keep;
       this.count++;
@@ -477,17 +477,17 @@ export const ground = {
     }
   },
   step(f: Sim.Foot, k: number) {
-    const near = clamp(1.4 - this.cam.position.distanceTo(_a.set(f.x, f.y, f.z)) / 130, 0.2, 1);
-    say('quake', 0.22 * k * near + 0.08, 1.5 + Math.random() * 0.15);
-    say('rack', 0.16 * k * near, 0.62 + Math.random() * 0.08);
-    this.shake = Math.max(this.shake, 0.16 * k);
-    for (let i = 0; i < 4; i++) {
+    const near = clamp(1.4 - this.cam.position.distanceTo(_a.set(f.x, f.y, f.z)) / (130 * BIG), 0.2, 1);
+    say('quake', 0.3 * k * near + 0.1, 1.5 / SLOW + Math.random() * 0.15);
+    say('rack', 0.2 * k * near, 0.62 / Math.sqrt(SLOW) + Math.random() * 0.08);
+    this.shake = Math.max(this.shake, 0.2 * k);
+    for (let i = 0; i < 6; i++) {
       const a = Math.random() * 6.28;
-      earth.puff(f.x + Math.cos(a) * 2, f.y + 0.6, f.z + Math.sin(a) * 2, {
-        v: [Math.cos(a) * 7 * k, 1.5 + Math.random() * 2, Math.sin(a) * 7 * k],
-        s: 1.6,
-        g: 4,
-        T: 1.1,
+      earth.puff(f.x + Math.cos(a) * 2 * BIG, f.y + 0.6, f.z + Math.sin(a) * 2 * BIG, {
+        v: [Math.cos(a) * 7 * k * BIG, 1.5 + Math.random() * 2, Math.sin(a) * 7 * k * BIG],
+        s: 1.6 * BIG,
+        g: 4 * BIG,
+        T: 1.1 * SLOW,
         a: 0.34 * k + 0.08,
       });
     }
@@ -495,11 +495,11 @@ export const ground = {
   land(v: number) {
     const m = this.me,
       k = this.state === 'fall' ? 1 : clamp(v / 60, 0.15, 1);
-    if (this.state === 'fall') m.hv = -21;
+    if (this.state === 'fall') m.hv = -21 * SLOW;
     say('moon_impact', 0.25 + 0.6 * k, 1.2);
     say('quake', 0.2 + 0.7 * k, 0.9);
     this.shake = Math.max(this.shake, 0.35 + k);
-    earth.ring(m.x, m.y, m.z, Math.round(8 + 34 * k), 12 + 34 * k, 3 + 5 * k);
+    earth.ring(m.x, m.y, m.z, Math.round(8 + 34 * k), (12 + 34 * k) * SLOW, (3 + 5 * k) * BIG);
   },
   /* ── 機體 ── */
   body(rd: number) {
@@ -605,7 +605,7 @@ export const ground = {
       s = m.speed;
     this.still += rd;
     // 一陣子沒自己轉鏡頭，就慢慢跟到前進方向後面
-    if (this.still > 1.4 && s > 12 && this.state === 'walk') {
+    if (this.still > 1.4 && s > 12 * SLOW && this.state === 'walk') {
       const a = wrap(Math.atan2(-m.vx, -m.vz) - this.yaw);
       if (Math.abs(a) < 2.4) this.yaw += a * e(1.1);
       this.pit += (-0.06 - this.pit) * e(0.6);
@@ -616,7 +616,7 @@ export const ground = {
     // 看的點：慢半拍跟上，起伏的地面才不會一直晃
     this.at.x += (m.x + m.vx * 0.12 - this.at.x) * e(9);
     this.at.z += (m.z + m.vz * 0.12 - this.at.z) * e(9);
-    this.at.y += (m.y + 13 - this.at.y) * e(m.air ? 14 : 5);
+    this.at.y += (m.y + 13 * BIG - this.at.y) * e(m.air ? 14 : 5);
     const far = this.dist * (tall ? 1.12 : 1) * (1 + 0.28 * sstep(40, 170, s)),
       p = this.pit,
       dir = _a.set(Math.sin(this.yaw) * Math.cos(p), -Math.sin(p), Math.cos(this.yaw) * Math.cos(p));
@@ -635,8 +635,8 @@ export const ground = {
     if (!CALM && this.shake > 0.004) {
       const k = this.shake,
         t = this.t * 40;
-      c.position.y += Math.sin(t * 1.3) * k * 1.1;
-      c.position.x += Math.sin(t * 1.1 + 2) * k * 0.8;
+      c.position.y += Math.sin(t * 1.3) * k * 1.1 * SLOW;
+      c.position.x += Math.sin(t * 1.1 + 2) * k * 0.8 * SLOW;
       c.rotateZ(Math.sin(t * 0.9) * k * 0.008);
     }
     c.updateMatrixWorld();

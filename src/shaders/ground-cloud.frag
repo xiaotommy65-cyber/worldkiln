@@ -9,7 +9,7 @@ float wo(vec3 p,int n,int s){ivec3 i=ivec3(floor(p));vec3 f=fract(p);float m=9.;
 void main(){vec3 p=vec3(gl_FragCoord.xy/64.,uZ);float a=0.,k=.5;int n=4;for(int i=0;i<3;i++){a+=k*pn(p*float(n),n,i*19+3);k*=.5;n*=2;}
  float w=wo(p*4.,4,91)*.62+wo(p*8.,8,97)*.26+wo(p*16.,16,101)*.12,e=wo(p*8.,8,131)*.62+wo(p*16.,16,137)*.38;gl_FragColor=vec4(clamp(mix(.5+a*1.1,1.,0.)*.55+w*.62-.12,0.,1.),e,.5+a,1.);}
 #else
-uniform highp sampler3D tV;uniform vec3 uEye;uniform vec4 uSky;uniform float uCl;varying vec2 vUv;
+precision highp sampler3D;uniform sampler3D tV;uniform vec3 uEye;uniform vec4 uSky;uniform float uCl;varying vec2 vUv;
 // uSky：雲底、雲厚（公尺）、風走了多遠、隨機起點
 float dens(vec3 p,float h,bool fine){vec2 q=p.xz+vec2(uSky.z,uSky.z*.4)+h*vec2(420.,160.);
  float w=texture2D(tN,q/52000.).a,c=clamp((w-.5)*1.5+uCl*1.05-.12,0.,1.),b=texture(tV,vec3(q,p.y*1.25)/9000.).r;

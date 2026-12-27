@@ -145,17 +145,22 @@ export interface Lots {
   kind: readonly [number, number, number, number];
 }
 /** 第 (i, j) 塊地上的房子：寬、深、高；沒有就是 null。和 ground-prop.vert 同一條公式 */
+/** 每隔四條路有一條寬的大道，兩旁的房子往後退並窄一點，大機甲才走得過去：這一格往哪邊讓（ground-prop.vert 同一條） */
+export const yield4 = (i: number) => ((k: number) => (k === 0 ? 1 : k === 3 ? -1 : 0))(((i % 4) + 4) % 4);
 export function house(L: Lots, i: number, j: number, town: number) {
   const s = L.lot[2],
     r = hash2(i, j, s),
     q = hash2(i, j, s + 9),
     t = Math.min(1, Math.max(0, (town - 0.1) / 0.65));
   if (r[0] >= t * t * (3 - 2 * t) * L.kind[0]) return null;
+  const small = L.lot[0] < 100,
+    a = small ? yield4(i) : 0,
+    b = small ? yield4(j) : 0;
   return {
-    x: (i + 0.5) * L.lot[0],
-    z: (j + 0.5) * L.lot[0],
-    w: L.kind[3] * (0.68 + 0.32 * q[0]),
-    d: L.kind[3] * (0.68 + 0.32 * q[1]),
+    x: (i + 0.5) * L.lot[0] + a * 4,
+    z: (j + 0.5) * L.lot[0] + b * 4,
+    w: L.kind[3] * (0.68 + 0.32 * q[0]) - 8 * Math.abs(a),
+    d: L.kind[3] * (0.68 + 0.32 * q[1]) - 8 * Math.abs(b),
     h: L.kind[1] + L.kind[2] * r[1] * r[1] * (0.35 + town),
   };
 }

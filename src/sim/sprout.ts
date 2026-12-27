@@ -70,12 +70,13 @@ export function sprout(p: Plot, l: Land, i: number, j: number): 0 | 1 | 2 {
     if (r[0] > 0.62) return 0;
     const q = hash2(i, j, seed + 21),
       side = q[0] < 0.5 ? -2.75 : 2.75,
+      wide = (n: number) => (n & 3 ? 1 : 8.75 / 2.75),
       up = (i & 1) === 0;
     if (up) {
-      x = Math.floor(i * 0.5 + 0.25) * l.lot + side;
+      x = Math.floor(i * 0.5 + 0.25) * l.lot + side * wide(Math.floor(i * 0.5 + 0.25));
       z += (q[1] - 0.5) * 12;
     } else {
-      z = Math.floor(j * 0.5 + 0.25) * l.lot + side;
+      z = Math.floor(j * 0.5 + 0.25) * l.lot + side * wide(Math.floor(j * 0.5 + 0.25));
       x += (q[1] - 0.5) * 12;
     }
     const w = (up ? z : x) / l.lot + 0.5;

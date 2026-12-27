@@ -2,18 +2,18 @@ varying vec3 vP,vN,vL;varying vec2 vU;flat varying vec4 vK;flat varying vec4 vS;
 #if defined(FAR)&&defined(TREE)
 uniform sampler2D tImp;
 #endif
-uniform vec3 uMe;
+uniform vec3 uMe;uniform float uBig;
 // 立面上的一個框：1 在裡面。c 中心、h 半寬、a 邊緣多糊
 float pane(vec2 p,vec2 c,vec2 h,vec2 a){vec2 d=smoothstep(h+a,h-a,abs(p-c));return d.x*d.y;}
 void main(){vec3 v=vP-cameraPosition;
 #ifdef NEAR
 #ifdef TOWN
-#define GAP 17.
+#define GAP 17.*uBig
 #else
-#define GAP 8.
+#define GAP 8.*uBig
 #endif
  // 擋在鏡頭和機甲中間的房子、樹：變成網點，看得到機甲
- {vec3 m=uMe+vec3(0.,11.,0.)-cameraPosition;float L=length(m),t=dot(v,m)/L,r=length(v-m*(t/L));if(t<L-7.&&r<GAP){float k=smoothstep(GAP,GAP*.8,r)*smoothstep(L-7.,L-16.,t)*1.1;
+ {vec3 m=uMe+vec3(0.,11.*uBig,0.)-cameraPosition;float L=length(m),t=dot(v,m)/L,r=length(v-m*(t/L));if(t<L-7.*uBig&&r<GAP){float k=smoothstep(GAP,GAP*.8,r)*smoothstep(L-7.*uBig,L-16.*uBig,t)*1.1;
 k=max(k,1.1*smoothstep(L*.75,L*.55,t)); // 貼在鏡頭前面的整片拿掉，網點反而更礙眼
  ivec2 q=ivec2(gl_FragCoord.xy)&3;if(k>float((q.x*5+q.y*9+(q.x^q.y)*3)&15)/16.+.03)discard;}}
 #endif

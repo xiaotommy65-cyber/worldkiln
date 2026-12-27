@@ -234,14 +234,14 @@ export const gpu = {
     const T = [...new Set([...univ.planets, ...PLANETS].map(p => (p.surface ?? typeOf(p).surface) as number))];
     for (const t of T) {
       const L = [0, 1, 2, 3].map(k => bakeMat(t, k)).filter(m => !(renderer.properties.get(m) as any).currentProgram);
-      while (this.leaving) await new Promise(r => setTimeout(r, 500));
+      while (this.hush) await new Promise(r => setTimeout(r, 500));
       if (L.length) this.send(L.map(m => new THREE.Mesh(quad.geometry, m)));
       while (this.lost || rig.mode === 'warp' || !L.every(m => this.ready(m))) {
         if (this.lost) return; // 復原後 warm() 會再叫一次
         await new Promise(r => setTimeout(r, 60));
       }
       for (const m of L) {
-        while (this.leaving) await new Promise(r => setTimeout(r, 500));
+        while (this.hush) await new Promise(r => setTimeout(r, 500));
         this.prime(m);
         await new Promise(r => setTimeout(r, 30));
       }
@@ -252,6 +252,10 @@ export const gpu = {
   /* 正要重新整理或離開：先別再送新的著色器。剛好在換頁那一刻第一次用到一支，舊頁面偶爾會整個卡死、換不過去。
      有些連結會問要不要離開、最後卻沒走，所以只停十秒，不是永遠停 */
   gone: -1e9,
+  /** 站在地面上時背後也不編：全部的力氣留給眼前 */
+  get hush() {
+    return this.leaving || !!late.ground.now?.ground.on;
+  },
   get leaving() {
     return performance.now() - this.gone < 10000;
   },

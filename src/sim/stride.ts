@@ -4,8 +4,13 @@
    單位是公尺與秒；yaw 是面向，0 朝 -Z，往左轉為正。不碰畫面，骨頭怎麼彎在 src/js/ground.ts。 */
 import type { Footing } from './ground';
 
-/** 機甲的尺寸（公尺）。模型一單位是 58 公尺，站起來約 18 公尺高 */
-export const SIZE = 58;
+/** 機甲站起來多高（公尺）。下面的步幅、落地、速度，還有 ground.ts 的鏡頭、撞得到多寬，全部照它一起變 */
+export const TALL = 30;
+/** 比起最早的 18 公尺大幾倍。同樣的動作放大 BIG 倍，要慢 √BIG 倍才有那個重量（鐘擺的道理） */
+export const BIG = TALL / 18,
+  SLOW = Math.sqrt(BIG);
+/** 模型一單位是幾公尺 */
+export const SIZE = 58 * BIG;
 export const LEG = {
   thigh: 0.074 * SIZE,
   shin: 0.084 * SIZE,
@@ -17,7 +22,7 @@ export const LEG = {
 const REACH = LEG.thigh + LEG.shin;
 /** 站著時骨盆離地多高 */
 export const STAND = REACH * 0.95 + LEG.drop + LEG.sole;
-export const PACE = { run: 36, boost: 170, jump: 30, climb: 52, gravity: 30 };
+export const PACE = { run: 36 * SLOW, boost: 170 * Math.sqrt(SLOW), jump: 30 * SLOW, climb: 52 * SLOW, gravity: 30 };
 
 export interface Drive {
   /** 想往哪走（世界座標，長度 0–1） */
@@ -115,7 +120,7 @@ export class Strider {
       tz = -Math.cos(this.yaw);
     }
     const top = d.boost ? PACE.boost / Math.max(1, want < 0.1 ? 1 : want) : PACE.run,
-      e = G.normal(this.x, this.z, 6),
+      e = G.normal(this.x, this.z, 6 * BIG),
       grip = this.air ? (d.boost ? 1.6 : 0.9) : d.boost ? 1.9 : want > 0.05 ? 3.6 : 5.5,
       px = this.vx,
       pz = this.vz;
@@ -146,7 +151,7 @@ export class Strider {
         this.y = g;
         this.air = false;
         this.vy = 0;
-        this.hv -= Math.min(24, v * 0.42);
+        this.hv -= Math.min(24 * SLOW, v * 0.42);
         for (const i of [0, 1]) {
           const f = this.feet[i],
             [a, b] = this.rest(i);
@@ -173,7 +178,7 @@ export class Strider {
       let a = (to - this.yaw) % (Math.PI * 2);
       if (a > Math.PI) a -= Math.PI * 2;
       if (a < -Math.PI) a += Math.PI * 2;
-      const r = clamp(a * 6, -3.6, 3.6);
+      const r = clamp(a * 6, -3.6 / SLOW, 3.6 / SLOW);
       this.turn += (r - this.turn) * go(12);
     } else this.turn *= Math.exp(-dt * 10);
     this.yaw += this.turn * dt;
@@ -193,11 +198,12 @@ export class Strider {
     let low = 0;
     if (!this.air) {
       const F = this.feet.map(f => f.y - this.y).sort((a, b) => a - b);
-      low = clamp(F[0], -5, 0) * 0.85 + clamp(F[1], 0, 5) * 0.25;
+      low = clamp(F[0], -5 * BIG, 0) * 0.85 + clamp(F[1], 0, 5 * BIG) * 0.25;
     }
-    const bob = this.air || s < 1 ? 0 : Math.cos(this.phase * Math.PI * 4) * Math.min(0.5, s * 0.02) * (1 - this.skate),
-      goal = STAND + low - this.skate * 2.1 - clamp(s / PACE.run, 0, 1) * 0.35 * (1 - this.skate) + bob,
-      w = 15;
+    const bob =
+        this.air || s < 1 ? 0 : Math.cos(this.phase * Math.PI * 4) * Math.min(0.5, s * 0.02) * BIG * (1 - this.skate),
+      goal = STAND + low - this.skate * 2.1 * BIG - clamp(s / PACE.run, 0, 1) * 0.35 * BIG * (1 - this.skate) + bob,
+      w = 15 / SLOW;
     for (let left = dt; left > 0; left -= 1 / 120) {
       const q = Math.min(left, 1 / 120);
       this.hv += ((goal - this.hip) * w * w - this.hv * 2 * w * 0.62) * q;
@@ -214,11 +220,11 @@ export class Strider {
       for (const i of [0, 1]) {
         const f = F[i],
           [a, b] = this.rest(i),
-          q = this.air ? (i ? 1.1 : -1.6) : i ? 2.6 : -2.2,
+          q = (this.air ? (i ? 1.1 : -1.6) : i ? 2.6 : -2.2) * BIG,
           x = a - Math.sin(this.yaw) * -q,
           z = b - Math.cos(this.yaw) * -q,
-          y = this.air ? Math.max(this.y + (i ? 0.4 : 1.8), G.at(x, z)) : G.at(x, z),
-          l = Math.hypot(x - f.x, z - f.z) > 30;
+          y = this.air ? Math.max(this.y + (i ? 0.4 : 1.8) * BIG, G.at(x, z)) : G.at(x, z),
+          l = Math.hypot(x - f.x, z - f.z) > 30 * BIG;
         f.x = l ? x : x + (f.x + this.vx * dt - x) * (1 - k);
         f.z = l ? z : z + (f.z + this.vz * dt - z) * (1 - k);
         f.y = this.air ? f.y + (y - f.y) * (l ? 1 : k) + this.vy * dt * (1 - k) : G.at(f.x, f.z);
@@ -228,7 +234,7 @@ export class Strider {
       return;
     }
     const run = clamp(s / PACE.run, 0, 1),
-      len = 5 + 12 * run, // 一步多長
+      len = (5 + 12 * run) * BIG, // 一步多長
       stance = 0.62 - 0.2 * run; // 一輪裡踩著地的比例
     if (s > 1.2) this.phase = (this.phase + (dt * s) / (2 * len)) % 1;
     for (const i of [0, 1]) {
@@ -238,10 +244,10 @@ export class Strider {
         off = Math.hypot(f.x - rx, f.z - rz);
       if (f.t < 0) {
         const other = F[1 - i].t >= 0,
-          lift = s > 1.2 ? ph >= stance || off > len * 0.95 : !other && off > 1.3;
+          lift = s > 1.2 ? ph >= stance || off > len * 0.95 : !other && off > 1.3 * BIG;
         if (lift) {
           f.t = 0;
-          f.T = s > 1.2 ? clamp(((1 - stance) * 2 * len) / s, 0.2, 0.55) : 0.42;
+          f.T = s > 1.2 ? clamp(((1 - stance) * 2 * len) / s, 0.2 * SLOW, 0.55 * SLOW) : 0.42 * SLOW;
           f.from = [f.x, f.y, f.z];
         }
       }
@@ -254,7 +260,7 @@ export class Strider {
         gy = G.at(x, z);
       f.x = f.from[0] + (x - f.from[0]) * u;
       f.z = f.from[2] + (z - f.from[2]) * u;
-      const up = (1.3 + 2.6 * run) * Math.sin(Math.PI * clamp(f.t, 0, 1));
+      const up = (1.3 + 2.6 * run) * BIG * Math.sin(Math.PI * clamp(f.t, 0, 1));
       f.y = Math.max(f.from[1] + (gy - f.from[1]) * u + up, G.at(f.x, f.z) + up * 0.4);
       f.n = G.normal(x, z);
       if (f.t >= 1) {
