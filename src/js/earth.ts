@@ -23,7 +23,6 @@ import { BIG } from '../sim/stride';
 import { BONES } from './bones';
 import { HOUSE, TOWER } from '../data/ground';
 import type { Soil } from '../data/ground';
-import GRASS from '../scan/grass.webp';
 import CLIFF from '../scan/cliff.webp';
 import { assets } from './assets';
 import LIB from '../shaders/lib-ground.glsl';
@@ -864,12 +863,9 @@ export const earth = {
     E.tM.value = R.stuff.texture;
     E.tMc.value = R.tint.texture;
   },
-  /** 真實掃描的草地與岩壁：載好了就換掉自己畫的那兩種 */
+  /** 真實掃描的岩壁：載好了就換掉自己畫的那一種（草地試過，近看還是自己畫的密，沒有換） */
   async scan() {
-    for (const [i, id, src] of [
-      [0, 'scan-grass', GRASS],
-      [3, 'scan-cliff', CLIFF],
-    ] as const) {
+    for (const [i, id, src] of [[3, 'scan-cliff', CLIFF]] as const) {
       assets.add(id, 'image', [src], { tile: true });
       const t = await assets.load(id, 'ground');
       if (!t) continue;
@@ -1043,6 +1039,7 @@ export const earth = {
         }
       };
     if (far) {
+      this.rush = true;
       blit(this.t.height, R.height);
       blit(this.t.shade, R.shade);
       renderer.setRenderTarget(null);
@@ -1158,7 +1155,10 @@ export const earth = {
   spread(m: ArrayLike<number>, Y: number, k: number) {
     const x = E.uAt.value.x,
       z = E.uAt.value.y,
-      t = performance.now() + (this.rush ? 5 : 1.2),
+      now = performance.now(),
+      // 照這一幀多長來分時間：慢的機器一幀很久，每幀只算一毫秒會永遠補不完
+      dt = Math.min(250, now - this.seen),
+      t = now + (this.rush ? Math.max(5, dt * 0.3) : Math.max(1.2, dt * 0.07)),
       more = () => performance.now() < t,
       see = (a: number, b: number, r: number) => {
         const X = m[0] * a + m[8] * b + m[12],
@@ -1170,6 +1170,7 @@ export const earth = {
           s = r * k;
         return !((wa < -r && wb < -r) || (xa - wa > s && xb - wb > s) || (-xa - wa > s && -xb - wb > s));
       };
+    this.seen = now;
     let busy = false;
     for (const f of this.vistas) {
       if (!f.mesh.visible) continue;
@@ -1188,6 +1189,8 @@ export const earth = {
     a.addUpdateRange(0, n * 2);
     a.needsUpdate = true;
   },
+  /** 上一次補遠景的時間 */
+  seen: 0,
   /** 剛降落，遠景還沒算完：每幀多花一點時間 */
   rush: true,
   /** 遠景有新算好的，外圈影子要重畫 */

@@ -41,6 +41,8 @@ k=max(k,1.1*smoothstep(L*.75,L*.55,t)); // 貼在鏡頭前面的整片拿掉，�
   vec2 S=vec2(bw,fh),c=vec2(u,by)/S,i=floor(c),f=c-i,m=vec2(.5,y<5.?.42:.5),aw=vec2(px)/S;float fd=smoothstep(.55,.16,max(aw.x,aw.y)),hide=step(y,H-1.3);
   vec2 h=hs(ivec2(i)*ivec2(1,3)+bid+(X?ivec2(700,0):ivec2(0,900)),3);float di=max(dot(d,-n),.08);vec2 dT=vec2(dot(d,T),d.y),q=f+dT*(dp/di)/S,rl=vec2(dot(uSun,T),uSun.y)*(dp/max(dot(uSun,n),.05))/S;
   float w0=pane(f,m,hw,aw),w1=pane(q,m,hw,aw),glass=mix(hw.x*hw.y*4.*.92,w0*w1,fd)*hide,rev=w0*(1.-w1)*fd*hide;
+  // 太遠看不清一扇扇窗時，改看得見幾層、幾排一組的深淺，才不會變成一片平的牆
+  float far=.8;if(fd<1.){vec2 G=vec2(4.,3.),g2=floor(i/G),a2=aw/G;float f2=smoothstep(.8,.3,max(a2.x,a2.y))*(1.-fd);vec2 t2=hs(ivec2(g2)+bid,12);wall*=mix(1.,.62+.76*t2.x,f2);float bnd=mix(1.,.80,smoothstep(.5,.2,abs(fract(c.y/G.y)-.5))*f2);wall*=bnd;far=mix(.8,.45+.7*step(.5,t2.y),smoothstep(.8,.3,max(a2.x,a2.y)));}
   // 樓板線、窗台、直條
   float line=smoothstep(.055+aw.y,.02,abs(f.y-.02))*fd;al=wall*(1.-.35*line);if(sty>=.36&&sty<.60)al=mix(vec3(.16,.17,.18),wall*.6,.4)*(1.-.3*line);if(sty>=.78)al*=mix(.72,1.08,step(hw.x,abs(f.x-.5)));al*=1.-.30*smoothstep(.16,.0,f.y-(m.y-hw.y)+.14)*step(f.y,m.y-hw.y)*fd;
   if(y<5.){al=vec3(.17,.165,.16)*(.6+.7*g);float sg=step(4.05,y)*step(y,4.85)*step(.35,hs(ivec2(i)+bid,8).x);vec2 hs2=hs(ivec2(i.x,0)+bid,8);al=mix(al,mix(vec3(.05,.12,.22),vec3(.32,.06,.03),hs2.y),sg);em+=mix(uCityC,vec3(.5,.8,1.),step(.5,hs2.y))*sg*(.25+uNight*1.6)*step(.6,fract(hs2.y*7.))*(1.-br);}
@@ -49,7 +51,7 @@ k=max(k,1.1*smoothstep(L*.75,L*.55,t)); // 貼在鏡頭前面的整片拿掉，�
   float th=mix(.80,.44,uNight*(.75+.5*hb.y)),on=mix(1.-th,step(th,h.x),clamp(fd*3.,0.,1.))*(1.-br)*mix(.55,2.3,uNight),bl=step(q.y,m.y+hw.y-hw.y*2.*floor(h.y*5.)/5.*step(.35,h.y)*step(5.,y));bl=mix(.72,bl,fd);vec3 room=vec3(.040,.047,.055);
   if(fd>.2&&glass>.01){vec3 rd=vec3(dT*vec2(1.)/S,di/5.5),p0=vec3(q,0.),tt=(step(0.,rd)-vec3(p0.xy,0.))/(abs(rd)+1e-4)*sign(rd+1e-5);tt.xy=abs(tt.xy);tt.z=1./rd.z;float t=min(tt.x,min(tt.y,tt.z));vec3 pp=p0+rd*t;vec3 c1=mix(vec3(.30,.27,.23),vec3(.22,.25,.28),h.y);
    c1*=t==tt.y?(rd.y>0.?1.25:.45):t==tt.z?.8*(.55+.6*step(.42,hs(ivec2(pp.xy*vec2(5.,4.))+bid,6).x)):.65;room=mix(room,c1*(.10+.12*(1.-pp.z)),fd);em+=uCityC*c1*glass*on*(.9+.8*step(.93,pp.y))*(1.1-.6*pp.z)*fd;}
-  else em+=uCityC*glass*on*.15*(.25+1.5*smoothstep(.3,.7,texture2D(tN,vec2(u,y)/83.+vK.xy).a));
+  else em+=uCityC*glass*on*.15*.8*far;
   em*=mix(vec3(1.),h.y<.25?vec3(.75,1.05,1.7):h.y>.8?vec3(1.05,.72,.5):vec3(1.,.95,.9),uNight*fd);room=mix(vec3(.29,.275,.25)*(.7+.3*g),room,bl);em*=mix(.35,1.,bl);al=mix(al,room,glass);gls=glass*(1.-br);jt=vec3(h.x-.5,h.y-.5,h.x-h.y);
   lit=mix(1.,pane(q+rl,m,hw,aw+.02),glass*fd*step(.05,dot(uSun,n)));
   if(vU.y>.5&&y>H-2.5)em+=uCityC*(vK.y<.35?.5+uNight*.7:.12)*(1.-br); // 高塔頂端一圈燈

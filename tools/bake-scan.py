@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 SRC, OUT = pathlib.Path(sys.argv[1]), pathlib.Path(__file__).resolve().parent.parent / 'src' / 'scan'
-SETS = {'grass': ('aerial_grass_rock', .55), 'cliff': ('cliff_side', .8)}
+SETS = {'cliff': ('cliff_side', .8)}
 
 
 def load(name, mode):
