@@ -110,7 +110,7 @@ const sim = {
   link: 'photo',
   melee: 'foes lance mecha',
   grapple: 'grapple foes fort moon',
-  'ground stride sprout': 'ground',
+  'ground stride sprout day': 'ground',
   rift: 'rift foes fort moon',
   fist: 'fist foes fort moon',
   arcweb: 'arc foes fort moon',

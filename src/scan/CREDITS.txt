@@ -1,0 +1,5 @@
+地面用的掃描材質，全部來自 Poly Haven（https://polyhaven.com），授權 CC0 1.0（https://polyhaven.com/license），2026-12-27 下載 1K 版。
+用 tools/bake-scan.py 轉換：只留相對的深淺、凹凸與粗糙度，顏色由星球決定。
+
+grass.webp  Aerial Grass Rock  作者 Rob Tuytel  https://polyhaven.com/a/aerial_grass_rock
+cliff.webp  Cliff Side  攝影 James Ray Cock、Dario Barresi，處理 Jenelle van Heerden  https://polyhaven.com/a/cliff_side

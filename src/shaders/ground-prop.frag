@@ -43,22 +43,22 @@ k=max(k,1.1*smoothstep(L*.75,L*.55,t)); // 貼在鏡頭前面的整片拿掉，�
   float w0=pane(f,m,hw,aw),w1=pane(q,m,hw,aw),glass=mix(hw.x*hw.y*4.*.92,w0*w1,fd)*hide,rev=w0*(1.-w1)*fd*hide;
   // 樓板線、窗台、直條
   float line=smoothstep(.055+aw.y,.02,abs(f.y-.02))*fd;al=wall*(1.-.35*line);if(sty>=.36&&sty<.60)al=mix(vec3(.16,.17,.18),wall*.6,.4)*(1.-.3*line);if(sty>=.78)al*=mix(.72,1.08,step(hw.x,abs(f.x-.5)));al*=1.-.30*smoothstep(.16,.0,f.y-(m.y-hw.y)+.14)*step(f.y,m.y-hw.y)*fd;
-  if(y<5.){al=vec3(.17,.165,.16)*(.6+.7*g);float sg=step(4.05,y)*step(y,4.85)*step(.35,hs(ivec2(i)+bid,8).x);vec2 hs2=hs(ivec2(i.x,0)+bid,8);al=mix(al,mix(vec3(.05,.12,.22),vec3(.32,.06,.03),hs2.y),sg);em+=mix(uCityC,vec3(.5,.8,1.),step(.5,hs2.y))*sg*.35*step(.6,fract(hs2.y*7.))*(1.-br);}
+  if(y<5.){al=vec3(.17,.165,.16)*(.6+.7*g);float sg=step(4.05,y)*step(y,4.85)*step(.35,hs(ivec2(i)+bid,8).x);vec2 hs2=hs(ivec2(i.x,0)+bid,8);al=mix(al,mix(vec3(.05,.12,.22),vec3(.32,.06,.03),hs2.y),sg);em+=mix(uCityC,vec3(.5,.8,1.),step(.5,hs2.y))*sg*(.25+uNight*1.6)*step(.6,fract(hs2.y*7.))*(1.-br);}
   al=mix(al,wall*(q.y>m.y+hw.y?.22:.55),rev);
   // 玻璃後面的房間：算出視線先碰到哪面牆，走過去時裡面會跟著動
-  float on=step(.74,h.x)*(1.-br),bl=step(q.y,m.y+hw.y-hw.y*2.*floor(h.y*5.)/5.*step(.35,h.y)*step(5.,y));bl=mix(.72,bl,fd);vec3 room=vec3(.040,.047,.055);
+  float th=mix(.80,.44,uNight*(.75+.5*hb.y)),on=mix(1.-th,step(th,h.x),clamp(fd*3.,0.,1.))*(1.-br)*mix(.55,2.3,uNight),bl=step(q.y,m.y+hw.y-hw.y*2.*floor(h.y*5.)/5.*step(.35,h.y)*step(5.,y));bl=mix(.72,bl,fd);vec3 room=vec3(.040,.047,.055);
   if(fd>.2&&glass>.01){vec3 rd=vec3(dT*vec2(1.)/S,di/5.5),p0=vec3(q,0.),tt=(step(0.,rd)-vec3(p0.xy,0.))/(abs(rd)+1e-4)*sign(rd+1e-5);tt.xy=abs(tt.xy);tt.z=1./rd.z;float t=min(tt.x,min(tt.y,tt.z));vec3 pp=p0+rd*t;vec3 c1=mix(vec3(.30,.27,.23),vec3(.22,.25,.28),h.y);
    c1*=t==tt.y?(rd.y>0.?1.25:.45):t==tt.z?.8*(.55+.6*step(.42,hs(ivec2(pp.xy*vec2(5.,4.))+bid,6).x)):.65;room=mix(room,c1*(.10+.12*(1.-pp.z)),fd);em+=uCityC*c1*glass*on*(.9+.8*step(.93,pp.y))*(1.1-.6*pp.z)*fd;}
-  else em+=uCityC*glass*on*.12;
-  room=mix(vec3(.29,.275,.25)*(.7+.3*g),room,bl);em*=mix(.35,1.,bl);al=mix(al,room,glass);gls=glass*(1.-br);jt=vec3(h.x-.5,h.y-.5,h.x-h.y);
+  else em+=uCityC*glass*on*.15*(.25+1.5*smoothstep(.3,.7,texture2D(tN,vec2(u,y)/83.+vK.xy).a));
+  em*=mix(vec3(1.),h.y<.25?vec3(.75,1.05,1.7):h.y>.8?vec3(1.05,.72,.5):vec3(1.,.95,.9),uNight*fd);room=mix(vec3(.29,.275,.25)*(.7+.3*g),room,bl);em*=mix(.35,1.,bl);al=mix(al,room,glass);gls=glass*(1.-br);jt=vec3(h.x-.5,h.y-.5,h.x-h.y);
   lit=mix(1.,pane(q+rl,m,hw,aw+.02),glass*fd*step(.05,dot(uSun,n)));
-  if(vU.y>.5&&y>H-2.5)em+=uCityC*.9*(1.-br); // 高塔頂端一圈燈
+  if(vU.y>.5&&y>H-2.5)em+=uCityC*(vK.y<.35?.5+uNight*.7:.12)*(1.-br); // 高塔頂端一圈燈
   ao=(smoothstep(-6.,26.,y)*.55+.45)*mix(1.,.35,rev);
  }
  if(br>0.){vec4 R=texture(tM,vec3((abs(n.y)>.5?vP.xz:X?vP.zy:vP.xy)/9.,3.));al=mix(al,vec3(.20,.185,.165)*(.25+1.4*R.w),br*.9);n=normalize(n+br*vec3(R.x-.5,0.,R.y-.5)*1.6);em*=1.-br;}
 #elif defined(CAR)
  {vec3 pt=vK.x<.35?vec3(.42):vK.x<.55?vec3(.03):vK.x<.70?vec3(.16,.17,.18):vK.x<.80?vec3(.30,.03,.02):vK.x<.90?vec3(.03,.08,.20):vec3(.36,.24,.05);bool top=vK.w>.5;vec2 z=abs(vL.xz);al=pt;gls=.35;
- if(top&&n.y<.8){al=vec3(.02,.025,.03);gls=1.;}else if(!top){float wh=min(length(vec2(vL.y-.36,z.y-1.42))-.36,1.);if(z.x>.9&&wh<0.){al=vec3(.015)+.12*step(wh,-.15);gls=0.;}al*=smoothstep(.2,.5,vL.y)*.7+.3;if(z.y>2.2&&abs(vL.y-.68)<.09&&z.x>.55)al=vL.z<0.?vec3(.8):vec3(.45,.02,.01);}}
+ if(top&&n.y<.8){al=vec3(.02,.025,.03);gls=1.;}else if(!top){float wh=min(length(vec2(vL.y-.36,z.y-1.42))-.36,1.);if(z.x>.9&&wh<0.){al=vec3(.015)+.12*step(wh,-.15);gls=0.;}al*=smoothstep(.2,.5,vL.y)*.7+.3;if(z.y>2.2&&abs(vL.y-.68)<.09&&z.x>.55){al=vL.z<0.?vec3(.8):vec3(.45,.02,.01);em=al*uNight*1.6;}}}
 #elif defined(TREE)
  wrap=.45;float sp=vK.x;
 #ifdef FAR
@@ -87,5 +87,11 @@ k=max(k,1.1*smoothstep(L*.75,L*.55,t)); // 貼在鏡頭前面的整片拿掉，�
  if(vK.x>=.36&&vK.x<.60)fr=fr*.8+.16;
 #endif
  vec3 sk=airCol(vec3(R.x,abs(R.y),R.z));sk=mix(sk*.28,sk,smoothstep(-.02,.30,R.y+(hs(ivec2(floor(R.xz*14.)),4).x-.5)*.3));c+=gls*(sk*fr+uSunC*sh*pow(max(dot(R,uSun),0.),900.)*3.);}
+#endif
+ // 街上的路燈往上照，越高越弱
+#if defined(TOWN)
+ c+=al*vec3(1.,.66,.34)*uNight*(1.-br)*exp(-max(vL.y,0.)*.11)*.5;
+#elif defined(CAR)
+ c+=al*vec3(1.,.66,.34)*uNight*.22;
 #endif
  gl_FragColor=vec4(haze(c,v,vP.y),1.);}

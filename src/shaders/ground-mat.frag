@@ -10,6 +10,18 @@ void main(){ivec2 c=ivec2(gl_FragCoord.xy);int n=textureSize(tH,0).x;
  vec2 g=vec2(H(1,0)-H(-1,0),H(0,1)-H(0,-1))*2.+vec2(H(1,1)-H(-1,1)+H(1,-1)-H(-1,-1),H(1,1)-H(1,-1)+H(-1,1)-H(-1,-1));vec4 t=texelFetch(tH,c,0);
  float w=0.;for(int i=0;i<12;i++){float a=float(i)*2.4,r=1.5+float(i)*1.1;w+=H(int(cos(a)*r),int(sin(a)*r));}w=t.x-w/12.; // 比周圍低的縫隙暗一點
  gl_FragColor=vec4(clamp(g*float(n)/8.*.022+.5,0.,1.),clamp(t.x,0.,1.),clamp(t.y+clamp(w*1.6,-.22,.12),0.,1.));}
+#elif STEP==2
+uniform sampler2D tH;void main(){float a=texelFetch(tH,ivec2(gl_FragCoord.xy),0).a;gl_FragColor=vec4(vec3(a),RO);} // 自己畫的材質沒有色偏，粗糙度整片一樣
+#elif STEP==3
+// 掃描來的材質（tools/bake-scan.py）：由上到下是顏色、坡度與高低、粗糙度
+uniform sampler2D tH;uniform float uZ;vec4 px(ivec2 c,int k){ivec2 z=textureSize(tH,0);int q=max(z.x/int(uZ),1);vec4 s=vec4(0.);for(int j=0;j<q;j++)for(int i=0;i<q;i++)s+=texelFetch(tH,ivec2(c.x*q+i,c.y*q+j+z.x*k),0);return s/float(q*q);}
+void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec4 k=px(c,2),n=px(c,1);vec3 t=k.rgb*k.rgb*1.5;
+#ifdef TINT
+ gl_FragColor=vec4(t,px(c,0).r);
+#else
+ gl_FragColor=vec4(n.rgb,dot(t,vec3(.3,.6,.1)));
+#endif
+}
 #else
 vec2 hw(ivec2 c,ivec2 n,int s){return hs((c%n+n)%n,s);} // 繞回來，才能無縫重複
 vec2 hw(ivec2 c,int n,int s){return hw(c,ivec2(n),s);}

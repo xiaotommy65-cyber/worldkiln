@@ -10,6 +10,7 @@
    畫的時候整片地只有一次繪圖；房子、高塔、樹、石頭各一次，長在哪由編號決定，不必存。 */
 import * as THREE from './three';
 import * as Sim from '../sim/ground'; // 直接拿，不走 index：這一塊用到才下載
+import * as Day from '../sim/day';
 import { Sown, Vista, shrink } from '../sim/sprout';
 import type { Kind, Land } from '../sim/sprout';
 import { GFX, QUALITY, V3 } from './core';
@@ -21,6 +22,9 @@ import { ship } from './ship';
 import { BONES } from './bones';
 import { HOUSE, TOWER } from '../data/ground';
 import type { Soil } from '../data/ground';
+import GRASS from '../scan/grass.webp';
+import CLIFF from '../scan/cliff.webp';
+import { assets } from './assets';
 import LIB from '../shaders/lib-ground.glsl';
 import FIELD from '../shaders/ground-field.frag';
 import GRAIN from '../shaders/ground-grain.frag';
@@ -30,6 +34,7 @@ import SHADE from '../shaders/ground-shade.frag';
 import LAND_V from '../shaders/ground.vert';
 import LAND_F from '../shaders/ground.frag';
 import IMP from '../shaders/ground-imp.frag';
+import CLOUD from '../shaders/ground-cloud.frag';
 import SKY from '../shaders/ground-sky.frag';
 import PROP_V from '../shaders/ground-prop.vert';
 import PROP_F from '../shaders/ground-prop.frag';
@@ -54,6 +59,8 @@ export const E = {
   tR: { value: null as any },
   tN: { value: null as any },
   tM: { value: null as any },
+  tMc: { value: null as any },
+  uGls: { value: 1 },
   tH: { value: null as any },
   tC: { value: null as any },
   tS: { value: null as any },
@@ -61,6 +68,11 @@ export const E = {
   uGr: { value: Sim.GRAIN.map(g => new THREE.Vector4(...g)) },
   uSun: v3(),
   uSunC: v3(),
+  uSol: v3(),
+  uSunD: v3(),
+  uNight: { value: 0 },
+  uStar: { value: 0 },
+  uTree: v4(),
   uAmb: v3(),
   uHz: v3(),
   uZn: v3(),
@@ -111,7 +123,18 @@ export const E = {
   uTo: { value: new THREE.Matrix3() },
   uAirK: { value: 1 },
   uCl: { value: 0.5 },
+  tV: { value: null as any },
+  tCa: { value: null as any },
+  tCb: { value: null as any },
+  uCk: { value: 0 },
+  uZ: { value: 0 },
+  uSky: v4(),
+  uEye: v3(),
+  uNear: { value: [0, 1, 2].map(() => new THREE.Vector4()) },
+  uNearC: { value: [0, 1, 2].map(() => new V3()) },
 };
+/** 雲的全景圖切成幾塊畫：寬、高 */
+const TILE = [16, 8];
 const tool = (src: string, defines: any = {}) => pass(LIB + src, E, { defines }),
   half = (w: number, mip = false, h = w) =>
     new THREE.WebGLRenderTarget(w, h, {
@@ -466,7 +489,27 @@ export const earth = {
         shade: half(N, true),
         grain: half(512, true),
         env: half(128, false, 64),
+        sky: [0, 1, 2].map(() => {
+          const r = half(LOW ? 1024 : 2048, false, LOW ? 256 : 512);
+          r.texture.wrapT = THREE.ClampToEdgeWrapping;
+          return r;
+        }),
+        puff: new THREE.WebGL3DRenderTarget(64, 64, 64, {
+          depthBuffer: false,
+          wrapS: THREE.RepeatWrapping,
+          wrapT: THREE.RepeatWrapping,
+          wrapR: THREE.RepeatWrapping,
+        } as any),
         lay: half(STUFFS),
+        lay2: half(STUFFS),
+        tint: new THREE.WebGLArrayRenderTarget(STUFFS, STUFFS, 6, {
+          depthBuffer: false,
+          generateMipmaps: true,
+          minFilter: THREE.LinearMipmapLinearFilter,
+          wrapS: THREE.RepeatWrapping,
+          wrapT: THREE.RepeatWrapping,
+          anisotropy: Math.min(LOW ? 2 : 4, renderer.capabilities.getMaxAnisotropy()),
+        }),
         stuff: new THREE.WebGLArrayRenderTarget(STUFFS, STUFFS, 6, {
           depthBuffer: false,
           generateMipmaps: true,
@@ -498,8 +541,11 @@ export const earth = {
       patch: tool(HEIGHT, { PATCH: 1 }),
       shade: tool(SHADE),
       env: tool(SKY, { ENV: 1 }),
+      cloud: tool(CLOUD),
+      puff: tool(CLOUD, { NOISE: 1 }),
     };
     E.tF.value = R.field.texture;
+    E.tV.value = R.puff.texture;
     E.tC.value = R.map.texture;
     E.tR.value = R.height.texture;
     E.tS.value = R.shade.texture;
@@ -686,7 +732,15 @@ export const earth = {
   kinds: null as any,
 
   /** 換到這顆星球上的一點。n：星球座標裡的方向；sun：太陽在星球座標裡的方向；cam：星球座標 → 畫太空時的方向 */
-  async enter(soil: Soil, p: any, look: any, n: V3, sun: V3, toSpace: THREE.Quaternion) {
+  async enter(
+    soil: Soil,
+    p: any,
+    look: any,
+    n: V3,
+    sun: V3,
+    toSpace: THREE.Quaternion,
+    near: [V3, THREE.Color][] = [],
+  ) {
     this.build();
     this.soil = soil;
     const N = E.uN.value.copy(n).normalize(),
@@ -694,33 +748,18 @@ export const earth = {
     if (X.lengthSq() < 1e-6) X.set(1, 0, 0);
     X.normalize();
     const S = E.uS.value.crossVectors(X, N);
-    // 太陽：方位照真的，高度夾在 14 到 50 度之間（夜裡降落也看得到路）
-    const s = E.uSun.value.set(sun.dot(X), sun.dot(N), sun.dot(S)),
-      el = Math.min(0.87, Math.max(0.25, Math.asin(Math.max(-1, Math.min(1, s.y))))),
-      l = Math.hypot(s.x, s.z);
-    if (l < 0.02) s.set(0.8, 0, 0.6);
-    else s.set(s.x / l, 0, s.z / l);
-    s.multiplyScalar(Math.cos(el));
-    s.y = Math.sin(el);
+    // 太陽：方位照真的，高度夾一下（夜裡降落會落在清晨），之後就在這裡過日子
+    const T = [sun.dot(X), sun.dot(N), sun.dot(S)];
+    [this.h, this.turn] = Day.clockIn(T, sun.dot(X.clone().cross(N)) < 0);
+    this.h0 = this.h;
+    this.lapse = 0;
     const M = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(toSpace)),
       B = new THREE.Matrix3().set(X.x, N.x, S.x, X.y, N.y, S.y, X.z, N.z, S.z);
-    E.uTo.value.multiplyMatrices(M, B);
+    this.to.multiplyMatrices(M, B);
+    this.others(near);
     // 光與空氣
-    const air = Math.min(1, look.air * 1.35),
-      top = Math.max(...p.atm, 0.2),
-      a = p.atm.map((v: number) => v / top),
-      low = 1 - Math.min(1, (el - 0.2) / 0.6),
-      c = U.uSunC.value,
-      set = (u: any, f: (i: number) => number) => u.value.set(f(0), f(1), f(2));
-    set(E.uSunC, i => c.getComponent(i) * 3.3 * (1 - air * low * [0.04, 0.2, 0.42][i]));
-    set(E.uZn, i => Math.pow(a[i], 1.35) * 0.5 * air);
-    set(E.uHz, i => (a[i] * 0.5 + 0.42) * 0.78 * air * (1 - low * [0.02, 0.1, 0.2][i]));
-    set(E.uWarm, i => c.getComponent(i) * [1, 0.66, 0.36][i] * (0.35 + 0.75 * low) * air);
-    // 天光：照天色，但拉回一半的灰。雲、霧和地面反光都是白的，全用天藍的話影子會變成藍色塑膠
-    set(E.uAmb, i => 0.04 + E.uZn.value.getComponent(i) * 0.8 + E.uHz.value.getComponent(i) * 0.4);
-    const A = E.uAmb.value,
-      g = A.x * 0.3 + A.y * 0.55 + A.z * 0.15;
-    set(E.uAmb, i => A.getComponent(i) * 0.45 + g * 0.55);
+    const air = Math.min(1, look.air * 1.35);
+    this.sky = { atm: p.atm, air, c: U.uSunC.value.toArray() };
     E.uAirK.value = air;
     E.uCl.value = soil.cloud * air;
     E.uShade.value = soil.cloud * air;
@@ -742,9 +781,11 @@ export const earth = {
     ] as const)
       u.value.set(...v);
     E.uCityC.value.copy(U.uCity.value).multiplyScalar(1.1);
-    E.uEarth.value.set(...soil.rock).multiplyScalar(0.8 + el);
     this.kinds.tree.set(...(soil.tree || [0, 1, 1]), 0);
     this.kinds.stone.set(...soil.stone, 0, 0);
+    E.uTree.value.set(...(soil.tree || [0, 1, 1]), this.vistas[2].v.far);
+    E.uSky.value.set(1500, 2300, 0, Math.random());
+    this.shine();
     for (const p of this.props.slice(2, 4)) p.mesh.visible = p.cast.visible = p.veil.visible = !!soil.tree;
     for (const f of this.vistas) f.mesh.visible = f.of.mesh.visible;
     const D: any = { ...(soil.sea && { SEA: 1 }), ...(soil.hot && { HOT: 1 }) },
@@ -777,14 +818,20 @@ export const earth = {
         }),
       );
     }
-    if (!E.tM.value) this.lay();
+    if (!E.tM.value) {
+      this.lay();
+      if (!/scan=0/.test(location.search)) jobs.push(this.scan());
+    }
+    E.tN.value = this.rt.grain.texture;
+    if (!this.fluffy) this.fluff();
     E.tN.value = this.rt.grain.texture;
     blit(this.t.field, this.rt.field);
     blit(this.t.map, this.rt.map);
+    this.brew(true);
     blit(this.t.env, this.rt.env);
     renderer.setRenderTarget(null);
     const [spot] = await Promise.all([
-      fetchBack(this.t.field, 256).then(d => Sim.landing((this.map = d), 256, 320, s.toArray())),
+      fetchBack(this.t.field, 256).then(d => Sim.landing((this.map = d), 256, 320, E.uSun.value.toArray())),
       ...jobs,
     ]);
     this.move(spot.x, spot.z, true);
@@ -802,21 +849,172 @@ export const earth = {
       blit(a, R.lay);
       E.tH.value = R.lay.texture;
       blit(b, R.stuff, i);
+      const c = tool(STUFF, { STEP: 2, RO: ['.9', '.88', '.8', '.8', '.6', '.72'][i] });
+      E.tH.value = R.lay.texture;
+      // 深淺在成品的 a，先借 lay 放一下
+      blit(b, R.lay2);
+      E.tH.value = R.lay2.texture;
+      blit(c, R.tint, i);
       a.dispose();
       b.dispose();
+      c.dispose();
     }
     E.tM.value = R.stuff.texture;
+    E.tMc.value = R.tint.texture;
+  },
+  /** 真實掃描的草地與岩壁：載好了就換掉自己畫的那兩種 */
+  async scan() {
+    for (const [i, id, src] of [
+      [0, 'scan-grass', GRASS],
+      [3, 'scan-cliff', CLIFF],
+    ] as const) {
+      assets.add(id, 'image', [src], { tile: true });
+      const t = await assets.load(id, 'ground');
+      if (!t) continue;
+      E.tH.value = t;
+      E.uZ.value = STUFFS;
+      for (const [D, to] of [
+        [{}, this.rt.stuff],
+        [{ TINT: 1 }, this.rt.tint],
+      ] as const) {
+        const m = tool(STUFF, { STEP: 3, ...D });
+        blit(m, to, i);
+        m.dispose();
+      }
+      renderer.setRenderTarget(null);
+      assets.drop(id, 'ground');
+    }
   },
   leave() {
     this.on = false;
+  },
+
+  /* ── 一天 ── */
+  /** 現在幾點（sim/day.ts 的 h）、降落時幾點、整條日出日落的路線轉了多少 */
+  h: 0,
+  h0: 0,
+  turn: 0,
+  /** 快轉還剩多少 */
+  lapse: 0,
+  sky: { atm: [0, 0, 0] as number[], air: 1, c: [1, 1, 1] },
+  /** 降落那一刻：這裡的方向 → 太空的方向 */
+  to: new THREE.Matrix3(),
+  near: [] as [V3, THREE.Color][],
+  others(list: [V3, THREE.Color][]) {
+    const back = this.to.clone().transpose();
+    this.near = list.map(([d, c]) => [d.clone().applyMatrix3(back), c]);
+  },
+  /** 現在幾點就是什麼光 */
+  shine() {
+    const { atm, air, c } = this.sky,
+      g = Day.glow(this.h, this.turn, atm, air, c),
+      soil = this.soil!,
+      K = g.light[0] * 0.3 + g.light[1] * 0.6 + g.light[2] * 0.1;
+    for (const [u, v] of [
+      [E.uSun, g.key],
+      [E.uSunC, g.light],
+      [E.uSol, g.sun],
+      [E.uZn, g.zenith],
+      [E.uHz, g.horizon],
+      [E.uWarm, g.warm],
+      [E.uAmb, g.amb],
+    ] as const)
+      u.value.set(...v);
+    E.uSunD.value.copy(E.uSunC.value).multiplyScalar(g.sun[1] > -0.025 ? 1 : 0);
+    E.uNight.value = g.lamps;
+    E.uStar.value = g.stars;
+    const k = 0.35 * K * Math.max(g.key[1], 0.1);
+    E.uEarth.value.set(...(soil.rock.map((v, i) => v * (k + g.amb[i])) as Day.RGB));
+    // 星空跟著太陽一起轉：繞著同一根軸
+    const L = 0.56,
+      ax = new V3(0, Math.sin(L), -Math.cos(L)).applyAxisAngle(UP, this.turn),
+      spin = new THREE.Matrix3().setFromMatrix4(_m4.makeRotationAxis(ax, this.h0 - this.h));
+    E.uTo.value.copy(this.to).multiply(spin.clone().transpose());
+    // 月亮與鄰星
+    for (let i = 0; i < 3; i++) {
+      const o = this.near[i],
+        q = E.uNear.value[i];
+      q.w = 0;
+      if (i && !o) continue;
+      if (i) q.set(...(o[0].clone().applyMatrix3(spin).normalize().toArray() as Day.RGB), 0.0065);
+      else q.set(...g.moon, 0.0135);
+      E.uNearC.value[i].set(0.75, 0.74, 0.7);
+      if (o) E.uNearC.value[i].lerp(new V3(o[1].r, o[1].g, o[1].b), 0.5);
+    }
+  },
+  /** 時間往前走；快轉時幾秒走完好幾個小時 */
+  days(rd: number) {
+    let to = Day.pass(this.h, rd);
+    if (this.lapse > 0) {
+      const d = Math.min(this.lapse, rd * Math.min(0.42, 0.05 + this.lapse * 1.1));
+      this.lapse = this.lapse - d < 0.002 ? 0 : this.lapse - d;
+      to = Day.pass(this.h + d, 0);
+    }
+    this.h = to;
+    this.shine();
+    const S = E.uSun.value;
+    if (this.lit.dot(S) < 0.99999 && !this.bands.length) {
+      this.lit.copy(S);
+      this.bands = Array.from({ length: 16 }, (_, i) => i);
+    }
+  },
+  lit: new V3(),
+  fluffy: false,
+  /** 烤一次立體雜訊 */
+  fluff() {
+    for (let i = 0; i < 64; i++) {
+      E.uZ.value = (i + 0.5) / 64;
+      blit(this.t.puff, this.rt.puff, i);
+    }
+    this.fluffy = true;
+  },
+  tile: 0,
+  /** 煮雲：三張全景圖，兩張在淡接、一張在背後慢慢畫。all 是一次畫滿 */
+  brew(all = false) {
+    if (!E.uCl.value) return;
+    const R = this.rt.sky,
+      [w, h] = [R[0].width / TILE[0], R[0].height / TILE[1]],
+      n = TILE[0] * TILE[1],
+      m = this.t.cloud,
+      seat = () => {
+        E.uSky.value.z = E.uT.value * 9;
+        E.uSky.value.w = (E.uSky.value.w + 0.618) % 1;
+        E.uEye.value.copy(E.uMe.value);
+        E.uSky.value.x = Math.max(1500, E.uMe.value.y + 900);
+      };
+    if (all) {
+      seat();
+      blit(m, R[0]);
+      blit(m, R[1]);
+      E.tCa.value = R[0].texture;
+      E.tCb.value = R[1].texture;
+      this.tile = 0;
+    } else {
+      if (!this.tile) seat();
+      for (let i = this.lapse ? 3 : 1; i-- && this.tile < n; this.tile++)
+        this.part(m, R[2], (this.tile % TILE[0]) * w, ((this.tile / TILE[0]) | 0) * h, w, h);
+      if (this.tile >= n) {
+        this.tile = 0;
+        R.push(R.shift());
+        E.tCa.value = R[0].texture;
+        E.tCb.value = R[1].texture;
+      }
+      if (this.tile % 32 === 0) blit(this.t.env, this.rt.env);
+    }
+    E.uCk.value = this.tile / n;
+    renderer.setRenderTarget(null);
   },
   /** 顯示卡資源被收走過：全部重畫（貼圖內容沒了，網格與著色器 Three.js 會自己重建） */
   regen() {
     this.shoot([this.props[2], this.props[3]]);
     this.old = null;
     if (!this.on) return;
-    for (const k of ['grain', 'field', 'map', 'env']) blit(this.t[k], this.rt[k]);
+    for (const k of ['grain', 'field', 'map']) blit(this.t[k], this.rt[k]);
     this.lay();
+    void this.scan();
+    this.fluff();
+    this.brew(true);
+    blit(this.t.env, this.rt.env);
     this.move(this.mid[0] * Sim.CELL, this.mid[1] * Sim.CELL, true);
   },
   /** 細高度圖跟著走：只補新露出來的幾排 */
@@ -892,6 +1090,7 @@ export const earth = {
   /** 每幀：跟著機甲（s）與鏡頭 */
   update(rd: number, x: number, y: number, z: number, vx = 0, vz = 0) {
     E.uT.value += rd;
+    this.days(rd);
     E.uAt.value.set(x, z);
     E.uMe.value.set(x, y, z);
     this.move(x, z);
@@ -1207,5 +1406,7 @@ function at4(v: any): ArrayLike<number> {
     },
   };
 }
+const _m4 = new THREE.Matrix4(),
+  UP = new V3(0, 1, 0);
 const ZERO = new THREE.Camera(),
   VP = new THREE.Matrix4();

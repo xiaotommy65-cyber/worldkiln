@@ -2,6 +2,8 @@
 precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DShadow;precision highp sampler2DArray;
 const float CELL=16.,RING=1024.,FC=160.,FN=512.;
 uniform sampler2D tF,tR,tN;uniform vec3 uSun,uHz,uZn,uWarm;uniform vec2 uAt,uWin;uniform float uT,uFog;uniform vec4 uGr[2];
+// uSun 是主光（白天太陽、夜裡月亮），uSol 才是太陽在哪；uNight 燈亮幾成、uStar 星星看得到幾成
+uniform vec3 uSol,uSunD;uniform float uNight,uStar;
 // 整數雜湊：每一家的顯示卡、和 CPU 上的 sim/ground.ts 算出來都一樣，撞得到的房子才會是看得到的那棟
 vec2 hs(ivec2 c,int s){uvec2 q=uvec2(c+s)*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;n^=n>>15u;uint m=n*2246822519u;m^=m>>13u;return vec2(n>>8u,m>>8u)/16777216.;}
 vec4 bw(float f){float g=1.-f;return vec4(g*g*g,4.-6.*f*f+3.*f*f*f,4.-6.*g*g+3.*g*g*g,f*f*f)/6.;}
@@ -16,7 +18,7 @@ vec3 fine(vec2 p){vec2 u=p/CELL-.5,i=floor(u),f=u-i;vec4 a=bw(f.x),b=bw(f.y);vec
 float bump(vec2 p,float l){float h=0.;for(int i=0;i<2;i++){vec4 G=uGr[i];h+=G.y*textureLod(tN,vec2(G.z*p.x-G.w*p.y,G.w*p.x+G.z*p.y)/G.x,l).r;}return h;}
 // 離細高度圖的邊緣還有多遠：1 是裡面，0 是只剩底圖
 float within(vec2 p){vec2 d=abs(p-uWin);return smoothstep(7600.,6800.,max(d.x,d.y));}
-vec3 airCol(vec3 d){float m=max(d.y,0.),s=max(dot(d,uSun),0.);vec3 c=mix(uHz,uZn,1.-exp(-m*4.2));float a=s*s;a*=a;return c+uWarm*(a*.16+pow(s,40.)*.30)*exp(-m*1.6);}
+vec3 airCol(vec3 d){float m=max(d.y,0.),s=max(dot(d,uSol),0.);vec3 c=mix(uHz,uZn,1.-exp(-m*4.2));float a=s*s;a*=a;return c+uWarm*(a*.16+pow(s,40.)*.30)*exp(-m*mix(3.6,1.6,smoothstep(0.,.35,uSol.y)));}
 // 空氣透視：越遠越接近天邊的顏色，低處比高處濃
 vec3 haze(vec3 c,vec3 v,float y){float d=length(v),k=uFog*exp(-max(min(y,cameraPosition.y),0.)*.0011);return mix(airCol(normalize(vec3(v.x,max(v.y,0.)*.4+d*.02,v.z))),c,exp(-d*k));}
 // 影子分兩層：機甲周圍 200 公尺一張細的（每幀畫），外面一公里半一張粗的（走遠了或太陽動了才重畫）

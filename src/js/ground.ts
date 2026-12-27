@@ -5,6 +5,7 @@
 import * as THREE from './three';
 import * as Sim from '../sim/stride'; // 直接拿，不走 index：這一塊用到才下載
 import { sights } from '../sim/ground';
+import { named, next } from '../sim/day';
 import type { Sight } from '../sim/ground';
 import { CALM, V3, clamp, lerp, sstep, typeOf } from './core';
 import { game } from './state';
@@ -35,7 +36,8 @@ const HTML = `<div id="gpad"></div><div id="gstick" aria-hidden="true"><i></i></
 <div id="gmarks" aria-hidden="true">${['town', 'peak', 'sea'].map(k => `<p data-m="${k}"><i></i><b></b><span></span></p>`).join('')}</div>
 <p id="ginfo"><b></b><span></span></p><p id="gsay" role="status"></p>
 <div id="gkeys"><button class="pk k2" data-g="lift" aria-label="跳，按住往上飛"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l7-7 7 7M5 20l7-7 7 7" stroke-width="2.600"/></svg><span>跳</span></i></button><button class="pk k2" data-g="boost" aria-label="噴射：按住貼地滑行"><i class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7 7-7 7M12 5l7 7-7 7" stroke-width="2.800"/></svg><span>噴射</span></i></button></div>
-<button id="gup" aria-label="起飛，回到太空">起飛 <kbd>F</kbd></button>`;
+<button id="gup" aria-label="起飛，回到太空">起飛 <kbd>F</kbd></button>
+<button id="gday" aria-label="快轉時間"><b></b><span></span></button>`;
 const NAMES = { town: '城市', peak: '高山', sea: '海邊' };
 const _a = new V3(),
   _b = new V3(),
@@ -114,6 +116,15 @@ export const ground = {
           toLocal(p),
           U.uSun.value,
           world.getWorldQuaternion(new THREE.Quaternion()),
+          // 同一個星系裡離得最近的三顆：第一顆當月亮，其他掛在天上真的方向
+          univ.planets
+            .filter((q: any) => q !== f)
+            .sort((a: any, b: any) => a.pos.distanceTo(f.pos) - b.pos.distanceTo(f.pos))
+            .slice(0, 3)
+            .map((q: any) => [
+              q.pos.clone().sub(f.pos).normalize(),
+              new THREE.Color(...(q.atm as [number, number, number])),
+            ]),
         );
       if (univ.focus !== f || game.mode !== 'play') throw 0;
       this.start(spot, T);
@@ -139,12 +150,12 @@ export const ground = {
     // 機體的光：換成這裡的太陽與天空
     this.was.light = Object.fromEntries(Object.entries(lightU).map(([k, u]) => [k, u.value]));
     Object.assign(lightU.uSunW, { value: E.uSun.value });
-    lightU.uSunC.value = E.uSunC.value.clone().multiplyScalar(0.36);
+    lightU.uSunC.value = new V3();
     lightU.tS0.value = lightU.tS1.value = earth.rt.env.texture;
     lightU.uC0.value = new THREE.Vector4();
     lightU.uE.value = new THREE.Matrix3();
     lightU.uEmb.value = new V3();
-    lightU.uFill.value = E.uAmb.value.clone().multiplyScalar(0.35);
+    lightU.uFill.value = new V3();
     lightU.uFd.value = new V3(0, 1, 0);
     this.me = new Sim.Strider(earth.foot, {
       step: (_s, f, k) => this.step(f, k),
@@ -180,6 +191,12 @@ export const ground = {
         ? '左邊拖曳走路，右邊拖曳轉視角'
         : 'WASD 走路，空白鍵跳，Shift 噴射，拖曳轉視角',
     );
+  },
+  /** 快轉到下一個時候：清晨、上午、下午、黃昏、夜裡 */
+  wait() {
+    if (!this.on || this.state !== 'walk' || earth.lapse) return;
+    earth.lapse = next(earth.h)[1];
+    say('wind', 0.35, 1.3);
   },
   /** 起飛 */
   rise() {
@@ -244,6 +261,7 @@ export const ground = {
     void v.offsetWidth; // 先排版一次，淡入才會有過程
     const $ = (s: string) => el.querySelector<HTMLElement>(s)!;
     $('#gup').onclick = () => this.rise();
+    $('#gday').onclick = () => this.wait();
     for (const b of el.querySelectorAll<HTMLElement>('[data-g]')) {
       const k = b.dataset.g as 'lift' | 'boost',
         set = (on: boolean) => {
@@ -306,6 +324,7 @@ export const ground = {
         if (k === ' ') this.me.hop();
         if (k === 'f' || k === 'n' || k === 'escape') this.rise();
         if (k === 'm') hud.mute();
+        if (k === 't') this.wait();
       }
       this.keys[k] = true;
     };
@@ -641,6 +660,9 @@ export const ground = {
     C.uRush.value.set(0.5, 0.4, 0.12, CALM ? 0 : 0.045 * sstep(60, 170, m.speed));
     post.motion(cam, rd, C.uRush.value.w);
     E.uInv.value.copy(cam.projectionMatrix).multiply(cam.matrixWorldInverse).invert();
+    lightU.uSunC.value.copy(E.uSunC.value).multiplyScalar(0.36);
+    lightU.uFill.value.copy(E.uAmb.value).multiplyScalar(0.35);
+    earth.brew();
     ship.shade();
     cam.updateMatrixWorld();
     earth.cull(cam);
@@ -682,6 +704,8 @@ export const ground = {
     const m = this.me,
       f = (n: number) => Math.round(n).toLocaleString('zh-TW'),
       h = earth.foot.at(m.x, m.z);
+    hud.set('#gday b', named(earth.h));
+    hud.set('#gday span', earth.lapse ? '時光流逝' : `等到${next(earth.h)[0]}`);
     hud.set('#ginfo b', `海拔 ${f(m.y)} 公尺`);
     hud.set(
       '#ginfo span',
