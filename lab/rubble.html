@@ -84,6 +84,8 @@ function build(m){
   }
   face(NF*FH,[[0,.8]]);
   for(const[x,z]of[[-3,1],[-1.2,1],[3,-2],[3,-.6],[4.6,-2]])add(x,NF*FH+.5,z,.6,.5,.5,5);
+  // 外牆先畫、高樓層先畫：後面被擋住的就不必上色
+  P.sort((a,b)=>(b.k===1||b.k===3)-(a.k===1||a.k===3)||b.c[1]-a.c[1]);
   const N=P.length,rm=Math.max(...P.map(p=>Math.hypot(...p.h)));
   // 接縫：碰在一起的兩塊，接觸面大的先接，每塊最多八條
   const cs=rm*2+.05,map=new Map(),key=(x,y,z)=>x+','+y+','+z,cell=p=>p.c.map(v=>Math.floor(v/cs));
@@ -153,7 +155,7 @@ fn piece(W:vec3f,L:vec3f,Ng:vec3f,k:vec4f,o:f32,cam:vec3f,sv:f32,ao:f32)->vec3f{
   al=vec3f(.40,.395,.38)*(.72+.42*n1);let st:f32=vn(vec3f(L.x*3.2+L.z*3.2,L.y*.22,2.));al=al*(1.-.28*st*st);let s:f32=abs(fract(L.y/3.4+.0412)-.5);al=al*mix(1.,.62,smoothstep(.488,.495,s));}
  else{if(kd>.5&&kd<2.5&&wide>.5){al=vec3f(.60,.585,.55)*(.88+.16*n1);if(kd>1.5&&h13(vec3f(floor(L.y/3.4),sign(L.z),5.))>.6){al=vec3f(.34,.41,.44)*(.88+.16*n1);}}
  else{if(kd>2.5&&kd<3.5){al=vec3f(.035,.045,.05);gl=1.;}
- else{if(kd>4.5){al=select(select(vec3f(.30,.21,.14),vec3f(.48,.49,.50),sd>.4),vec3f(.12,.14,.16),sd>.75)*(.85+.2*n1);gl=.12;}
+ else{if(kd>4.5){al=select(select(vec3f(.20,.165,.13),vec3f(.36,.37,.38),sd>.3),vec3f(.12,.14,.16),sd>.75)*(.85+.2*n1);gl=.12;}
  else{rough=1.;al=mix(vec3f(.36,.35,.335),vec3f(.51,.49,.46),n1);if(kd>1.5&&kd<2.5){al=mix(vec3f(.42,.25,.18),vec3f(.50,.33,.25),n1);}
   var ag:f32=.5;if(fine>.02){ag=vn(L*23.);}al=al*mix(1.,.62+.62*smoothstep(.3,.72,ag),fine)*(.8+.35*n2);}}}}}}
  if(k.w>.5&&kd!=3.){al=mix(al,vec3f(.37,.36,.34),.42*smoothstep(.2,.8,n1)+.14);}
@@ -176,9 +178,9 @@ fn puffc(q:vec2f,i:f32,a:f32)->vec4f{let r:f32=length(q);let n:f32=vn(vec3f(q*2.
  return vec4f(tone(mix(vec3f(.40,.41,.42),vec3f(.80,.75,.68),clamp(.45+q.y*.35+(n-.5),0.,1.))*.85),k);}
 `;
 const TAPS=`
-fn sunv(W:vec3f,N:vec3f,px:vec2f)->f32{let c:vec4f=sunM()*vec4f(W+N*.07,1.);let an:f32=6.2832*fract(52.98*fract(dot(px,vec2f(.0671,.00584))));var s:f32=0.;
+fn sunv(W:vec3f,N:vec3f,px:vec2f)->f32{let c:vec4f=sunM()*vec4f(W+N*.07,1.);if(max(abs(c.x),abs(c.y))>.99||c.z>.999){return 1.;}let an:f32=6.2832*fract(52.98*fract(dot(px,vec2f(.0671,.00584))));var s:f32=0.;
  for(var i:i32=0;i<4;i++){let a:f32=an+f32(i)*2.4;s=s+tapS(c.xy+vec2f(cos(a),sin(a))*sqrt((f32(i)+.5)/4.)*.0028,c.z-.0009);}return s/4.;}
-fn skyv(W:vec3f,N:vec3f,px:vec2f)->f32{let c:vec4f=skyM()*vec4f(W+N*.25,1.);let an:f32=6.2832*fract(52.98*fract(dot(px,vec2f(.0671,.00584))));var s:f32=0.;
+fn skyv(W:vec3f,N:vec3f,px:vec2f)->f32{let c:vec4f=skyM()*vec4f(W+N*.25,1.);if(max(abs(c.x),abs(c.y))>.88){return 1.;}let an:f32=6.2832*fract(52.98*fract(dot(px,vec2f(.0671,.00584))));var s:f32=0.;
  for(var i:i32=0;i<6;i++){let r:f32=sqrt((f32(i)+.5)/6.);let a:f32=an+f32(i)*2.4;s=s+tapA(c.xy+vec2f(cos(a),sin(a))*r*.11,c.z-.004-r*.012);}return s/6.;}
 `;
 const T=t=>({vec2f:'vec2',vec3f:'vec3',vec4f:'vec4',f32:'float',i32:'int'})[t]||t;
@@ -270,7 +272,7 @@ fn keep(i:u32,p:f32)->u32{var m=0u;for(var k=0u;k<8u;k++){if(h13(vec3f(f32(i)*.3
     fin:['C Q O V M D',`var o=O[i];if(o.p.w==3.){if(C[i].p.w==0.){D[i]=vec4f(o.p.xyz,u.time);M[i].mask&=keep(i,.6);}M[i].rest=0.;o.p.w=1.;C[i]=o;return;}
       if(o.p.w!=1.){return;}let q=Q[i];var v=(o.p.xyz-q.p.xyz)/u.h;var dq=qmul(o.q,vec4f(-q.q.xyz,q.q.w));if(dq.w<0.){dq=-dq;}var w=2.*dq.xyz/u.h;
       let sp=length(v);if(sp>38.){v*=38./sp;}let ws=length(w);if(ws>14.){w*=14./ws;}v*=1.-.25*u.h;w*=1.-1.2*u.h;
-      let slow=sp<.55&&ws<2.2;if(slow){M[i].rest+=u.h;v*=1.-5.*u.h;w*=1.-8.*u.h;}else{M[i].rest=max(0.,M[i].rest-u.h);}
+      let slow=sp<.9&&ws<3.5;if(slow){M[i].rest+=u.h;v*=1.-5.*u.h;w*=1.-8.*u.h;}else{M[i].rest=max(0.,M[i].rest-u.h);}
       if(M[i].rest>.45){o.p.w=2.;v=vec3f(0.);w=vec3f(0.);}
       let b=vec3f(29.);if(abs(o.p.x)>29.){v.x=0.;}if(abs(o.p.z)>29.){v.z=0.;}o.p=vec4f(clamp(o.p.xyz,vec3f(-29.,-1.,-29.),vec3f(29.,60.,29.)),o.p.w);C[i]=o;V[i]=Ve(vec4f(v,0.),vec4f(w,0.));`]};
   const pipe={};await Promise.all(Object.entries(KER).map(async([k,[use,body]])=>{const ns=use.split(' ');
